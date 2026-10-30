@@ -6,16 +6,19 @@ import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import type { Attack, Combatant, Effect, Mode, Scene } from "./types.ts";
 
+/** the mode the model asks for, from everything but Vex and Sap: both, when it has Advantage and Disadvantage from its own sources */
+export type Asked = Mode | "both";
+
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 const has = (l: string[] | undefined, x: string) => !!l?.some((y) => y.toLowerCase() === x);
 
 /** by's attack roll on on: the asked mode, with by's Vex on on (Advantage) and any Sap on by (Disadvantage), both spent by this roll (mutates s).
- * note names the effects that counted */
-export function rollMode(s: Scene, by: string, on: string, asked: Mode = "normal"): { mode: Mode; note: string } {
+ * Any Advantage and any Disadvantage cancel. note names the effects that counted */
+export function rollMode(s: Scene, by: string, on: string, asked: Asked = "normal"): { mode: Mode; note: string } {
   const vex = (e: Effect) => e.mastery === "Vex" && e.by === by && e.on === on, sap = (e: Effect) => e.mastery === "Sap" && e.on === by;
   const v = !!s.effects?.some(vex), p = !!s.effects?.some(sap);
   if (v || p) s.effects = s.effects!.filter((e) => !vex(e) && !sap(e));
-  const adv = v || asked === "advantage", dis = p || asked === "disadvantage";
+  const adv = v || asked === "advantage" || asked === "both", dis = p || asked === "disadvantage" || asked === "both";
   const note = [v && "Vex: Advantage", p && "Sap: Disadvantage", (v || p) && adv && dis && "Advantage and Disadvantage cancel"].filter(Boolean).join("; ");
   return { mode: adv === dis ? "normal" : adv ? "advantage" : "disadvantage", note };
 }
@@ -63,7 +66,8 @@ function topple(by: Combatant, on: Combatant, atk: Attack, rng: Rng): string {
   if (atk.mod === undefined || by.prof === undefined) return ` Topple not applied: ${atk.mod === undefined ? `${atk.name} has no mod` : `${by.name} has no prof`} in the scene.`;
   if (has(on.immune, "prone")) return ` Topple: ${on.name} can't be knocked Prone (immune).`;
   if (has(on.conditions, "prone")) return ` Topple: ${on.name} is already Prone.`;
-  const dc = 8 + atk.mod + by.prof, bonus = on.saves?.con, r = roll(`1d20${sgn(bonus ?? 0)}`, rng), fail = r.total < dc;
+  if (on.saves?.con === undefined) return ` Topple not applied: ${on.name} has no CON save in the scene.`;
+  const dc = 8 + atk.mod + by.prof, r = roll(`1d20${sgn(on.saves.con)}`, rng), fail = r.total < dc;
   if (fail) on.conditions = [...(on.conditions ?? []), "Prone"];
-  return ` Topple: ${on.name} CON save ${r.text} vs DC ${dc}${bonus === undefined ? ` (${on.name} has no CON save in the scene: +0)` : ""}: ${fail ? "fail, Prone" : "success"}.`;
+  return ` Topple: ${on.name} CON save ${r.text} vs DC ${dc}: ${fail ? "fail, Prone" : "success"}.`;
 }

@@ -6,12 +6,13 @@ import { doubled, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { hurt } from "./defenses.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
+import type { Asked } from "./masteries.ts";
 import { applyDamage, beginTurn, find, names } from "./scene.ts";
-import type { Combatant, Mode, Outcome, Scene, Turn } from "./types.ts";
+import type { Combatant, Outcome, Scene, Turn } from "./types.ts";
 
-/** cleave: Cleave's extra attack, after a hit with a Cleave weapon this turn. reaction: an opportunity attack or another attack off the
- * attacker's turn, which starts no turn */
-export interface AttackInput { attacker: string; attack: string; target: string; mode?: Mode; cleave?: boolean; reaction?: boolean }
+/** mode: from everything but Vex and Sap (the tool adds those). cleave: Cleave's extra attack, after a hit with a Cleave weapon this turn.
+ * reaction: an opportunity attack or another attack off the attacker's turn, which starts no turn (a turn the app tracks knows it anyway) */
+export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -54,20 +55,24 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const s = structuredClone(scene), by = find(s, input.attacker), on = find(s, input.target);
   if (!by) return { error: `No combatant "${input.attacker}". In the scene: ${names(s)}.` };
   if (!on) return { error: `No combatant "${input.target}". In the scene: ${names(s)}.` };
-  const atk = by.attacks?.find((a) => a.name.toLowerCase() === input.attack.trim().toLowerCase());
-  if (!atk) return { error: `${by.name} has no attack "${input.attack}". Its attacks: ${by.attacks?.map((a) => a.name).join(", ") || "none"}.` };
+  const found = by.attacks?.find((a) => a.name.toLowerCase() === input.attack.trim().toLowerCase());
+  if (!found) return { error: `${by.name} has no attack "${input.attack}". Its attacks: ${by.attacks?.map((a) => a.name).join(", ") || "none"}.` };
   // ponytail: refused for everyone; a foe's attack on a PC at 0 HP (a death save failure, a crit within 5 ft) comes with the death-save slice
   if (on.hp <= 0) return { error: `${on.name} is at 0 HP: choose another target.` };
+  const atk = found.spell ? { ...found, mastery: undefined } : found; // a mastery is a weapon's: never Graze on a missed beam
 
-  if (!input.reaction && s.turn?.actor !== by.id) beginTurn(s, by.id);
-  // ponytail: a reaction counts against a scratch turn, so it neither offers Cleave nor counts its beams; nothing makes either off-turn yet
-  const turn: Turn = input.reaction ? { actor: by.id } : s.turn!;
+  // off-turn (an opportunity attack): during another's turn the app tracks (startTurn), or with reaction during one it doesn't. It starts no turn
+  const off = s.turn?.actor !== by.id && (!!s.turn?.tracked || !!input.reaction);
+  if (!off && s.turn?.actor !== by.id) beginTurn(s, by.id);
+  // ponytail: off-turn there's no Cleave and no beam attack (War Caster's spell would be one); its scratch turn keeps the actor's turn untouched
+  if (off && (atk.beams ?? 1) > 1) return { error: `${atk.name} can't be made off ${by.name}'s turn.` };
+  const turn: Turn = off ? { actor: by.id } : s.turn!;
   if (input.cleave) {
     const c = turn.cleave;
     if (c === "used") return { error: "Cleave is used this turn." };
     if (!c) return { error: `No Cleave attack to make: it follows a hit with a Cleave weapon on ${by.name}'s turn.` };
     if (c.attack !== atk.name) return { error: `Cleave's attack is with the ${c.attack}.` };
-    if (c.from === on.id) return { error: `Cleave's attack is on a second creature, not ${on.name}.` };
+    if (c.from.every((f) => f === on.id)) return { error: `Cleave's attack is on a second creature, not ${on.name}.` };
     turn.cleave = "used";
   }
   let beam: AttackResult["beam"];
@@ -97,10 +102,10 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     .map((p) => ({ ...p, r: rollPart(crit ? doubled(p.dice) : p.dice, rng) }));
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })));
   let mastery = input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng);
-  if (atk.mastery === "Cleave" && !input.cleave && !input.reaction && turn.cleave !== "used") {
+  if (atk.mastery === "Cleave" && !input.cleave && !off && turn.cleave !== "used") {
     if (atk.mod === undefined) mastery = ` Cleave not applied: ${atk.name} has no mod in the scene.`;
     else {
-      turn.cleave = { from: on.id, attack: atk.name };
+      turn.cleave = { from: [...(turn.cleave?.attack === atk.name ? turn.cleave.from : []), on.id], attack: atk.name }; // Extra Attack's hits each count
       mastery = ` Cleave: ${by.name} can make one more ${atk.name} attack roll on a second creature within 5 ft of ${on.name} (attack with cleave: true).`;
     }
   }

@@ -20,16 +20,19 @@ export function applyDamage(c: Combatant, amount: number): { dropped: boolean } 
   return { dropped: wasUp && c.hp === 0 };
 }
 
-/** a fresh turn for actor (an id or name), on s itself: the actor's effects that end at its turn's start go, the rest count one down */
+/** a fresh turn for actor (an id or name), on s itself: the actor's effects that end at its turn's start go, the rest count one down.
+ * ponytail: an effect whose author takes no more turns (killed) lasts until it is spent; drop the author's effects when the app removes it */
 export function beginTurn(s: Scene, actor: string): void {
   const id = find(s, actor)?.id ?? actor;
   s.turn = { actor: id };
   if (s.effects) s.effects = s.effects.filter((e) => e.by !== id || e.left > 0).map((e) => (e.by === id ? { ...e, left: e.left - 1 } : e));
 }
 
-/** a fresh turn for actor: the app calls it from its initiative order (an attack by someone else starts theirs too) */
+/** a fresh turn for actor, tracked: the app calls it from its initiative order, and until its next call an attack by anyone else is off-turn
+ * (an opportunity attack), whether or not the model says reaction */
 export const startTurn = (scene: Scene, actor: string): Scene => {
   const s = structuredClone(scene);
   beginTurn(s, actor);
+  s.turn!.tracked = true;
   return s;
 };

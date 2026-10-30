@@ -38,7 +38,8 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 - **Turns:**
   - Per-turn limits (Eldritch Blast's beams, Cleave; Sneak Attack later) live in `scene.turn`.
   - Effects that run to the start or the end of someone's next turn (Vex, Sap, Slow) live in `scene.effects`. Each one counts down on its author's turn starts.
-  - The app calls `startTurn(scene, actorId)` from its initiative tool. An attack by a different actor starts that actor's turn on its own, unless it is a `reaction`.
+  - The app calls `startTurn(scene, actorId)` from its initiative tool. That turn is tracked: an attack by anyone else is off-turn (an opportunity attack), so the model needn't say so.
+  - Without `startTurn`, an attack by a different actor starts that actor's turn, unless the model marks it `reaction`. This is a fallback; it misses a turn with no attack in it.
 
 ## Roadmap (one plan per slice)
 
@@ -52,7 +53,7 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 2. **Slice 2: weapon masteries** (done): Vex, Topple, Sap, Slow, Push, Graze and Cleave (om_runner `masteries.ts`). Push and Slow are reported, not moved, because the library has no distances. Nick moves to the action economy (8).
 3. **Per-hit riders and 0 HP:** Sneak Attack (once per turn), Divine, Searing and Shining Smite. Attacks on a PC at 0 HP: a death save failure, a crit within 5 ft. Slice 1 refuses every attack on a creature at 0 HP.
 4. **Conditions and spell effects on rolls and AC:**
-   - Conditions' Advantage and Disadvantage: Prone (Topple's), Blinded, Invisible, Restrained, Poisoned. Paralyzed's and Unconscious's crits.
+   - Conditions' Advantage and Disadvantage: Prone (Topple's), Blinded, Invisible, Restrained, Poisoned. Paralyzed's and Unconscious's crits. A tool to end a condition (standing up from Prone).
    - Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor and the rest of om_runner Phase 5.
    - Save spells' conditions, with repeat saves.
 5. **Class features**, new in both apps: Lay on Hands (pool spend and heal in one call), Channel Divinity, and the rest of om_runner's Phase 6.

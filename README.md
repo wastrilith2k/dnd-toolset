@@ -21,7 +21,8 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
     - Push: up to 10 ft, said but not moved, because the library has no distances.
     - Cleave: the result offers one more attack, made with `cleave: true`.
   - Vex and Sap reach the roll they apply to and cancel each other. `startTurn` expires them.
-  - `reaction: true` (an opportunity attack) starts no turn.
+  - `mode` is the model's Advantage or Disadvantage from everything else (`both` when it has each). The tool adds Vex and Sap.
+  - An opportunity attack starts no turn. During a turn the app started, that's automatic. Without one, the model says `reaction: true`.
   - Nick waits for the action economy.
 - `mark`: Hex (1d6 necrotic) or Hunter's Mark (1d6 force) on a creature. Each of the caster's hits on it adds the die. It moves once the creature drops to 0 HP.
 - Pure functions: `resolveAttack`, `placeMark`, `endMarks`, `startTurn`, `beginTurn`, `hurt`, `roll`, `seeded`.
@@ -43,12 +44,15 @@ interface Session {
 What the app maps for the masteries:
 - An attack's `mastery`, only when the character can use it (Weapon Mastery and its chosen weapons). D&D Beyond leaves out the rest.
 - Its `mod`: the attack's ability modifier, already in the first damage part's dice.
-- A combatant's `prof`, `saves` (CON for Topple) and `size` (Push).
+- A combatant's `prof`, `saves` and `size` (Push). `saves` lists every ability's bonus, proficient or not. Topple skips a creature with no `con`.
 - `immune` takes conditions too (`"prone"`), as a 2024 stat block's Immunities line does.
-- When `mod` or `prof` is missing, the attack still resolves and the text names the mastery it skipped.
+- When `mod`, `prof` or a CON save is missing, the attack still resolves and the text names the mastery it skipped.
 
 Things the app does itself:
-- Call `startTurn(scene, actorId)` from its initiative order. An attack by a different actor also starts that actor's turn.
+- Call `startTurn(scene, actorId)` from its initiative order, at every turn, including a turn with no attack.
+  - From then until the next call, an attack by anyone else is off-turn (an opportunity attack). It doesn't touch the actor's beams, Cleave or effects.
+  - Without `startTurn`, an attack by a different actor starts that actor's turn as a fallback. When nothing attacks between two of a creature's turns (the foe only moved), the library never sees its new turn: its beams stay used and its Sap lingers.
+- Remove Prone (Topple's) through its own condition tool when the creature stands up. The library doesn't model movement.
 - Call `endMarks(scene, casterId)` when the caster's concentration ends.
 - Create the Rng once (per playtest, or per encounter), not inside `getSession`. A fresh `seeded(n)` per call rolls the same dice every time.
 

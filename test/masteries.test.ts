@@ -32,11 +32,13 @@ test("Graze: a miss deals mod of the weapon's type, through resistance; a natura
   const r = fight();
   c(r, "orc").resist = ["slashing"];
   assert.match(ok(resolveAttack(r, at("Greatsword"), faces([1, 20]))).result.text, /Graze: 3 slashing\. 1 dealt \(resisted: slashing\)\. Orc 14\/15 HP\.$/);
-  const z = fight();
-  c(z, "brann").attacks![0]!.mod = 0;
-  const none = ok(resolveAttack(z, at("Greatsword"), faces([5, 20]))).result;
-  assert.equal(none.text, "Miss: 10 vs AC 13 (1d20+5 = [5] + 5 = 10).");
-  assert.equal(none.damage, undefined);
+  for (const mod of [0, -1]) {
+    const z = fight();
+    c(z, "brann").attacks![0]!.mod = mod;
+    const none = ok(resolveAttack(z, at("Greatsword"), faces([5, 20]))).result;
+    assert.equal(none.text, "Miss: 10 vs AC 13 (1d20+5 = [5] + 5 = 10).", `mod ${mod}`);
+    assert.equal(none.damage, undefined);
+  }
 });
 
 test("Vex: a damaging hit gives the next attack roll on that target Advantage, spent by it; another target none; gone after the end of Brann's next turn", () => {
@@ -88,6 +90,10 @@ test("Slow: recorded until Brann's next turn; one per creature; none when no dam
   const im = fight();
   c(im, "orc").immune = ["slashing"];
   assert.doesNotMatch(ok(resolveAttack(im, at("Whip"), faces([15, 20], [1, 4]))).result.text, /Slow/);
+  const two = fight();
+  c(two, "pc").attacks!.push(W("Whip", "Slow", "1d4+3"));
+  const x = ok(resolveAttack(ok(resolveAttack(two, at("Whip"), faces([15, 20], [1, 4]))).scene, { attacker: "pc", attack: "Whip", target: "orc" }, faces([15, 20], [1, 4])));
+  assert.deepEqual(x.scene.effects, [{ mastery: "Slow", by: "pc", on: "orc", left: 0 }], "one Slow per creature, whoever slowed it");
 });
 
 test("Topple: CON save vs 8 + mod + prof; Prone on a failure, not on a success", () => {
@@ -98,9 +104,8 @@ test("Topple: CON save vs 8 + mod + prof; Prone on a failure, not on a success",
   assert.match(b.result.text, /vs DC 13: success\.$/);
   assert.equal(c(b.scene, "orc").conditions, undefined);
   const s = fight();
-  delete c(s, "orc").saves;
-  assert.match(ok(resolveAttack(s, at("Maul"), faces([15, 20], [1, 6], [1, 6], [5, 20]))).result.text,
-    /CON save 1d20 = \[5\] = 5 vs DC 13 \(Orc has no CON save in the scene: \+0\): fail, Prone\.$/);
+  c(s, "orc").saves = { dex: 1 };
+  assert.match(ok(resolveAttack(s, at("Maul"), faces([15, 20], [1, 6], [1, 6]))).result.text, /Topple not applied: Orc has no CON save in the scene\.$/, "no save rolled");
 });
 
 test("Topple: immune or already Prone, no save rolled", () => {
@@ -126,7 +131,7 @@ test("Push: up to 10 ft if Large or smaller; a Huge target is too big; an unknow
 test("Cleave: a hit offers it; cleave: true on a second creature drops a positive mod, once per turn", () => {
   const a = ok(resolveAttack(fight(), at("Greataxe", "goblin"), faces([15, 20], [2, 12])));
   assert.match(a.result.text, /Goblin 2\/7 HP\. Cleave: Brann can make one more Greataxe attack roll on a second creature within 5 ft of Goblin \(attack with cleave: true\)\.$/);
-  assert.deepEqual(a.scene.turn?.cleave, { from: "goblin", attack: "Greataxe" });
+  assert.deepEqual(a.scene.turn?.cleave, { from: ["goblin"], attack: "Greataxe" });
   assert.deepEqual(resolveAttack(a.scene, at("Greataxe", "goblin", { cleave: true }), faces()), { error: "Cleave's attack is on a second creature, not Goblin." });
   assert.deepEqual(resolveAttack(a.scene, at("Club", "orc", { cleave: true }), faces()), { error: "Cleave's attack is with the Greataxe." });
   const b = ok(resolveAttack(a.scene, at("Greataxe", "orc", { cleave: true }), faces([15, 20], [4, 12])));
@@ -134,6 +139,17 @@ test("Cleave: a hit offers it; cleave: true on a second creature drops a positiv
   assert.equal(b.scene.turn?.cleave, "used");
   assert.deepEqual(resolveAttack(b.scene, at("Greataxe", "orc", { cleave: true }), faces()), { error: "Cleave is used this turn." });
   assert.doesNotMatch(ok(resolveAttack(b.scene, at("Greataxe"), faces([15, 20], [4, 12]))).result.text, /Cleave/, "once per turn");
+});
+
+test("Cleave keeps a negative mod; after hits on two creatures, either can take it", () => {
+  const s = fight();
+  Object.assign(c(s, "brann").attacks!.find((a) => a.name === "Greataxe")!, { mod: -1, damage: [{ dice: "1d12-1", type: "slashing" }] });
+  const a = ok(resolveAttack(s, at("Greataxe", "goblin"), faces([15, 20], [2, 12])));
+  assert.match(ok(resolveAttack(a.scene, at("Greataxe", "orc", { cleave: true }), faces([15, 20], [4, 12]))).result.text, /Greataxe 1d12-1 = \[4\] - 1 = 3 slashing/);
+  let t = ok(resolveAttack(fight(), at("Greataxe", "goblin"), faces([15, 20], [1, 12]))).scene;
+  t = ok(resolveAttack(t, at("Greataxe", "orc"), faces([15, 20], [1, 12]))).scene; // Extra Attack
+  assert.deepEqual(t.turn?.cleave, { from: ["goblin", "orc"], attack: "Greataxe" });
+  assert.equal(ok(resolveAttack(t, at("Greataxe", "orc", { cleave: true }), faces([15, 20], [1, 12]))).result.hit, true, "the Orc is second to the Goblin");
 });
 
 test("Cleave: refused with no hit first, and not offered on a miss", () => {
@@ -150,10 +166,10 @@ test("a dropping hit: no on-hit mastery, Cleave still offered", () => {
 
 test("a reaction attack keeps the turn: the actor's turn and Brann's Sap stay", () => {
   const s = fight();
-  s.turn = { actor: "orc" };
+  s.turn = { actor: "orc", beams: { "Eldritch Blast": 1 }, cleave: "used" };
   s.effects = [{ mastery: "Sap", by: "brann", on: "orc", left: 0 }];
   const r = ok(resolveAttack(s, at("Club", "orc", { reaction: true }), faces([15, 20], [1, 4])));
-  assert.deepEqual(r.scene.turn, { actor: "orc" });
+  assert.deepEqual(r.scene.turn, s.turn);
   assert.deepEqual(r.scene.effects, s.effects);
   assert.doesNotMatch(ok(resolveAttack(s, at("Greataxe", "orc", { reaction: true }), faces([15, 20], [1, 12]))).result.text, /Cleave/, "no Cleave off Brann's turn");
   assert.deepEqual(ok(resolveAttack(s, at("Club"), faces([15, 20], [1, 4]))).scene.effects, [], "without reaction: Brann's turn starts, the Sap ends");
@@ -168,4 +184,44 @@ test("missing mod or prof: the attack resolves, the mastery skipped, said so", (
   const p = fight();
   delete c(p, "brann").prof;
   assert.match(ok(resolveAttack(p, at("Maul"), faces([15, 20], [1, 6], [1, 6]))).result.text, /Topple not applied: Brann has no prof in the scene\.$/);
+});
+
+test("reaction on the attacker's own turn is that turn's attack: the beams are still counted", () => {
+  let s = startTurn(fight(), "pc");
+  const eb = { attacker: "pc", attack: "Eldritch Blast", target: "orc", reaction: true };
+  for (let i = 0; i < 2; i++) s = ok(resolveAttack(s, eb, faces([3, 20]))).scene;
+  assert.deepEqual(resolveAttack(s, eb, faces([3, 20])), { error: "No beams left this turn (Eldritch Blast: 2 of 2 used)." });
+});
+
+test("a turn the app started: another's attack is off-turn without reaction, so Brann's Cleave and Sap stay; no beam attack off-turn", () => {
+  let s = startTurn(fight(), "brann");
+  c(s, "goblin").attacks = [{ name: "Scimitar", toHit: 4, damage: [{ dice: "1d6+2", type: "slashing" }] }];
+  s = ok(resolveAttack(s, at("Mace"), faces([15, 20], [2, 6]))).scene;
+  s = ok(resolveAttack(s, at("Greataxe", "goblin"), faces([15, 20], [1, 12]))).scene;
+  s = ok(resolveAttack(s, at("Greataxe", "orc", { cleave: true }), faces([15, 20], [1, 12]))).scene;
+  const turn = structuredClone(s.turn), effects = structuredClone(s.effects);
+  s = ok(resolveAttack(s, { attacker: "goblin", attack: "Scimitar", target: "brann" }, faces([3, 20]))).scene; // its opportunity attack, unflagged
+  assert.deepEqual(s.turn, turn);
+  assert.deepEqual(s.effects, effects);
+  assert.doesNotMatch(ok(resolveAttack(s, at("Greataxe"), faces([15, 20], [1, 12]))).result.text, /Cleave/, "still used");
+  assert.deepEqual(resolveAttack(s, { attacker: "pc", attack: "Eldritch Blast", target: "orc" }, faces()), { error: "Eldritch Blast can't be made off Tomas's turn." });
+});
+
+test("mode both: the model's own Advantage and Disadvantage cancel, whatever Vex adds; Vex is spent", () => {
+  const s = fight();
+  s.turn = { actor: "brann" };
+  s.effects = [{ mastery: "Vex", by: "brann", on: "orc", left: 1 }];
+  const r = ok(resolveAttack(s, at("Club", "orc", { mode: "both" }), faces([15, 20], [1, 4])));
+  assert.equal(r.result.d20.length, 1);
+  assert.deepEqual(r.scene.effects, []);
+  s.effects = [{ mastery: "Sap", by: "orc", on: "brann", left: 0 }];
+  assert.equal(ok(resolveAttack(s, at("Club", "orc", { mode: "both" }), faces([15, 20], [1, 4]))).result.d20.length, 1, "Sap too");
+});
+
+test("a mastery on a spell attack is ignored: a missed beam deals no Graze", () => {
+  const s = fight();
+  Object.assign(c(s, "pc").attacks![0]!, { mastery: "Graze", mod: 3 });
+  const r = ok(resolveAttack(s, { attacker: "pc", attack: "Eldritch Blast", target: "orc" }, faces([3, 20]))).result;
+  assert.equal(r.damage, undefined);
+  assert.equal(r.hp, 15);
 });

@@ -27,7 +27,7 @@ test("overkill stops at 0 and drops", () => {
 
 test("startTurn clears the beams", () => {
   const s: Scene = { combatants: [], turn: { actor: "pc", beams: { "Eldritch Blast": 2 } } };
-  assert.deepEqual(startTurn(s, "orc").turn, { actor: "orc" });
+  assert.deepEqual(startTurn(s, "orc").turn, { actor: "orc", tracked: true });
   assert.deepEqual(s.turn, { actor: "pc", beams: { "Eldritch Blast": 2 } });
 });
 
@@ -36,7 +36,7 @@ test("startTurn expires the actor's effects: left 0 goes, the rest lose 1; anoth
     { mastery: "Sap", by: "pc", on: "goblin", left: 0 }, { mastery: "Vex", by: "pc", on: "goblin", left: 1 }, { mastery: "Slow", by: "orc", on: "pc", left: 0 },
   ] };
   const a = startTurn(s, "Tomas");
-  assert.deepEqual(a.turn, { actor: "pc" }, "the name finds the id");
+  assert.deepEqual(a.turn, { actor: "pc", tracked: true }, "the name finds the id");
   assert.deepEqual(a.effects, [{ mastery: "Vex", by: "pc", on: "goblin", left: 0 }, { mastery: "Slow", by: "orc", on: "pc", left: 0 }]);
   assert.deepEqual(startTurn(a, "pc").effects, [{ mastery: "Slow", by: "orc", on: "pc", left: 0 }], "Vex lasted to the end of the next turn");
   assert.equal(s.effects!.length, 3, "the input scene is untouched");

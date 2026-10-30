@@ -33,7 +33,7 @@ test("third beam refused, scene unchanged", () => {
 test("beams reset on a new turn", () => {
   let s = scene();
   for (let i = 0; i < 2; i++) s = ok(resolveAttack(s, blast, faces([3, 20]))).scene;
-  s = startTurn(s, "orc");
+  s = startTurn(s, "pc");
   assert.deepEqual(ok(resolveAttack(s, blast, faces([3, 20]))).result.beam, { n: 1, of: 2 });
 });
 

@@ -29,7 +29,7 @@ export interface Combatant {
   attacks?: Attack[];
   /** Proficiency Bonus (Topple's DC) */
   prof?: number;
-  /** saving throw bonuses; a missing one rolls +0 */
+  /** saving throw bonuses, each ability's whether proficient or not (Topple skips a creature with no con) */
   saves?: Partial<Record<Ability, number>>;
   size?: Size;
 }
@@ -41,8 +41,9 @@ export interface Mark { spell: string; by: string; on: string; die: string; type
  * Sap and Slow 0: to its start) */
 export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: string; left: number }
 
-/** the current turn: whose it is, the beams of each beam attack used in it, and Cleave's extra attack (after a hit on from, with attack) or "used" */
-export interface Turn { actor: string; beams?: Record<string, number>; cleave?: { from: string; attack: string } | "used" }
+/** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam
+ * attack used in it; Cleave's extra attack (after hits on from, with attack) or "used" */
+export interface Turn { actor: string; tracked?: true; beams?: Record<string, number>; cleave?: { from: string[]; attack: string } | "used" }
 
 export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; turn?: Turn }
 

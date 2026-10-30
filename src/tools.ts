@@ -20,7 +20,8 @@ const attackInput = z.object({
   attacker: who("Who attacks"),
   attack: z.string().describe('The attack\'s name as the attacker\'s attacks list it, e.g. "Rapier", "Eldritch Blast"'),
   target: who("Who is attacked"),
-  mode: z.enum(["normal", "advantage", "disadvantage"]).optional().describe("Advantage or Disadvantage on the attack roll"),
+  mode: z.enum(["normal", "advantage", "disadvantage", "both"]).optional()
+    .describe("Advantage or Disadvantage on the attack roll from conditions and circumstances; both: it has each. Leave out Vex and Sap: the tool adds them"),
   cleave: z.boolean().optional().describe("true: Cleave's extra attack, when the last hit's result offered it"),
   reaction: z.boolean().optional().describe("true: an opportunity attack or other attack off the attacker's turn"),
 });
