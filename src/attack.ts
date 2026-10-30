@@ -1,14 +1,17 @@
-// One attack roll, resolved whole: to-hit, then (only on a hit) its damage and its riders, applied to the target. The model never adds dice,
-// decides a hit or applies damage, so a missed Eldritch Blast beam can't deal damage. Ported from obvious_mimic_runner src/play/resolve.ts'
-// attack path. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
-// licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+// One attack roll, resolved whole: to-hit, then (only on a hit) its damage and its riders, applied to the target, with the weapon's mastery
+// (masteries.ts). The model never adds dice, decides a hit or applies damage, so a missed Eldritch Blast beam can't deal damage. Ported from
+// obvious_mimic_runner src/play/resolve.ts' attack path. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
+// (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { doubled, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { hurt } from "./defenses.ts";
-import { applyDamage, find, names } from "./scene.ts";
-import type { Mode, Outcome, Scene } from "./types.ts";
+import { graze, onHit, rollMode } from "./masteries.ts";
+import { applyDamage, beginTurn, find, names } from "./scene.ts";
+import type { Combatant, Mode, Outcome, Scene, Turn } from "./types.ts";
 
-export interface AttackInput { attacker: string; attack: string; target: string; mode?: Mode }
+/** cleave: Cleave's extra attack, after a hit with a Cleave weapon this turn. reaction: an opportunity attack or another attack off the
+ * attacker's turn, which starts no turn */
+export interface AttackInput { attacker: string; attack: string; target: string; mode?: Mode; cleave?: boolean; reaction?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -22,7 +25,7 @@ export interface AttackResult {
   crit: boolean;
   /** a beam attack's beam this turn: n of of */
   beam?: { n: number; of: number };
-  /** on a hit: each part as rolled, and what landed after the target's defenses */
+  /** on a hit, or Graze's on a miss: each part as rolled, and what landed after the target's defenses */
   damage?: { parts: { type: string; amount: number }[]; dealt: number };
   hp: number;
   dropped: boolean;
@@ -35,6 +38,16 @@ const flat = /^\s*[+-]?\d+\s*$/;
 /** a damage part's roll: dice through roll, a bare number ("1": an Unarmed Strike with STR 10) as itself */
 const rollPart = (dice: string, rng: Rng) => (flat.test(dice) ? { total: Number(dice), text: dice.trim() } : roll(dice, rng));
 
+/** parts onto on: merged by type (Resistance halves a type's total, not each part of it: 3 fire + 3 fire resisted is 3), through its defenses,
+ * onto its HP (mutates on). text: what landed, its HP, and the marks that can move off it once it drops */
+function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[]) {
+  const byType = new Map<string, number>();
+  for (const p of parts) byType.set(p.type.toLowerCase(), (byType.get(p.type.toLowerCase()) ?? 0) + p.amount);
+  const h = hurt([...byType].map(([type, amount]) => ({ amount, type })), on), { dropped } = applyDamage(on, h.amount);
+  const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
+  return { dealt: h.amount, dropped, text: `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${moves}` };
+}
+
 /** attacker's attack (by name) on target. A natural 20 hits and doubles every damage part's dice; a natural 1 misses; else total >= AC hits.
  * The attacker's Hex or Hunter's Mark on the target adds its die to each hit. A beam attack (Eldritch Blast) counts its beams per turn. */
 export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.random): Outcome<AttackResult> {
@@ -46,29 +59,52 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // ponytail: refused for everyone; a foe's attack on a PC at 0 HP (a death save failure, a crit within 5 ft) comes with the death-save slice
   if (on.hp <= 0) return { error: `${on.name} is at 0 HP: choose another target.` };
 
-  if (s.turn?.actor !== by.id) s.turn = { actor: by.id };
+  if (!input.reaction && s.turn?.actor !== by.id) beginTurn(s, by.id);
+  // ponytail: a reaction counts against a scratch turn, so it neither offers Cleave nor counts its beams; nothing makes either off-turn yet
+  const turn: Turn = input.reaction ? { actor: by.id } : s.turn!;
+  if (input.cleave) {
+    const c = turn.cleave;
+    if (c === "used") return { error: "Cleave is used this turn." };
+    if (!c) return { error: `No Cleave attack to make: it follows a hit with a Cleave weapon on ${by.name}'s turn.` };
+    if (c.attack !== atk.name) return { error: `Cleave's attack is with the ${c.attack}.` };
+    if (c.from === on.id) return { error: `Cleave's attack is on a second creature, not ${on.name}.` };
+    turn.cleave = "used";
+  }
   let beam: AttackResult["beam"];
   if ((atk.beams ?? 1) > 1) {
-    const used = s.turn.beams?.[atk.name] ?? 0, of = atk.beams!;
+    const used = turn.beams?.[atk.name] ?? 0, of = atk.beams!;
     if (used >= of) return { error: `No beams left this turn (${atk.name}: ${used} of ${of} used).` };
-    s.turn.beams = { ...s.turn.beams, [atk.name]: used + 1 };
+    turn.beams = { ...turn.beams, [atk.name]: used + 1 };
     beam = { n: used + 1, of };
   }
 
-  const d = roll(`1d20${sgn(atk.toHit)}${input.mode === "advantage" ? " adv" : input.mode === "disadvantage" ? " dis" : ""}`, rng);
+  const m = rollMode(s, by.id, on.id, input.mode);
+  const d = roll(`1d20${sgn(atk.toHit)}${m.mode === "advantage" ? " adv" : m.mode === "disadvantage" ? " dis" : ""}`, rng);
   const nat = d.kept[0]!, crit = nat === 20, hit = crit || (nat !== 1 && d.total >= on.ac);
   const beamText = beam ? ` Beam ${beam.n} of ${beam.of}.` : "";
   const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d.dice, total: d.total, ac: on.ac, hit, crit, beam };
-  if (!hit) return { scene: s, result: { ...base, hp: on.hp, dropped: false, text: `Miss: ${d.total} vs AC ${on.ac} (${d.text}).${beamText}` } };
+  if (!hit) {
+    const g = graze(atk), miss = `Miss: ${d.total} vs AC ${on.ac} (${d.text}${m.note && `; ${m.note}`}).`;
+    if (!g.part) return { scene: s, result: { ...base, hp: on.hp, dropped: false, text: `${miss}${g.note}${beamText}` } };
+    const l = land(s, on, [g.part]);
+    return { scene: s, result: { ...base, damage: { parts: [g.part], dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${miss} Graze: ${g.part.amount} ${g.part.type}. ${l.text}${beamText}` } };
+  }
 
-  const marks = (s.marks ?? []).filter((m) => m.by === by.id && m.on === on.id);
-  const parts = [...atk.damage.map((p) => ({ ...p, label: atk.name })), ...marks.map((m) => ({ dice: m.die, type: m.type, label: m.spell }))]
+  const marks = (s.marks ?? []).filter((mk) => mk.by === by.id && mk.on === on.id);
+  // Cleave's attack adds no ability modifier unless it is negative: the first part's dice carry it, so take it back off
+  const lose = input.cleave && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : "";
+  const parts = [...atk.damage.map((p, i) => ({ ...p, dice: i ? p.dice : p.dice + lose, label: atk.name })), ...marks.map((mk) => ({ dice: mk.die, type: mk.type, label: mk.spell }))]
     .map((p) => ({ ...p, r: rollPart(crit ? doubled(p.dice) : p.dice, rng) }));
-  const byType = new Map<string, number>(); // Resistance halves a type's total, not each part of it (3 fire + 3 fire resisted is 3)
-  for (const p of parts) byType.set(p.type.toLowerCase(), (byType.get(p.type.toLowerCase()) ?? 0) + p.r.total);
-  const h = hurt([...byType].map(([type, amount]) => ({ amount, type })), on), { dropped } = applyDamage(on, h.amount);
-  const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
-  const text = `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${on.ac}. Damage: ${parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ")}. ` +
-    `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${moves}${beamText}`;
-  return { scene: s, result: { ...base, damage: { parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dealt: h.amount }, hp: on.hp, dropped, text } };
+  const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })));
+  let mastery = input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng);
+  if (atk.mastery === "Cleave" && !input.cleave && !input.reaction && turn.cleave !== "used") {
+    if (atk.mod === undefined) mastery = ` Cleave not applied: ${atk.name} has no mod in the scene.`;
+    else {
+      turn.cleave = { from: on.id, attack: atk.name };
+      mastery = ` Cleave: ${by.name} can make one more ${atk.name} attack roll on a second creature within 5 ft of ${on.name} (attack with cleave: true).`;
+    }
+  }
+  const text = `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${on.ac}${m.note && ` (${m.note})`}. Damage: ${parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ")}. ` +
+    `${l.text}${mastery}${beamText}`;
+  return { scene: s, result: { ...base, damage: { parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text } };
 }
