@@ -31,3 +31,10 @@ test("inputSchema rejects a call missing its target", () => {
   const tools = dndTools(() => memory(scene()).session);
   assert.equal(tools.attack.inputSchema.safeParse({ attacker: "Tomas", attack: "Rapier" }).success, false);
 });
+
+test("attack's schema takes cleave and reaction; its description tells the model the masteries are the tool's", () => {
+  const { attack } = dndTools(() => memory(scene()).session);
+  assert.ok(attack.inputSchema.safeParse({ attacker: "Brann", attack: "Greataxe", target: "Orc", cleave: true, reaction: false }).success);
+  assert.ok(!attack.inputSchema.safeParse({ attacker: "Brann", attack: "Greataxe", target: "Orc", cleave: "yes" }).success);
+  for (const w of ["Vex", "Sap", "Slow", "Topple", "Graze", "Push", "Cleave", "cleave: true", "reaction: true"]) assert.ok(attack.description.includes(w), w);
+});

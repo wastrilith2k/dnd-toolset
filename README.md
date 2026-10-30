@@ -4,7 +4,7 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
 
 **The principle:** whenever the rules fix an answer, a tool computes and applies it. The model declares intent ("Tomas casts Eldritch Blast at the goblin") and narrates the result. It never adds dice, decides a hit or applies damage. A model that holds the rules itself gets them wrong: a missed Eldritch Blast beam dealing damage, Weapon Mastery ignored. See [docs/design.md](docs/design.md).
 
-## What's in it (slice 1)
+## What's in it
 
 - `attack`: one attack roll, resolved whole.
   - It rolls to hit against the target's AC.
@@ -12,12 +12,23 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
   - A natural 20 doubles every damage part's dice (riders too); a natural 1 misses.
   - Each part goes through the target's resistances, vulnerabilities and immunities, then temp HP and HP take the damage.
   - Each Eldritch Blast beam is its own call, and the tool counts the beams per turn.
+  - The weapon's 2024 mastery, applied by the tool:
+    - Graze: a miss still deals the ability modifier.
+    - Vex: the next attack roll on that creature has Advantage.
+    - Sap: the creature's next attack roll has Disadvantage.
+    - Slow: −10 ft Speed, recorded.
+    - Topple: the tool rolls the CON save, and a failure means Prone.
+    - Push: up to 10 ft, said but not moved, because the library has no distances.
+    - Cleave: the result offers one more attack, made with `cleave: true`.
+  - Vex and Sap reach the roll they apply to and cancel each other. `startTurn` expires them.
+  - `reaction: true` (an opportunity attack) starts no turn.
+  - Nick waits for the action economy.
 - `mark`: Hex (1d6 necrotic) or Hunter's Mark (1d6 force) on a creature. Each of the caster's hits on it adds the die. It moves once the creature drops to 0 HP.
-- Pure functions: `resolveAttack`, `placeMark`, `endMarks`, `startTurn`, `hurt`, `roll`, `seeded`.
+- Pure functions: `resolveAttack`, `placeMark`, `endMarks`, `startTurn`, `beginTurn`, `hurt`, `roll`, `seeded`.
 
 ## The Scene and the Session
 
-The library works on its own `Scene` (`src/types.ts`): combatants with AC, HP, defenses and attacks, the marks, and the current turn. Your app keeps its own storage and supplies a `Session` per call:
+The library works on its own `Scene` (`src/types.ts`): combatants with AC, HP, defenses and attacks, the marks, the masteries' effects, and the current turn. Your app keeps its own storage and supplies a `Session` per call:
 
 ```ts
 interface Session {
@@ -28,6 +39,13 @@ interface Session {
 ```
 
 `dndTools(getSession)` builds the tools. `getSession(ctx)` gets execute's second argument. An `{ error }` result is never saved.
+
+What the app maps for the masteries:
+- An attack's `mastery`, only when the character can use it (Weapon Mastery and its chosen weapons). D&D Beyond leaves out the rest.
+- Its `mod`: the attack's ability modifier, already in the first damage part's dice.
+- A combatant's `prof`, `saves` (CON for Topple) and `size` (Push).
+- `immune` takes conditions too (`"prone"`), as a 2024 stat block's Immunities line does.
+- When `mod` or `prof` is missing, the attack still resolves and the text names the mastery it skipped.
 
 Things the app does itself:
 - Call `startTurn(scene, actorId)` from its initiative order. An attack by a different actor also starts that actor's turn.
@@ -83,7 +101,7 @@ npm run build     # dist/: .js and .d.ts
 
 ## Roadmap
 
-See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice): weapon masteries, Sneak Attack and smites, spell effects on rolls and AC, class features (Lay on Hands first), then adoption by both apps.
+See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice): Sneak Attack and smites, conditions and spell effects on rolls and AC, class features (Lay on Hands first), the action economy, then adoption by both apps.
 
 ## Attribution
 

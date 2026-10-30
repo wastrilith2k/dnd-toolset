@@ -21,6 +21,8 @@ const attackInput = z.object({
   attack: z.string().describe('The attack\'s name as the attacker\'s attacks list it, e.g. "Rapier", "Eldritch Blast"'),
   target: who("Who is attacked"),
   mode: z.enum(["normal", "advantage", "disadvantage"]).optional().describe("Advantage or Disadvantage on the attack roll"),
+  cleave: z.boolean().optional().describe("true: Cleave's extra attack, when the last hit's result offered it"),
+  reaction: z.boolean().optional().describe("true: an opportunity attack or other attack off the attacker's turn"),
 });
 
 const markInput = z.object({
@@ -32,8 +34,10 @@ const markInput = z.object({
 const ATTACK =
   "One attack roll: a weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
   "only on a hit, rolls the damage (with the attacker's Hex or Hunter's Mark when it is on the target, and doubled dice on a critical hit), " +
-  "applies the target's resistances and changes its HP. Each Eldritch Blast beam is its own call; the tool counts the beams. Never roll or " +
-  "apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
+  "applies the target's resistances and changes its HP. Each Eldritch Blast beam is its own call; the tool counts the beams. The weapon's " +
+  "mastery is the tool's too (Vex, Sap, Slow, Topple, Graze, Push; Advantage and Disadvantage from Vex and Sap included): narrate what the " +
+  "text says. When a hit offers Cleave, call again on the second creature with cleave: true. An opportunity attack takes reaction: true. " +
+  "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
 
 const MARK =
   "Hex or Hunter's Mark: put the caster's mark on a creature, or move it once the marked creature drops to 0 HP. From then on each of the " +

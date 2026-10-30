@@ -35,22 +35,29 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
   - TypeScript in `src/`, built to `dist/` (`.js` and `.d.ts`), because Node won't strip types inside `node_modules`.
   - `prepare` builds it, so a git dependency pinned to a commit installs in both apps' Dockerfiles.
   - zod is a peer dependency, so the app's zod copy is the only one.
-- **Turns:** per-turn limits (Eldritch Blast's beams now; Sneak Attack and Vex later) live in `scene.turn`. The app calls `startTurn(scene, actorId)` from its initiative tool. An attack by a different actor starts that actor's turn on its own.
+- **Turns:**
+  - Per-turn limits (Eldritch Blast's beams, Cleave; Sneak Attack later) live in `scene.turn`.
+  - Effects that run to the start or the end of someone's next turn (Vex, Sap, Slow) live in `scene.effects`. Each one counts down on its author's turn starts.
+  - The app calls `startTurn(scene, actorId)` from its initiative tool. An attack by a different actor starts that actor's turn on its own, unless it is a `reaction`.
 
 ## Roadmap (one plan per slice)
 
-1. **Slice 1: attacks** (this plan).
+1. **Slice 1: attacks** (done).
    - Seeded dice.
    - Damage defenses.
    - One `attack` tool that rolls to hit, then rolls and applies damage only on a hit, doubling dice on a crit.
    - Eldritch Blast: one call per beam, with the server counting the beams.
    - Hex and Hunter's Mark riders, plus a `mark` tool to place and move them.
    - The AI SDK contract test.
-2. **Weapon masteries:** Vex, Topple, Sap, Slow, Push, Graze, Cleave, Nick (om_runner `masteries.ts`).
+2. **Slice 2: weapon masteries** (done): Vex, Topple, Sap, Slow, Push, Graze and Cleave (om_runner `masteries.ts`). Push and Slow are reported, not moved, because the library has no distances. Nick moves to the action economy (8).
 3. **Per-hit riders and 0 HP:** Sneak Attack (once per turn), Divine, Searing and Shining Smite. Attacks on a PC at 0 HP: a death save failure, a crit within 5 ft. Slice 1 refuses every attack on a creature at 0 HP.
-4. **Spell effects on rolls and AC:** Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor and the rest of om_runner Phase 5. Save spells' conditions with repeat saves.
+4. **Conditions and spell effects on rolls and AC:**
+   - Conditions' Advantage and Disadvantage: Prone (Topple's), Blinded, Invisible, Restrained, Poisoned. Paralyzed's and Unconscious's crits.
+   - Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor and the rest of om_runner Phase 5.
+   - Save spells' conditions, with repeat saves.
 5. **Class features**, new in both apps: Lay on Hands (pool spend and heal in one call), Channel Divinity, and the rest of om_runner's Phase 6.
 6. **App adoption:**
    - solo-adventuring maps its sheet and encounter tracker to a `Scene` and swaps `attack_roll`/`damage_roll` for `attack`.
    - om_runner swaps its modules for the library's, one at a time, with its tests as the gate.
 7. **Automatic playtest:** later. The library only has to stay headless and seedable.
+8. **Action economy**, when an app needs it: the Attack action's attacks (Extra Attack), the Light extra attack and Nick, the Bonus Action, and reactions (om_runner `resolve.ts` attackEconomy).
