@@ -1,0 +1,35 @@
+{
+  "name": "dnd-toolset",
+  "version": "0.1.0",
+  "description": "D&D 2024 (SRD 5.2.1) rules as pure functions and LLM tool definitions (AI SDK / Mastra)",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "ai": "^7.0.157",
+    "typescript": "^5.9.3",
+    "zod": "^4.6.7"
+  }
+}

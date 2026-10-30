@@ -1,0 +1,56 @@
+# dnd-toolset: design
+
+## Why
+
+Testing obvious_mimic_runner (om_runner) showed that an LLM DM holding the rules itself gets them wrong. It cast Eldritch Blast, one beam hit and one missed, and it applied damage as if both hit. It also had no idea how to handle Weapon Mastery. Moving those rules into server tools fixed them. solo-adventuring is still where om_runner was: `attack_roll` and `damage_roll` are separate calls, and Hex dice, smites, masteries and Bless are prompt text the model has to remember.
+
+User direction (2026-10-29): "a D&D toolset library for running them that I can have in solo-adventuring, om_runner, and potentially in a automatic playtest for adventures (in the future)", "so it can be plugged into Mastra or any other similar TS libraries that consume tool definitions (probably ai-sdk in general)".
+
+## Principle
+
+Whenever the rules fix an answer, a tool computes and applies it. The model declares intent ("I attack the goblin with Eldritch Blast") and narrates the result. It never adds dice, decides hits or applies damage.
+
+## Goals
+
+- Pure rule functions over the library's own types: no storage, no LLM, no HTTP.
+- Injectable dice (`Rng`), so a playtest can be seeded and repeated exactly.
+- Tool definitions in the AI SDK shape (`{ description, inputSchema, execute }`, with zod 4 schemas). The AI SDK takes this shape as is, Mastra's agents take it too, and Mastra's `createTool` takes the same fields.
+- Each app keeps its own storage and maps it to and from the library's `Scene` through a `Session` it supplies.
+- 2024 rules, SRD 5.2.1 (CC-BY-4.0), attributed wherever the rules are paraphrased.
+
+## Non-goals
+
+- om_runner's gamebook parts (sections, the book's special rules) and its distance system. solo-adventuring has its own range bands.
+- Narration, prompts and memory.
+- A UI.
+
+## Architecture calls
+
+- **Seed:** om_runner's `src/play` is the reference implementation. It's tested and it went through the user's testing. Its modules import each other and its gamebook state (`resolve.ts` imports almost everything, `rolls.ts` imports `turn.ts` and `ai.ts`), so they get **ported** one at a time onto neutral types, with tests, not copied.
+- **State:** a `Scene` holds the combatants, the marks (Hex, Hunter's Mark) and the current turn. A handler takes `(input, scene, rng)`, clones the scene and returns `{ scene, result }` or `{ error }`, so a refused call changes nothing.
+- **Binding:** `dndTools(getSession)` returns the tools. `getSession(ctx)` gets the framework's second `execute` argument:
+  - Wrapped in Mastra's `createTool`, that's Mastra's context, with `requestContext`. When Mastra runs an AI SDK tool directly it passes only the AI SDK options, so solo-adventuring wraps them.
+  - In the AI SDK, it's the tool call's options (`experimental_context`).
+- **Packaging:**
+  - TypeScript in `src/`, built to `dist/` (`.js` and `.d.ts`), because Node won't strip types inside `node_modules`.
+  - `prepare` builds it, so a git dependency pinned to a commit installs in both apps' Dockerfiles.
+  - zod is a peer dependency, so the app's zod copy is the only one.
+- **Turns:** per-turn limits (Eldritch Blast's beams now; Sneak Attack and Vex later) live in `scene.turn`. The app calls `startTurn(scene, actorId)` from its initiative tool. An attack by a different actor starts that actor's turn on its own.
+
+## Roadmap (one plan per slice)
+
+1. **Slice 1: attacks** (this plan).
+   - Seeded dice.
+   - Damage defenses.
+   - One `attack` tool that rolls to hit, then rolls and applies damage only on a hit, doubling dice on a crit.
+   - Eldritch Blast: one call per beam, with the server counting the beams.
+   - Hex and Hunter's Mark riders, plus a `mark` tool to place and move them.
+   - The AI SDK contract test.
+2. **Weapon masteries:** Vex, Topple, Sap, Slow, Push, Graze, Cleave, Nick (om_runner `masteries.ts`).
+3. **Per-hit riders:** Sneak Attack (once per turn), Divine, Searing and Shining Smite.
+4. **Spell effects on rolls and AC:** Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor and the rest of om_runner Phase 5. Save spells' conditions with repeat saves.
+5. **Class features**, new in both apps: Lay on Hands (pool spend and heal in one call), Channel Divinity, and the rest of om_runner's Phase 6.
+6. **App adoption:**
+   - solo-adventuring maps its sheet and encounter tracker to a `Scene` and swaps `attack_roll`/`damage_roll` for `attack`.
+   - om_runner swaps its modules for the library's, one at a time, with its tests as the gate.
+7. **Automatic playtest:** later. The library only has to stay headless and seedable.
