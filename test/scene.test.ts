@@ -1,0 +1,32 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { applyDamage, find, startTurn } from "../src/scene.ts";
+import type { Combatant, Scene } from "../src/types.ts";
+
+const goblin = (): Combatant => ({ id: "goblin-2", name: "Goblin 2", ac: 13, hp: 10, maxHp: 10 });
+
+test("find by id or name, trimmed, any case", () => {
+  const s: Scene = { combatants: [goblin()] };
+  assert.equal(find(s, " GOBLIN 2 ")?.id, "goblin-2");
+  assert.equal(find(s, "goblin-2")?.id, "goblin-2");
+  assert.equal(find(s, "goblin"), undefined);
+});
+
+test("temp HP first", () => {
+  const c = { ...goblin(), tempHp: 5 };
+  assert.deepEqual(applyDamage(c, 8), { dropped: false });
+  assert.equal(c.tempHp, 0);
+  assert.equal(c.hp, 7);
+});
+
+test("overkill stops at 0 and drops", () => {
+  const c = goblin();
+  assert.deepEqual(applyDamage(c, 25), { dropped: true });
+  assert.equal(c.hp, 0);
+});
+
+test("startTurn clears the beams", () => {
+  const s: Scene = { combatants: [], turn: { actor: "pc", beams: { "Eldritch Blast": 2 } } };
+  assert.deepEqual(startTurn(s, "orc").turn, { actor: "orc" });
+  assert.deepEqual(s.turn, { actor: "pc", beams: { "Eldritch Blast": 2 } });
+});
