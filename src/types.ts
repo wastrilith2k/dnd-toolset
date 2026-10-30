@@ -4,8 +4,15 @@ export type Mode = "normal" | "advantage" | "disadvantage";
 /** one damage part: its dice (with any numbers: "1d8+3") and its type, lower case ("force") */
 export interface Damage { dice: string; type: string }
 
-/** a weapon or spell attack a combatant makes. beams: Eldritch Blast's beams at the caster's level (each its own attack call) */
-export interface Attack { name: string; toHit: number; damage: Damage[]; spell?: boolean; beams?: number }
+export type Ability = "str" | "dex" | "con" | "int" | "wis" | "cha";
+export type Size = "Tiny" | "Small" | "Medium" | "Large" | "Huge" | "Gargantuan";
+/** the 2024 weapon masteries (Nick is recorded, not yet applied: the library doesn't count attacks or Bonus Actions) */
+export type Mastery = "Cleave" | "Graze" | "Nick" | "Push" | "Sap" | "Slow" | "Topple" | "Vex";
+
+/** a weapon or spell attack a combatant makes. beams: Eldritch Blast's beams at the caster's level (each its own attack call).
+ * mastery: the weapon's, only when the attacker can use it (the Weapon Mastery feature and its chosen weapons).
+ * mod: the attack roll's ability modifier, already in the first damage part's dice (Graze deals it, Topple's DC adds it, Cleave's damage drops it) */
+export interface Attack { name: string; toHit: number; damage: Damage[]; spell?: boolean; beams?: number; mastery?: Mastery; mod?: number }
 
 export interface Combatant {
   id: string;
@@ -17,17 +24,27 @@ export interface Combatant {
   conditions?: string[];
   resist?: string[];
   vuln?: string[];
+  /** damage types and conditions ("prone"), as a 2024 stat block's Immunities line lists them */
   immune?: string[];
   attacks?: Attack[];
+  /** Proficiency Bonus (Topple's DC) */
+  prof?: number;
+  /** saving throw bonuses; a missing one rolls +0 */
+  saves?: Partial<Record<Ability, number>>;
+  size?: Size;
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */
 export interface Mark { spell: string; by: string; on: string; die: string; type: string }
 
-/** the current turn: whose it is, and the beams of each beam attack used in it */
-export interface Turn { actor: string; beams?: Record<string, number> }
+/** a mastery's lasting effect: by put it on on (ids). left: how many of by's turn starts it outlasts (Vex 1: to the end of by's next turn;
+ * Sap and Slow 0: to its start) */
+export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: string; left: number }
 
-export interface Scene { combatants: Combatant[]; marks?: Mark[]; turn?: Turn }
+/** the current turn: whose it is, the beams of each beam attack used in it, and Cleave's extra attack (after a hit on from, with attack) or "used" */
+export interface Turn { actor: string; beams?: Record<string, number>; cleave?: { from: string; attack: string } | "used" }
+
+export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; turn?: Turn }
 
 /** a handler's answer: the new scene and its result, or why nothing changed */
 export type Outcome<R> = { scene: Scene; result: R } | { error: string };

@@ -20,5 +20,16 @@ export function applyDamage(c: Combatant, amount: number): { dropped: boolean } 
   return { dropped: wasUp && c.hp === 0 };
 }
 
+/** a fresh turn for actor (an id or name), on s itself: the actor's effects that end at its turn's start go, the rest count one down */
+export function beginTurn(s: Scene, actor: string): void {
+  const id = find(s, actor)?.id ?? actor;
+  s.turn = { actor: id };
+  if (s.effects) s.effects = s.effects.filter((e) => e.by !== id || e.left > 0).map((e) => (e.by === id ? { ...e, left: e.left - 1 } : e));
+}
+
 /** a fresh turn for actor: the app calls it from its initiative order (an attack by someone else starts theirs too) */
-export const startTurn = (scene: Scene, actor: string): Scene => ({ ...structuredClone(scene), turn: { actor } });
+export const startTurn = (scene: Scene, actor: string): Scene => {
+  const s = structuredClone(scene);
+  beginTurn(s, actor);
+  return s;
+};
