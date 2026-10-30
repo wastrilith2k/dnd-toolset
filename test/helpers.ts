@@ -1,4 +1,5 @@
 import type { Rng } from "../src/dice.ts";
+import type { Session } from "../src/tools.ts";
 import type { Scene } from "../src/types.ts";
 
 /** an Rng that rolls these faces in order: [face, sides] each */
@@ -22,3 +23,10 @@ export const scene = (): Scene => ({
     { id: "orc", name: "Orc", ac: 13, hp: 15, maxHp: 15 },
   ],
 });
+
+/** a Session over one in-memory scene, counting saves */
+export const memory = (s: Scene, rng = faces([15, 20], [5, 8])) => {
+  const m = { scene: s, saves: 0, session: {} as Session };
+  m.session = { load: () => m.scene, save: (x) => { m.scene = x; m.saves++; }, rng };
+  return m;
+};

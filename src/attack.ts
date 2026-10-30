@@ -43,6 +43,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (!on) return { error: `No combatant "${input.target}". In the scene: ${names(s)}.` };
   const atk = by.attacks?.find((a) => a.name.toLowerCase() === input.attack.trim().toLowerCase());
   if (!atk) return { error: `${by.name} has no attack "${input.attack}". Its attacks: ${by.attacks?.map((a) => a.name).join(", ") || "none"}.` };
+  // ponytail: refused for everyone; a foe's attack on a PC at 0 HP (a death save failure, a crit within 5 ft) comes with the death-save slice
   if (on.hp <= 0) return { error: `${on.name} is at 0 HP: choose another target.` };
 
   if (s.turn?.actor !== by.id) s.turn = { actor: by.id };
@@ -63,7 +64,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const marks = (s.marks ?? []).filter((m) => m.by === by.id && m.on === on.id);
   const parts = [...atk.damage.map((p) => ({ ...p, label: atk.name })), ...marks.map((m) => ({ dice: m.die, type: m.type, label: m.spell }))]
     .map((p) => ({ ...p, r: rollPart(crit ? doubled(p.dice) : p.dice, rng) }));
-  const h = hurt(parts.map((p) => ({ amount: p.r.total, type: p.type })), on), { dropped } = applyDamage(on, h.amount);
+  const byType = new Map<string, number>(); // Resistance halves a type's total, not each part of it (3 fire + 3 fire resisted is 3)
+  for (const p of parts) byType.set(p.type.toLowerCase(), (byType.get(p.type.toLowerCase()) ?? 0) + p.r.total);
+  const h = hurt([...byType].map(([type, amount]) => ({ amount, type })), on), { dropped } = applyDamage(on, h.amount);
   const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
   const text = `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${on.ac}. Damage: ${parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ")}. ` +
     `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${moves}${beamText}`;

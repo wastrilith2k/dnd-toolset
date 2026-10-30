@@ -47,7 +47,7 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
    - Hex and Hunter's Mark riders, plus a `mark` tool to place and move them.
    - The AI SDK contract test.
 2. **Weapon masteries:** Vex, Topple, Sap, Slow, Push, Graze, Cleave, Nick (om_runner `masteries.ts`).
-3. **Per-hit riders:** Sneak Attack (once per turn), Divine, Searing and Shining Smite.
+3. **Per-hit riders and 0 HP:** Sneak Attack (once per turn), Divine, Searing and Shining Smite. Attacks on a PC at 0 HP: a death save failure, a crit within 5 ft. Slice 1 refuses every attack on a creature at 0 HP.
 4. **Spell effects on rolls and AC:** Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor and the rest of om_runner Phase 5. Save spells' conditions with repeat saves.
 5. **Class features**, new in both apps: Lay on Hands (pool spend and heal in one call), Channel Divinity, and the rest of om_runner's Phase 6.
 6. **App adoption:**

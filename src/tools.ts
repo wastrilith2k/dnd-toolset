@@ -1,0 +1,59 @@
+// The rules as LLM tools, in the AI SDK's shape ({ description, inputSchema, execute }): the AI SDK takes them as they are, a Mastra Agent
+// takes them too, and Mastra's createTool takes the same fields (wrap them there when execute needs Mastra's requestContext).
+import { z } from "zod";
+import { resolveAttack } from "./attack.ts";
+import type { Rng } from "./dice.ts";
+import { placeMark } from "./marks.ts";
+import type { Outcome, Scene } from "./types.ts";
+
+/** where a tool call's Scene comes from and goes back to: the app's storage for this call (its user, its encounter) */
+export interface Session {
+  load(): Scene | Promise<Scene>;
+  save(scene: Scene): void | Promise<void>;
+  /** the dice; Math.random when unset (a playtest passes seeded(n)) */
+  rng?: Rng;
+}
+
+const who = (role: string) => z.string().describe(`${role}: a combatant's name or id`);
+
+const attackInput = z.object({
+  attacker: who("Who attacks"),
+  attack: z.string().describe('The attack\'s name as the attacker\'s attacks list it, e.g. "Rapier", "Eldritch Blast"'),
+  target: who("Who is attacked"),
+  mode: z.enum(["normal", "advantage", "disadvantage"]).optional().describe("Advantage or Disadvantage on the attack roll"),
+});
+
+const markInput = z.object({
+  caster: who("Who cast it"),
+  spell: z.string().describe('"Hex" or "Hunter\'s Mark"'),
+  target: who("The creature it marks"),
+});
+
+const ATTACK =
+  "One attack roll: a weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
+  "only on a hit, rolls the damage (with the attacker's Hex or Hunter's Mark when it is on the target, and doubled dice on a critical hit), " +
+  "applies the target's resistances and changes its HP. Each Eldritch Blast beam is its own call; the tool counts the beams. Never roll or " +
+  "apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
+
+const MARK =
+  "Hex or Hunter's Mark: put the caster's mark on a creature, or move it once the marked creature drops to 0 HP. From then on each of the " +
+  "caster's attack hits on that creature adds the mark's die by itself: never roll it. An {error} changed nothing.";
+
+/** the tools, each loading its Scene from getSession(ctx), where ctx is execute's second argument (Mastra's context with requestContext,
+ * or the AI SDK's call options: v7's context, v6's experimental_context). An {error} result is never saved. */
+export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<Session>) {
+  const bind = <S extends z.ZodType, R>(description: string, inputSchema: S, run: (input: z.infer<S>, scene: Scene, rng: Rng) => Outcome<R>) => ({
+    description,
+    inputSchema,
+    execute: async (input: z.infer<S>, ctx: C): Promise<R | { error: string }> => {
+      const session = await getSession(ctx), out = run(input, await session.load(), session.rng ?? Math.random);
+      if ("error" in out) return { error: out.error };
+      await session.save(out.scene);
+      return out.result;
+    },
+  });
+  return {
+    attack: bind(ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
+    mark: bind(MARK, markInput, (i, s) => placeMark(s, { by: i.caster, spell: i.spell, target: i.target })),
+  };
+}

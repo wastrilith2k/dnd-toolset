@@ -69,6 +69,14 @@ test("resistance halves only its own part", () => {
   assert.equal(r.hp, 5);
 });
 
+test("resistance halves a type's total, not each part", () => {
+  const s = scene();
+  s.combatants[0]!.attacks!.push({ name: "Flame Blade", toHit: 5, damage: [{ dice: "1d6", type: "fire" }, { dice: "1d6", type: "Fire" }] });
+  s.combatants[2]!.resist = ["fire"];
+  const r = ok(resolveAttack(s, { attacker: "pc", attack: "Flame Blade", target: "orc" }, faces([15, 20], [3, 6], [3, 6]))).result;
+  assert.equal(r.damage?.dealt, 3);
+});
+
 test("a marked target that drops says the mark can move", () => {
   const s = scene();
   s.marks = [{ spell: "Hex", by: "pc", on: "goblin", die: "1d6", type: "necrotic" }];
