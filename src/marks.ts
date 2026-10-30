@@ -1,0 +1,29 @@
+// Hex and Hunter's Mark: a concentration spell on one creature, whose die each of the caster's hits on it adds (attack.ts). Once that creature
+// drops to 0 HP, a cast again moves it. Ported from obvious_mimic_runner src/play/marks.ts. Rules paraphrased from the System Reference
+// Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
+// (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { find, names } from "./scene.ts";
+import type { Outcome, Scene } from "./types.ts";
+
+export const MARK_SPELLS: Record<string, { name: string; die: string; type: string }> = {
+  "hex": { name: "Hex", die: "1d6", type: "necrotic" },
+  "hunter's mark": { name: "Hunter's Mark", die: "1d6", type: "force" },
+};
+
+// ponytail: no Bonus Action, slot or concentration accounting here yet (the turn economy is a later slice); the app ends marks with endMarks
+/** by's mark spell on target, replacing by's earlier one of that spell once its creature is at 0 HP (moved) */
+export function placeMark(scene: Scene, { by, spell, target }: { by: string; spell: string; target: string }): Outcome<{ text: string; moved: boolean }> {
+  const s = structuredClone(scene), sp = MARK_SPELLS[spell.trim().toLowerCase().replace(/’/g, "'")], caster = find(s, by), on = find(s, target);
+  if (!sp) return { error: `${spell} is not a mark spell. Mark spells: ${Object.values(MARK_SPELLS).map((m) => m.name).join(", ")}.` };
+  if (!caster) return { error: `No combatant "${by}". In the scene: ${names(s)}.` };
+  if (!on) return { error: `No combatant "${target}". In the scene: ${names(s)}.` };
+  if (on.hp <= 0) return { error: `${on.name} is at 0 HP: choose another target.` };
+  const old = s.marks?.find((m) => m.by === caster.id && m.spell === sp.name), still = old && find(s, old.on);
+  if (still && still.hp > 0 && still.id !== on.id) return { error: `${sp.name} is still on ${still.name}: it moves only once that creature drops to 0 HP.` };
+  s.marks = [...(s.marks ?? []).filter((m) => m !== old), { spell: sp.name, by: caster.id, on: on.id, die: sp.die, type: sp.type }];
+  return { scene: s, result: { moved: !!old, text: `${sp.name} on ${on.name}: each of ${caster.name}'s hits on it adds ${sp.die} ${sp.type}.` } };
+}
+
+/** the caster's marks ended (their concentration ended), or only spell's */
+export const endMarks = (scene: Scene, by: string, spell?: string): Scene =>
+  ({ ...structuredClone(scene), marks: (scene.marks ?? []).filter((m) => m.by !== by || (spell !== undefined && m.spell.toLowerCase() !== spell.toLowerCase())) });
