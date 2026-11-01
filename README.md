@@ -22,6 +22,7 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
     - Cleave: the result offers one more attack, made with `cleave: true`.
   - Vex and Sap reach the roll they apply to and cancel each other. `startTurn` expires them.
   - `mode` is the model's Advantage or Disadvantage from everything else (`both` when it has each). The tool adds Vex and Sap.
+  - `offhand: true` (the Light weapon's extra attack) leaves a positive ability modifier off the damage, as Cleave's attack does.
   - An opportunity attack starts no turn. During a turn the app started, that's automatic. Without one, the model says `reaction: true`.
   - Nick waits for the action economy.
 - `mark`: Hex (1d6 necrotic) or Hunter's Mark (1d6 force) on a creature. Each of the caster's hits on it adds the die. It moves once the creature drops to 0 HP.

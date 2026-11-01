@@ -225,3 +225,11 @@ test("a mastery on a spell attack is ignored: a missed beam deals no Graze", () 
   assert.equal(r.damage, undefined);
   assert.equal(r.hp, 15);
 });
+
+test("offhand: the Light weapon's extra attack adds no positive ability modifier to its damage; a negative one stays", () => {
+  const r = ok(resolveAttack(fight(), at("Club", "orc", { offhand: true }), faces([15, 20], [2, 4])));
+  assert.match(r.result.text, /Damage: Club 1d4 = \[2\] = 2 bludgeoning\. 2 dealt\./);
+  const s = fight();
+  Object.assign(c(s, "brann").attacks!.find((a) => a.name === "Club")!, { mod: -1, damage: [{ dice: "1d4-1", type: "bludgeoning" }] });
+  assert.match(ok(resolveAttack(s, at("Club", "orc", { offhand: true }), faces([15, 20], [2, 4]))).result.text, /Club 1d4-1 = \[2\] - 1 = 1 bludgeoning/);
+});

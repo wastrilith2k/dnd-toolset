@@ -12,8 +12,10 @@ import type { Combatant, Outcome, Scene, Turn } from "./types.ts";
 
 /** mode: from everything but Vex and Sap (the tool adds those). cleave: Cleave's extra attack, after a hit with a Cleave weapon this turn.
  * reaction: an opportunity attack or another attack off the attacker's turn, which starts no turn (a turn the app tracks knows it anyway).
- * d20: the attacker's own d20 faces, when a player rolls for their character (two with Advantage or Disadvantage); else the Rng rolls */
-export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[] }
+ * d20: the attacker's own d20 faces, when a player rolls for their character (two with Advantage or Disadvantage); else the Rng rolls.
+ * offhand: the Light property's extra attack (two-weapon fighting), its damage without a positive ability modifier (the app leaves it off
+ * for a character with the Two-Weapon Fighting style). ponytail: no Bonus Action or Light check; the action-economy slice adds them */
+export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -104,8 +106,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
 
   const marks = (s.marks ?? []).filter((mk) => mk.by === by.id && mk.on === on.id);
-  // Cleave's attack adds no ability modifier unless it is negative: the first part's dice carry it, so take it back off
-  const lose = input.cleave && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : "";
+  // Cleave's attack and the off-hand attack add no ability modifier unless it is negative: the first part's dice carry it, so take it back off
+  const lose = (input.cleave || input.offhand) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : "";
   const parts = [...atk.damage.map((p, i) => ({ ...p, dice: i ? p.dice : p.dice + lose, label: atk.name })), ...marks.map((mk) => ({ dice: mk.die, type: mk.type, label: mk.spell }))]
     .map((p) => ({ ...p, r: rollPart(crit ? doubled(p.dice) : p.dice, rng) }));
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })));
