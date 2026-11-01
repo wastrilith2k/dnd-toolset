@@ -59,6 +59,8 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 5. **Class features**, new in both apps: Lay on Hands (pool spend and heal in one call), Channel Divinity, and the rest of om_runner's Phase 6.
 6. **App adoption:**
    - solo-adventuring maps its sheet and encounter tracker to a `Scene` and swaps `attack_roll`/`damage_roll` for `attack`.
+     - Phase 1 (2026-11-01, solo branch `dnd-toolset-attack`, plan `docs/plans/2026-11-01-solo-attack.md`): the player's attacks on tracked creatures, with the player's own d20. Foes still use `attack_roll`, so Sap is a text cue for now.
+     - Phase 2: foes' attacks through `attack`. Solo needs the PC's AC stored first. A dropped PC needs slice 3.
    - om_runner swaps its modules for the library's, one at a time, with its tests as the gate.
 7. **Automatic playtest:** later. The library only has to stay headless and seedable.
 8. **Action economy**, when an app needs it: the Attack action's attacks (Extra Attack), the Light extra attack and Nick, the Bonus Action, and reactions (om_runner `resolve.ts` attackEconomy).
