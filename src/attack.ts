@@ -11,8 +11,9 @@ import { applyDamage, beginTurn, find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene, Turn } from "./types.ts";
 
 /** mode: from everything but Vex and Sap (the tool adds those). cleave: Cleave's extra attack, after a hit with a Cleave weapon this turn.
- * reaction: an opportunity attack or another attack off the attacker's turn, which starts no turn (a turn the app tracks knows it anyway) */
-export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean }
+ * reaction: an opportunity attack or another attack off the attacker's turn, which starts no turn (a turn the app tracks knows it anyway).
+ * d20: the attacker's own d20 faces, when a player rolls for their character (two with Advantage or Disadvantage); else the Rng rolls */
+export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[] }
 
 export interface AttackResult {
   attacker: string;
@@ -84,7 +85,14 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
 
   const m = rollMode(s, by.id, on.id, input.mode);
-  const d = roll(`1d20${sgn(atk.toHit)}${m.mode === "advantage" ? " adv" : m.mode === "disadvantage" ? " dis" : ""}`, rng);
+  if (input.d20) {
+    const bad = input.d20.find((f) => !Number.isInteger(f) || f < 1 || f > 20), need = m.mode === "normal" ? 1 : 2;
+    if (bad !== undefined) return { error: `A d20 shows 1 to 20, not ${bad}.` };
+    if (input.d20.length !== need) return { error: need === 1 ? `${by.name}'s attack roll is a straight roll (no Advantage or Disadvantage): one d20, not ${input.d20.length}.`
+      : `${by.name}'s attack roll has ${m.mode === "advantage" ? "Advantage" : "Disadvantage"}${m.note && ` (${m.note})`}: it takes two d20s, the player's both.` };
+  }
+  const faces = input.d20 && [...input.d20], d20rng: Rng = faces ? () => (faces.shift()! - 0.5) / 20 : rng; // the player's faces, in the order rolled
+  const d = roll(`1d20${sgn(atk.toHit)}${m.mode === "advantage" ? " adv" : m.mode === "disadvantage" ? " dis" : ""}`, d20rng);
   const nat = d.kept[0]!, crit = nat === 20, hit = crit || (nat !== 1 && d.total >= on.ac);
   const beamText = beam ? ` Beam ${beam.n} of ${beam.of}.` : "";
   const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d.dice, total: d.total, ac: on.ac, hit, crit, beam };

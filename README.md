@@ -7,7 +7,7 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
 ## What's in it
 
 - `attack`: one attack roll, resolved whole.
-  - It rolls to hit against the target's AC.
+  - It rolls to hit against the target's AC, or takes a player's own `d20` faces (two with Advantage or Disadvantage: it refuses the wrong count and says why).
   - Only on a hit, it rolls the damage.
   - A natural 20 doubles every damage part's dice (riders too); a natural 1 misses.
   - Each part goes through the target's resistances, vulnerabilities and immunities, then temp HP and HP take the damage.

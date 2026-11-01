@@ -114,3 +114,27 @@ test("flat damage (no dice) still lands", () => {
   const r = ok(resolveAttack(s, { attacker: "pc", attack: "Unarmed Strike", target: "goblin" }, faces([15, 20]))).result;
   assert.equal(r.damage?.dealt, 1);
 });
+
+test("the player's own d20: its face decides; the tool rolls only the damage", () => {
+  const r = ok(resolveAttack(scene(), { attacker: "pc", attack: "Rapier", target: "orc", d20: [17] }, faces([5, 8])));
+  assert.deepEqual(r.result.d20, [17]);
+  assert.equal(r.result.hit, true);
+  assert.equal(hp(r.scene, "orc"), 7);
+  assert.equal(ok(resolveAttack(scene(), { attacker: "pc", attack: "Rapier", target: "orc", d20: [20] }, faces([1, 8], [1, 8]))).result.crit, true);
+  assert.equal(ok(resolveAttack(scene(), { attacker: "pc", attack: "Rapier", target: "orc", d20: [1] }, faces())).result.hit, false);
+});
+
+test("the player's d20s must match the roll: two with Advantage or Disadvantage, one without; each 1 to 20", () => {
+  const s = scene();
+  s.turn = { actor: "pc" };
+  s.effects = [{ mastery: "Vex", by: "pc", on: "orc", left: 1 }];
+  const before = structuredClone(s), rapier = { attacker: "pc", attack: "Rapier", target: "orc" };
+  assert.deepEqual(resolveAttack(s, { ...rapier, d20: [5] }, faces()), { error: "Tomas's attack roll has Advantage (Vex: Advantage): it takes two d20s, the player's both." });
+  assert.deepEqual(s, before, "Vex not spent by the refusal");
+  const two = ok(resolveAttack(s, { ...rapier, d20: [5, 16] }, faces([5, 8])));
+  assert.deepEqual(two.result.d20, [5, 16]);
+  assert.equal(two.result.total, 21);
+  assert.deepEqual(resolveAttack(scene(), { ...rapier, d20: [5, 16] }, faces()), { error: "Tomas's attack roll is a straight roll (no Advantage or Disadvantage): one d20, not 2." });
+  assert.deepEqual(resolveAttack(scene(), { ...rapier, mode: "disadvantage", d20: [5] }, faces()), { error: "Tomas's attack roll has Disadvantage: it takes two d20s, the player's both." });
+  assert.deepEqual(resolveAttack(scene(), { ...rapier, d20: [21] }, faces()), { error: "A d20 shows 1 to 20, not 21." });
+});
