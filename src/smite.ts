@@ -1,0 +1,46 @@
+// The smite spells (2024): a Bonus Action spell cast right after a melee weapon hit (an Unarmed Strike's too), its dice added to that hit, so
+// doubled when it was a critical hit. Divine Smite deals 1d8 more to a Fiend or an Undead. Searing and Shining Smite's lasting effects are told,
+// not run (the conditions slice). The app checks the caster has the spell and spends the slot. Ported from obvious_mimic_runner
+// src/play/smite.ts. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
+// licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { land } from "./attack.ts";
+import { roll } from "./dice.ts";
+import type { Rng } from "./dice.ts";
+import { find, names } from "./scene.ts";
+import type { Outcome, Scene } from "./types.ts";
+
+/** each smite: its dice at its own level (n of die), its type and slot level, and what lasts (on: the target, dice: the burn's) */
+export const SMITES: Record<string, { name: string; n: number; die: number; type: string; level: number; after?: (on: string, dice: string) => string }> = {
+  "divine smite": { name: "Divine Smite", n: 2, die: 8, type: "radiant", level: 1 },
+  "searing smite": { name: "Searing Smite", n: 1, die: 6, type: "fire", level: 1,
+    after: (on, d) => ` Until the spell ends, at the start of each of its turns ${on} takes ${d} Fire damage, then makes a Constitution saving throw; a success ends the spell.` },
+  "shining smite": { name: "Shining Smite", n: 2, die: 6, type: "radiant", level: 2,
+    after: (on) => ` Until the spell ends, ${on} sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition.` },
+};
+
+/** caster's smite at a slot level; target: the creature just hit (it defaults to it) */
+export interface SmiteInput { caster: string; spell: string; level: number; target?: string }
+export interface SmiteResult { caster: string; spell: string; level: number; target: string; dice: string; damage: { amount: number; dealt: number }; hp: number; dropped: boolean; text: string }
+
+/** caster's smite on the creature their last attack this turn hit with a melee weapon: one a turn (a Bonus Action). ponytail: no other Bonus
+ * Action is counted, and Paladin's Smite's free cast is the app's (it spends no slot then) */
+export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.random): Outcome<SmiteResult> {
+  const s = structuredClone(scene), by = find(s, input.caster);
+  if (!by) return { error: `No combatant "${input.caster}". In the scene: ${names(s)}.` };
+  const k = SMITES[input.spell.trim().toLowerCase().replace(/’/g, "'")];
+  if (!k) return { error: `${input.spell} isn't a smite this tool knows: ${Object.values(SMITES).map((x) => x.name).join(", ")}.` };
+  if (!Number.isInteger(input.level) || input.level < k.level || input.level > 9) return { error: `${k.name} takes a level ${k.level} or higher slot.` };
+  const t = s.turn?.actor === by.id ? s.turn : undefined;
+  if (t?.smite) return { error: "One smite a turn: it is a Bonus Action." };
+  const last = t?.lastHit, on = last && find(s, last.on);
+  if (!t || !last || !on) return { error: `${k.name} follows a melee weapon hit, right after it: ${by.name}'s last attack this turn wasn't one.` };
+  if (input.target && find(s, input.target)?.id !== on.id) return { error: `${k.name} strikes the creature just hit: ${on.name}.` };
+  if (on.hp <= 0) return { error: `${on.name} is at 0 HP: no smite needed.` };
+  const fiend = k.name === "Divine Smite" && /^(?:fiend|undead)$/i.test(on.type ?? ""), n = k.n + input.level - k.level;
+  const dice = `${(n + (fiend ? 1 : 0)) * (last.crit ? 2 : 1)}d${k.die}`, r = roll(dice, rng), l = land(s, on, [{ amount: r.total, type: k.type }]);
+  t.smite = true;
+  return { scene: s, result: {
+    caster: by.name, spell: k.name, level: input.level, target: on.name, dice, damage: { amount: r.total, dealt: l.dealt }, hp: on.hp, dropped: l.dropped,
+    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${k.after?.(on.name, `${n}d${k.die}`) ?? ""}`,
+  } };
+}

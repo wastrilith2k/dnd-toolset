@@ -11,8 +11,9 @@ export type Mastery = "Cleave" | "Graze" | "Nick" | "Push" | "Sap" | "Slow" | "T
 
 /** a weapon or spell attack a combatant makes. beams: Eldritch Blast's beams at the caster's level (each its own attack call).
  * mastery: the weapon's, only when the attacker can use it (the Weapon Mastery feature and its chosen weapons).
- * mod: the attack roll's ability modifier, already in the first damage part's dice (Graze deals it, Topple's DC adds it, Cleave's damage drops it) */
-export interface Attack { name: string; toHit: number; damage: Damage[]; spell?: boolean; beams?: number; mastery?: Mastery; mod?: number }
+ * mod: the attack roll's ability modifier, already in the first damage part's dice (Graze deals it, Topple's DC adds it, Cleave's damage drops it).
+ * ranged, finesse: the weapon's (Sneak Attack needs one; a smite needs a melee weapon, neither ranged nor a spell) */
+export interface Attack { name: string; toHit: number; damage: Damage[]; spell?: boolean; beams?: number; mastery?: Mastery; mod?: number; ranged?: boolean; finesse?: boolean }
 
 export interface Combatant {
   id: string;
@@ -32,6 +33,10 @@ export interface Combatant {
   /** saving throw bonuses, each ability's whether proficient or not (Topple skips a creature with no con) */
   saves?: Partial<Record<Ability, number>>;
   size?: Size;
+  /** Sneak Attack's dice ("3d6"), a Rogue's */
+  sneak?: string;
+  /** creature type, lower case ("undead"): Divine Smite's extra die on a fiend or an undead */
+  type?: string;
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */
@@ -42,8 +47,12 @@ export interface Mark { spell: string; by: string; on: string; die: string; type
 export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: string; left: number }
 
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam
- * attack used in it; Cleave's extra attack (after hits on from, with attack) or "used" */
-export interface Turn { actor: string; tracked?: true; beams?: Record<string, number>; cleave?: { from: string[]; attack: string } | "used" }
+ * attack used in it; Cleave's extra attack (after hits on from, with attack) or "used"; sneak: who used Sneak Attack in it (an opportunity
+ * attack's counts on this turn); smite: the actor's smite (a Bonus Action); lastHit: the actor's last attack, when it was a melee weapon hit */
+export interface Turn {
+  actor: string; tracked?: true; beams?: Record<string, number>; cleave?: { from: string[]; attack: string } | "used";
+  sneak?: string[]; smite?: true; lastHit?: { by: string; on: string; crit: boolean };
+}
 
 export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; turn?: Turn }
 

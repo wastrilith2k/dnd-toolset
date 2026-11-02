@@ -14,8 +14,9 @@ import type { Combatant, Outcome, Scene, Turn } from "./types.ts";
  * reaction: an opportunity attack or another attack off the attacker's turn, which starts no turn (a turn the app tracks knows it anyway).
  * d20: the attacker's own d20 faces, when a player rolls for their character (two with Advantage or Disadvantage); else the Rng rolls.
  * offhand: the Light property's extra attack (two-weapon fighting), its damage without a positive ability modifier (the app leaves it off
- * for a character with the Two-Weapon Fighting style). ponytail: no Bonus Action or Light check; the action-economy slice adds them */
-export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean }
+ * for a character with the Two-Weapon Fighting style). ponytail: no Bonus Action or Light check; the action-economy slice adds them.
+ * ally: an ally of the attacker (not Incapacitated) is within 5 ft of the target, for Sneak Attack (the app knows the positions, or asks) */
+export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -42,12 +43,17 @@ const flat = /^\s*[+-]?\d+\s*$/;
 /** a damage part's roll: dice through roll, a bare number ("1": an Unarmed Strike with STR 10) as itself */
 const rollPart = (dice: string, rng: Rng) => (flat.test(dice) ? { total: Number(dice), text: dice.trim() } : roll(dice, rng));
 
-/** parts onto on: merged by type (Resistance halves a type's total, not each part of it: 3 fire + 3 fire resisted is 3), through its defenses,
- * onto its HP (mutates on). text: what landed, its HP, and the marks that can move off it once it drops */
-function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[]) {
+/** parts through on's defenses, merged by type (Resistance halves a type's total, not each part of it: 3 fire + 3 fire resisted is 3) */
+const defended = (on: Combatant, parts: { amount: number; type: string }[]) => {
   const byType = new Map<string, number>();
   for (const p of parts) byType.set(p.type.toLowerCase(), (byType.get(p.type.toLowerCase()) ?? 0) + p.amount);
-  const h = hurt([...byType].map(([type, amount]) => ({ amount, type })), on), { dropped } = applyDamage(on, h.amount);
+  return hurt([...byType].map(([type, amount]) => ({ amount, type })), on);
+};
+
+/** parts onto on: through its defenses (defended), onto its HP (mutates on). text: what landed, its HP, and the marks that can move off it
+ * once it drops */
+export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[]) {
+  const h = defended(on, parts), { dropped } = applyDamage(on, h.amount);
   const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
   return { dealt: h.amount, dropped, text: `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${moves}` };
 }
@@ -70,6 +76,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // ponytail: off-turn there's no Cleave and no beam attack (War Caster's spell would be one); its scratch turn keeps the actor's turn untouched
   if (off && (atk.beams ?? 1) > 1) return { error: `${atk.name} can't be made off ${by.name}'s turn.` };
   const turn: Turn = off ? { actor: by.id } : s.turn!;
+  if (!off) delete turn.lastHit; // a smite follows only the attack just made
   if (input.cleave) {
     const c = turn.cleave;
     if (c === "used") return { error: "Cleave is used this turn." };
@@ -110,7 +117,15 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const lose = (input.cleave || input.offhand) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : "";
   const parts = [...atk.damage.map((p, i) => ({ ...p, dice: i ? p.dice : p.dice + lose, label: atk.name })), ...marks.map((mk) => ({ dice: mk.die, type: mk.type, label: mk.spell }))]
     .map((p) => ({ ...p, r: rollPart(crit ? doubled(p.dice) : p.dice, rng) }));
+  // Sneak Attack: once per turn (the turn it is made on, an opportunity attack's included), a Finesse or Ranged weapon, Advantage or an ally by
+  // the target without Disadvantage; not spent on a blow that drops the target by itself. ponytail: no Cunning Strike
+  const used = s.turn ?? turn, qualifies = !!by.sneak && !atk.spell && (atk.finesse || atk.ranged) && (m.mode === "advantage" || (input.ally === true && m.mode !== "disadvantage"));
+  if (qualifies && !(used.sneak ?? []).includes(by.id) && defended(on, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0)) {
+    parts.push({ dice: by.sneak!, type: atk.damage[0]!.type, label: "Sneak Attack", r: roll(crit ? doubled(by.sneak!) : by.sneak!, rng) });
+    used.sneak = [...(used.sneak ?? []), by.id];
+  }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })));
+  if (!off && !atk.spell && !atk.ranged) turn.lastHit = { by: by.id, on: on.id, crit }; // a smite can follow it (smite.ts)
   let mastery = input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng);
   if (atk.mastery === "Cleave" && !input.cleave && !off && turn.cleave !== "used") {
     if (atk.mod === undefined) mastery = ` Cleave not applied: ${atk.name} has no mod in the scene.`;

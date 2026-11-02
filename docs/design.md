@@ -51,7 +51,9 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
    - Hex and Hunter's Mark riders, plus a `mark` tool to place and move them.
    - The AI SDK contract test.
 2. **Slice 2: weapon masteries** (done): Vex, Topple, Sap, Slow, Push, Graze and Cleave (om_runner `masteries.ts`). Push and Slow are reported, not moved, because the library has no distances. Nick moves to the action economy (8).
-3. **Per-hit riders and 0 HP:** Sneak Attack (once per turn), Divine, Searing and Shining Smite. Attacks on a PC at 0 HP: a death save failure, a crit within 5 ft. Slice 1 refuses every attack on a creature at 0 HP.
+3. **Per-hit riders and 0 HP:**
+   - Slice 3a (done 2026-11-01, plan `docs/plans/2026-11-01-slice-3a-riders.md`): Sneak Attack (once per turn) and Divine, Searing and Shining Smite. Not done: Cunning Strike, and Paladin's Smite's free cast (the app's).
+   - With solo's phase 2: attacks on a PC at 0 HP (a death save failure, a crit within 5 ft). Slice 1 refuses every attack on a creature at 0 HP.
 4. **Conditions and spell effects on rolls and AC:**
    - Conditions' Advantage and Disadvantage: Prone (Topple's), Blinded, Invisible, Restrained, Poisoned. Paralyzed's and Unconscious's crits. A tool to end a condition (standing up from Prone).
    - Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor and the rest of om_runner Phase 5.

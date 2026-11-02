@@ -4,4 +4,5 @@ export * from "./defenses.ts";
 export * from "./scene.ts";
 export * from "./attack.ts";
 export * from "./marks.ts";
+export * from "./smite.ts";
 export * from "./tools.ts";

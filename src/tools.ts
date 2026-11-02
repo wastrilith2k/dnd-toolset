@@ -4,6 +4,7 @@ import { z } from "zod";
 import { resolveAttack } from "./attack.ts";
 import type { Rng } from "./dice.ts";
 import { placeMark } from "./marks.ts";
+import { resolveSmite } from "./smite.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** where a tool call's Scene comes from and goes back to: the app's storage for this call (its user, its encounter) */
@@ -25,8 +26,16 @@ const attackInput = z.object({
   cleave: z.boolean().optional().describe("true: Cleave's extra attack, when the last hit's result offered it"),
   reaction: z.boolean().optional().describe("true: an opportunity attack or other attack off the attacker's turn"),
   offhand: z.boolean().optional().describe("true: the Light weapon's extra attack (two-weapon fighting): no positive ability modifier on its damage"),
+  ally: z.boolean().optional().describe("true: an ally of the attacker (not Incapacitated) is within 5 ft of the target (Sneak Attack)"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
     .describe("The player's own d20 roll for their character's attack: the die's face before any bonus, both faces with Advantage or Disadvantage. Leave out and the tool rolls"),
+});
+
+const smiteInput = z.object({
+  caster: who("Who smites"),
+  spell: z.string().describe('"Divine Smite", "Searing Smite" or "Shining Smite"'),
+  level: z.number().int().min(1).max(9).describe("The spell slot's level"),
+  target: who("The creature just hit (defaults to it)").optional(),
 });
 
 const markInput = z.object({
@@ -41,7 +50,12 @@ const ATTACK =
   "applies the target's resistances and changes its HP. Each Eldritch Blast beam is its own call; the tool counts the beams. The weapon's " +
   "mastery is the tool's too (Vex, Sap, Slow, Topple, Graze, Push; Advantage and Disadvantage from Vex and Sap included): narrate what the " +
   "text says. When a hit offers Cleave, call again on the second creature with cleave: true. An opportunity attack takes reaction: true. " +
+  "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target). " +
   "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
+
+const SMITE =
+  "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +
+  "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn. Spend the slot yourself. Never roll it by hand. An {error} changed nothing.";
 
 const MARK =
   "Hex or Hunter's Mark: put the caster's mark on a creature, or move it once the marked creature drops to 0 HP. From then on each of the " +
@@ -63,5 +77,6 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
   return {
     attack: bind(ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
     mark: bind(MARK, markInput, (i, s) => placeMark(s, { by: i.caster, spell: i.spell, target: i.target })),
+    smite: bind(SMITE, smiteInput, (i, s, rng) => resolveSmite(s, i, rng)),
   };
 }
