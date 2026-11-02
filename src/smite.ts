@@ -15,7 +15,7 @@ export const SMITES: Record<string, { name: string; n: number; die: number; type
   "searing smite": { name: "Searing Smite", n: 1, die: 6, type: "fire", level: 1,
     after: (on, d) => ` Until the spell ends, at the start of each of its turns ${on} takes ${d} Fire damage, then makes a Constitution saving throw; a success ends the spell.` },
   "shining smite": { name: "Shining Smite", n: 2, die: 6, type: "radiant", level: 2,
-    after: (on) => ` Until the spell ends, ${on} sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition.` },
+    after: (on) => ` Until the spell ends (Concentration, up to 1 minute), ${on} sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition.` },
 };
 
 /** caster's smite at a slot level; target: the creature just hit (it defaults to it) */

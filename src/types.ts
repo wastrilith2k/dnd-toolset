@@ -48,10 +48,11 @@ export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: strin
 
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam
  * attack used in it; Cleave's extra attack (after hits on from, with attack) or "used"; sneak: who used Sneak Attack in it (an opportunity
- * attack's counts on this turn); smite: the actor's smite (a Bonus Action); lastHit: the actor's last attack, when it was a melee weapon hit */
+ * attack's counts on this turn); smite: the actor's smite (a Bonus Action); lastHit: the actor's last attack, when it was a melee weapon hit, and
+ * what it dealt (a smite is that hit's damage too: one concentration save for both) */
 export interface Turn {
   actor: string; tracked?: true; beams?: Record<string, number>; cleave?: { from: string[]; attack: string } | "used";
-  sneak?: string[]; smite?: true; lastHit?: { by: string; on: string; crit: boolean };
+  sneak?: string[]; smite?: true; lastHit?: { by: string; on: string; crit: boolean; dealt: number };
 }
 
 export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; turn?: Turn }

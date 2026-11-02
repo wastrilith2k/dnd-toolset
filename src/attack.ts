@@ -119,13 +119,15 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     .map((p) => ({ ...p, r: rollPart(crit ? doubled(p.dice) : p.dice, rng) }));
   // Sneak Attack: once per turn (the turn it is made on, an opportunity attack's included), a Finesse or Ranged weapon, Advantage or an ally by
   // the target without Disadvantage; not spent on a blow that drops the target by itself. ponytail: no Cunning Strike
-  const used = s.turn ?? turn, qualifies = !!by.sneak && !atk.spell && (atk.finesse || atk.ranged) && (m.mode === "advantage" || (input.ally === true && m.mode !== "disadvantage"));
-  if (qualifies && !(used.sneak ?? []).includes(by.id) && defended(on, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0)) {
-    parts.push({ dice: by.sneak!, type: atk.damage[0]!.type, label: "Sneak Attack", r: roll(crit ? doubled(by.sneak!) : by.sneak!, rng) });
+  // with no turn in the scene at all (a reaction before anyone's turn), one with no actor keeps the count until a turn starts
+  const qualifies = !!by.sneak && !atk.spell && (atk.finesse || atk.ranged) && (m.mode === "advantage" || (input.ally === true && m.mode !== "disadvantage"));
+  const used = s.turn ?? (s.turn = { actor: "" }), type = atk.damage[0]!.type, lands = defended(on, [{ amount: 1, type }]).amount > 0; // not on an immunity
+  if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && defended(on, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0)) {
+    parts.push({ dice: by.sneak!, type, label: "Sneak Attack", r: roll(crit ? doubled(by.sneak!) : by.sneak!, rng) });
     used.sneak = [...(used.sneak ?? []), by.id];
   }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })));
-  if (!off && !atk.spell && !atk.ranged) turn.lastHit = { by: by.id, on: on.id, crit }; // a smite can follow it (smite.ts)
+  if (!off && !atk.spell && !atk.ranged) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt }; // a smite can follow it (smite.ts)
   let mastery = input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng);
   if (atk.mastery === "Cleave" && !input.cleave && !off && turn.cleave !== "used") {
     if (atk.mod === undefined) mastery = ` Cleave not applied: ${atk.name} has no mod in the scene.`;

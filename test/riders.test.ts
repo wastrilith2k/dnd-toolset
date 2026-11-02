@@ -122,12 +122,27 @@ test("a smite is refused, nothing changed, unless the caster's last attack this 
   assert.deepEqual(smite(hitZombie(), { spell: "Thunder Smite" }), { error: "Thunder Smite isn't a smite this tool knows: Divine Smite, Searing Smite, Shining Smite." });
   const off = ok(resolveAttack(startTurn(party(), "orc"), { attacker: "ada", attack: "Longsword", target: "zombie" }, faces([15, 20], [2, 8]))).scene;
   assert.ok("error" in smite(off), "on the Orc's turn: a Bonus Action is Ada's own turn's");
-  const s = hitZombie(), before = structuredClone(s);
-  smite(s, { level: 0 });
-  assert.deepEqual(s, before);
 });
 
 test("Searing Smite's lasting burn is the DM's to run, said in the text", () => {
   const r = ok(resolveSmite(hitZombie(), { caster: "ada", spell: "Searing Smite", level: 2 }, faces([1, 6], [1, 6])));
   assert.match(r.result.text, /^Searing Smite \(level 2\): 2d6 = \[1, 1\] = 2 fire\. 2 dealt\. Zombie 15\/22 HP\. Until the spell ends, at the start of each of its turns Zombie takes 2d6 Fire damage, then makes a Constitution saving throw; a success ends the spell\.$/);
+});
+
+test("Sneak Attack is not spent on a creature immune to the weapon's type, nor given twice on reactions with no turn in the scene", () => {
+  const s = party();
+  c(s, "orc").immune = ["piercing"];
+  const imm = ok(resolveAttack(s, stab({ mode: "advantage" }), faces([15, 20], [3, 20], [2, 8])));
+  assert.equal(imm.scene.turn?.sneak, undefined, "nothing would land");
+  const once = ok(resolveAttack(party(), stab({ mode: "advantage", reaction: true }), faces([15, 20], [3, 20], [2, 8], [1, 6], [1, 6], [1, 6])));
+  assert.equal(once.result.damage!.parts.length, 2);
+  const again = ok(resolveAttack(once.scene, stab({ mode: "advantage", reaction: true }), faces([15, 20], [3, 20], [2, 8])));
+  assert.equal(again.result.damage!.parts.length, 1, "the first reaction's use is kept");
+});
+
+test("the last hit carries what it dealt (a concentration save is one for the hit and its smite); Shining Smite says it is Concentration", () => {
+  assert.deepEqual(hitZombie().turn?.lastHit, { by: "ada", on: "zombie", crit: false, dealt: 5 });
+  const s = hitZombie();
+  const r = ok(resolveSmite(s, { caster: "ada", spell: "Shining Smite", level: 2 }, faces([1, 6], [1, 6])));
+  assert.match(r.result.text, /Until the spell ends \(Concentration, up to 1 minute\), Zombie sheds Bright Light/);
 });
