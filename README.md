@@ -31,9 +31,11 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
   - An opportunity attack starts no turn. During a turn the app started, that's automatic. Without one, the model says `reaction: true`.
   - Nick waits for the action economy.
   - Sneak Attack (a combatant's `sneak` dice): once per turn on a Finesse or Ranged weapon's hit with Advantage, or with `ally: true` and no Disadvantage. It's the weapon's type, doubled on a crit, and never spent on a blow that drops the target by itself.
+- A dying creature (`dying`, at 0 HP and making death saves) can be attacked. The app counts the failures, and Unconscious makes a melee hit a crit.
+- `hold: true` rolls a hit's damage but leaves it on `scene.pending`. `resolvePending` lands it after the target's reaction: `none`, `halve` (Uncanny Dodge), or `ac` (Shield's +5, a miss below the new AC, never on a crit). A new turn drops it.
 - `smite`: Divine, Searing or Shining Smite right after the caster's melee weapon hit, on that creature. Its dice are doubled when the hit was a crit, Divine Smite deals +1d8 to a fiend or undead (a combatant's `type`), and there's one smite a turn. The app spends the slot.
 - `mark`: Hex (1d6 necrotic) or Hunter's Mark (1d6 force) on a creature. Each of the caster's hits on it adds the die. It moves once the creature drops to 0 HP.
-- Pure functions: `resolveAttack`, `resolveSmite`, `placeMark`, `endMarks`, `startTurn`, `beginTurn`, `hurt`, `roll`, `seeded`.
+- Pure functions: `resolveAttack`, `resolvePending`, `resolveSmite`, `placeMark`, `endMarks`, `startTurn`, `beginTurn`, `hurt`, `roll`, `seeded`.
 
 ## The Scene and the Session
 

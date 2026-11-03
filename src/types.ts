@@ -33,6 +33,8 @@ export interface Combatant {
   /** saving throw bonuses, each ability's whether proficient or not (Topple skips a creature with no con) */
   saves?: Partial<Record<Ability, number>>;
   size?: Size;
+  /** at 0 HP and making death saves (a PC, an ally): it can still be attacked; the app counts the failures */
+  dying?: boolean;
   /** Exhaustion's level: -2 per level on its d20 Tests */
   exhaustion?: number;
   /** Sneak Attack's dice ("3d6"), a Rogue's */
@@ -57,7 +59,10 @@ export interface Turn {
   sneak?: string[]; smite?: true; lastHit?: { by: string; on: string; crit: boolean; dealt: number };
 }
 
-export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; turn?: Turn }
+/** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */
+export interface PendingHit { by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
+
+export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; turn?: Turn; pending?: PendingHit }
 
 /** a handler's answer: the new scene and its result, or why nothing changed */
 export type Outcome<R> = { scene: Scene; result: R } | { error: string };

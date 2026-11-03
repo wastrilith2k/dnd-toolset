@@ -25,6 +25,7 @@ export function applyDamage(c: Combatant, amount: number): { dropped: boolean } 
 export function beginTurn(s: Scene, actor: string): void {
   const id = find(s, actor)?.id ?? actor;
   s.turn = { actor: id };
+  delete s.pending; // a new turn: the DM moved on (the app lands a pending hit first)
   if (s.effects) s.effects = s.effects.filter((e) => e.by !== id || e.left > 0).map((e) => (e.by === id ? { ...e, left: e.left - 1 } : e));
 }
 
