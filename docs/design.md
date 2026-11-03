@@ -54,7 +54,7 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 3. **Per-hit riders and 0 HP:**
    - Slice 3a (done 2026-11-01, plan `docs/plans/2026-11-01-slice-3a-riders.md`): Sneak Attack (once per turn) and Divine, Searing and Shining Smite. Not done: Cunning Strike, and Paladin's Smite's free cast (the app's).
    - With solo's phase 2: attacks on a PC at 0 HP (a death save failure, a crit within 5 ft). Slice 1 refuses every attack on a creature at 0 HP.
-4. **Conditions and spell effects on rolls and AC:**
+4. **Conditions and spell effects on rolls and AC:** (4a, the conditions on attack rolls: done 2026-11-03, plan `docs/plans/2026-11-03-slice-4a-conditions.md`)
    - Conditions' Advantage and Disadvantage: Prone (Topple's), Blinded, Invisible, Restrained, Poisoned. Paralyzed's and Unconscious's crits. A tool to end a condition (standing up from Prone).
    - Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor and the rest of om_runner Phase 5.
    - Save spells' conditions, with repeat saves.

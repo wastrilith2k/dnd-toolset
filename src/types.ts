@@ -33,6 +33,8 @@ export interface Combatant {
   /** saving throw bonuses, each ability's whether proficient or not (Topple skips a creature with no con) */
   saves?: Partial<Record<Ability, number>>;
   size?: Size;
+  /** Exhaustion's level: -2 per level on its d20 Tests */
+  exhaustion?: number;
   /** Sneak Attack's dice ("3d6"), a Rogue's */
   sneak?: string;
   /** creature type, lower case ("undead"): Divine Smite's extra die on a fiend or an undead */

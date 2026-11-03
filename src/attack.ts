@@ -5,6 +5,7 @@
 import { doubled, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { hurt } from "./defenses.ts";
+import { conditionSources } from "./conditions.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import type { Asked } from "./masteries.ts";
 import { applyDamage, beginTurn, find, names } from "./scene.ts";
@@ -68,6 +69,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (!found) return { error: `${by.name} has no attack "${input.attack}". Its attacks: ${by.attacks?.map((a) => a.name).join(", ") || "none"}.` };
   // ponytail: refused for everyone; a foe's attack on a PC at 0 HP (a death save failure, a crit within 5 ft) comes with the death-save slice
   if (on.hp <= 0) return { error: `${on.name} is at 0 HP: choose another target.` };
+  const cond = conditionSources(by, on, found.ranged === true); // the conditions (conditions.ts): a melee attack is within 5 ft
+  if (cond.refuse) return { error: cond.refuse };
   const atk = found.spell ? { ...found, mastery: undefined } : found; // a mastery is a weapon's: never Graze on a missed beam
 
   // off-turn (an opportunity attack): during another's turn the app tracks (startTurn), or with reaction during one it doesn't. It starts no turn
@@ -93,7 +96,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     beam = { n: used + 1, of };
   }
 
-  const m = rollMode(s, by.id, on.id, input.mode);
+  const m = rollMode(s, by.id, on.id, input.mode, cond), exh = Math.max(0, Math.min(6, by.exhaustion ?? 0));
+  const why = [m.note, exh && `Exhaustion ${exh}: -${2 * exh}`].filter(Boolean).join("; ");
   if (input.d20) {
     const bad = input.d20.find((f) => !Number.isInteger(f) || f < 1 || f > 20), need = m.mode === "normal" ? 1 : 2;
     if (bad !== undefined) return { error: `A d20 shows 1 to 20, not ${bad}.` };
@@ -101,12 +105,12 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
       : `${by.name}'s attack roll has ${m.mode === "advantage" ? "Advantage" : "Disadvantage"}${m.note && ` (${m.note})`}: it takes two d20s, the player's both.` };
   }
   const faces = input.d20 && [...input.d20], d20rng: Rng = faces ? () => (faces.shift()! - 0.5) / 20 : rng; // the player's faces, in the order rolled
-  const d = roll(`1d20${sgn(atk.toHit)}${m.mode === "advantage" ? " adv" : m.mode === "disadvantage" ? " dis" : ""}`, d20rng);
-  const nat = d.kept[0]!, crit = nat === 20, hit = crit || (nat !== 1 && d.total >= on.ac);
+  const d = roll(`1d20${sgn(atk.toHit - 2 * exh)}${m.mode === "advantage" ? " adv" : m.mode === "disadvantage" ? " dis" : ""}`, d20rng);
+  const nat = d.kept[0]!, hit = nat === 20 || (nat !== 1 && d.total >= on.ac), crit = nat === 20 || (hit && cond.crit);
   const beamText = beam ? ` Beam ${beam.n} of ${beam.of}.` : "";
   const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d.dice, total: d.total, ac: on.ac, hit, crit, beam };
   if (!hit) {
-    const g = graze(atk), miss = `Miss: ${d.total} vs AC ${on.ac} (${d.text}${m.note && `; ${m.note}`}).`;
+    const g = graze(atk), miss = `Miss: ${d.total} vs AC ${on.ac} (${d.text}${why && `; ${why}`}).`;
     if (!g.part) return { scene: s, result: { ...base, hp: on.hp, dropped: false, text: `${miss}${g.note}${beamText}` } };
     const l = land(s, on, [g.part]);
     return { scene: s, result: { ...base, damage: { parts: [g.part], dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${miss} Graze: ${g.part.amount} ${g.part.type}. ${l.text}${beamText}` } };
@@ -136,7 +140,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
       mastery = ` Cleave: ${by.name} can make one more ${atk.name} attack roll on a second creature within 5 ft of ${on.name} (attack with cleave: true).`;
     }
   }
-  const text = `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${on.ac}${m.note && ` (${m.note})`}. Damage: ${parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ")}. ` +
+  const text = `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${on.ac}${why && ` (${why})`}. Damage: ${parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ")}. ` +
     `${l.text}${mastery}${beamText}`;
   return { scene: s, result: { ...base, damage: { parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text } };
 }

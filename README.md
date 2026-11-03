@@ -21,7 +21,12 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
     - Push: up to 10 ft, said but not moved, because the library has no distances.
     - Cleave: the result offers one more attack, made with `cleave: true`.
   - Vex and Sap reach the roll they apply to and cancel each other. `startTurn` expires them.
-  - `mode` is the model's Advantage or Disadvantage from everything else (`both` when it has each). The tool adds Vex and Sap.
+  - The attacker's and the target's conditions are the tool's too:
+    - Advantage and Disadvantage from Blinded, Frightened, Invisible, Poisoned, Prone (Advantage within 5 ft, Disadvantage at range), Restrained, Paralyzed, Petrified, Stunned and Unconscious.
+    - A melee hit on a Paralyzed or Unconscious creature is a crit.
+    - An attacker who can't act is refused.
+    - Exhaustion is -2 per level.
+  - `mode` is the model's Advantage or Disadvantage from circumstances only (`both` when it has each). The tool adds the conditions, Vex and Sap.
   - `offhand: true` (the Light weapon's extra attack) leaves a positive ability modifier off the damage, as Cleave's attack does.
   - An opportunity attack starts no turn. During a turn the app started, that's automatic. Without one, the model says `reaction: true`.
   - Nick waits for the action economy.

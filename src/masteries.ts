@@ -12,14 +12,15 @@ export type Asked = Mode | "both";
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 const has = (l: string[] | undefined, x: string) => !!l?.some((y) => y.toLowerCase() === x);
 
-/** by's attack roll on on: the asked mode, with by's Vex on on (Advantage) and any Sap on by (Disadvantage), both spent by this roll (mutates s).
- * Any Advantage and any Disadvantage cancel. note names the effects that counted */
-export function rollMode(s: Scene, by: string, on: string, asked: Asked = "normal"): { mode: Mode; note: string } {
+/** by's attack roll on on: the asked mode, with by's Vex on on (Advantage) and any Sap on by (Disadvantage), both spent by this roll (mutates s),
+ * and extra's sources (the conditions': conditions.ts). Any Advantage and any Disadvantage cancel. note names the server's sources */
+export function rollMode(s: Scene, by: string, on: string, asked: Asked = "normal", extra: { adv: string[]; dis: string[] } = { adv: [], dis: [] }): { mode: Mode; note: string } {
   const vex = (e: Effect) => e.mastery === "Vex" && e.by === by && e.on === on, sap = (e: Effect) => e.mastery === "Sap" && e.on === by;
   const v = !!s.effects?.some(vex), p = !!s.effects?.some(sap);
   if (v || p) s.effects = s.effects!.filter((e) => !vex(e) && !sap(e));
-  const adv = v || asked === "advantage" || asked === "both", dis = p || asked === "disadvantage" || asked === "both";
-  const note = [v && "Vex: Advantage", p && "Sap: Disadvantage", (v || p) && adv && dis && "Advantage and Disadvantage cancel"].filter(Boolean).join("; ");
+  const advs = [...(v ? ["Vex: Advantage"] : []), ...extra.adv], diss = [...(p ? ["Sap: Disadvantage"] : []), ...extra.dis];
+  const adv = advs.length > 0 || asked === "advantage" || asked === "both", dis = diss.length > 0 || asked === "disadvantage" || asked === "both";
+  const named = [...advs, ...diss], note = [...named, named.length > 0 && adv && dis && "Advantage and Disadvantage cancel"].filter(Boolean).join("; ");
   return { mode: adv === dis ? "normal" : adv ? "advantage" : "disadvantage", note };
 }
 

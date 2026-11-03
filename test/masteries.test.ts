@@ -114,7 +114,7 @@ test("Topple: immune or already Prone, no save rolled", () => {
   assert.match(ok(resolveAttack(s, at("Maul"), faces([15, 20], [1, 6], [1, 6]))).result.text, /Topple: Orc can't be knocked Prone \(immune\)\.$/);
   const p = fight();
   c(p, "orc").conditions = ["prone"];
-  assert.match(ok(resolveAttack(p, at("Maul"), faces([15, 20], [1, 6], [1, 6]))).result.text, /Topple: Orc is already Prone\.$/);
+  assert.match(ok(resolveAttack(p, at("Maul"), faces([15, 20], [3, 20], [1, 6], [1, 6]))).result.text, /Topple: Orc is already Prone\.$/, "the Prone Orc: Advantage, two d20s");
 });
 
 test("Push: up to 10 ft if Large or smaller; a Huge target is too big; an unknown size says so", () => {

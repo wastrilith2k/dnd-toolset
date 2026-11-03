@@ -16,7 +16,7 @@ export const faces = (...fs: [number, number][]): Rng => {
 export const scene = (): Scene => ({
   combatants: [
     { id: "pc", name: "Tomas", ac: 15, hp: 30, maxHp: 30, attacks: [
-      { name: "Eldritch Blast", toHit: 5, damage: [{ dice: "1d10", type: "force" }], spell: true, beams: 2 },
+      { name: "Eldritch Blast", toHit: 5, damage: [{ dice: "1d10", type: "force" }], spell: true, beams: 2, ranged: true },
       { name: "Rapier", toHit: 5, damage: [{ dice: "1d8+3", type: "piercing" }] },
     ] },
     { id: "goblin", name: "Goblin", ac: 13, hp: 7, maxHp: 7 },
