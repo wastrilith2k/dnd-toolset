@@ -8,6 +8,7 @@ import { COVER, conditionSources, exhaustion, has } from "./conditions.ts";
 import { acOf, againstOf, armored, bearing, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
+import { inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
 import type { Asked, Combatant, Cover, Outcome, Scene, Turn } from "./types.ts";
@@ -44,8 +45,9 @@ function strike(s: Scene, by: Combatant, on: Combatant, asked: AttackInput["cunn
  * hold: on a hit, roll the damage but leave it on scene.pending for the target's reaction (Shield, Uncanny Dodge: pending.ts).
  * cover: the target's, +2 or +5 to its AC. legendaryAction: a legendary action's attack, off the attacker's turn, spending cost (1 by default) of
  * its legendary actions instead of its reaction. extraAction: this attack opens another Attack action (Action Surge), for an attacker whose
- * attacksPerAction is counted. cunning: a Rogue's Cunning Strike on this hit's Sneak Attack (one d6 fewer): Poison, Trip or Withdraw */
-export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw" }
+ * attacksPerAction is counted. cunning: a Rogue's Cunning Strike on this hit's Sneak Attack (one d6 fewer): Poison, Trip or Withdraw.
+ * inspired: the attacker adds its Bardic Inspiration die if the roll misses (not a natural 1) */
+export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw"; inspired?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -150,13 +152,14 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const own = input.d20 && playerFaces(input.d20, m.mode, `${by.name}'s attack roll`, m.note, rng); // the player's faces, in the order rolled
   if (own && "error" in own) return own;
   const d = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), own || rng);
-  const nat = d.kept[0]!, hit = nat === 20 || (nat !== 1 && d.total >= ac), crit = nat === 20 || (hit && cond.crit);
+  const nat = d.kept[0]!, bi = nat === 1 || nat === 20 || d.total >= ac ? { total: d.total, text: "" } : inspired(by, input.inspired, d.total, rng);
+  const total = bi.total, hit = nat === 20 || (nat !== 1 && total >= ac), crit = nat === 20 || (hit && cond.crit), rolled = d.text + bi.text;
   // Invisibility ends right after its bearer's attack roll (the roll had its Advantage)
   const seen = reveal(s, by);
   const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + began + spent;
-  const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total: d.total, ac, hit, crit, beam };
+  const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total, ac, hit, crit, beam };
   if (!hit) {
-    const g = graze(atk), miss = `Miss: ${d.total} vs AC ${ac} (${d.text}${why && `; ${why}`}).`;
+    const g = graze(atk), miss = `Miss: ${total} vs AC ${ac} (${rolled}${why && `; ${why}`}).`;
     if (!g.part) return { scene: s, result: { ...base, hp: on.hp, dropped: false, text: `${miss}${g.note}${beamText}` } };
     const l = land(s, on, [g.part], rng);
     return { scene: s, result: { ...base, damage: { parts: [g.part], dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${miss} Graze: ${g.part.amount} ${g.part.type}. ${l.text}${beamText}` } };
@@ -184,9 +187,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
   if (input.hold) { // ponytail: no mastery, Cleave or smite on a held hit (a foe's, on a PC who can react)
-    s.pending = { by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total: d.total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
+    s.pending = { by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
-      text: `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${ac}${why && ` (${why})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}` } };
+      text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}` } };
   }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit });
   if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}) }; // a smite can follow it (smite.ts)
@@ -198,7 +201,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
       mastery = ` Cleave: ${by.name} can make one more ${atk.name} attack roll on a second creature within 5 ft of ${on.name} (attack with cleave: true).`;
     }
   }
-  const text = `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${ac}${why && ` (${why})`}. Damage: ${dice}. ` +
+  const head = [bi.text.slice(2), why].filter(Boolean).join("; ");
+  const text = `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${head && ` (${head})`}. Damage: ${dice}. ` +
     `${l.text}${mastery}${beamText}`;
   return { scene: s, result: { ...base, damage: { parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text } };
 }

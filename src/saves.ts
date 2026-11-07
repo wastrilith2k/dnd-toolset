@@ -7,6 +7,7 @@ import { d20Expr, d20s, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, cantAct, exhaustion, fold, has, title } from "./conditions.ts";
 import { armored, bearing, checkActs, endConcentration, rollDice } from "./lasting.ts";
+import { inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
 
@@ -17,7 +18,7 @@ const AUTO_FAIL = ["paralyzed", "petrified", "stunned", "unconscious"];
 export interface Thrown { saved: boolean; d20: number[]; total?: number; auto?: string; legendary?: true; text: string }
 /** spell: a spell's save (Magic Resistance); mode: from circumstances only; cover: its (DEX saves); d20: the player's own faces; adv: more named
  * Advantage (War Caster, a damage-triggered repeat save); keep: Legendary Resistance isn't spent (failing changes nothing) */
-export interface ThrowOpts { spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; keep?: boolean }
+export interface ThrowOpts { spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; keep?: boolean; inspired?: boolean }
 
 /** on's save against dc (mutates on: a Legendary Resistance use). Paralyzed, Petrified, Stunned and Unconscious fail STR and DEX saves unrolled;
  * Restrained: Disadvantage on DEX saves; Magic Resistance: Advantage on a spell's; Danger Sense: Advantage on DEX saves unless it can't act;
@@ -38,8 +39,8 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
     const why = [m.note, ...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`, cov && `${o.cover} cover: +${cov}`, bonus === undefined && `no ${a} save in the scene: +0`].filter(Boolean).join("; ");
     const own = o.d20 && playerFaces(o.d20, m.mode, `${on.name}'s ${a} save`, m.note, rng);
     if (own && "error" in own) return own;
-    const d = roll(d20Expr((bonus ?? 0) - 2 * exh + cov, m.mode, fx.dice), own || rng), saved = d.total >= dc;
-    r = { saved, d20: d20s(d), total: d.total, text: `${on.name} ${a} save ${d.text} vs DC ${dc}${why && ` (${why})`}: ${saved ? "success" : "fail"}` };
+    const d = roll(d20Expr((bonus ?? 0) - 2 * exh + cov, m.mode, fx.dice), own || rng), bi = d.total >= dc ? { total: d.total, text: "" } : inspired(on, o.inspired, d.total, rng), saved = bi.total >= dc;
+    r = { saved, d20: d20s(d), total: bi.total, text: `${on.name} ${a} save ${d.text}${bi.text} vs DC ${dc}${why && ` (${why})`}: ${saved ? "success" : "fail"}` };
   }
   if (!r.saved && !o.keep && (on.legendary ?? 0) > 0) {
     on.legendary! -= 1;
@@ -57,7 +58,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
 export interface SaveInput {
   targets: string[]; ability: Ability; dc: number; source?: string; spell?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
   mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
-  until?: "start" | "end"; rounds?: number; hurtEnds?: boolean;
+  until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; inspired?: string[];
 }
 /** one target's save: damage: its share before and after its defenses; conditions: the ones a failure gave it (none when immune or already in them) */
 export interface TargetSave {
@@ -109,7 +110,8 @@ export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.rand
     const share = (saved: boolean) => (saved ? (half && !evasion ? "half" : "none") : evasion ? "half" : "all");
     const hurts = (x: string) => (x === "none" || !parts.length ? 0 : defended(armored(s, on), parts, x === "half").amount);
     const lands = tired || wants.some((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
-    const t = saveThrow(s, on, input.ability, input.dc, rng, { spell: input.spell, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && hurts(share(false)) === hurts(share(true)) });
+    const t = saveThrow(s, on, input.ability, input.dc, rng, { spell: input.spell, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && hurts(share(false)) === hurts(share(true)),
+      inspired: (input.inspired ?? []).some((x) => find(s, x) === on) });
     if ("error" in t) return t;
     const out: TargetSave = { target: on.name, ...t, hp: on.hp, dropped: false, text: "" };
     let line = `${t.text}.`;

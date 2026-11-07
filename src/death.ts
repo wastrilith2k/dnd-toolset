@@ -5,6 +5,7 @@
 import { d20Expr, d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { exhaustion, fold, has } from "./conditions.ts";
+import { inspired } from "./inspiration.ts";
 import { rollDice } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Asked, Combatant, Outcome, Scene } from "./types.ts";
@@ -51,7 +52,7 @@ export function afterDamage(c: Combatant, before: number, lost: number, crit = f
 }
 
 /** who's death save; d20: the player's own face (two with Advantage or Disadvantage); mode: from circumstances only */
-export interface DeathSaveInput { who: string; d20?: number[]; mode?: Asked }
+export interface DeathSaveInput { who: string; d20?: number[]; mode?: Asked; inspired?: boolean }
 export interface DeathSaveResult { who: string; d20: number[]; total: number; deathSaves: { success: number; fail: number }; stable?: true; dead?: true; up?: true; text: string }
 
 /** who's death save: at 0 HP, dying, neither Stable nor dead. A natural 20 regains 1 HP (it wakes); a natural 1 is two failures; else 10 or
@@ -67,16 +68,18 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   const own = input.d20 && playerFaces(input.d20, m.mode, `${c.name}'s death save`, m.note, rng);
   if (own && "error" in own) return own;
   const d = roll(d20Expr(-2 * exh, m.mode, fx.dice), own || rng), nat = d.kept[0]!;
-  const why = [...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`].filter(Boolean).join("; "), head = `${c.name}'s death save: ${d.text}${why && ` (${why})`}`;
+  const why = [...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`].filter(Boolean).join("; ");
+  let head = `${c.name}'s death save: ${d.text}${why && ` (${why})`}`;
   c.dying = true;
   const base = { who: c.name, d20: d20s(d), total: d.total };
-  if (nat === 20) {
+  if (nat === 20) { // (the die isn't needed)
     c.hp = 1;
     revive(c);
     return { scene: s, result: { ...base, deathSaves: c.deathSaves!, up: true, text: `${head}, a natural 20: ${c.name} regains 1 HP and wakes.` } };
   }
-  const was = c.deathSaves, ok = nat !== 1 && d.total >= 10;
+  const bi = nat === 1 || d.total >= 10 ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng), was = c.deathSaves, ok = nat !== 1 && bi.total >= 10;
   c.deathSaves = ok ? { ...was, success: was.success + 1 } : { ...was, fail: Math.min(3, was.fail + (nat === 1 ? 2 : 1)) };
+  head += bi.text;
   const what = ok ? "a success" : nat === 1 ? "a natural 1: two failures" : "a failure";
   if (c.deathSaves.success >= 3) {
     c.deathSaves = { ...NONE };

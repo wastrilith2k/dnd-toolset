@@ -6,6 +6,7 @@
 import { d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, exhaustion, fold, has, title } from "./conditions.ts";
+import { inspired } from "./inspiration.ts";
 import { bearing, endLasting } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Ability, Asked, Combatant, Outcome, Scene } from "./types.ts";
@@ -15,7 +16,7 @@ const suffix = (mode: string) => (mode === "advantage" ? " adv" : mode === "disa
 
 /** who's check: ability, with a skill ("Athletics"); dc: the DC it's against; ends: a condition a success ends on who (escaping Grappled, an
  * effect's Restrained: the effect ends on it); mode: from circumstances only; d20: the player's own faces */
-export interface CheckInput { who: string; ability: Ability; skill?: string; dc?: number; ends?: string; mode?: Asked; d20?: number[] }
+export interface CheckInput { who: string; ability: Ability; skill?: string; dc?: number; ends?: string; mode?: Asked; d20?: number[]; inspired?: boolean }
 export interface CheckResult { who: string; ability: Ability; skill?: string; d20: number[]; total: number; dc?: number; success?: boolean; text: string }
 
 /** c's d20 for an ability check (mutates nothing): the expression, its note and the proficient skill's name, if any */
@@ -42,14 +43,15 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   const r = checkRoll(s, c, input.ability, input.skill, input.mode), what = `${c.name}'s ${input.ability.toUpperCase()}${input.skill ? ` (${title(input.skill.trim())})` : ""} check`;
   const own = input.d20 && playerFaces(input.d20, r.m.mode, what, r.m.note, rng);
   if (own && "error" in own) return own;
-  const d = roll(r.expr, own || rng), success = input.dc === undefined ? undefined : d.total >= input.dc;
-  let text = `${what}: ${d.text}${input.dc !== undefined ? ` vs DC ${input.dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
+  const d = roll(r.expr, own || rng), bi = input.dc === undefined || d.total >= input.dc ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng);
+  const success = input.dc === undefined ? undefined : bi.total >= input.dc;
+  let text = `${what}: ${d.text}${bi.text}${input.dc !== undefined ? ` vs DC ${input.dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
   if (success && ends) {
     const held = (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, ends));
     text += held.map((l) => ` ${l.name} ends on ${c.name}.`).join("") + endLasting(s, (l) => held.includes(l));
     if (has(c.conditions, ends)) { c.conditions = c.conditions!.filter((k) => k.trim().toLowerCase() !== ends); if (!c.conditions.length) delete c.conditions; text += ` ${c.name} is no longer ${title(ends)}.`; }
   }
-  return { scene: s, result: { who: c.name, ability: input.ability, ...(input.skill ? { skill: input.skill } : {}), d20: d20s(d), total: d.total, ...(input.dc !== undefined ? { dc: input.dc, success } : {}), text } };
+  return { scene: s, result: { who: c.name, ability: input.ability, ...(input.skill ? { skill: input.skill } : {}), d20: d20s(d), total: bi.total, ...(input.dc !== undefined ? { dc: input.dc, success } : {}), text } };
 }
 
 /** who: the creatures rolling (everyone not dead or out, by default); rolls: a player's own faces, by creature; surprised: Disadvantage on theirs */

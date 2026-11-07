@@ -7,6 +7,7 @@ import { resolveCheck, resolveInitiative } from "./checks.ts";
 import { resolveDeathSave } from "./death.ts";
 import { resolveCondition, resolveDamage } from "./direct.ts";
 import { resolveHeal } from "./heal.ts";
+import { resolveInspire } from "./inspiration.ts";
 import { resolveEffect, resolveEnd } from "./lasting.ts";
 import { placeMark } from "./marks.ts";
 import { resolveSave } from "./saves.ts";
@@ -38,6 +39,7 @@ const attackInput = z.object({
   legendaryAction: z.boolean().optional().describe("true: a legendary action's attack, at the end of another creature's turn (it spends legendary actions, not the reaction)"),
   cost: z.number().int().min(1).max(3).optional().describe("A legendary action's cost (1 when left out)"),
   extraAction: z.boolean().optional().describe("true: this attack opens another Attack action (Action Surge) once the first one's attacks are made"),
+  inspired: z.boolean().optional().describe("true: the player uses their Bardic Inspiration die if this roll misses"),
   cunning: z.enum(["poison", "trip", "withdraw"]).optional().describe("A Rogue's Cunning Strike on this hit's Sneak Attack: one Sneak Attack die fewer, the tool rolls the save"),
   ally: z.boolean().optional().describe("true: an ally of the attacker (not Incapacitated) is within 5 ft of the target (Sneak Attack)"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
@@ -65,6 +67,7 @@ const saveInput = z.object({
   until: z.enum(["start", "end"]).optional().describe("The failure's conditions last until the start or end of by's next turn (Stunning Strike: start)"),
   rounds: z.number().int().min(1).max(1000).optional().describe("The failure's conditions last this many rounds (1 minute: 10)"),
   hurtEnds: z.boolean().optional().describe("true: taking damage ends the failure's conditions (Turn Undead)"),
+  inspired: z.array(who("A creature using its Bardic Inspiration die")).optional().describe("Creatures that add their Bardic Inspiration die if they fail"),
 });
 
 const effectInput = z.object({
@@ -101,6 +104,7 @@ const checkInput = z.object({
   skill: z.string().optional().describe('The skill, if any: "Athletics", "Stealth", "Perception"'),
   dc: z.number().int().min(1).max(40).optional().describe("The DC it's against (left out: the total is the answer, as for a contest you judge)"),
   ends: z.string().optional().describe('A condition a success ends on them: "Grappled" (escaping), "Restrained" (out of Entangle\'s vines)'),
+  inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails"),
   mode: mode("check (the Help action)"),
   d20: d20("check").optional(),
 });
@@ -128,6 +132,7 @@ const conditionInput = z.object({
 const deathInput = z.object({
   who: who("The dying creature"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional().describe("The player's own d20 for their character's death save. Leave out and the tool rolls"),
+  inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the death save fails"),
   mode: mode("death save"),
 });
 
@@ -202,6 +207,11 @@ const CONDITION =
   "count, and an Incapacitating one ends its concentration. A save's conditions go through save. End them with end or a check's ends. " +
   "An {error} changed nothing.";
 
+const inspireInput = z.object({ bard: who("The Bard"), target: who("Who gets the die (another creature)"), level: z.number().int().min(1).max(20).describe("The Bard's level") });
+const INSPIRE =
+  "Bardic Inspiration: give a creature its die (by the Bard's level). Later, a roll's inspired asks to add it if that roll fails: the tool " +
+  "rolls it and spends it then. Never roll it yourself. Spend the Bard's use yourself. An {error} changed nothing.";
+
 const DEATH_SAVE =
   "A dying creature's death save, at the start of its turn (the turn tool says when one is due). 10 or higher succeeds, a natural 1 is two " +
   "failures, a natural 20 brings it back with 1 HP; three successes make it Stable, three failures kill it. Damage at 0 HP adds failures by " +
@@ -243,6 +253,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     turn: bind(TURN, turnInput, (i, s, rng) => nextTurn(s, i.actor, rng)),
     death_save: bind(DEATH_SAVE, deathInput, (i, s, rng) => resolveDeathSave(s, i, rng)),
     check: bind(CHECK, checkInput, (i, s, rng) => resolveCheck(s, i, rng)),
+    inspire: bind(INSPIRE, inspireInput, (i, s) => resolveInspire(s, i)),
     initiative: bind(INITIATIVE, initiativeInput, (i, s, rng) => resolveInitiative(s, i, rng)),
     damage: bind(DAMAGE, damageInput, (i, s, rng) => resolveDamage(s, i, rng)),
     condition: bind(CONDITION, conditionInput, (i, s) => resolveCondition(s, i)),

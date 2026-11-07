@@ -53,6 +53,8 @@ export interface Combatant {
   checks?: Partial<Record<Ability, number>>;
   /** its Initiative bonus, when it isn't checks.dex (Alert) */
   initiative?: number;
+  /** a Bardic Inspiration die it holds ("1d8"): spent on a failed D20 Test it asks to add it to (inspiration.ts) */
+  inspiration?: string;
   /** weapon attacks per Attack action (Extra Attack, a Multiattack's): when set, the attack tool counts them (turn.attacks) */
   attacksPerAction?: number;
   /** its reaction is spent this round (an opportunity attack, Shield, Uncanny Dodge); back at the start of its turn */
