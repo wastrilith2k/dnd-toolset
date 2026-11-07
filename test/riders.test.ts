@@ -148,3 +148,17 @@ test("the last hit carries what it dealt (a concentration save is one for the hi
   const r = ok(resolveSmite(s, { caster: "ada", spell: "Shining Smite", level: 2 }, faces([1, 6], [1, 6])));
   assert.match(r.result.text, /Until the spell ends \(Concentration, up to 1 minute\), Zombie sheds Bright Light/);
 });
+
+test("Cunning Strike: one Sneak Attack die fewer; Trip's DEX save or Prone; Poison's CON save, Poisoned with a repeat save; without Sneak Attack, a note", () => {
+  const s = party();
+  Object.assign(c(s, "vesh"), { checks: { dex: 4 }, prof: 3 });
+  c(s, "orc").saves = { dex: 1, con: 3 };
+  const trip = ok(resolveAttack(s, stab({ mode: "advantage", cunning: "trip" }), faces([15, 20], [3, 20], [2, 8], [1, 6], [1, 6], [5, 20])));
+  assert.match(trip.result.text, /Sneak Attack 2d6 = \[1, 1\] = 2 piercing\./);
+  assert.match(trip.result.text, /Cunning Strike \(Trip\): Orc DEX save 1d20\+1 = \[5\] \+ 1 = 6 vs DC 15: fail, Prone\.$/);
+  assert.deepEqual(c(trip.scene, "orc").conditions, ["Prone"]);
+  const poison = ok(resolveAttack(s, stab({ mode: "advantage", cunning: "poison" }), faces([15, 20], [3, 20], [2, 8], [1, 6], [1, 6], [5, 20])));
+  assert.match(poison.result.text, /fail, Poisoned for 1 minute \(a CON save at the end of each of its turns ends it\)\.$/);
+  assert.deepEqual(poison.scene.lasting?.[0], { name: "Cunning Strike (Poison)", by: "vesh", on: "orc", conditions: ["Poisoned"], repeat: { ability: "con", dc: 15 }, left: 9 });
+  assert.match(ok(resolveAttack(s, stab({ cunning: "trip" }), faces([15, 20], [2, 8]))).result.text, /Cunning Strike not applied: it needs this hit's Sneak Attack \(with 2d6 or more\)\.$/);
+});

@@ -53,7 +53,7 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
    - The AI SDK contract test.
 2. **Slice 2: weapon masteries** (done): Vex, Topple, Sap, Slow, Push, Graze and Cleave (om_runner `masteries.ts`). Push and Slow are reported, not moved, because the library has no distances. Nick moves to the action economy (8).
 3. **Per-hit riders and 0 HP:**
-   - Slice 3a (done 2026-11-01, plan `docs/plans/2026-11-01-slice-3a-riders.md`): Sneak Attack (once per turn) and Divine, Searing and Shining Smite. Not done: Cunning Strike, and Paladin's Smite's free cast (the app's).
+   - Slice 3a (done 2026-11-01, plan `docs/plans/2026-11-01-slice-3a-riders.md`): Sneak Attack (once per turn) and Divine, Searing and Shining Smite. Cunning Strike: done 2026-11-06 (Poison, Trip, Withdraw; not Devious Strikes). Not done: Paladin's Smite's free cast (the app's).
    - With solo's phase 2 (library side done 2026-11-03, plan `docs/plans/2026-11-03-solo-phase-2-foes.md`): a `dying` creature can be attacked (Unconscious makes a melee hit a crit), and `hold`/`resolvePending` land a hit after the target's reaction (Shield, Uncanny Dodge). The app counts the death save failures.
    - Slice 3b (done 2026-11-06, plan `docs/plans/2026-11-06-slice-3b-death-healing.md`): 0 HP and death saves for a creature with `deathSaves` (dying, failures from damage, massive damage, Stable), the `death_save` and `heal` tools. A creature without `deathSaves` is out at 0 HP, and an app may still count death saves itself.
 4. **Conditions and spell effects on rolls and AC:** (4a, the conditions on attack rolls: done 2026-11-03, plan `docs/plans/2026-11-03-slice-4a-conditions.md`; 4b, saving throws: done 2026-11-06, plan `docs/plans/2026-11-06-slice-4b-saves.md`)
@@ -67,7 +67,7 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 5. **Class features and monster features**, new in both apps:
    - 5a (done 2026-11-06, plan `docs/plans/2026-11-06-slice-5a-reactions-monsters.md`): reactions (one a round), legendary actions, Recharge, Pack Tactics; `save`'s timed failures (`until`, `rounds`, `hurtEnds`: Stunning Strike, Turn Undead). Lay on Hands and Second Wind are `heal`'s amount and dice; Rage, Reckless Attack, Dodge are `effect`'s; Uncanny Dodge is `resolvePending`'s halve.
    - 5b (done 2026-11-06, plan `docs/plans/2026-11-06-slice-5b-grapple-charm-fortitude.md`): conditions held by a creature (`condition`'s `by`: Grappled's Disadvantage and its end, Charmed's bar), Undead Fortitude, Exhaustion 6 from a save, surprise.
-   - Next: Channel Divinity's other uses, Bardic Inspiration, Cunning Strike, Metamagic, Wild Shape, and the rest of om_runner's Phase 6.
+   - Next: Bardic Inspiration, Metamagic, Wild Shape, Devious Strikes, and the rest of om_runner's Phase 6. (Channel Divinity's Turn Undead and Divine Spark are `save` and `heal` calls.)
 6. **App adoption:**
    - solo-adventuring maps its sheet and encounter tracker to a `Scene` and swaps `attack_roll`/`damage_roll` for `attack`.
      - Phase 1 (2026-11-01, solo branch `dnd-toolset-attack`, plan `docs/plans/2026-11-01-solo-attack.md`): the player's attacks on tracked creatures, with the player's own d20. Foes still use `attack_roll`, so Sap is a text cue for now.

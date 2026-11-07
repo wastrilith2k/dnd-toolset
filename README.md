@@ -34,7 +34,7 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
   - `legendaryAction: true` (with `cost`): an attack at the end of another creature's turn that spends the monster's `legendaryActions` instead of its reaction; they come back at the start of its turn.
   - A Recharge attack (its name in the attacker's `recharge`) is spent when used and refused until the d6 at the start of its turn brings it back. Pack Tactics (a trait) gives Advantage with `ally: true`.
   - The Attack action's attacks, for a creature with `attacksPerAction` (Extra Attack, a Multiattack's weapon attacks): each weapon attack on its own turn counts, one past the count is refused, and `extraAction: true` opens another Attack action (Action Surge). The off-hand attack needs one of them first and is one a turn. Without `attacksPerAction`, nothing is counted. Nick isn't counted yet.
-  - Sneak Attack (a combatant's `sneak` dice): once per turn on a Finesse or Ranged weapon's hit with Advantage, or with `ally: true` and no Disadvantage. It's the weapon's type, doubled on a crit, and never spent on a blow that drops the target by itself.
+  - Sneak Attack (a combatant's `sneak` dice): once per turn on a Finesse or Ranged weapon's hit with Advantage, or with `ally: true` and no Disadvantage. It's the weapon's type, doubled on a crit, and never spent on a blow that drops the target by itself. `cunning` (Cunning Strike) gives up one of its d6: Poison (a CON save or Poisoned for 1 minute, saving again at the end of each turn), Trip (a DEX save or Prone, Large or smaller) or Withdraw, at DC 8 + `checks.dex` + `prof`.
 - 0 HP and death saves, for a creature with `deathSaves` set (a PC, an important NPC: set it to `{ success: 0, fail: 0 }`):
   - Dropped to 0 HP, it's Unconscious and `dying`; damage left over that reaches its HP maximum kills it (`dead`).
   - Damage while dying is a death save failure (two from a critical hit; Unconscious makes a melee hit one), and damage reaching its HP maximum kills. Three failures kill; a Stable creature that takes damage is dying again.
@@ -159,7 +159,7 @@ npm run build     # dist/: .js and .d.ts
 
 ## Roadmap
 
-See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice). Done: attacks, masteries, riders, conditions, saves, lasting effects and concentration, the turn's clock, death saves and healing, checks, direct damage and conditions, initiative, reactions, legendary actions, recharge, the Attack action's attacks. Next: more class features (Channel Divinity, Bardic Inspiration, Cunning Strike, Metamagic, Wild Shape), the rest of the action economy (Nick, Bonus Actions), then adoption by both apps (solo-adventuring's phase 2, om_runner).
+See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice). Done: attacks, masteries, riders, conditions, saves, lasting effects and concentration, the turn's clock, death saves and healing, checks, direct damage and conditions, initiative, reactions, legendary actions, recharge, the Attack action's attacks. Next: more class features (Bardic Inspiration, Metamagic, Wild Shape, Devious Strikes), the rest of the action economy (Nick, Bonus Actions), then adoption by both apps (solo-adventuring's phase 2, om_runner).
 
 ## Attribution
 

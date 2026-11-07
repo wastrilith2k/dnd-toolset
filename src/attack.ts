@@ -8,7 +8,32 @@ import { COVER, conditionSources, exhaustion, has } from "./conditions.ts";
 import { acOf, againstOf, armored, bearing, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
-import type { Asked, Cover, Outcome, Scene, Turn } from "./types.ts";
+import { saveThrow } from "./saves.ts";
+import type { Thrown } from "./saves.ts";
+import type { Asked, Combatant, Cover, Outcome, Scene, Turn } from "./types.ts";
+
+/** a Cunning Strike after the hit's damage (asked; done: its Sneak Attack paid the die): DC 8 + DEX (checks.dex) + Proficiency Bonus. Poison: a
+ * CON save or Poisoned for 1 minute, the save again at the end of each of its turns; Trip: a DEX save or Prone (Large or smaller); Withdraw: told
+ * (no distances here). ponytail: no Devious Strikes (Rogue 14), and the Poisoner's Kit is the app's */
+function strike(s: Scene, by: Combatant, on: Combatant, asked: AttackInput["cunning"], done: AttackInput["cunning"], rng: Rng): string {
+  if (!asked) return "";
+  if (!done) return ` Cunning Strike not applied: it needs this hit's Sneak Attack (with 2d6 or more).`;
+  if (done === "withdraw") return ` Cunning Strike (Withdraw): ${by.name} can move up to half its Speed without provoking Opportunity Attacks.`;
+  if (on.hp <= 0) return "";
+  const dex = by.checks?.dex;
+  if (dex === undefined || by.prof === undefined) return ` Cunning Strike (${done === "poison" ? "Poison" : "Trip"}) not applied: ${by.name} has no ${dex === undefined ? "DEX (checks.dex)" : "prof"} in the scene.`;
+  const dc = 8 + dex + by.prof;
+  if (done === "trip" && (on.size === "Huge" || on.size === "Gargantuan")) return ` Cunning Strike (Trip): ${on.name} is ${on.size}: too big to trip.`;
+  const k = done === "poison" ? "Poisoned" : "Prone";
+  if (has(on.immune, k.toLowerCase())) return ` Cunning Strike (${done === "poison" ? "Poison" : "Trip"}): ${on.name} can't be ${k} (immune).`;
+  const t = saveThrow(s, on, done === "poison" ? "con" : "dex", dc, rng) as Thrown;
+  let text = ` Cunning Strike (${done === "poison" ? "Poison" : "Trip"}): ${t.text}`;
+  if (t.saved) return `${text}.`;
+  if (!has(on.conditions, k.toLowerCase())) on.conditions = [...(on.conditions ?? []), k];
+  if (done === "poison") s.lasting = [...(s.lasting ?? []), { name: "Cunning Strike (Poison)", by: by.id, on: on.id, conditions: ["Poisoned"], repeat: { ability: "con", dc }, left: 9 }];
+  text += `, ${k}${done === "poison" ? " for 1 minute (a CON save at the end of each of its turns ends it)" : ""}.`;
+  return text;
+}
 
 /** mode: from everything but Vex and Sap (the tool adds those). cleave: Cleave's extra attack, after a hit with a Cleave weapon this turn.
  * reaction: an opportunity attack or another attack off the attacker's turn, which starts no turn (a turn the app tracks knows it anyway).
@@ -19,8 +44,8 @@ import type { Asked, Cover, Outcome, Scene, Turn } from "./types.ts";
  * hold: on a hit, roll the damage but leave it on scene.pending for the target's reaction (Shield, Uncanny Dodge: pending.ts).
  * cover: the target's, +2 or +5 to its AC. legendaryAction: a legendary action's attack, off the attacker's turn, spending cost (1 by default) of
  * its legendary actions instead of its reaction. extraAction: this attack opens another Attack action (Action Surge), for an attacker whose
- * attacksPerAction is counted */
-export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean }
+ * attacksPerAction is counted. cunning: a Rogue's Cunning Strike on this hit's Sneak Attack (one d6 fewer): Poison, Trip or Withdraw */
+export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw" }
 
 export interface AttackResult {
   attacker: string;
@@ -147,10 +172,14 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // Sneak Attack: once per turn (the turn it is made on, an opportunity attack's included), a Finesse or Ranged weapon, Advantage or an ally by
   // the target without Disadvantage; not spent on a blow that drops the target by itself. ponytail: no Cunning Strike
   // with no turn in the scene at all (a reaction before anyone's turn), one with no actor keeps the count until a turn starts
+  let cunning: AttackInput["cunning"];
   const qualifies = !!by.sneak && !atk.spell && (atk.finesse || atk.ranged) && (m.mode === "advantage" || (input.ally === true && m.mode !== "disadvantage"));
   const used = s.turn ?? (s.turn = { actor: "" }), type = atk.damage[0]!.type, dfn = armored(s, on), lands = defended(dfn, [{ amount: 1, type }]).amount > 0; // not on an immunity
   if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0)) {
-    parts.push({ dice: by.sneak!, type, label: "Sneak Attack", r: roll(crit ? doubled(by.sneak!) : by.sneak!, rng) });
+    // Cunning Strike: one Sneak Attack die fewer, removed before the roll
+    const n = /^\s*(\d+)d6\s*$/.exec(by.sneak!), sneak = input.cunning && n && Number(n[1]) > 1 ? `${Number(n[1]) - 1}d6` : by.sneak!;
+    if (input.cunning && sneak !== by.sneak) cunning = input.cunning;
+    parts.push({ dice: sneak, type, label: "Sneak Attack", r: roll(crit ? doubled(sneak) : sneak, rng) });
     used.sneak = [...(used.sneak ?? []), by.id];
   }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
@@ -161,7 +190,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit });
   if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}) }; // a smite can follow it (smite.ts)
-  let mastery = input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng);
+  let mastery = (input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng)) + strike(s, by, on, input.cunning, cunning, rng);
   if (atk.mastery === "Cleave" && !input.cleave && !off && turn.cleave !== "used") {
     if (atk.mod === undefined) mastery = ` Cleave not applied: ${atk.name} has no mod in the scene.`;
     else {
