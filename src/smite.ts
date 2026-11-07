@@ -6,7 +6,7 @@
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { endConcentration } from "./lasting.ts";
+import { endConcentration, entry, reveal } from "./lasting.ts";
 import { find, land, names } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
 
@@ -28,7 +28,7 @@ export interface SmiteResult { caster: string; spell: string; level: number; tar
 export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.random): Outcome<SmiteResult> {
   const s = structuredClone(scene), by = find(s, input.caster);
   if (!by) return { error: `No combatant "${input.caster}". In the scene: ${names(s)}.` };
-  const k = SMITES[input.spell.trim().toLowerCase().replace(/’/g, "'")];
+  const k = entry(SMITES, input.spell);
   if (!k) return { error: `${input.spell} isn't a smite this tool knows: ${Object.values(SMITES).map((x) => x.name).join(", ")}.` };
   if (!Number.isInteger(input.level) || input.level < k.level || input.level > 9) return { error: `${k.name} takes a level ${k.level} or higher slot.` };
   const t = s.turn?.actor === by.id ? s.turn : undefined;
@@ -54,6 +54,6 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   }
   return { scene: s, result: {
     caster: by.name, spell: k.name, level: input.level, target: on.name, dice, damage: { amount: r.total, dealt: l.dealt }, hp: on.hp, dropped: l.dropped,
-    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${burn ? ` (The tools run it: DC ${input.dc}.)` : ""}${glow}`,
+    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${burn ? ` (The tools run it: DC ${input.dc}.)` : ""}${glow}${reveal(s, by)}`,
   } };
 }

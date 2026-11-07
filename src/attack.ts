@@ -5,7 +5,7 @@
 import { d20Expr, d20s, doubled, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, conditionSources, exhaustion } from "./conditions.ts";
-import { acOf, againstOf, armored, bearing, endLasting, rollDice } from "./lasting.ts";
+import { acOf, againstOf, armored, bearing, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import type { Asked, Cover, Outcome, Scene, Turn } from "./types.ts";
@@ -93,7 +93,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const d = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), own || rng);
   const nat = d.kept[0]!, hit = nat === 20 || (nat !== 1 && d.total >= ac), crit = nat === 20 || (hit && cond.crit);
   // Invisibility ends right after its bearer's attack roll (the roll had its Advantage)
-  const gone = (s.lasting ?? []).filter((l) => l.on === by.id && l.attackEnds), seen = gone.map((l) => ` ${l.name} ends on ${by.name}.`).join("") + endLasting(s, (l) => gone.includes(l));
+  const seen = reveal(s, by);
   const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + seen + began;
   const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total: d.total, ac, hit, crit, beam };
   if (!hit) {

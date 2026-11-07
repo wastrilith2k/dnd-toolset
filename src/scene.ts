@@ -40,7 +40,8 @@ export const defended = (on: Combatant, parts: { amount: number; type: string }[
 export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[], rng: Rng, o: { halve?: boolean; crit?: boolean; prior?: { dealt: number; conc?: { total?: number } } } = {}) {
   const before = on.hp, h = defended(armored(s, on), parts, o.halve), { dropped, lost } = applyDamage(on, h.amount), dying = afterDamage(on, before, lost, o.crit);
   const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
-  const c = concentrationSave(s, on, h.amount, rng, o.prior), again = h.amount > 0 && on.hp > 0 ? damageSaves(s, on, rng) : "";
+  // a smite after its hit is that hit's damage: one damage-triggered save (Hideous Laughter), made on the hit unless it dealt none
+  const c = concentrationSave(s, on, h.amount, rng, o.prior), again = h.amount > 0 && on.hp > 0 && !(o.prior && o.prior.dealt > 0) ? damageSaves(s, on, rng) : "";
   return { amount: h.halved, dealt: h.amount, dropped, ...(c.conc ? { conc: c.conc } : {}),
     text: `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${moves}${c.text}${again}` };
 }

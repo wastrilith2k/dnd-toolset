@@ -86,6 +86,8 @@ export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.rand
   const wanted = [...new Set((input.conditions ?? []).map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = wanted.includes("exhaustion");
   const wants = wanted.filter((k) => k !== "exhaustion").map(title);
   if (lasts && !wants.length) return { error: `concentration and repeat make a failure's conditions last: name them (conditions).` };
+  const rage = by && input.concentration ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
+  if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };
   let rolled: { type: string; r: { total: number; text: string } }[];
   try { rolled = (input.damage ?? []).map((p) => ({ type: p.type.trim().toLowerCase(), r: rollPart(p.dice, rng) })); }
   catch (e) { return { error: `${(e as Error).message}: give dice as "8d6" or "2d10+4".` }; }
@@ -116,8 +118,9 @@ export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.rand
       if (given.length) { on.conditions = [...(on.conditions ?? []), ...given]; line += ` ${on.name} is ${given.join(" and ")}${note}.`; }
       for (const k of wants.filter((k) => !given.includes(k))) line += has(armored(s, on).immune, k.toLowerCase()) ? ` ${on.name} can't be ${k} (immune).` : ` ${on.name} is already ${k}.`;
       if (tired) { on.exhaustion = Math.min(6, exhaustion(on) + 1); line += ` ${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).`; }
-      if (lasts && given.length) {
-        s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by!.id, on: on.id, ...(input.concentration ? { conc: true as const } : {}), conditions: given,
+      const holds = wants.filter((k) => !has(armored(s, on).immune, k.toLowerCase())); // it holds them even where another effect gave them first
+      if (lasts && holds.length) {
+        s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by!.id, on: on.id, ...(input.concentration ? { conc: true as const } : {}), conditions: holds,
           ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc } } : {}) }];
         held = true;
       }

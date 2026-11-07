@@ -5,6 +5,7 @@
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
 import type { AttackResult } from "./attack.ts";
 import type { Rng } from "./dice.ts";
+import { reveal } from "./lasting.ts";
 import { find, land } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
 
@@ -19,10 +20,17 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   delete s.pending;
   if (!by || !on) return { error: "The held hit's attacker or target is gone from the scene." };
   const base = { attacker: by.name, attack: p.attack, target: on.name, d20: p.d20, total: p.total, ac: p.ac, hit: true, crit: p.crit };
-  if (react.kind === "ac" && react.name)
-    s.lasting = [...(s.lasting ?? []).filter((l) => !(l.on === on.id && l.name === react.name)), { name: react.name, by: on.id, on: on.id, mods: { ac: react.ac }, left: 0 }];
-  if (react.kind === "ac" && !p.crit && p.total < p.ac + react.ac)
-    return { scene: s, result: { ...base, ac: p.ac + react.ac, hit: false, hp: on.hp, dropped: false, text: `With +${react.ac} AC: ${p.total} vs AC ${p.ac + react.ac}, a miss.` } };
+  // a named reaction (Shield) already up was in the held hit's AC: it adds nothing again
+  const up = react.kind === "ac" && !!react.name && (s.lasting ?? []).some((l) => l.on === on.id && l.name === react.name), plus = react.kind === "ac" && !up ? react.ac : 0;
+  const rage = react.kind === "ac" && react.name ? (s.lasting ?? []).find((l) => l.on === on.id && l.noSpells) : undefined;
+  if (rage && /^shield$/i.test((react as { name: string }).name.trim())) return { error: `${on.name} is in a ${rage.name}: it can't cast Shield.` };
+  let shown = "";
+  if (react.kind === "ac" && react.name && !up) {
+    s.lasting = [...(s.lasting ?? []), { name: react.name, by: on.id, on: on.id, mods: { ac: react.ac }, left: 0 }];
+    shown = reveal(s, on); // a spell cast (Shield) ends the caster's Invisibility
+  }
+  if (react.kind === "ac" && !p.crit && p.total < p.ac + plus)
+    return { scene: s, result: { ...base, ac: p.ac + plus, hit: false, hp: on.hp, dropped: false, text: `With +${plus} AC: ${p.total} vs AC ${p.ac + plus}, a miss.${shown}` } };
   const l = land(s, on, p.parts, rng, { halve: react.kind === "halve", crit: p.crit });
-  return { scene: s, result: { ...base, damage: { parts: p.parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${react.kind === "halve" ? "Halved, it lands" : "It lands"}: ${p.dice}. ${l.text}` } };
+  return { scene: s, result: { ...base, damage: { parts: p.parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${react.kind === "halve" ? "Halved, it lands" : "It lands"}: ${p.dice}. ${l.text}${shown}` } };
 }

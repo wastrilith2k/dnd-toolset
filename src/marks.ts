@@ -2,7 +2,7 @@
 // drops to 0 HP, a cast again moves it. Ported from obvious_mimic_runner src/play/marks.ts. Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { endConcentration } from "./lasting.ts";
+import { endConcentration, entry, reveal } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
 
@@ -15,7 +15,7 @@ export const MARK_SPELLS: Record<string, { name: string; die: string; type: stri
 /** by's mark spell on target, replacing by's earlier one of that spell once its creature is at 0 HP (moved). It's by's concentration: a new cast
  * ends by's earlier concentration (lasting.ts), a move keeps it */
 export function placeMark(scene: Scene, { by, spell, target }: { by: string; spell: string; target: string }): Outcome<{ text: string; moved: boolean }> {
-  const s = structuredClone(scene), sp = MARK_SPELLS[spell.trim().toLowerCase().replace(/’/g, "'")], caster = find(s, by), on = find(s, target);
+  const s = structuredClone(scene), sp = entry(MARK_SPELLS, spell), caster = find(s, by), on = find(s, target);
   if (!sp) return { error: `${spell} is not a mark spell. Mark spells: ${Object.values(MARK_SPELLS).map((m) => m.name).join(", ")}.` };
   if (!caster) return { error: `No combatant "${by}". In the scene: ${names(s)}.` };
   if (!on) return { error: `No combatant "${target}". In the scene: ${names(s)}.` };
@@ -27,7 +27,8 @@ export function placeMark(scene: Scene, { by, spell, target }: { by: string; spe
   const ended = old && caster.concentrating === sp.name ? "" : endConcentration(s, caster, ` (${sp.name} replaces it)`);
   s.marks = [...(s.marks ?? []).filter((m) => m !== old), { spell: sp.name, by: caster.id, on: on.id, die: sp.die, type: sp.type }];
   caster.concentrating = sp.name;
-  return { scene: s, result: { moved: !!old, text: `${sp.name} on ${on.name}: each of ${caster.name}'s hits on it adds ${sp.die} ${sp.type}.${ended}` } };
+  const shown = reveal(s, caster);
+  return { scene: s, result: { moved: !!old, text: `${sp.name} on ${on.name}: each of ${caster.name}'s hits on it adds ${sp.die} ${sp.type}.${ended}${shown}` } };
 }
 
 /** the caster's marks ended (their concentration ended), or only spell's */

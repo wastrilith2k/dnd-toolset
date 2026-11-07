@@ -6,6 +6,7 @@ import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { has } from "./conditions.ts";
 import { revive } from "./death.ts";
+import { entry } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
@@ -44,7 +45,7 @@ export interface HealResult { source: string; rolled: number; dice: string; heal
 /** the heal, rolled once for all its targets: each regains HP up to its maximum (a dying one wakes), or temporary HP that stay only when higher.
  * Refused for a dead creature, or one at 0 HP that makes no death saves (it's out) */
 export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.random): Outcome<HealResult> {
-  const s = structuredClone(scene), h = input.spell ? HEALS[input.spell.trim().toLowerCase().replace(/’/g, "'")] : undefined;
+  const s = structuredClone(scene), h = input.spell ? entry(HEALS, input.spell) : undefined;
   const given = [input.spell, input.dice, input.amount].filter((x) => x !== undefined).length;
   if (given !== 1) return { error: "Give one of spell (a healing spell or potion), dice or amount." };
   if (input.spell && !h) return { error: `${input.spell} isn't a heal this tool knows: ${Object.values(HEALS).map((x) => x.name).join(", ")}. Give its dice instead.` };

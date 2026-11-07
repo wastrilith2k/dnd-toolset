@@ -26,7 +26,7 @@
 | Blur | Disadvantage on attack rolls against the caster | yes; self |
 | Barkskin | AC at least 17 | no (1 hour); 1 |
 | Hold Person, Hold Monster | WIS save; Paralyzed; a WIS save at the end of each of its turns ends it | yes; 1, +1 per level above 2 (5) |
-| Hideous Laughter | WIS save; Prone and Incapacitated; the save again at the end of its turns, and with Advantage when it takes damage | yes; 1 |
+| Hideous Laughter | WIS save; Prone and Incapacitated; the save again at the end of its turns, and with Advantage when it takes damage | yes; 1, +1 per level above 1 |
 | Invisibility | Invisible; ends after the bearer's attack roll | yes; 1, +1 per level above 2 |
 | Greater Invisibility | Invisible | yes; 1 |
 | Enlarge | +1d4 weapon damage, Advantage on STR saves | yes; 1 |

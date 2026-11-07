@@ -13,10 +13,11 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
 /** a curated effect. level: its lowest slot (0: a feature or an action, whose level input is its class level); save: the ability a target saves
  * with, a failure taking it; mods (Rage's from its level); conditions it gives; repeat: a failure's save again at the end of each of its turns
  * (damageSave: and with Advantage each time it takes damage); targets: how many ("self": the user only; "area": any number); more: one more per
- * slot level above its lowest; left, lapse, attackEnds, noSpells: as Lasting's; cantrip: a spell with no slot */
+ * slot level above its lowest; left, lapse, attackEnds, noSpells: as Lasting's; cantrip: a spell with no slot; only: the creature type it can
+ * target (a combatant whose type is set and isn't it is refused) */
 interface Def {
   name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
-  targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true;
+  targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string;
 }
 
 // ponytail: a concentration spell lasts until its concentration ends (its 1 minute or 1 hour isn't counted); Haste's extra action
@@ -32,9 +33,9 @@ export const EFFECTS: Record<string, Def> = {
   "heroism": { name: "Heroism", level: 1, conc: true, mods: { immune: ["frightened"] }, temp: true, targets: 1, more: true },
   "blur": { name: "Blur", level: 2, conc: true, mods: { against: "disadvantage" }, targets: "self" },
   "barkskin": { name: "Barkskin", level: 2, mods: { acMin: 17 }, targets: 1 },
-  "hold person": { name: "Hold Person", level: 2, conc: true, save: "wis", conditions: ["Paralyzed"], repeat: true, targets: 1, more: true },
+  "hold person": { name: "Hold Person", level: 2, conc: true, save: "wis", conditions: ["Paralyzed"], repeat: true, targets: 1, more: true, only: "humanoid" },
   "hold monster": { name: "Hold Monster", level: 5, conc: true, save: "wis", conditions: ["Paralyzed"], repeat: true, targets: 1, more: true },
-  "hideous laughter": { name: "Hideous Laughter", level: 1, conc: true, save: "wis", conditions: ["Prone", "Incapacitated"], repeat: true, damageSave: true, targets: 1 },
+  "hideous laughter": { name: "Hideous Laughter", level: 1, conc: true, save: "wis", conditions: ["Prone", "Incapacitated"], repeat: true, damageSave: true, targets: 1, more: true },
   "invisibility": { name: "Invisibility", level: 2, conc: true, conditions: ["Invisible"], attackEnds: true, targets: 1, more: true },
   "greater invisibility": { name: "Greater Invisibility", level: 4, conc: true, conditions: ["Invisible"], targets: 1 },
   "enlarge": { name: "Enlarge", level: 2, conc: true, mods: { damage: { dice: "1d4" }, advSaves: ["str"], advChecks: ["str"] }, targets: 1 },
@@ -47,6 +48,8 @@ export const EFFECTS: Record<string, Def> = {
 };
 
 const norm = (n: string) => n.trim().toLowerCase().replace(/’/g, "'");
+/** a table's entry by a model's name: its own keys only ("constructor" and "__proto__" are no effects) */
+export const entry = <T>(t: Record<string, T>, name: string): T | undefined => { const k = norm(name); return Object.hasOwn(t, k) ? t[k] : undefined; };
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 const lapsed = (c: Combatant, l: Lasting) => !!l.lapse && (!!cantAct(c) || (l.lapse === "moves" && (has(c.conditions, "grappled") || has(c.conditions, "restrained"))));
 
@@ -110,6 +113,13 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
   return text;
 }
 
+/** c's effects that end once it attacks, casts a spell or deals damage (Invisibility) ended (mutates s): text. ponytail: the tools end it on c's
+ * attack roll, its spell through effect, mark, smite or a named reaction (Shield); a save's or damage's source isn't tied to a caster */
+export function reveal(s: Scene, c: Combatant): string {
+  const gone = (s.lasting ?? []).filter((l) => l.on === c.id && l.attackEnds);
+  return gone.map((l) => ` ${l.name} ends on ${c.name}.`).join("") + endLasting(s, (l) => gone.includes(l));
+}
+
 /** c's concentration ended (mutates s): its spell's effects and their conditions, and its mark (Hex, Hunter's Mark). why: " (0 HP)". text, "" when
  * it concentrates on nothing */
 export function endConcentration(s: Scene, c: Combatant, why = ""): string {
@@ -135,8 +145,10 @@ export function concentrationSave(s: Scene, c: Combatant, dealt: number, rng: Rn
   if (c.hp <= 0) return { text: endConcentration(s, c, " (0 HP)") };
   const sum = dealt + (prior?.dealt ?? 0), dc = concDc(sum);
   if (prior?.conc) {
-    const kept = prior.conc.total === undefined || prior.conc.total >= dc;
-    return kept ? { conc: prior.conc, text: "" } : { text: ` Concentration (${spell}): the hit's ${sum} damage raises the DC to ${dc}, above the save's ${prior.conc.total}.${endConcentration(s, c)}` };
+    const kept = prior.conc.total === undefined || prior.conc.total >= dc, raised = ` Concentration (${spell}): the hit's ${sum} damage raises the DC to ${dc}, above the save's ${prior.conc.total}`;
+    if (kept) return { conc: prior.conc, text: "" };
+    if ((c.legendary ?? 0) > 0) { c.legendary! -= 1; return { conc: {}, text: `${raised}; Legendary Resistance: success instead (${c.legendary} left).` }; }
+    return { text: `${raised}.${endConcentration(s, c)}` };
   }
   if (dealt <= 0) return { text: "" };
   const t = saveThrow(s, c, "con", dc, rng, { adv: has(c.traits, "war caster") ? ["War Caster: Advantage"] : [] }) as Thrown;
@@ -175,7 +187,7 @@ export interface EffectResult { name: string; caster: string; on: string[]; text
  * earlier concentration, and the caster concentrates on it once it takes hold; the same caster's same effect again replaces its earlier one.
  * With no tracked turn (startTurn), it starts the caster's turn, as an attack does (so its "until the start of your next turn" counts from it) */
 export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.random): Outcome<EffectResult> {
-  const s = structuredClone(scene), by = find(s, input.caster), def = EFFECTS[norm(input.name)];
+  const s = structuredClone(scene), by = find(s, input.caster), def = entry(EFFECTS, input.name);
   if (!by) return { error: `No combatant "${input.caster}". In the scene: ${names(s)}.` };
   if (!def) return { error: `${input.name} isn't an effect this tool knows: ${Object.values(EFFECTS).map((d) => d.name).join(", ")}. A save spell's lasting condition goes through save (by, concentration, repeat).` };
   const level = input.level ?? Math.max(1, def.level), stuck = cantAct(by);
@@ -191,6 +203,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     const on = find(s, t);
     if (!on) return { error: `No combatant "${t}". In the scene: ${names(s)}.` };
     if (ons.includes(on)) return { error: `${on.name} is named twice.` };
+    if (def.only && on.type && on.type.trim().toLowerCase() !== def.only) return { error: `${def.name} targets a ${title(def.only)}: ${on.name} is ${on.type}.` };
     ons.push(on);
   }
   if (def.targets === "self" && (ons.length !== 1 || ons[0] !== by)) return { error: `${def.name} is on ${by.name} only.` };
@@ -200,19 +213,27 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   const began = s.turn?.actor !== by.id && !s.turn?.tracked ? beginTurn(s, by.id).trim() : "";
   const mods = typeof def.mods === "function" ? def.mods(level, input.skill?.trim()) : def.mods, lines: string[] = [], took: Combatant[] = [];
   let text = (def.conc || def.noSpells) && by.concentrating ? endConcentration(s, by, ` (${def.name} replaces it)`).trim() : "";
-  const old = endLasting(s, (l) => l.by === by.id && l.name === def.name);
+  const old = endLasting(s, (l) => l.by === by.id && l.name === def.name && ons.some((o) => o.id === l.on)); // Barkskin twice: one each
+  const shown = def.level || def.cantrip ? reveal(s, by) : ""; // casting a spell ends the caster's Invisibility
   for (const on of ons) {
     if (on.hp <= 0 && !on.dying) { lines.push(`${on.name} is at 0 HP: skipped.`); continue; }
+    const want = def.conditions ?? [], immune = (k: string) => has(armored(s, on).immune, k.toLowerCase()), none = !mods && want.length > 0 && want.every(immune);
     if (def.save) {
-      const t = saveThrow(s, on, def.save, input.dc!, rng, { spell: true }) as Thrown; // no player's faces: never an error
+      const t = saveThrow(s, on, def.save, input.dc!, rng, { spell: true, keep: none }) as Thrown; // no player's faces: never an error; keep: failing changes nothing
       lines.push(`${t.text}.`);
       if (t.saved) continue;
     }
-    const want = def.conditions ?? [], given = want.filter((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
-    for (const k of want.filter((k) => has(armored(s, on).immune, k.toLowerCase()))) lines.push(`${on.name} can't be ${k} (immune).`);
-    if (want.length && !given.length && want.every((k) => has(armored(s, on).immune, k.toLowerCase()))) continue;
+    // the effect holds every condition it imposes (another effect may already give one: it stays while either does); given: the new ones
+    const held = want.filter((k) => !immune(k)), given = held.filter((k) => !has(on.conditions, k.toLowerCase()));
+    for (const k of want.filter(immune)) lines.push(`${on.name} can't be ${k} (immune).`);
+    if (none) continue;
+    for (const k of mods?.immune ?? []) if (has(on.conditions, k)) { // an immunity ends the condition it's immune to (Heroism's Frightened)
+      on.conditions = on.conditions!.filter((x) => x.trim().toLowerCase() !== k);
+      if (!on.conditions.length) delete on.conditions;
+      lines.push(`${on.name} is no longer ${title(k)}.`);
+    }
     s.lasting = [...(s.lasting ?? []), {
-      name: def.name, by: by.id, on: on.id, ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(given.length ? { conditions: given } : {}),
+      name: def.name, by: by.id, on: on.id, ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(held.length ? { conditions: held } : {}),
       ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
       ...(def.left !== undefined ? { left: def.left } : {}), ...(def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
       ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}),
@@ -225,7 +246,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
   lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}: ${what.join("; ")}.` : `${def.name} takes hold on no one.`);
   for (const on of took) { const t = checkActs(s, on); if (t) lines.push(t.trim()); }
-  text = [began, text, old.trim(), ...lines].filter(Boolean).join(" ");
+  text = [began, text, old.trim(), shown.trim(), ...lines].filter(Boolean).join(" ");
   return { scene: s, result: { name: def.name, caster: by.name, on: took.map((c) => c.name), text } };
 }
 

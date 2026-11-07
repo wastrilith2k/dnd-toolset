@@ -249,3 +249,73 @@ test("the effect and end tools through a Session; their descriptions tell the mo
   for (const w of ["Never add these to a roll yourself", "concentration", "{error} changed nothing"]) assert.ok(effect.description.includes(w), w);
   assert.ok(end.description.includes("Prone"));
 });
+
+test("review: a condition two effects give stays while either does (two Hold Persons; Invisibility under Greater Invisibility)", () => {
+  let s = party();
+  s = ok(resolveEffect(s, { caster: "Tomas", name: "Hold Person", targets: ["Orc"], dc: 14 }, faces([5, 20]))).scene;
+  s = ok(resolveEffect(s, { caster: "Brann", name: "Hold Person", targets: ["Orc"], dc: 14 }, faces([5, 20]))).scene;
+  const one = ok(resolveEnd(s, { who: "Tomas" }));
+  assert.equal(one.result.text, "Tomas's concentration on Hold Person ends.");
+  assert.deepEqual(c(one.scene, "orc").conditions, ["Paralyzed"]);
+  assert.match(ok(resolveEnd(one.scene, { who: "Brann" })).result.text, /Orc is no longer Paralyzed\.$/);
+  const inv = fx(fx(party(), "Tomas", "Invisibility"), "Brann", "Greater Invisibility", { targets: ["Tomas"], level: 4 });
+  const a = ok(resolveAttack(inv, rapier, faces([3, 20], [15, 20], [5, 8])));
+  assert.match(a.result.text, / Invisibility ends on Tomas\. Tomas's concentration on Invisibility ends\.$/);
+  assert.deepEqual(c(a.scene, "pc").conditions, ["Invisible"]);
+});
+
+test("review: a name that is an object's own property is no effect, mark, smite or heal", () => {
+  for (const n of ["constructor", "__proto__", "toString"]) {
+    assert.ok("error" in resolveEffect(party(), { caster: "Tomas", name: n }, faces()), n);
+    assert.ok("error" in placeMark(party(), { by: "Tomas", spell: n, target: "Orc" }), n);
+    const hit = ok(resolveAttack(party(), rapier, faces([15, 20], [5, 8]))).scene;
+    assert.ok("error" in resolveSmite(hit, { caster: "Tomas", spell: n, level: 1 }, faces()), n);
+  }
+});
+
+test("review: a hit and its smite make one damage save against Hideous Laughter; Legendary Resistance keeps concentration a smite's DC would break", () => {
+  const s = ok(resolveEffect(party(), { caster: "Brann", name: "Hideous Laughter", targets: ["Orc"], dc: 18 }, faces([5, 20]))).scene;
+  const hit = ok(resolveAttack(s, rapier, faces([3, 20], [15, 20], [5, 8], [2, 20], [3, 20])));
+  assert.match(hit.result.text, /taking damage: Advantage\): fail\.$/);
+  const sm = ok(resolveSmite(hit.scene, { caster: "Tomas", spell: "Divine Smite", level: 1 }, faces([1, 8], [1, 8])));
+  assert.doesNotMatch(sm.result.text, /Hideous Laughter:/);
+  const lr = fx(party(), "Orc", "Bless", { targets: ["Brann"] });
+  Object.assign(c(lr, "orc"), { legendary: 1, hp: 100, maxHp: 100 });
+  const h2 = ok(resolveAttack(lr, rapier, faces([15, 20], [5, 8], [9, 20]))).scene; // save 12 vs DC 10
+  const big = ok(resolveSmite(h2, { caster: "Tomas", spell: "Divine Smite", level: 3 }, faces([8, 8], [8, 8], [8, 8], [8, 8])));
+  assert.match(big.result.text, /above the save's 12; Legendary Resistance: success instead \(0 left\)\.$/);
+  assert.equal(c(big.scene, "orc").concentrating, "Bless");
+});
+
+test("review: Hideous Laughter upcasts; Barkskin twice stays on both; Hold Person needs a Humanoid; no Legendary Resistance spent on a failure that changes nothing", () => {
+  assert.deepEqual(ok(resolveEffect(party(), { caster: "Tomas", name: "Hideous Laughter", level: 2, targets: ["Orc", "Goblin"], dc: 13 }, faces([5, 20], [5, 20]))).result.on, ["Orc", "Goblin"]);
+  const bark = fx(fx(party(), "Brann", "Barkskin", { targets: ["Tomas"] }), "Brann", "Barkskin", { targets: ["Orc"] });
+  assert.deepEqual(bark.lasting?.map((l) => l.on), ["pc", "orc"]);
+  const s = party();
+  c(s, "goblin").type = "fey";
+  assert.deepEqual(resolveEffect(s, { caster: "Tomas", name: "Hold Person", targets: ["Goblin"], dc: 13 }, faces()), { error: "Hold Person targets a Humanoid: Goblin is fey." });
+  Object.assign(c(s, "orc"), { immune: ["paralyzed"], legendary: 3 });
+  const r = ok(resolveEffect(s, { caster: "Tomas", name: "Hold Monster", level: 5, targets: ["Orc"], dc: 15 }, faces([2, 20])));
+  assert.equal(c(r.scene, "orc").legendary, 3);
+  assert.match(r.result.text, /Orc can't be Paralyzed \(immune\)\. Hold Monster takes hold on no one\.$/);
+});
+
+test("review: casting ends Invisibility; Rage refuses a concentration save spell and Shield; Shield already up adds nothing again; Heroism ends Frightened", () => {
+  const inv = fx(party(), "Tomas", "Invisibility");
+  assert.match(ok(resolveEffect(inv, { caster: "Tomas", name: "Barkskin", targets: ["Brann"] }, faces())).result.text,
+    /^Invisibility ends on Tomas\. Tomas is no longer Invisible\. Tomas's concentration on Invisibility ends\. Barkskin on Brann/);
+  const rage = fx(party(), "Brann", "Rage");
+  assert.deepEqual(resolveSave(rage, { targets: ["Orc"], ability: "str", dc: 13, source: "Entangle", by: "Brann", concentration: true, conditions: ["Restrained"] }, faces()),
+    { error: "Brann is in a Rage: it can't cast spells or concentrate." });
+  const held = ok(resolveAttack(startTurn(rage, "goblin"), { ...scim, target: "brann", hold: true }, faces([13, 20], [3, 6]))).scene;
+  assert.deepEqual(resolvePending(held, { kind: "ac", ac: 5, name: "Shield" }), { error: "Brann is in a Rage: it can't cast Shield." });
+  const first = ok(resolvePending(ok(resolveAttack(startTurn(party(), "goblin"), { ...scim, hold: true }, faces([13, 20], [3, 6]))).scene, { kind: "ac", ac: 5, name: "Shield" }, faces())).scene;
+  const again = ok(resolveAttack(first, { ...scim, hold: true }, faces([17, 20], [3, 6]))).scene; // 21 vs AC 20 (Shield's +5 in it)
+  const r = ok(resolvePending(again, { kind: "ac", ac: 5, name: "Shield" }, faces()));
+  assert.equal(r.result.hit, true, "no second +5");
+  const s = party();
+  c(s, "pc").conditions = ["Frightened"];
+  const h = ok(resolveEffect(s, { caster: "Brann", name: "Heroism", targets: ["Tomas"] }, faces()));
+  assert.equal(c(h.scene, "pc").conditions, undefined);
+  assert.match(h.result.text, /Tomas is no longer Frightened\./);
+});

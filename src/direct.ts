@@ -55,8 +55,9 @@ export function resolveCondition(scene: Scene, input: ConditionInput): Outcome<{
     on.conditions = [...(on.conditions ?? []), ...given];
     const until = input.until && by ? ` until the ${input.until} of ${by.name}'s next turn` : "";
     lines.push(`${on.name} is ${given.join(" and ")}${until}.`);
-    if (until) s.lasting = [...(s.lasting ?? []), { name: input.source ?? given.join(" and "), by: by!.id, on: on.id, conditions: given, left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) }];
   }
+  const held = ks.filter((k) => !has(immune, k.toLowerCase())); // it holds them even where another effect gave them first
+  if (input.until && by && held.length) s.lasting = [...(s.lasting ?? []), { name: input.source ?? held.join(" and "), by: by.id, on: on.id, conditions: held, left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) }];
   for (const k of ks.filter((k) => !given.includes(k))) lines.push(has(immune, k.toLowerCase()) ? `${on.name} can't be ${k} (immune).` : `${on.name} is already ${k}.`);
   if (tired) { on.exhaustion = Math.min(6, exhaustion(on) + 1); lines.push(`${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).`); if (on.exhaustion >= 6) on.dead = true; }
   const after = checkActs(s, on).trim();
