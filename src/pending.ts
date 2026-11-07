@@ -2,9 +2,8 @@
 // (Shield's +5, which turns it into a miss below the new AC, never on a critical hit). The app spends the reaction and the slot. Rules
 // paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { land } from "./attack.ts";
 import type { AttackResult } from "./attack.ts";
-import { find } from "./scene.ts";
+import { find, land } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 export type Reacted = { kind: "none" } | { kind: "halve" } | { kind: "ac"; ac: number };

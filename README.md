@@ -27,15 +27,23 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
     - An attacker who can't act is refused.
     - Exhaustion is -2 per level.
   - `mode` is the model's Advantage or Disadvantage from circumstances only (`both` when it has each). The tool adds the conditions, Vex and Sap.
+  - `cover`: the target's half (+2 AC) or three-quarters (+5 AC) cover.
   - `offhand: true` (the Light weapon's extra attack) leaves a positive ability modifier off the damage, as Cleave's attack does.
   - An opportunity attack starts no turn. During a turn the app started, that's automatic. Without one, the model says `reaction: true`.
   - Nick waits for the action economy.
   - Sneak Attack (a combatant's `sneak` dice): once per turn on a Finesse or Ranged weapon's hit with Advantage, or with `ally: true` and no Disadvantage. It's the weapon's type, doubled on a crit, and never spent on a blow that drops the target by itself.
 - A dying creature (`dying`, at 0 HP and making death saves) can be attacked. The app counts the failures, and Unconscious makes a melee hit a crit.
 - `hold: true` rolls a hit's damage but leaves it on `scene.pending`. `resolvePending` lands it after the target's reaction: `none`, `halve` (Uncanny Dodge), or `ac` (Shield's +5, a miss below the new AC, never on a crit). A new turn drops it.
+- `save`: a saving throw for one creature or many (a spell, a trap, a breath weapon).
+  - Each target rolls d20 + its save bonus against the DC, with its conditions (Paralyzed, Petrified, Stunned and Unconscious fail STR and DEX saves unrolled; Restrained: Disadvantage on DEX saves), Exhaustion, and its cover on a DEX save.
+  - Traits by name (`traits`): Magic Resistance (Advantage on a spell's save), Danger Sense (DEX saves, unless it can't act), Evasion (on a DEX save for half: none on a success, half on a failure).
+  - Legendary Resistance (`legendary`: uses left) turns a failure into a success, and spends a use.
+  - Damage is rolled once for all the targets. A success takes half (`half: false`: none), each target's share through its own defenses.
+  - A failure gives the `conditions` named, unless the target is immune or already in them. A target at 0 HP that isn't dying is skipped.
+  - Topple's CON save goes through the same roll, so Exhaustion and Legendary Resistance count there too.
 - `smite`: Divine, Searing or Shining Smite right after the caster's melee weapon hit, on that creature. Its dice are doubled when the hit was a crit, Divine Smite deals +1d8 to a fiend or undead (a combatant's `type`), and there's one smite a turn. The app spends the slot.
 - `mark`: Hex (1d6 necrotic) or Hunter's Mark (1d6 force) on a creature. Each of the caster's hits on it adds the die. It moves once the creature drops to 0 HP.
-- Pure functions: `resolveAttack`, `resolvePending`, `resolveSmite`, `placeMark`, `endMarks`, `startTurn`, `beginTurn`, `hurt`, `roll`, `seeded`.
+- Pure functions: `resolveAttack`, `resolvePending`, `resolveSave`, `saveThrow`, `resolveSmite`, `placeMark`, `endMarks`, `startTurn`, `beginTurn`, `land`, `hurt`, `roll`, `seeded`.
 
 ## The Scene and the Session
 
@@ -55,7 +63,8 @@ What the app maps for the masteries:
 - An attack's `mastery`, only when the character can use it (Weapon Mastery and its chosen weapons). D&D Beyond leaves out the rest.
 - Its `mod`: the attack's ability modifier, already in the first damage part's dice.
 - An attack's `ranged` and `finesse` (Sneak Attack and smites). A combatant's `sneak` and `type`.
-- A combatant's `prof`, `saves` and `size` (Push). `saves` lists every ability's bonus, proficient or not. Topple skips a creature with no `con`.
+- A combatant's `prof`, `saves` and `size` (Push). `saves` lists every ability's bonus, proficient or not. Topple skips a creature with no `con`; the `save` tool rolls a missing one at +0 and says so.
+- A combatant's `traits` (Evasion, Danger Sense, Magic Resistance, by name) and `legendary` (Legendary Resistance uses left).
 - `immune` takes conditions too (`"prone"`), as a 2024 stat block's Immunities line does.
 - When `mod`, `prof` or a CON save is missing, the attack still resolves and the text names the mastery it skipped.
 

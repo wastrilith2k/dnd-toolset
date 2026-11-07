@@ -53,8 +53,9 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 2. **Slice 2: weapon masteries** (done): Vex, Topple, Sap, Slow, Push, Graze and Cleave (om_runner `masteries.ts`). Push and Slow are reported, not moved, because the library has no distances. Nick moves to the action economy (8).
 3. **Per-hit riders and 0 HP:**
    - Slice 3a (done 2026-11-01, plan `docs/plans/2026-11-01-slice-3a-riders.md`): Sneak Attack (once per turn) and Divine, Searing and Shining Smite. Not done: Cunning Strike, and Paladin's Smite's free cast (the app's).
-   - With solo's phase 2: attacks on a PC at 0 HP (a death save failure, a crit within 5 ft). Slice 1 refuses every attack on a creature at 0 HP.
-4. **Conditions and spell effects on rolls and AC:** (4a, the conditions on attack rolls: done 2026-11-03, plan `docs/plans/2026-11-03-slice-4a-conditions.md`)
+   - With solo's phase 2 (library side done 2026-11-03, plan `docs/plans/2026-11-03-solo-phase-2-foes.md`): a `dying` creature can be attacked (Unconscious makes a melee hit a crit), and `hold`/`resolvePending` land a hit after the target's reaction (Shield, Uncanny Dodge). The app counts the death save failures.
+4. **Conditions and spell effects on rolls and AC:** (4a, the conditions on attack rolls: done 2026-11-03, plan `docs/plans/2026-11-03-slice-4a-conditions.md`; 4b, saving throws: done 2026-11-06, plan `docs/plans/2026-11-06-slice-4b-saves.md`)
+   - Saving throws (4b): a `save` tool for one creature or many, the damage rolled once, half or none on a success, conditions on a failure; auto-fails, Evasion, Magic Resistance, Danger Sense, Legendary Resistance; cover on attacks and DEX saves.
    - Conditions' Advantage and Disadvantage: Prone (Topple's), Blinded, Invisible, Restrained, Poisoned. Paralyzed's and Unconscious's crits. A tool to end a condition (standing up from Prone).
    - Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor and the rest of om_runner Phase 5.
    - Save spells' conditions, with repeat saves.

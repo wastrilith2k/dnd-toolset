@@ -4,6 +4,7 @@ import { z } from "zod";
 import { resolveAttack } from "./attack.ts";
 import type { Rng } from "./dice.ts";
 import { placeMark } from "./marks.ts";
+import { resolveSave } from "./saves.ts";
 import { resolveSmite } from "./smite.ts";
 import type { Outcome, Scene } from "./types.ts";
 
@@ -16,19 +17,38 @@ export interface Session {
 }
 
 const who = (role: string) => z.string().describe(`${role}: a combatant's name or id`);
+const cover = z.enum(["half", "three-quarters"]);
+const mode = (what: string) => z.enum(["normal", "advantage", "disadvantage", "both"]).optional()
+  .describe(`Advantage or Disadvantage on the ${what} from circumstances only; both: it has each. Leave out conditions, traits and masteries: the tool adds them`);
 
 const attackInput = z.object({
   attacker: who("Who attacks"),
   attack: z.string().describe('The attack\'s name as the attacker\'s attacks list it, e.g. "Rapier", "Eldritch Blast"'),
   target: who("Who is attacked"),
-  mode: z.enum(["normal", "advantage", "disadvantage", "both"]).optional()
-    .describe("Advantage or Disadvantage on the attack roll from circumstances (the Help action, an unseen attacker); both: it has each. Leave out conditions, Vex and Sap: the tool adds them"),
+  mode: mode("attack roll (the Help action, an unseen attacker)"),
   cleave: z.boolean().optional().describe("true: Cleave's extra attack, when the last hit's result offered it"),
   reaction: z.boolean().optional().describe("true: an opportunity attack or other attack off the attacker's turn"),
   offhand: z.boolean().optional().describe("true: the Light weapon's extra attack (two-weapon fighting): no positive ability modifier on its damage"),
   ally: z.boolean().optional().describe("true: an ally of the attacker (not Incapacitated) is within 5 ft of the target (Sneak Attack)"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
     .describe("The player's own d20 roll for their character's attack: the die's face before any bonus, both faces with Advantage or Disadvantage. Leave out and the tool rolls"),
+  cover: cover.optional().describe("The target's cover from the attacker: half (+2 AC) or three-quarters (+5 AC)"),
+});
+
+const saveInput = z.object({
+  targets: z.array(who("A creature that saves")).min(1).describe("Every creature that makes this save (everyone in the area)"),
+  ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]).describe("The saving throw's ability"),
+  dc: z.number().int().min(1).max(40).describe("The save's DC"),
+  source: z.string().optional().describe('What forces the save: "Fireball", "Poison Spray", "the pit trap"'),
+  spell: z.boolean().optional().describe("true: a spell's save (Magic Resistance gives Advantage on it)"),
+  damage: z.array(z.object({ dice: z.string().describe('"8d6", "2d10+4"'), type: z.string().describe('"fire"') })).optional()
+    .describe("The effect's damage, rolled once for every target"),
+  half: z.boolean().optional().describe("With damage: true (the default) halves it on a success; false: a success takes none (most cantrips)"),
+  conditions: z.array(z.string()).optional().describe('Conditions a failure gives, e.g. ["Poisoned"]'),
+  mode: mode("save"),
+  cover: z.array(z.object({ target: who("A target"), cover })).optional().describe("A target's cover from the effect's origin: +2 or +5 to its DEX save"),
+  d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
+    .describe("The player's own d20 for their character's save (one target): the face before any bonus, both with Advantage or Disadvantage. Leave out and the tool rolls"),
 });
 
 const smiteInput = z.object({
@@ -52,6 +72,13 @@ const ATTACK =
   "text says. When a hit offers Cleave, call again on the second creature with cleave: true. An opportunity attack takes reaction: true. " +
   "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target). " +
   "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
+
+const SAVE =
+  "A saving throw for one creature or many: a spell's (Fireball, Hold Person), a trap's, a monster's breath or poison. The tool rolls each " +
+  "save with its bonus, conditions (Paralyzed fails STR and DEX saves), traits (Evasion, Magic Resistance, Legendary Resistance), cover and " +
+  "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
+  "gives a failure the conditions you name. Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
+  "An {error} changed nothing.";
 
 const SMITE =
   "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +
@@ -78,5 +105,6 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     attack: bind(ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
     mark: bind(MARK, markInput, (i, s) => placeMark(s, { by: i.caster, spell: i.spell, target: i.target })),
     smite: bind(SMITE, smiteInput, (i, s, rng) => resolveSmite(s, i, rng)),
+    save: bind(SAVE, saveInput, (i, s, rng) => resolveSave(s, i, rng)),
   };
 }

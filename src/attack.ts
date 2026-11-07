@@ -2,14 +2,12 @@
 // (masteries.ts). The model never adds dice, decides a hit or applies damage, so a missed Eldritch Blast beam can't deal damage. Ported from
 // obvious_mimic_runner src/play/resolve.ts' attack path. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { doubled, roll } from "./dice.ts";
+import { d20Expr, doubled, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { hurt } from "./defenses.ts";
-import { conditionSources } from "./conditions.ts";
+import { COVER, conditionSources, exhaustion } from "./conditions.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
-import type { Asked } from "./masteries.ts";
-import { applyDamage, beginTurn, find, names } from "./scene.ts";
-import type { Combatant, Outcome, Scene, Turn } from "./types.ts";
+import { beginTurn, defended, find, land, names } from "./scene.ts";
+import type { Asked, Cover, Outcome, Scene, Turn } from "./types.ts";
 
 /** mode: from everything but Vex and Sap (the tool adds those). cleave: Cleave's extra attack, after a hit with a Cleave weapon this turn.
  * reaction: an opportunity attack or another attack off the attacker's turn, which starts no turn (a turn the app tracks knows it anyway).
@@ -17,8 +15,9 @@ import type { Combatant, Outcome, Scene, Turn } from "./types.ts";
  * offhand: the Light property's extra attack (two-weapon fighting), its damage without a positive ability modifier (the app leaves it off
  * for a character with the Two-Weapon Fighting style). ponytail: no Bonus Action or Light check; the action-economy slice adds them.
  * ally: an ally of the attacker (not Incapacitated) is within 5 ft of the target, for Sneak Attack (the app knows the positions, or asks).
- * hold: on a hit, roll the damage but leave it on scene.pending for the target's reaction (Shield, Uncanny Dodge: pending.ts) */
-export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean }
+ * hold: on a hit, roll the damage but leave it on scene.pending for the target's reaction (Shield, Uncanny Dodge: pending.ts).
+ * cover: the target's, +2 or +5 to its AC */
+export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover }
 
 export interface AttackResult {
   attacker: string;
@@ -42,26 +41,6 @@ export interface AttackResult {
 }
 
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
-const flat = /^\s*[+-]?\d+\s*$/;
-
-/** a damage part's roll: dice through roll, a bare number ("1": an Unarmed Strike with STR 10) as itself */
-const rollPart = (dice: string, rng: Rng) => (flat.test(dice) ? { total: Number(dice), text: dice.trim() } : roll(dice, rng));
-
-/** parts through on's defenses, merged by type (Resistance halves a type's total, not each part of it: 3 fire + 3 fire resisted is 3); halve:
- * the whole halved first (Uncanny Dodge) */
-const defended = (on: Combatant, parts: { amount: number; type: string }[], halve = false) => {
-  const byType = new Map<string, number>();
-  for (const p of parts) byType.set(p.type.toLowerCase(), (byType.get(p.type.toLowerCase()) ?? 0) + p.amount);
-  return hurt([...byType].map(([type, amount]) => ({ amount, type })), on, halve);
-};
-
-/** parts onto on: through its defenses (defended), onto its HP (mutates on). text: what landed, its HP, and the marks that can move off it
- * once it drops */
-export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[], halve = false) {
-  const h = defended(on, parts, halve), { dropped } = applyDamage(on, h.amount);
-  const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
-  return { dealt: h.amount, dropped, text: `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${moves}` };
-}
 
 /** attacker's attack (by name) on target. A natural 20 hits and doubles every damage part's dice; a natural 1 misses; else total >= AC hits.
  * The attacker's Hex or Hunter's Mark on the target adds its die to each hit. A beam attack (Eldritch Blast) counts its beams per turn. */
@@ -100,21 +79,16 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     beam = { n: used + 1, of };
   }
 
-  const m = rollMode(s, by.id, on.id, input.mode, cond), exh = Math.max(0, Math.min(6, by.exhaustion ?? 0));
-  const why = [m.note, exh && `Exhaustion ${exh}: -${2 * exh}`].filter(Boolean).join("; ");
-  if (input.d20) {
-    const bad = input.d20.find((f) => !Number.isInteger(f) || f < 1 || f > 20), need = m.mode === "normal" ? 1 : 2;
-    if (bad !== undefined) return { error: `A d20 shows 1 to 20, not ${bad}.` };
-    if (input.d20.length !== need) return { error: need === 1 ? `${by.name}'s attack roll is a straight roll (no Advantage or Disadvantage): one d20, not ${input.d20.length}.`
-      : `${by.name}'s attack roll has ${m.mode === "advantage" ? "Advantage" : "Disadvantage"}${m.note && ` (${m.note})`}: it takes two d20s, the player's both.` };
-  }
-  const faces = input.d20 && [...input.d20], d20rng: Rng = faces ? () => (faces.shift()! - 0.5) / 20 : rng; // the player's faces, in the order rolled
-  const d = roll(`1d20${sgn(atk.toHit - 2 * exh)}${m.mode === "advantage" ? " adv" : m.mode === "disadvantage" ? " dis" : ""}`, d20rng);
-  const nat = d.kept[0]!, hit = nat === 20 || (nat !== 1 && d.total >= on.ac), crit = nat === 20 || (hit && cond.crit);
+  const m = rollMode(s, by.id, on.id, input.mode, cond), exh = exhaustion(by), cov = input.cover ? COVER[input.cover] : 0, ac = on.ac + cov;
+  const why = [m.note, exh && `Exhaustion ${exh}: -${2 * exh}`, cov && `${input.cover} cover: AC +${cov}`].filter(Boolean).join("; ");
+  const own = input.d20 && playerFaces(input.d20, m.mode, `${by.name}'s attack roll`, m.note); // the player's faces, in the order rolled
+  if (own && "error" in own) return own;
+  const d = roll(d20Expr(atk.toHit - 2 * exh, m.mode), own || rng);
+  const nat = d.kept[0]!, hit = nat === 20 || (nat !== 1 && d.total >= ac), crit = nat === 20 || (hit && cond.crit);
   const beamText = beam ? ` Beam ${beam.n} of ${beam.of}.` : "";
-  const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d.dice, total: d.total, ac: on.ac, hit, crit, beam };
+  const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d.dice, total: d.total, ac, hit, crit, beam };
   if (!hit) {
-    const g = graze(atk), miss = `Miss: ${d.total} vs AC ${on.ac} (${d.text}${why && `; ${why}`}).`;
+    const g = graze(atk), miss = `Miss: ${d.total} vs AC ${ac} (${d.text}${why && `; ${why}`}).`;
     if (!g.part) return { scene: s, result: { ...base, hp: on.hp, dropped: false, text: `${miss}${g.note}${beamText}` } };
     const l = land(s, on, [g.part]);
     return { scene: s, result: { ...base, damage: { parts: [g.part], dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${miss} Graze: ${g.part.amount} ${g.part.type}. ${l.text}${beamText}` } };
@@ -136,9 +110,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
   if (input.hold) { // ponytail: no mastery, Cleave or smite on a held hit (a foe's, on a PC who can react)
-    s.pending = { by: by.id, on: on.id, attack: atk.name, d20: d.dice, total: d.total, ac: on.ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
+    s.pending = { by: by.id, on: on.id, attack: atk.name, d20: d.dice, total: d.total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
-      text: `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${on.ac}${why && ` (${why})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}` } };
+      text: `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${ac}${why && ` (${why})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}` } };
   }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })));
   if (!off && !atk.spell && !atk.ranged) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt }; // a smite can follow it (smite.ts)
@@ -150,7 +124,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
       mastery = ` Cleave: ${by.name} can make one more ${atk.name} attack roll on a second creature within 5 ft of ${on.name} (attack with cleave: true).`;
     }
   }
-  const text = `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${on.ac}${why && ` (${why})`}. Damage: ${dice}. ` +
+  const text = `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${ac}${why && ` (${why})`}. Damage: ${dice}. ` +
     `${l.text}${mastery}${beamText}`;
   return { scene: s, result: { ...base, damage: { parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text } };
 }

@@ -1,5 +1,9 @@
 // The library's own state. Each app maps its storage to and from a Scene (see tools.ts Session).
 export type Mode = "normal" | "advantage" | "disadvantage";
+/** the mode the model asks for, from circumstances only (the tools add conditions, masteries and effects): both, when it has each */
+export type Asked = Mode | "both";
+/** cover between the attacker (or the effect's origin) and the target: +2 or +5 to AC and DEX saves */
+export type Cover = "half" | "three-quarters";
 
 /** one damage part: its dice (with any numbers: "1d8+3") and its type, lower case ("force") */
 export interface Damage { dice: string; type: string }
@@ -41,6 +45,10 @@ export interface Combatant {
   sneak?: string;
   /** creature type, lower case ("undead"): Divine Smite's extra die on a fiend or an undead */
   type?: string;
+  /** the features and stat block traits the rules here read, by name, any case: "Evasion", "Danger Sense", "Magic Resistance" */
+  traits?: string[];
+  /** Legendary Resistance's uses left: each turns a failed save into a success */
+  legendary?: number;
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */

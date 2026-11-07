@@ -1,4 +1,6 @@
 // Dice. Ported from obvious_mimic_runner src/play/dice.ts; every roll takes an Rng so a playtest can be seeded and replayed.
+import type { Mode } from "./types.ts";
+
 export type Rng = () => number;
 
 /** mulberry32: a small seeded Rng, [0, 1) */
@@ -58,4 +60,23 @@ export function roll(expression: string, rng: Rng = Math.random, min = 0): RollR
   const shown = rolled.map((r, i) => `${i ? sgn(r.sign, " ") : ""}${r.shown}`).join("") + (modifier ? `${sgn(modifier, " ")}${Math.abs(modifier)}` : "");
   const text = `${notation}${mode === "normal" ? "" : " " + mode} = ${shown} = ${total}`;
   return { expression, total, dice: rolled.flatMap((r) => r.dice), kept: rolled.flatMap((r) => r.kept), modifier, mode, text };
+}
+
+const flat = /^\s*[+-]?\d+\s*$/;
+
+/** a damage part's roll: dice through roll, a bare number ("1": an Unarmed Strike with STR 10) as itself */
+export const rollPart = (dice: string, rng: Rng) => (flat.test(dice) ? { total: Number(dice), text: dice.trim() } : roll(dice, rng));
+
+/** a d20 roll's expression: its bonus and its mode ("1d20+5 adv") */
+export const d20Expr = (bonus: number, mode: Mode) => `1d20${bonus < 0 ? bonus : `+${bonus}`}${mode === "advantage" ? " adv" : mode === "disadvantage" ? " dis" : ""}`;
+
+/** a player's own d20 faces for one roll in mode (what: "Tomas's attack roll"; note: the mode's sources), checked (each 1 to 20, two with
+ * Advantage or Disadvantage, else one), as an Rng that deals them in the order rolled */
+export function playerFaces(d20: number[], mode: Mode, what: string, note = ""): Rng | { error: string } {
+  const bad = d20.find((f) => !Number.isInteger(f) || f < 1 || f > 20), need = mode === "normal" ? 1 : 2;
+  if (bad !== undefined) return { error: `A d20 shows 1 to 20, not ${bad}.` };
+  if (d20.length !== need) return { error: need === 1 ? `${what} is a straight roll (no Advantage or Disadvantage): one d20, not ${d20.length}.`
+    : `${what} has ${mode === "advantage" ? "Advantage" : "Disadvantage"}${note && ` (${note})`}: it takes two d20s, the player's both.` };
+  const faces = [...d20];
+  return () => (faces.shift()! - 0.5) / 20;
 }

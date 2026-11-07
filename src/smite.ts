@@ -3,10 +3,9 @@
 // not run (the conditions slice). The app checks the caster has the spell and spends the slot. Ported from obvious_mimic_runner
 // src/play/smite.ts. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { land } from "./attack.ts";
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { find, names } from "./scene.ts";
+import { find, land, names } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** each smite: its dice at its own level (n of die), its type and slot level, and what lasts (on: the target, dice: the burn's) */
