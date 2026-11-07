@@ -2,6 +2,8 @@
 
 Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the AI SDK shape. Consumers: solo-adventuring (Mastra), obvious_mimic_runner (its own Anthropic/OpenAI loop), and a future automatic playtest. Read `docs/design.md` (why, calls, roadmap) and the newest plan in `docs/plans/` before changing anything.
 
+On a new machine or instance, set up from `docs/setup.md`: Node 22.18+, read access to the private GitHub repository (wastrilith2k/dnd-toolset), `npm ci`, `npm test`; how an app pins the library and builds its Docker image with a GitHub token.
+
 ## Principle
 
 Whenever the rules fix an answer, a tool computes and applies it. The model declares intent and narrates the result. It never adds dice, decides a hit or applies damage. (The origin: in om_runner, an LLM holding the rules itself damaged a missed Eldritch Blast beam and ignored Weapon Mastery.)
@@ -26,4 +28,4 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 
 ## When an app finds a gap
 
-Fix it here first, with a test. Commit, then move the app's pinned commit. Keep the library free of anything app-specific (no gamebook sections, no solo-adventuring range bands).
+Fix it here first, with a test. Commit and push, then move the app's pinned commit (`docs/setup.md`, "Changing the library, then moving an app to it"). Keep the library free of anything app-specific (no gamebook sections, no solo-adventuring range bands).

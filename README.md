@@ -149,6 +149,8 @@ A Mastra Agent also accepts the AI SDK-shaped tools directly. Mastra then passes
 
 ## Install
 
+A new machine: [docs/setup.md](docs/setup.md).
+
 The repository is private: [wastrilith2k/dnd-toolset](https://github.com/wastrilith2k/dnd-toolset). The package is built on `prepare`, so a git dependency pinned to a commit works:
 
 ```
