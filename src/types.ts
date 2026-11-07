@@ -62,6 +62,8 @@ export interface Combatant {
   /** legendary actions a round, and how many it has spent since its turn started */
   legendaryActions?: number;
   legendarySpent?: number;
+  /** whose turn its last legendary action followed (one after each other creature's turn) */
+  legendaryTurn?: string;
   /** its Recharge abilities by name ("Fire Breath"): min, the lowest d6 that brings it back (Recharge 5-6: 5); spent, used and not yet back */
   recharge?: { name: string; min: number; spent?: true }[];
   /** Exhaustion's level: -2 per level on its d20 Tests */

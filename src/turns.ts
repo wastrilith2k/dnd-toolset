@@ -2,7 +2,7 @@
 // the end of each of the target's turns), then the new turn's expiries (beginTurn) and its start-of-turn effects: Heroism's temporary HP, Searing
 // Smite's burn and its save. Ported from obvious_mimic_runner src/play/timers.ts' tick. Rules paraphrased from the System Reference Document
 // 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { roll, rollPart } from "./dice.ts";
+import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { inPlay } from "./conditions.ts";
 import { endLasting } from "./lasting.ts";
@@ -30,12 +30,6 @@ export function endTurn(s: Scene, who: Combatant, rng: Rng): string {
  * has more), then each tick's damage and its repeat save made at the start */
 export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
   let text = "";
-  for (const r of who.recharge ?? []) {
-    if (!r.spent) continue;
-    const d = roll("1d6", rng), back = d.total >= r.min;
-    if (back) delete r.spent;
-    text += ` ${r.name}: recharge ${d.text}, ${back ? "back" : `not back (it needs ${r.min}+)`}.`;
-  }
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.temp)) {
     if ((who.tempHp ?? 0) >= l.temp!) continue;
     who.tempHp = l.temp!;
@@ -77,10 +71,11 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): 
   if (who.dead) return { error: `${who.name} is dead: it takes no turns.` };
   // a named actor at or above the last one in the initiative order is a new round
   const at = (id?: string) => (id ? (s.order ?? []).indexOf(id) : -1), was = at(s.turn?.actor), now = at(who.id);
+  if (actor !== undefined && was >= 0 && now === was && (s.order ?? []).length > 1 && s.turn?.tracked) return { error: `It is ${who.name}'s turn already: name the next creature (or leave actor out).` };
   if (actor !== undefined && was >= 0 && now >= 0 && now <= was) s.round = (s.round ?? 1) + 1;
   const prev = s.turn?.actor ? s.combatants.find((c) => c.id === s.turn!.actor) : undefined;
   let text = prev ? endTurn(s, prev, rng) : "";
-  text += beginTurn(s, who.id);
+  text += beginTurn(s, who.id, rng);
   s.turn!.tracked = true;
   text += startOfTurn(s, who, rng);
   if (who.deathSaves && !who.stable && !who.dead && who.hp <= 0) text += ` ${who.name} is dying: its death save is due (death_save).`;

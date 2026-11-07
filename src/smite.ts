@@ -40,7 +40,7 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   const rage = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
   if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
   const fiend = k.name === "Divine Smite" && /^(?:fiend|undead)$/i.test(on.type ?? ""), n = k.n + input.level - k.level;
-  const dice = `${(n + (fiend ? 1 : 0)) * (last.crit ? 2 : 1)}d${k.die}`, r = roll(dice, rng), l = land(s, on, [{ amount: r.total, type: k.type }], rng, { prior: last }); // one concentration save with the hit
+  const dice = `${(n + (fiend ? 1 : 0)) * (last.crit ? 2 : 1)}d${k.die}`, r = roll(dice, rng), l = land(s, on, [{ amount: r.total, type: k.type }], rng, { prior: last, crit: last.crit }); // one concentration save with the hit
   t.smite = true;
   last.dealt += l.dealt;
   if (l.conc) last.conc = l.conc;

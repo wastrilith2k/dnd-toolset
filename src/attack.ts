@@ -83,6 +83,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (!on) return { error: `No combatant "${input.target}". In the scene: ${names(s)}.` };
   const found = by.attacks?.find((a) => a.name.toLowerCase() === input.attack.trim().toLowerCase());
   if (!found) return { error: `${by.name} has no attack "${input.attack}". Its attacks: ${by.attacks?.map((a) => a.name).join(", ") || "none"}.` };
+  if (!found.damage.length) return { error: `${found.name} has no damage roll: an ability with a saving throw (a breath weapon) goes through save.` };
   // a dying creature (a PC, an ally making death saves) can be attacked: the app counts the failures, the conditions make it Advantage and a crit
   if (on.dead) return { error: `${on.name} is dead: choose another target.` };
   if (!inPlay(on)) return { error: `${on.name} is at 0 HP: choose another target.` };
@@ -95,38 +96,46 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (grappler.length && !grappler.includes(on.id)) cond.dis.push("Grappled: Disadvantage (a target other than its grappler)");
   const atk = found.spell ? { ...found, mastery: undefined } : found; // a mastery is a weapon's: never Graze on a missed beam
 
-  // off-turn (an opportunity attack): during another's turn the app tracks (startTurn), or with reaction during one it doesn't. It starts no turn
-  const legendary = !!input.legendaryAction, cost = input.cost ?? 1, off = legendary || (s.turn?.actor !== by.id && (!!s.turn?.tracked || !!input.reaction));
-  if (legendary && s.turn?.actor === by.id) return { error: `A legendary action comes at the end of another creature's turn, not ${by.name}'s own.` };
+  // off-turn (an opportunity attack): with reaction, or during another's turn the app tracks (startTurn, nextTurn). It starts no turn.
+  // The economy (reactions, legendary actions, Recharge, the Attack action's count) is kept on tracked turns only: without them the library
+  // never sees a turn with no attack in it, so it couldn't give a reaction or a recharge back
+  const tracked = !!s.turn?.tracked, legendary = !!input.legendaryAction, cost = input.cost ?? 1;
+  // on a tracked turn the tracker says who acts (reaction on the attacker's own turn is that turn's attack: its beams still count); without one,
+  // the model's reaction does (the last turn may be the attacker's from a fallback start)
+  const off = legendary || (tracked ? s.turn!.actor !== by.id : !!input.reaction);
   if (legendary && !by.legendaryActions) return { error: `${by.name} has no legendary actions.` };
-  if (legendary && (!Number.isInteger(cost) || cost < 1 || cost > by.legendaryActions! - (by.legendarySpent ?? 0)))
-    return { error: `${by.name} has ${by.legendaryActions! - (by.legendarySpent ?? 0)} legendary action${by.legendaryActions! - (by.legendarySpent ?? 0) === 1 ? "" : "s"} left this round, not ${cost}.` };
-  if (off && !legendary && by.reacted) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
-  const charge = by.recharge?.find((r) => r.name.trim().toLowerCase() === atk.name.toLowerCase());
+  if (legendary && tracked) {
+    const left = by.legendaryActions! - (by.legendarySpent ?? 0);
+    if (s.turn!.actor === by.id) return { error: `A legendary action comes at the end of another creature's turn, not ${by.name}'s own.` };
+    if (by.legendaryTurn === s.turn!.actor) return { error: `${by.name} has taken a legendary action after this turn already: one after each other creature's turn.` };
+    if (!Number.isInteger(cost) || cost < 1 || cost > left) return { error: `${by.name} has ${left} legendary action${left === 1 ? "" : "s"} left this round, not ${cost}.` };
+  }
+  if (off && !legendary && tracked && by.reacted) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
+  const charge = tracked ? by.recharge?.find((r) => r.name.trim().toLowerCase() === atk.name.toLowerCase()) : undefined;
   if (charge?.spent) return { error: `${atk.name} hasn't recharged: it comes back on a ${charge.min}+ on the d6 at the start of ${by.name}'s turn.` };
-  const began = !off && s.turn?.actor !== by.id ? beginTurn(s, by.id) : "";
+  const began = !off && s.turn?.actor !== by.id ? beginTurn(s, by.id, rng) : "";
   // ponytail: off-turn there's no Cleave and no beam attack (War Caster's spell would be one); its scratch turn keeps the actor's turn untouched
   if (off && (atk.beams ?? 1) > 1) return { error: `${atk.name} can't be made off ${by.name}'s turn.` };
   const turn: Turn = off ? { actor: by.id } : s.turn!;
   // the Attack action's attacks, counted for an attacker with attacksPerAction: weapon attacks on its own turn but Cleave's and the off-hand one
-  const per = by.attacksPerAction, counts = !!per && !off && !atk.spell && !input.cleave && !input.offhand;
+  const per = tracked ? by.attacksPerAction : undefined, counts = !!per && !off && !atk.spell && !input.cleave && !input.offhand;
   if (per && !off && input.offhand) {
     if (!turn.attacks) return { error: `The off-hand attack follows an Attack action's attack with a Light weapon: ${by.name} hasn't attacked this turn.` };
     if (turn.offhand) return { error: `${by.name} has made its off-hand attack this turn (a Bonus Action).` };
     turn.offhand = true;
   }
   if (counts) {
-    const actions = (turn.actions ?? 1) + (input.extraAction && (turn.attacks ?? 0) >= per * (turn.actions ?? 1) ? 1 : 0);
+    const actions = (turn.actions ?? 1) + (input.extraAction && (turn.actions ?? 1) < 2 && (turn.attacks ?? 0) >= per * (turn.actions ?? 1) ? 1 : 0);
     if ((turn.attacks ?? 0) >= per * actions)
-      return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn. Another Attack action (Action Surge): extraAction: true.` };
+      return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 ? " Only Action Surge (once a turn) gives another: extraAction: true." : ""}` };
     turn.actions = actions;
     turn.attacks = (turn.attacks ?? 0) + 1;
   }
   const count = counts ? ` Attack ${turn.attacks} of ${per! * turn.actions!}.` : "";
-  if (legendary) by.legendarySpent = (by.legendarySpent ?? 0) + cost;
-  else if (off) by.reacted = true;
+  if (legendary && tracked) { by.legendarySpent = (by.legendarySpent ?? 0) + cost; by.legendaryTurn = s.turn!.actor; }
+  else if (off && !legendary && tracked) by.reacted = true;
   if (charge) charge.spent = true;
-  const spent = legendary ? ` Legendary action: ${by.legendarySpent} of ${by.legendaryActions} spent this round.` : off ? ` ${by.name}'s reaction is spent.` : "";
+  const spent = legendary && tracked ? ` Legendary action: ${by.legendarySpent} of ${by.legendaryActions} spent this round.` : off && !legendary && tracked ? ` ${by.name}'s reaction is spent.` : "";
   if (!off) delete turn.lastHit; // a smite follows only the attack just made
   if (input.cleave) {
     const c = turn.cleave;
@@ -178,9 +187,11 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   let cunning: AttackInput["cunning"];
   const qualifies = !!by.sneak && !atk.spell && (atk.finesse || atk.ranged) && (m.mode === "advantage" || (input.ally === true && m.mode !== "disadvantage"));
   const used = s.turn ?? (s.turn = { actor: "" }), type = atk.damage[0]!.type, dfn = armored(s, on), lands = defended(dfn, [{ amount: 1, type }]).amount > 0; // not on an immunity
-  if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0)) {
-    // Cunning Strike: one Sneak Attack die fewer, removed before the roll
-    const n = /^\s*(\d+)d6\s*$/.exec(by.sneak!), sneak = input.cunning && n && Number(n[1]) > 1 ? `${Number(n[1]) - 1}d6` : by.sneak!;
+  // against Undead Fortitude a blow that drops it may not keep it down: Sneak Attack raises the save's DC, so it isn't held back
+  const fortitude = has(on.traits, "undead fortitude") && !crit && type.trim().toLowerCase() !== "radiant";
+  if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && (fortitude || defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0))) {
+    // Cunning Strike: one Sneak Attack die fewer, removed before the roll (not on a held hit: its effect would come after a reaction it can't wait for)
+    const n = /^\s*(\d+)d6\s*$/.exec(by.sneak!), sneak = input.cunning && !input.hold && n && Number(n[1]) > 1 ? `${Number(n[1]) - 1}d6` : by.sneak!;
     if (input.cunning && sneak !== by.sneak) cunning = input.cunning;
     parts.push({ dice: sneak, type, label: "Sneak Attack", r: roll(crit ? doubled(sneak) : sneak, rng) });
     used.sneak = [...(used.sneak ?? []), by.id];

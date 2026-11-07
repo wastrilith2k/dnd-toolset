@@ -24,11 +24,11 @@ test("Extra Attack: two attacks, a third refused; extraAction (Action Surge) ope
   const one = ok(resolveAttack(fighter(), stab, miss()));
   assert.match(one.result.text, /Attack 1 of 2\.$/);
   const two = ok(resolveAttack(one.scene, stab, miss())).scene;
-  assert.deepEqual(resolveAttack(two, stab, faces()), { error: "Tomas has made its 2 attacks for its Attack action this turn. Another Attack action (Action Surge): extraAction: true." });
+  assert.deepEqual(resolveAttack(two, stab, faces()), { error: "Tomas has made its 2 attacks for its Attack action this turn. Only Action Surge (once a turn) gives another: extraAction: true." });
   const three = ok(resolveAttack(two, { ...stab, extraAction: true }, miss()));
   assert.match(three.result.text, /Attack 3 of 4\.$/);
   const four = ok(resolveAttack(three.scene, stab, miss())).scene;
-  assert.ok("error" in resolveAttack(four, stab, faces()));
+  assert.deepEqual(resolveAttack(four, { ...stab, extraAction: true }, faces()), { error: "Tomas has made its 4 attacks for its Attack actions this turn." }, "Action Surge is once a turn");
   assert.equal(startTurn(four, "pc").turn?.attacks, undefined, "a new turn");
 });
 

@@ -48,7 +48,8 @@ test("legendary actions: an attack off the Dragon's turn spends them, not its re
   const one = ok(resolveAttack(s, claw, faces([2, 20])));
   assert.deepEqual([c(one.scene, "dragon").legendarySpent, c(one.scene, "dragon").reacted], [1, undefined]);
   assert.match(one.result.text, /Legendary action: 1 of 2 spent this round\.$/);
-  assert.deepEqual(resolveAttack(one.scene, { ...claw, cost: 2 }, faces()), { error: "Dragon has 1 legendary action left this round, not 2." });
+  assert.deepEqual(resolveAttack(one.scene, claw, faces()), { error: "Dragon has taken a legendary action after this turn already: one after each other creature's turn." });
+  assert.deepEqual(resolveAttack(startTurn(one.scene, "goblin"), { ...claw, cost: 2 }, faces()), { error: "Dragon has 1 legendary action left this round, not 2." });
   assert.deepEqual(resolveAttack(startTurn(lair(), "dragon"), claw, faces()), { error: "A legendary action comes at the end of another creature's turn, not Dragon's own." });
   assert.deepEqual(resolveAttack(s, { ...oa, legendaryAction: true }, faces()), { error: "Goblin has no legendary actions." });
   assert.equal(c(startTurn(one.scene, "dragon"), "dragon").legendarySpent, undefined);
@@ -85,4 +86,17 @@ test("timed save effects: Stunning Strike until the start of the Monk's next tur
   const hit = ok(resolveDamage(turn.scene, { targets: ["Goblin"], damage: [{ dice: "1", type: "radiant" }] }, faces()));
   assert.match(hit.result.text, /Turn Undead ends on Goblin \(damage\)\. Goblin is no longer Frightened or Incapacitated\.$/);
   assert.deepEqual(resolveSave(s, { targets: ["Goblin"], ability: "wis", dc: 13, source: "X", by: "Tomas", until: "start", rounds: 2, conditions: ["Frightened"] }, faces()), { error: "Give until or rounds, not both." });
+});
+
+test("review: without tracked turns the economy isn't kept (no reaction, Recharge or count to give back); a breath has no attack roll; one Action Surge", () => {
+  const s = lair();
+  const twice = ok(resolveAttack(ok(resolveAttack(s, { ...oa, reaction: true }, faces([2, 20]))).scene, { ...oa, reaction: true }, faces([2, 20])));
+  assert.equal(c(twice.scene, "goblin").reacted, undefined, "untracked: no reaction spent");
+  const breath = { targets: ["Tomas"], ability: "dex" as const, dc: 15, by: "Dragon", source: "Fire Breath", damage: [{ dice: "10", type: "fire" }] };
+  const used = ok(resolveSave(s, breath, faces([2, 20]))).scene;
+  assert.equal(c(used, "dragon").recharge?.[0]?.spent, undefined, "untracked: not spent");
+  assert.deepEqual(resolveAttack(startTurn(lair(), "dragon"), { attacker: "dragon", attack: "Fire Breath", target: "pc" }, faces()), { error: "Fire Breath has no damage roll: an ability with a saving throw (a breath weapon) goes through save." });
+  const tracked = ok(resolveSave(startTurn(lair(), "dragon"), breath, faces([2, 20]))).scene;
+  assert.equal(c(startTurn(tracked, "dragon", faces([5, 6])), "dragon").recharge?.[0]?.spent, undefined, "startTurn rolls the recharge too (its rng)");
+  assert.deepEqual(resolveSave(lair(), { ...breath, inspired: ["Bugbear"] }, faces()), { error: 'No combatant "Bugbear". In the scene: Tomas, Goblin, Orc, Dragon.' });
 });

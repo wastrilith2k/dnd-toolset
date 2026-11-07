@@ -68,6 +68,7 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
     ons.push(c);
   }
   if (!ons.length) return { error: "No one to roll Initiative for." };
+  for (const x of input.surprised ?? []) { const c = find(s, x); if (!c || !ons.includes(c)) return { error: `"${x}" isn't among those rolling Initiative: surprised names one of them.` }; }
   const rolled: { c: Combatant; total: number; bonus: number; text: string }[] = [];
   for (const c of ons) {
     const stuck = cantAct(c), surprised = (input.surprised ?? []).some((x) => find(s, x) === c);

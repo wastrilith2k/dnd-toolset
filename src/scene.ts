@@ -1,5 +1,6 @@
 // Finding combatants and changing their HP. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { hurt } from "./defenses.ts";
 import { afterDamage } from "./death.ts";
@@ -62,23 +63,30 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
 /** a fresh turn for actor (an id or name), on s itself: the actor's effects (the masteries' and the lasting ones with a count) that end at its
  * turn's start go, the rest count one down. text: the conditions that went with them.
  * ponytail: an effect whose author takes no more turns (killed) lasts until it is spent; drop the author's effects when the app removes it */
-export function beginTurn(s: Scene, actor: string): string {
+export function beginTurn(s: Scene, actor: string, rng?: Rng): string {
   const who = find(s, actor), id = who?.id ?? actor;
-  if (who) { delete who.reacted; delete who.legendarySpent; } // its reaction and legendary actions come back
+  if (who) { delete who.reacted; delete who.legendarySpent; delete who.legendaryTurn; } // its reaction and legendary actions come back
+  let charged = ""; // its spent Recharge abilities roll their d6 (with an rng: nextTurn, startTurn, an attack's turn start)
+  for (const r of rng ? who?.recharge ?? [] : []) {
+    if (!r.spent) continue;
+    const d = roll("1d6", rng!), back = d.total >= r.min;
+    if (back) delete r.spent;
+    charged += ` ${r.name}: recharge ${d.text}, ${back ? "back" : `not back (it needs ${r.min}+)`}.`;
+  }
   s.turn = { actor: id };
   delete s.pending; // a new turn: the DM moved on (the app lands a pending hit first)
   if (s.effects) s.effects = s.effects.filter((e) => e.by !== id || e.left > 0).map((e) => (e.by === id ? { ...e, left: e.left - 1 } : e));
   // an endOf effect ends at the end of by's turn (turns.ts endTurn); without that call (startTurn), at the start of the one after, as a fallback
   const ended = s.lasting?.filter((l) => l.by === id && l.left !== undefined && (l.endOf ? l.left < 0 : l.left <= 0)) ?? [], text = endLasting(s, (l) => ended.includes(l));
   if (s.lasting) s.lasting = s.lasting.map((l) => (l.by === id && l.left !== undefined ? { ...l, left: l.left - 1 } : l));
-  return ended.map((l) => ` ${l.name} ends on ${find(s, l.on)?.name ?? l.on}.`).join("") + text;
+  return charged + ended.map((l) => ` ${l.name} ends on ${find(s, l.on)?.name ?? l.on}.`).join("") + text;
 }
 
 /** a fresh turn for actor, tracked: the app calls it from its initiative order, and until its next call an attack by anyone else is off-turn
  * (an opportunity attack), whether or not the model says reaction */
-export const startTurn = (scene: Scene, actor: string): Scene => {
+export const startTurn = (scene: Scene, actor: string, rng: Rng = Math.random): Scene => {
   const s = structuredClone(scene);
-  beginTurn(s, actor);
+  beginTurn(s, actor, rng);
   s.turn!.tracked = true;
   return s;
 };
