@@ -149,13 +149,22 @@ A Mastra Agent also accepts the AI SDK-shaped tools directly. Mastra then passes
 
 ## Install
 
-The package is built on `prepare`, so a git dependency pinned to a commit works, Docker included:
+The repository is private: [wastrilith2k/dnd-toolset](https://github.com/wastrilith2k/dnd-toolset). The package is built on `prepare`, so a git dependency pinned to a commit works:
 
 ```
-npm install github:<owner>/dnd-toolset#<commit>
+npm install dnd-toolset@github:wastrilith2k/dnd-toolset#<commit>
 ```
 
-For local work, `npm install ../dnd-toolset`. zod 4 is a peer dependency.
+npm clones it with git (the lockfile records `git+ssh://git@github.com/...`), so a machine needs read access to the repository. In Docker, install git and give `npm ci` a token as a BuildKit secret, rewriting the SSH URL to HTTPS only in that step's environment, so no layer keeps it (solo-adventuring's `Dockerfile` does this; build with `GH_TOKEN=$(gh auth token) docker compose build`):
+
+```dockerfile
+RUN apk add --no-cache git
+RUN --mount=type=secret,id=gh_token,env=GH_TOKEN \
+    GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.https://x-access-token:${GH_TOKEN}@github.com/.insteadOf" GIT_CONFIG_VALUE_0="ssh://git@github.com/" \
+    npm ci
+```
+
+For local work on the library and an app together, `npm install ../dnd-toolset` (a link to the working tree; build it with `npm run build`). zod 4 is a peer dependency.
 
 ## Develop
 

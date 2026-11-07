@@ -33,7 +33,7 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
   - In the AI SDK, it's the tool call's options (`experimental_context`).
 - **Packaging:**
   - TypeScript in `src/`, built to `dist/` (`.js` and `.d.ts`), because Node won't strip types inside `node_modules`.
-  - `prepare` builds it, so a git dependency pinned to a commit installs in both apps' Dockerfiles.
+  - `prepare` builds it, so a git dependency pinned to a commit installs in both apps' Dockerfiles. The repository is private, so a Docker build needs git and a token (README, Install).
   - zod is a peer dependency, so the app's zod copy is the only one.
 - **Turns:**
   - Per-turn limits (Eldritch Blast's beams, Cleave, Sneak Attack, the smite) live in `scene.turn`.
@@ -74,7 +74,7 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
      - Phase 1 (2026-11-01, solo branch `dnd-toolset-attack`, plan `docs/plans/2026-11-01-solo-attack.md`): the player's attacks on tracked creatures, with the player's own d20. Foes still use `attack_roll`, so Sap is a text cue for now.
      - Phase 2 (done 2026-11-06 on the same branch, main merged in): foes' attacks through `attack` (`attacker`; the PC's AC from D&D Beyond on its row, `encounter update ac`; a hit the player can react to waits for Shield or Uncanny Dodge, and `encounter next` lands it unanswered and ends Shield at the PC's turn). Solo's own `save` and `heal` tools wrap `resolveSave` and `resolveHeal` over the tracker and the sheet (DM prompt v64).
      - Still solo's own: checks, initiative, concentration checks, death saves, effects and conditions (its tracker and sheet keep them), and turns (`encounter next`).
-     - Blocker for deploying it: solo depends on `file:../dnd-toolset`, which a Docker build can't reach. dnd-toolset needs a git remote (a dependency pinned to a commit) or a vendored `npm pack` tarball.
+     - The dependency (2026-11-06): the private repository `wastrilith2k/dnd-toolset`, pinned by commit; solo's image gets it with git and a token passed as a BuildKit secret (README, Install).
    - om_runner swaps its modules for the library's, one at a time, with its tests as the gate.
 7. **Automatic playtest:** later. The library only has to stay headless and seedable.
 8. **Action economy**, when an app needs it: the Attack action's attacks (Extra Attack), the Light extra attack and Nick, the Bonus Action, and reactions (om_runner `resolve.ts` attackEconomy).
