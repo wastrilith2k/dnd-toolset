@@ -1,6 +1,7 @@
 // The smite spells (2024): a Bonus Action spell cast right after a melee weapon hit (an Unarmed Strike's too), its dice added to that hit, so
 // doubled when it was a critical hit. Divine Smite deals 1d8 more to a Fiend or an Undead. Shining Smite's lasting effect is the tools' (lasting.ts:
-// attack rolls against the target have Advantage, with the caster's concentration); Searing Smite's burn is told, not run. The app checks the caster has the spell and spends the slot. Ported from obvious_mimic_runner
+// attack rolls against the target have Advantage, with the caster's concentration); so is Searing Smite's burn when the caster's spell save DC is
+// given (its damage, then a CON save, at the start of each of the target's turns: turns.ts), else it's told. The app checks the caster has the spell and spends the slot. Ported from obvious_mimic_runner
 // src/play/smite.ts. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { roll } from "./dice.ts";
@@ -18,8 +19,8 @@ export const SMITES: Record<string, { name: string; n: number; die: number; type
     after: (on) => ` Until the spell ends (Concentration, up to 1 minute), ${on} sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition.` },
 };
 
-/** caster's smite at a slot level; target: the creature just hit (it defaults to it) */
-export interface SmiteInput { caster: string; spell: string; level: number; target?: string }
+/** caster's smite at a slot level; target: the creature just hit (it defaults to it); dc: the caster's spell save DC (Searing Smite's burn) */
+export interface SmiteInput { caster: string; spell: string; level: number; target?: string; dc?: number }
 export interface SmiteResult { caster: string; spell: string; level: number; target: string; dice: string; damage: { amount: number; dealt: number }; hp: number; dropped: boolean; text: string }
 
 /** caster's smite on the creature their last attack this turn hit with a melee weapon: one a turn (a Bonus Action). ponytail: no other Bonus
@@ -45,12 +46,14 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   if (l.conc) last.conc = l.conc;
   // Shining Smite: concentration on its glow (a new concentration ends the caster's earlier one)
   const glow = k.name === "Shining Smite" && on.hp > 0 ? `${endConcentration(s, by, " (Shining Smite replaces it)")}` : "";
+  const burn = k.name === "Searing Smite" && on.hp > 0 && input.dc !== undefined;
+  if (burn) s.lasting = [...(s.lasting ?? []), { name: k.name, by: by.id, on: on.id, tick: { dice: `${n}d${k.die}`, type: k.type }, repeat: { ability: "con", dc: input.dc!, start: true } }];
   if (k.name === "Shining Smite" && on.hp > 0) {
     s.lasting = [...(s.lasting ?? []), { name: k.name, by: by.id, on: on.id, conc: true, mods: { against: "advantage" } }];
     by.concentrating = k.name;
   }
   return { scene: s, result: {
     caster: by.name, spell: k.name, level: input.level, target: on.name, dice, damage: { amount: r.total, dealt: l.dealt }, hp: on.hp, dropped: l.dropped,
-    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${glow}`,
+    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${burn ? ` (The tools run it: DC ${input.dc}.)` : ""}${glow}`,
   } };
 }

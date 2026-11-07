@@ -16,10 +16,10 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
  * slot level above its lowest; left, lapse, attackEnds, noSpells: as Lasting's */
 interface Def {
   name: string; level: number; conc?: true; save?: Ability; mods?: Mods | ((level: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
-  targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true;
+  targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true;
 }
 
-// ponytail: a concentration spell lasts until its concentration ends (its 1 minute or 1 hour isn't counted); Heroism's temp HP, Haste's extra action
+// ponytail: a concentration spell lasts until its concentration ends (its 1 minute or 1 hour isn't counted); Haste's extra action
 // and lethargy, Faerie Fire's end of Invisible, Blur's Blindsight and Truesight, and Dodge's seeing the attacker are the DM's; Rage lasts until it is
 // ended (its extension each turn isn't checked) and only lapses while Incapacitated; its damage counts on melee weapon attacks (a Finesse weapon's
 // DEX attack too)
@@ -29,7 +29,7 @@ export const EFFECTS: Record<string, Def> = {
   "shield of faith": { name: "Shield of Faith", level: 1, conc: true, mods: { ac: 2 }, targets: 1 },
   "faerie fire": { name: "Faerie Fire", level: 1, conc: true, save: "dex", mods: { against: "advantage" }, targets: "area" },
   "haste": { name: "Haste", level: 3, conc: true, mods: { ac: 2, advSaves: ["dex"] }, targets: 1 },
-  "heroism": { name: "Heroism", level: 1, conc: true, mods: { immune: ["frightened"] }, targets: 1, more: true },
+  "heroism": { name: "Heroism", level: 1, conc: true, mods: { immune: ["frightened"] }, temp: true, targets: 1, more: true },
   "blur": { name: "Blur", level: 2, conc: true, mods: { against: "disadvantage" }, targets: "self" },
   "barkskin": { name: "Barkskin", level: 2, mods: { acMin: 17 }, targets: 1 },
   "hold person": { name: "Hold Person", level: 2, conc: true, save: "wis", conditions: ["Paralyzed"], repeat: true, targets: 1, more: true },
@@ -165,8 +165,8 @@ function describe(m: Mods = {}): string[] {
 }
 
 /** caster's curated effect (EFFECTS, by name) on targets (the caster when none). level: the slot level (its lowest by default), or Rage's
- * Barbarian level; dc: a save spell's DC */
-export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number }
+ * Barbarian level; dc: a save spell's DC; mod: the caster's spellcasting ability modifier (Heroism's temp HP each turn) */
+export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number }
 export interface EffectResult { name: string; caster: string; on: string[]; text: string }
 
 /** caster's effect, applied: a save spell's targets save (saveThrow) and a failure takes it; a concentration spell (or Rage) ends the caster's
@@ -212,12 +212,13 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
       name: def.name, by: by.id, on: on.id, ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(given.length ? { conditions: given } : {}),
       ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
       ...(def.left !== undefined ? { left: def.left } : {}), ...(def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
+      ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}),
     }];
     if (given.length) on.conditions = [...(on.conditions ?? []), ...given];
     took.push(on);
   }
   if (def.conc && took.length) by.concentrating = def.name;
-  const what = [...describe(mods), ...(def.conditions ? [def.conditions.join(" and ")] : []), ...(def.repeat && def.save ? [`a ${def.save.toUpperCase()} save at the end of each of its turns ends it`] : []),
+  const what = [...describe(mods), ...(def.temp ? [(input.mod ?? 0) > 0 ? `${input.mod} temporary HP at the start of each of its turns` : "no temporary HP (no mod given)"] : []), ...(def.conditions ? [def.conditions.join(" and ")] : []), ...(def.repeat && def.save ? [`a ${def.save.toUpperCase()} save at the end of each of its turns ends it`] : []),
     ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
   lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}: ${what.join("; ")}.` : `${def.name} takes hold on no one.`);
   for (const on of took) { const t = checkActs(s, on); if (t) lines.push(t.trim()); }

@@ -51,9 +51,10 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
   - Each effect counts once on a creature, however many casters gave it. An effect's conditions go when it ends, unless another effect still gives them.
 - Concentration (`concentrating`): a concentration spell (Hex and Hunter's Mark too) ends its caster's earlier one. Damage rolls the CON save (DC 10 or half the damage, at most 30; War Caster: Advantage) and a failure ends the spell and its effects; so do 0 HP and an Incapacitating condition. A smite's damage joins its hit's: one save against their total's DC. A spell gone from its last creature ends its concentration.
 - `end`: a creature's concentration, an effect (Rage, Dodge), a mark, or a condition (Prone, when it stands up). A condition an effect holds ends with the effect instead.
+- `turn` (`nextTurn`): the next creature's turn, in initiative order. It ends the last turn first (its creature's repeat saves: Hold Person, Hideous Laughter), then starts this one: Dodge, Shield, Vex and Sap end, Heroism gives its temporary HP (`effect`'s `mod`: the caster's spellcasting modifier), Searing Smite burns and then rolls its CON save (`smite`'s `dc`: the caster's spell save DC).
 - `smite`: Divine, Searing or Shining Smite right after the caster's melee weapon hit, on that creature. Its dice are doubled when the hit was a crit, Divine Smite deals +1d8 to a fiend or undead (a combatant's `type`), and there's one smite a turn. Shining Smite's glow is an effect on the caster's concentration (attack rolls against the target have Advantage). The app spends the slot.
 - `mark`: Hex (1d6 necrotic) or Hunter's Mark (1d6 force) on a creature. Each of the caster's hits on it adds the die. It moves once the creature drops to 0 HP.
-- Pure functions: `resolveAttack`, `resolvePending`, `resolveSave`, `saveThrow`, `resolveEffect`, `resolveEnd`, `endConcentration`, `endLasting`, `concentrationSave`, `resolveSmite`, `placeMark`, `endMarks`, `startTurn`, `beginTurn`, `land`, `hurt`, `roll`, `seeded`. `EFFECTS` is the effect table.
+- Pure functions: `resolveAttack`, `resolvePending`, `resolveSave`, `saveThrow`, `resolveEffect`, `resolveEnd`, `endConcentration`, `endLasting`, `concentrationSave`, `resolveSmite`, `placeMark`, `endMarks`, `nextTurn`, `startTurn`, `beginTurn`, `land`, `hurt`, `roll`, `seeded`. `EFFECTS` is the effect table.
 
 ## The Scene and the Session
 
@@ -79,7 +80,7 @@ What the app maps for the masteries:
 - When `mod`, `prof` or a CON save is missing, the attack still resolves and the text names the mastery it skipped.
 
 Things the app does itself:
-- Call `startTurn(scene, actorId)` from its initiative order, at every turn, including a turn with no attack.
+- Call `nextTurn(scene, actorId, rng)` (or let the model call `turn`) from its initiative order, at every turn, including a turn with no attack. `startTurn(scene, actorId)` does the same without the rolls (no repeat saves, no burn, no temporary HP).
   - From then until the next call, an attack by anyone else is off-turn (an opportunity attack). It doesn't touch the actor's beams, Cleave or effects.
   - Without `startTurn`, an attack by a different actor starts that actor's turn as a fallback. When nothing attacks between two of a creature's turns (the foe only moved), the library never sees its new turn: its beams stay used and its Sap lingers.
 - Keep the whole Scene the tools return: `lasting`, `effects`, `marks`, `turn` and a combatant's `concentrating` are the library's, and all JSON.

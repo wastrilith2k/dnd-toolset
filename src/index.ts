@@ -8,4 +8,5 @@ export * from "./smite.ts";
 export * from "./pending.ts";
 export * from "./saves.ts";
 export * from "./lasting.ts";
+export * from "./turns.ts";
 export * from "./tools.ts";

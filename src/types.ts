@@ -73,10 +73,11 @@ export interface Mods {
  * it gave on, which go when it ends. repeat: on saves again at the end of each of its turns (damage: and each time it takes damage, with
  * Advantage), a success ending it on on. left: as Effect's, counted on by's turn starts; unset: until something ends it. lapse: its mods don't
  * apply while on can't act ("acts"), nor while it can't move either ("moves": Grappled, Restrained). attackEnds: it ends once on makes an attack
- * roll (Invisibility). noSpells: on can't cast or concentrate (Rage) */
+ * roll (Invisibility). noSpells: on can't cast or concentrate (Rage). temp: temporary HP on gains at the start of each of its turns (Heroism);
+ * tick: damage it takes at the start of each of its turns (Searing Smite), before a repeat save made then (repeat.start) */
 export interface Lasting {
-  name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true };
-  left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true;
+  name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true };
+  left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string };
 }
 
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam

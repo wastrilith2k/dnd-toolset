@@ -7,6 +7,7 @@ import { resolveEffect, resolveEnd } from "./lasting.ts";
 import { placeMark } from "./marks.ts";
 import { resolveSave } from "./saves.ts";
 import { resolveSmite } from "./smite.ts";
+import { nextTurn } from "./turns.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** where a tool call's Scene comes from and goes back to: the app's storage for this call (its user, its encounter) */
@@ -62,6 +63,7 @@ const effectInput = z.object({
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
   level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level"),
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter)"),
+  mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn)"),
 });
 
 const endInput = z.object({
@@ -74,7 +76,10 @@ const smiteInput = z.object({
   spell: z.string().describe('"Divine Smite", "Searing Smite" or "Shining Smite"'),
   level: z.number().int().min(1).max(9).describe("The spell slot's level"),
   target: who("The creature just hit (defaults to it)").optional(),
+  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC: Searing Smite's burn then runs by itself each turn"),
 });
+
+const turnInput = z.object({ actor: who("Whose turn starts, in initiative order") });
 
 const markInput = z.object({
   caster: who("Who cast it"),
@@ -110,6 +115,11 @@ const END =
   "End something early: a creature's concentration (it drops the spell, and its effects end), an effect (Rage, Dodge, Bless), a mark (Hex), " +
   "or a condition on it (Prone, when it stands up). A condition a spell holds ends with the spell, not here. An {error} changed nothing.";
 
+const TURN =
+  "Start the next creature's turn, in initiative order, every turn (one with no attack too). The tool ends the last turn first: its " +
+  "creature's repeat saves (Hold Person, Hideous Laughter). Then the new turn's effects: Dodge and Shield end, Heroism's temporary HP, " +
+  "Searing Smite's burn and save. Never roll these yourself: narrate from the result's text. An {error} changed nothing.";
+
 const SMITE =
   "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +
   "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn. Spend the slot yourself. Never roll it by hand. An {error} changed nothing.";
@@ -138,5 +148,6 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     save: bind(SAVE, saveInput, (i, s, rng) => resolveSave(s, i, rng)),
     effect: bind(EFFECT, effectInput, (i, s, rng) => resolveEffect(s, i, rng)),
     end: bind(END, endInput, (i, s) => resolveEnd(s, i)),
+    turn: bind(TURN, turnInput, (i, s, rng) => nextTurn(s, i.actor, rng)),
   };
 }
