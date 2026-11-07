@@ -9,7 +9,8 @@ const OWN_ADV = ["invisible"], OWN_DIS = ["blinded", "frightened", "poisoned", "
 const ON_ADV = ["blinded", "paralyzed", "petrified", "restrained", "stunned", "unconscious"], ON_DIS = ["invisible"];
 const CRIT = ["paralyzed", "unconscious"];
 export const title = (k: string) => `${k[0]!.toUpperCase()}${k.slice(1)}`;
-const set = (c: Combatant) => new Set((c.conditions ?? []).map((k) => k.trim().toLowerCase()));
+/** c's conditions, lower case, with the ones they include (Unconscious: Prone too; the Incapacitated ones are cantAct's) */
+const set = (c: Combatant) => { const k = new Set((c.conditions ?? []).map((x) => x.trim().toLowerCase())); if (k.has("unconscious")) k.add("prone"); return k; };
 /** l names x (lower case), in any case: a condition, an immunity, a trait */
 export const has = (l: string[] | undefined, x: string) => !!l?.some((y) => y.trim().toLowerCase() === x);
 /** the condition (lower case) that stops c acting at all (Incapacitated, or one that includes it), or undefined */

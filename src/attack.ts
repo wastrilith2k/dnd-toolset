@@ -55,7 +55,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const found = by.attacks?.find((a) => a.name.toLowerCase() === input.attack.trim().toLowerCase());
   if (!found) return { error: `${by.name} has no attack "${input.attack}". Its attacks: ${by.attacks?.map((a) => a.name).join(", ") || "none"}.` };
   // a dying creature (a PC, an ally making death saves) can be attacked: the app counts the failures, the conditions make it Advantage and a crit
-  if (on.hp <= 0 && !on.dying) return { error: `${on.name} is at 0 HP: choose another target.` };
+  if (on.dead) return { error: `${on.name} is dead: choose another target.` };
+  if (on.hp <= 0 && !on.dying && !on.deathSaves) return { error: `${on.name} is at 0 HP: choose another target.` };
   const cond = conditionSources(by, on, found.ranged === true); // the conditions (conditions.ts): a melee attack is within 5 ft
   if (cond.refuse) return { error: cond.refuse };
   const atk = found.spell ? { ...found, mastery: undefined } : found; // a mastery is a weapon's: never Graze on a missed beam
@@ -124,7 +125,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
       text: `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${ac}${why && ` (${why})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}` } };
   }
-  const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng);
+  const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit });
   if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}) }; // a smite can follow it (smite.ts)
   let mastery = input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng);
   if (atk.mastery === "Cleave" && !input.cleave && !off && turn.cleave !== "used") {

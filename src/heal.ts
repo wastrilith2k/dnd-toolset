@@ -1,0 +1,90 @@
+// Healing and temporary HP (2024): the SRD healing spells and potions by name, or dice or a number (Lay on Hands, Second Wind), rolled once for
+// every target. Healing never passes the HP maximum and wakes a dying creature (death.ts revive); temporary HP don't stack (the higher stays).
+// Ported from obvious_mimic_runner src/play/healing.ts. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
+// (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { rollPart } from "./dice.ts";
+import type { Rng } from "./dice.ts";
+import { has } from "./conditions.ts";
+import { revive } from "./death.ts";
+import { find, names } from "./scene.ts";
+import type { Combatant, Outcome, Scene } from "./types.ts";
+
+/** a healing spell or potion: dice (and the caster's spellcasting modifier with mod), level: its lowest slot (0: a potion), per: what each slot
+ * level above it adds, targets: how many; temp: temporary HP; ends: the conditions it ends */
+interface Heal { name: string; dice: string; level: number; per?: string; mod?: true; targets: number; temp?: true; ends?: string[] }
+export const HEALS: Record<string, Heal> = {
+  "cure wounds": { name: "Cure Wounds", dice: "2d8", level: 1, per: "2d8", mod: true, targets: 1 },
+  "healing word": { name: "Healing Word", dice: "2d4", level: 1, per: "2d4", mod: true, targets: 1 },
+  "mass healing word": { name: "Mass Healing Word", dice: "2d4", level: 3, per: "1d4", mod: true, targets: 6 },
+  "mass cure wounds": { name: "Mass Cure Wounds", dice: "5d8", level: 5, per: "1d8", mod: true, targets: 6 },
+  "prayer of healing": { name: "Prayer of Healing", dice: "2d8", level: 2, per: "1d8", mod: true, targets: 5 },
+  "heal": { name: "Heal", dice: "70", level: 6, per: "10", targets: 1, ends: ["Blinded", "Deafened", "Poisoned"] },
+  "false life": { name: "False Life", dice: "2d4+4", level: 1, per: "5", targets: 1, temp: true },
+  "potion of healing": { name: "Potion of Healing", dice: "2d4+2", level: 0, targets: 1 },
+  "potion of greater healing": { name: "Potion of Greater Healing", dice: "4d4+4", level: 0, targets: 1 },
+  "potion of superior healing": { name: "Potion of Superior Healing", dice: "8d4+8", level: 0, targets: 1 },
+  "potion of supreme healing": { name: "Potion of Supreme Healing", dice: "10d4+20", level: 0, targets: 1 },
+};
+
+/** dice with n more of per (each slot level above the lowest), merged where they can be: ("2d8", "2d8", 1) → "4d8", ("70", "10", 2) → "90",
+ * ("2d4+4", "5", 1) → "2d4+4+5" */
+function scale(dice: string, per: string | undefined, n: number): string {
+  if (!per || n <= 0) return dice;
+  if (/^\d+$/.test(dice) && /^\d+$/.test(per)) return `${Number(dice) + Number(per) * n}`;
+  const a = /^(\d+)d(\d+)/.exec(dice), b = /^(\d+)d(\d+)$/.exec(per);
+  if (a && b && a[2] === b[2]) return `${Number(a[1]) + Number(b[1]) * n}d${a[2]}${dice.slice(a[0].length)}`;
+  return `${dice}+${b ? `${Number(b[1]) * n}d${b[2]}` : Number(per) * n}`;
+}
+
+/** targets healed. One of: spell (HEALS, by name: a spell or a potion; level, its slot; mod, the caster's spellcasting modifier), dice ("1d10+5":
+ * Second Wind), amount (a number: Lay on Hands). temp: temporary HP instead (dice or amount; a temp spell is one already). source names it */
+export interface HealInput { targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string }
+export interface HealResult { source: string; rolled: number; dice: string; healed: { target: string; amount: number; hp: number; tempHp?: number; up?: true }[]; text: string }
+
+/** the heal, rolled once for all its targets: each regains HP up to its maximum (a dying one wakes), or temporary HP that stay only when higher.
+ * Refused for a dead creature, or one at 0 HP that makes no death saves (it's out) */
+export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.random): Outcome<HealResult> {
+  const s = structuredClone(scene), h = input.spell ? HEALS[input.spell.trim().toLowerCase().replace(/’/g, "'")] : undefined;
+  const given = [input.spell, input.dice, input.amount].filter((x) => x !== undefined).length;
+  if (given !== 1) return { error: "Give one of spell (a healing spell or potion), dice or amount." };
+  if (input.spell && !h) return { error: `${input.spell} isn't a heal this tool knows: ${Object.values(HEALS).map((x) => x.name).join(", ")}. Give its dice instead.` };
+  if (input.amount !== undefined && (!Number.isInteger(input.amount) || input.amount < 0)) return { error: "amount is a whole number, 0 or more." };
+  const level = input.level ?? h?.level ?? 0;
+  if (h?.level && (!Number.isInteger(level) || level < h.level || level > 9)) return { error: `${h.name} takes a level ${h.level} or higher slot.` };
+  if (!input.targets.length) return { error: "Name at least one creature to heal." };
+  const ons: Combatant[] = [];
+  for (const t of input.targets) {
+    const on = find(s, t);
+    if (!on) return { error: `No combatant "${t}". In the scene: ${names(s)}.` };
+    if (ons.includes(on)) return { error: `${on.name} is named twice.` };
+    if (on.dead) return { error: `${on.name} is dead: healing can't reach it.` };
+    if (on.hp <= 0 && !on.deathSaves && !on.dying) return { error: `${on.name} is at 0 HP and makes no death saves: it's out.` };
+    ons.push(on);
+  }
+  if (h && ons.length > h.targets) return { error: `${h.name} heals up to ${h.targets} creature${h.targets === 1 ? "" : "s"}.` };
+  const mod = h?.mod ? (input.mod ?? 0) : 0;
+  const expr = h ? `${scale(h.dice, h.per, level - h.level)}${mod ? (mod < 0 ? mod : `+${mod}`) : ""}` : input.dice ?? `${input.amount}`;
+  let r: { total: number; text: string };
+  try { r = rollPart(expr, rng); }
+  catch (e) { return { error: `${(e as Error).message}: give dice as "1d10+5".` }; }
+  const amount = Math.max(0, r.total), temp = !!(h?.temp || input.temp), source = input.source ?? h?.name ?? (temp ? "Temporary HP" : "Healing");
+  const healed: HealResult["healed"] = [], lines: string[] = [];
+  for (const on of ons) {
+    if (temp) {
+      const keep = (on.tempHp ?? 0) >= amount;
+      if (!keep) on.tempHp = amount;
+      healed.push({ target: on.name, amount: keep ? 0 : amount, hp: on.hp, tempHp: on.tempHp ?? 0 });
+      lines.push(keep ? `${on.name} keeps its ${on.tempHp} temporary HP (more than ${amount}).` : `${on.name} has ${amount} temporary HP.`);
+      continue;
+    }
+    const was = on.hp, up = was <= 0 && amount > 0;
+    on.hp = Math.min(on.maxHp, was + amount);
+    if (up) revive(on);
+    const ended = (h?.ends ?? []).filter((k) => has(on.conditions, k.toLowerCase()));
+    if (ended.length) { on.conditions = on.conditions!.filter((k) => !ended.some((x) => x.toLowerCase() === k.trim().toLowerCase())); if (!on.conditions.length) delete on.conditions; }
+    healed.push({ target: on.name, amount: on.hp - was, hp: on.hp, ...(up ? { up: true as const } : {}) });
+    lines.push(`${on.name} regains ${on.hp - was} HP: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended.length ? ` ${on.name} is no longer ${ended.join(" or ")}.` : ""}`);
+  }
+  const shown = h && mod === 0 && h.mod && input.mod === undefined ? " (no mod given: +0)" : "";
+  return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}` } };
+}

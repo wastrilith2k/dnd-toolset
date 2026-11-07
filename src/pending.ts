@@ -23,6 +23,6 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
     s.lasting = [...(s.lasting ?? []).filter((l) => !(l.on === on.id && l.name === react.name)), { name: react.name, by: on.id, on: on.id, mods: { ac: react.ac }, left: 0 }];
   if (react.kind === "ac" && !p.crit && p.total < p.ac + react.ac)
     return { scene: s, result: { ...base, ac: p.ac + react.ac, hit: false, hp: on.hp, dropped: false, text: `With +${react.ac} AC: ${p.total} vs AC ${p.ac + react.ac}, a miss.` } };
-  const l = land(s, on, p.parts, rng, { halve: react.kind === "halve" });
+  const l = land(s, on, p.parts, rng, { halve: react.kind === "halve", crit: p.crit });
   return { scene: s, result: { ...base, damage: { parts: p.parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${react.kind === "halve" ? "Halved, it lands" : "It lands"}: ${p.dice}. ${l.text}` } };
 }

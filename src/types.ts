@@ -37,8 +37,15 @@ export interface Combatant {
   /** saving throw bonuses, each ability's whether proficient or not (Topple skips a creature with no con) */
   saves?: Partial<Record<Ability, number>>;
   size?: Size;
-  /** at 0 HP and making death saves (a PC, an ally): it can still be attacked; the app counts the failures */
+  /** at 0 HP and making death saves (a PC, an ally): it can still be attacked. The library counts its death saves when deathSaves is set,
+   * else the app does */
   dying?: boolean;
+  /** set (even to 0 and 0): it makes death saves (death.ts) instead of dying at 0 HP, and this is its tally */
+  deathSaves?: { success: number; fail: number };
+  /** at 0 HP after three death save successes: no more death saves until damage */
+  stable?: true;
+  /** dead by the rules the library keeps (three death save failures, massive damage, Exhaustion 6) */
+  dead?: true;
   /** Exhaustion's level: -2 per level on its d20 Tests */
   exhaustion?: number;
   /** Sneak Attack's dice ("3d6"), a Rogue's */

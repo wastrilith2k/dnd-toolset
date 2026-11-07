@@ -3,6 +3,8 @@
 import { z } from "zod";
 import { resolveAttack } from "./attack.ts";
 import type { Rng } from "./dice.ts";
+import { resolveDeathSave } from "./death.ts";
+import { resolveHeal } from "./heal.ts";
 import { resolveEffect, resolveEnd } from "./lasting.ts";
 import { placeMark } from "./marks.ts";
 import { resolveSave } from "./saves.ts";
@@ -81,6 +83,23 @@ const smiteInput = z.object({
 
 const turnInput = z.object({ actor: who("Whose turn starts, in initiative order") });
 
+const deathInput = z.object({
+  who: who("The dying creature"),
+  d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional().describe("The player's own d20 for their character's death save. Leave out and the tool rolls"),
+  mode: mode("death save"),
+});
+
+const healInput = z.object({
+  targets: z.array(who("A creature healed")).min(1),
+  spell: z.string().optional().describe('A healing spell or potion: "Cure Wounds", "Healing Word", "Mass Cure Wounds", "Mass Healing Word", "Prayer of Healing", "Heal", "False Life", "Potion of Healing" (Greater, Superior, Supreme)'),
+  level: z.number().int().min(1).max(9).optional().describe("The spell slot's level (its lowest when left out)"),
+  mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier, for a spell that adds it"),
+  dice: z.string().optional().describe('Dice for any other healing: "1d10+5" (Second Wind)'),
+  amount: z.number().int().min(0).optional().describe("A fixed amount: Lay on Hands' points spent"),
+  temp: z.boolean().optional().describe("true: temporary HP instead of healing (they don't stack: the higher stays)"),
+  source: z.string().optional().describe('What heals, for the text: "Lay on Hands", "Second Wind"'),
+});
+
 const markInput = z.object({
   caster: who("Who cast it"),
   spell: z.string().describe('"Hex" or "Hunter\'s Mark"'),
@@ -120,6 +139,16 @@ const TURN =
   "creature's repeat saves (Hold Person, Hideous Laughter). Then the new turn's effects: Dodge and Shield end, Heroism's temporary HP, " +
   "Searing Smite's burn and save. Never roll these yourself: narrate from the result's text. An {error} changed nothing.";
 
+const DEATH_SAVE =
+  "A dying creature's death save, at the start of its turn (the turn tool says when one is due). 10 or higher succeeds, a natural 1 is two " +
+  "failures, a natural 20 brings it back with 1 HP; three successes make it Stable, three failures kill it. Damage at 0 HP adds failures by " +
+  "itself. Never roll or count death saves yourself. An {error} changed nothing.";
+
+const HEAL =
+  "Healing or temporary HP: a healing spell or potion by name (the tool knows its dice), or dice or an amount (Second Wind, Lay on Hands). " +
+  "Rolled once for every target; HP never pass the maximum; a dying creature wakes; temporary HP don't stack. Never roll healing yourself. " +
+  "Spend the slot, the potion or the points yourself. An {error} changed nothing.";
+
 const SMITE =
   "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +
   "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn. Spend the slot yourself. Never roll it by hand. An {error} changed nothing.";
@@ -149,5 +178,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     effect: bind(EFFECT, effectInput, (i, s, rng) => resolveEffect(s, i, rng)),
     end: bind(END, endInput, (i, s) => resolveEnd(s, i)),
     turn: bind(TURN, turnInput, (i, s, rng) => nextTurn(s, i.actor, rng)),
+    death_save: bind(DEATH_SAVE, deathInput, (i, s, rng) => resolveDeathSave(s, i, rng)),
+    heal: bind(HEAL, healInput, (i, s, rng) => resolveHeal(s, i, rng)),
   };
 }

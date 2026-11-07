@@ -32,7 +32,15 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
   - An opportunity attack starts no turn. During a turn the app started, that's automatic. Without one, the model says `reaction: true`.
   - Nick waits for the action economy.
   - Sneak Attack (a combatant's `sneak` dice): once per turn on a Finesse or Ranged weapon's hit with Advantage, or with `ally: true` and no Disadvantage. It's the weapon's type, doubled on a crit, and never spent on a blow that drops the target by itself.
-- A dying creature (`dying`, at 0 HP and making death saves) can be attacked. The app counts the failures, and Unconscious makes a melee hit a crit.
+- 0 HP and death saves, for a creature with `deathSaves` set (a PC, an important NPC: set it to `{ success: 0, fail: 0 }`):
+  - Dropped to 0 HP, it's Unconscious and `dying`; damage left over that reaches its HP maximum kills it (`dead`).
+  - Damage while dying is a death save failure (two from a critical hit; Unconscious makes a melee hit one), and damage reaching its HP maximum kills. Three failures kill; a Stable creature that takes damage is dying again.
+  - `death_save`: d20 (Bless and Exhaustion count), 10 or higher a success, a natural 1 two failures, a natural 20 1 HP back; three successes make it `stable`. `turn` says when one is due. A player's own `d20` works as in `attack`.
+  - A creature without `deathSaves` (a monster) is out at 0 HP. An app that counts death saves itself sets only `dying`: the library then lets it be attacked and counts nothing.
+- `heal`: healing or temporary HP, rolled once for every target.
+  - By name: Cure Wounds, Healing Word, Mass Healing Word, Mass Cure Wounds, Prayer of Healing (their dice at the slot `level`, plus `mod`, the caster's spellcasting modifier), Heal (70, +10 a level; it ends Blinded, Deafened and Poisoned), False Life (temporary HP), the Potions of Healing (Greater, Superior, Supreme).
+  - Or `dice` (Second Wind: "1d10+5") or an `amount` (Lay on Hands), with `temp: true` for temporary HP.
+  - HP never pass the maximum; a dying creature wakes (no longer Unconscious, its tally reset). Temporary HP don't stack: the higher stays. A dead creature, or a monster at 0 HP, can't be healed.
 - `hold: true` rolls a hit's damage but leaves it on `scene.pending`. `resolvePending` lands it after the target's reaction: `none`, `halve` (Uncanny Dodge), or `ac` (Shield's +5, a miss below the new AC, never on a crit; with `name: "Shield"` the +5 stays on the target until the start of its next turn). A new turn drops it.
 - `save`: a saving throw for one creature or many (a spell, a trap, a breath weapon).
   - Each target rolls d20 + its save bonus against the DC, with its conditions (Paralyzed, Petrified, Stunned and Unconscious fail STR and DEX saves unrolled; Restrained: Disadvantage on DEX saves), Exhaustion, and its cover on a DEX save.
@@ -54,7 +62,7 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
 - `turn` (`nextTurn`): the next creature's turn, in initiative order. It ends the last turn first (its creature's repeat saves: Hold Person, Hideous Laughter), then starts this one: Dodge, Shield, Vex and Sap end, Heroism gives its temporary HP (`effect`'s `mod`: the caster's spellcasting modifier), Searing Smite burns and then rolls its CON save (`smite`'s `dc`: the caster's spell save DC).
 - `smite`: Divine, Searing or Shining Smite right after the caster's melee weapon hit, on that creature. Its dice are doubled when the hit was a crit, Divine Smite deals +1d8 to a fiend or undead (a combatant's `type`), and there's one smite a turn. Shining Smite's glow is an effect on the caster's concentration (attack rolls against the target have Advantage). The app spends the slot.
 - `mark`: Hex (1d6 necrotic) or Hunter's Mark (1d6 force) on a creature. Each of the caster's hits on it adds the die. It moves once the creature drops to 0 HP.
-- Pure functions: `resolveAttack`, `resolvePending`, `resolveSave`, `saveThrow`, `resolveEffect`, `resolveEnd`, `endConcentration`, `endLasting`, `concentrationSave`, `resolveSmite`, `placeMark`, `endMarks`, `nextTurn`, `startTurn`, `beginTurn`, `land`, `hurt`, `roll`, `seeded`. `EFFECTS` is the effect table.
+- Pure functions: `resolveAttack`, `resolvePending`, `resolveSave`, `saveThrow`, `resolveDeathSave`, `resolveHeal`, `resolveEffect`, `resolveEnd`, `endConcentration`, `endLasting`, `concentrationSave`, `resolveSmite`, `placeMark`, `endMarks`, `nextTurn`, `startTurn`, `beginTurn`, `land`, `hurt`, `roll`, `seeded`. `EFFECTS` is the effect table.
 
 ## The Scene and the Session
 
@@ -75,7 +83,8 @@ What the app maps for the masteries:
 - Its `mod`: the attack's ability modifier, already in the first damage part's dice.
 - An attack's `ranged` and `finesse` (Sneak Attack and smites). A combatant's `sneak` and `type`.
 - A combatant's `prof`, `saves` and `size` (Push). `saves` lists every ability's bonus, proficient or not. Topple skips a creature with no `con`; the `save` tool rolls a missing one at +0 and says so.
-- A combatant's `traits` (Evasion, Danger Sense, Magic Resistance, by name) and `legendary` (Legendary Resistance uses left).
+- A combatant's `traits` (Evasion, Danger Sense, Magic Resistance, War Caster, by name) and `legendary` (Legendary Resistance uses left).
+- A PC's `deathSaves` (its tally), to have the library run its 0 HP; and back from the scene: `hp`, `tempHp`, `conditions`, `exhaustion`, `dying`, `stable`, `dead`.
 - `immune` takes conditions too (`"prone"`), as a 2024 stat block's Immunities line does.
 - When `mod`, `prof` or a CON save is missing, the attack still resolves and the text names the mastery it skipped.
 

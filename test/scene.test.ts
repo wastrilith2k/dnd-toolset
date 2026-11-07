@@ -14,14 +14,14 @@ test("find by id or name, trimmed, any case", () => {
 
 test("temp HP first", () => {
   const c = { ...goblin(), tempHp: 5 };
-  assert.deepEqual(applyDamage(c, 8), { dropped: false });
+  assert.deepEqual(applyDamage(c, 8), { dropped: false, lost: 3 });
   assert.equal(c.tempHp, 0);
   assert.equal(c.hp, 7);
 });
 
 test("overkill stops at 0 and drops", () => {
   const c = goblin();
-  assert.deepEqual(applyDamage(c, 25), { dropped: true });
+  assert.deepEqual(applyDamage(c, 25), { dropped: true, lost: 25 });
   assert.equal(c.hp, 0);
 });
 

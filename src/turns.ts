@@ -53,5 +53,6 @@ export function nextTurn(scene: Scene, actor: string, rng: Rng = Math.random): O
   text += beginTurn(s, who.id);
   s.turn!.tracked = true;
   text += startOfTurn(s, who, rng);
+  if (who.dying && who.deathSaves && !who.stable && !who.dead && who.hp <= 0) text += ` ${who.name} is dying: its death save is due (death_save).`;
   return { scene: s, result: { actor: who.name, text: `${who.name}'s turn.${text}` } };
 }

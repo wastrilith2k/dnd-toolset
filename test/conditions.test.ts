@@ -30,11 +30,11 @@ test("a Prone target: Advantage within 5 ft (melee), Disadvantage at range", () 
   assert.deepEqual(src([], ["Prone"], true), { adv: [], dis: ["Prone target, at range: Disadvantage"], crit: false });
 });
 
-test("a Paralyzed or Unconscious target: Advantage, and a melee hit is a crit (not a ranged one)", () => {
-  for (const k of ["Paralyzed", "unconscious"]) {
-    assert.deepEqual(src([], [k]), { adv: [`${k[0]!.toUpperCase()}${k.slice(1)} target: Advantage`], dis: [], crit: true }, k);
-    assert.equal(src([], [k], true).crit, false, `${k} at range`);
-  }
+test("a Paralyzed or Unconscious target: Advantage, and a melee hit is a crit (not a ranged one); Unconscious includes Prone", () => {
+  assert.deepEqual(src([], ["Paralyzed"]), { adv: ["Paralyzed target: Advantage"], dis: [], crit: true });
+  assert.deepEqual(src([], ["unconscious"]), { adv: ["Unconscious target: Advantage", "Prone target: Advantage"], dis: [], crit: true });
+  for (const k of ["Paralyzed", "unconscious"]) assert.equal(src([], [k], true).crit, false, `${k} at range`);
+  assert.deepEqual(src([], ["Unconscious"], true), { adv: ["Unconscious target: Advantage"], dis: ["Prone target, at range: Disadvantage"], crit: false }, "they cancel at range");
 });
 
 test("an attacker who can't act: Incapacitated, Paralyzed, Petrified, Stunned, Unconscious", () => {
@@ -64,7 +64,7 @@ test("a melee hit on an Unconscious creature is a crit (dice doubled); an Uncons
   c(s, "orc").conditions = ["Unconscious"];
   const r = ok(resolveAttack(s, { attacker: "pc", attack: "Rapier", target: "orc" }, faces([5, 20], [12, 20], [1, 8], [1, 8])));
   assert.equal(r.result.crit, true);
-  assert.match(r.result.text, /^Critical hit: 17 vs AC 13 \(Unconscious target: Advantage\)\. Damage: Rapier 2d8\+3/);
+  assert.match(r.result.text, /^Critical hit: 17 vs AC 13 \(Unconscious target: Advantage; Prone target: Advantage\)\. Damage: Rapier 2d8\+3/);
   const ranged = ok(resolveAttack(s, { attacker: "pc", attack: "Eldritch Blast", target: "orc" }, faces([5, 20], [12, 20], [3, 10])));
   assert.equal(ranged.result.crit, false, "a beam isn't within 5 ft");
   const t = scene();

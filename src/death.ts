@@ -1,0 +1,92 @@
+// Dropping to 0 HP and death saves (2024), for a creature that makes them (deathSaves set: a PC, an important NPC); any other is out at 0 HP.
+// Damage at 0 HP is a failure (two on a Critical Hit), damage left over that reaches the HP maximum kills, and a death save is a d20 at 10 or
+// higher (a natural 1 two failures, a natural 20 1 HP back). Ported from obvious_mimic_runner src/play/death.ts. Rules paraphrased from the System
+// Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { d20Expr, d20s, playerFaces, roll } from "./dice.ts";
+import type { Rng } from "./dice.ts";
+import { exhaustion, fold, has } from "./conditions.ts";
+import { rollDice } from "./lasting.ts";
+import { find, names } from "./scene.ts";
+import type { Asked, Combatant, Outcome, Scene } from "./types.ts";
+
+const NONE = { success: 0, fail: 0 };
+const tally = (c: Combatant) => `${c.deathSaves!.success} success${c.deathSaves!.success === 1 ? "" : "es"}, ${c.deathSaves!.fail} failure${c.deathSaves!.fail === 1 ? "" : "s"}`;
+
+/** c dies (mutates c): no longer dying or Stable */
+function dies(c: Combatant): void {
+  c.dead = true;
+  delete c.dying;
+  delete c.stable;
+}
+
+/** c back up from 0 HP (mutates c, after its HP rose): no longer dying or Stable, the tally reset, its Unconscious gone */
+export function revive(c: Combatant): void {
+  delete c.dying;
+  delete c.stable;
+  if (c.deathSaves) c.deathSaves = { ...NONE };
+  if (c.conditions) { c.conditions = c.conditions.filter((k) => k.trim().toLowerCase() !== "unconscious"); if (!c.conditions.length) delete c.conditions; }
+}
+
+/** damage's 0 HP rules on c, after applyDamage (mutates c): before, its HP before; lost, the HP the damage took (after temp HP); crit, a Critical
+ * Hit's. Only a creature with deathSaves: dropped to 0, it is Unconscious and dying, or dead when the damage left over reaches its HP maximum;
+ * damaged at 0, one failure (two on a crit, Stable no more), or dead when the damage reaches its HP maximum. text, "" for any other */
+export function afterDamage(c: Combatant, before: number, lost: number, crit = false): string {
+  if (!c.deathSaves || c.dead || lost <= 0) return "";
+  if (before > 0) {
+    if (c.hp > 0) return "";
+    if (lost - before >= c.maxHp) { dies(c); return ` ${c.name} dies: the damage left over reaches its HP maximum.`; }
+    c.dying = true;
+    delete c.stable;
+    c.deathSaves = { ...NONE };
+    if (!has(c.conditions, "unconscious")) c.conditions = [...(c.conditions ?? []), "Unconscious"];
+    return ` ${c.name} is Unconscious and dying: a death save at the start of each of its turns.`;
+  }
+  if (lost >= c.maxHp) { dies(c); return ` ${c.name} dies: the damage reaches its HP maximum.`; }
+  const was = c.deathSaves.fail, fail = Math.min(3, was + (crit ? 2 : 1));
+  c.deathSaves = { success: c.stable ? 0 : c.deathSaves.success, fail };
+  delete c.stable;
+  c.dying = true;
+  if (fail >= 3) { dies(c); return ` ${c.name}: death save failures ${was} → 3. ${c.name} dies.`; }
+  return ` ${c.name}: death save failure${crit ? "s" : ""} ${was} → ${fail}${crit ? " (a critical hit)" : ""}.`;
+}
+
+/** who's death save; d20: the player's own face (two with Advantage or Disadvantage); mode: from circumstances only */
+export interface DeathSaveInput { who: string; d20?: number[]; mode?: Asked }
+export interface DeathSaveResult { who: string; d20: number[]; total: number; deathSaves: { success: number; fail: number }; stable?: true; dead?: true; up?: true; text: string }
+
+/** who's death save: at 0 HP, dying, neither Stable nor dead. A natural 20 regains 1 HP (it wakes); a natural 1 is two failures; else 10 or
+ * higher (with Exhaustion's penalty and Bless's die: it's a saving throw) succeeds. Three successes: Stable, the tally reset; three failures: dead */
+export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng = Math.random): Outcome<DeathSaveResult> {
+  const s = structuredClone(scene), c = find(s, input.who);
+  if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
+  if (c.dead) return { error: `${c.name} is dead.` };
+  if (c.hp > 0) return { error: `${c.name} has ${c.hp} HP: no death save.` };
+  if (!c.deathSaves) return { error: `${c.name} makes no death saves here: at 0 HP it's out.` };
+  if (c.stable) return { error: `${c.name} is Stable: no death saves until it takes damage.` };
+  const m = fold([], [], input.mode), fx = rollDice(s, c, "save"), exh = exhaustion(c);
+  const own = input.d20 && playerFaces(input.d20, m.mode, `${c.name}'s death save`, m.note, rng);
+  if (own && "error" in own) return own;
+  const d = roll(d20Expr(-2 * exh, m.mode, fx.dice), own || rng), nat = d.kept[0]!;
+  const why = [...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`].filter(Boolean).join("; "), head = `${c.name}'s death save: ${d.text}${why && ` (${why})`}`;
+  c.dying = true;
+  const base = { who: c.name, d20: d20s(d), total: d.total };
+  if (nat === 20) {
+    c.hp = 1;
+    revive(c);
+    return { scene: s, result: { ...base, deathSaves: c.deathSaves!, up: true, text: `${head}, a natural 20: ${c.name} regains 1 HP and wakes.` } };
+  }
+  const was = c.deathSaves, ok = nat !== 1 && d.total >= 10;
+  c.deathSaves = ok ? { ...was, success: was.success + 1 } : { ...was, fail: Math.min(3, was.fail + (nat === 1 ? 2 : 1)) };
+  const what = ok ? "a success" : nat === 1 ? "a natural 1: two failures" : "a failure";
+  if (c.deathSaves.success >= 3) {
+    c.deathSaves = { ...NONE };
+    c.stable = true;
+    return { scene: s, result: { ...base, deathSaves: c.deathSaves, stable: true, text: `${head}, ${what}. ${c.name} is Stable (still at 0 HP and Unconscious).` } };
+  }
+  if (c.deathSaves.fail >= 3) {
+    const t = c.deathSaves;
+    dies(c);
+    return { scene: s, result: { ...base, deathSaves: t, dead: true, text: `${head}, ${what}. ${c.name} dies.` } };
+  }
+  return { scene: s, result: { ...base, deathSaves: c.deathSaves, text: `${head}, ${what}. Death saves: ${tally(c)}.` } };
+}

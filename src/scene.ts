@@ -2,6 +2,7 @@
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import type { Rng } from "./dice.ts";
 import { hurt } from "./defenses.ts";
+import { afterDamage } from "./death.ts";
 import { armored, concentrationSave, damageSaves, endLasting } from "./lasting.ts";
 import type { Combatant, Scene } from "./types.ts";
 
@@ -14,13 +15,13 @@ export const find = (scene: Scene, who: string): Combatant | undefined =>
 /** the combatants' names, for an error that tells the model what it can use */
 export const names = (scene: Scene) => scene.combatants.map((c) => c.name).join(", ");
 
-/** damage on c (mutates it): temporary HP first, then HP, never below 0 */
-export function applyDamage(c: Combatant, amount: number): { dropped: boolean } {
+/** damage on c (mutates it): temporary HP first, then HP, never below 0. lost: what got past the temporary HP */
+export function applyDamage(c: Combatant, amount: number): { dropped: boolean; lost: number } {
   const soak = Math.min(c.tempHp ?? 0, amount);
   if (c.tempHp !== undefined) c.tempHp -= soak;
   const wasUp = c.hp > 0;
   c.hp = Math.max(0, c.hp - (amount - soak));
-  return { dropped: wasUp && c.hp === 0 };
+  return { dropped: wasUp && c.hp === 0, lost: amount - soak };
 }
 
 /** parts through on's defenses, merged by type (Resistance halves a type's total, not each part of it: 3 fire + 3 fire resisted is 3); halve:
@@ -31,16 +32,17 @@ export const defended = (on: Combatant, parts: { amount: number; type: string }[
   return hurt([...byType].map(([type, amount]) => ({ amount, type })), on, halve);
 };
 
-/** parts onto on: through its defenses and its effects' (defended, armored), onto its HP (mutates s and on), then its concentration (a CON save, or
- * 0 HP ends it) and any effect whose save comes again on damage (Hideous Laughter). halve: a successful save's half, Uncanny Dodge's; prior: the
+/** parts onto on: through its defenses and its effects' (defended, armored), onto its HP (mutates s and on), then the 0 HP rules for a creature
+ * that makes death saves (death.ts: dying, a failure, dead), its concentration (a CON save, or 0 HP ends it) and any effect whose save comes again
+ * on damage (Hideous Laughter). halve: a successful save's half, Uncanny Dodge's; crit: a Critical Hit's (two death save failures); prior: the
  * same hit's earlier damage and concentration save (a smite after its hit). amount: the parts' sum after any halving, before the defenses;
  * dealt: what landed; conc: the concentration save made. text: what landed, its HP, the marks that can move off it once it drops, and the saves */
-export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[], rng: Rng, o: { halve?: boolean; prior?: { dealt: number; conc?: { total?: number } } } = {}) {
-  const h = defended(armored(s, on), parts, o.halve), { dropped } = applyDamage(on, h.amount);
+export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[], rng: Rng, o: { halve?: boolean; crit?: boolean; prior?: { dealt: number; conc?: { total?: number } } } = {}) {
+  const before = on.hp, h = defended(armored(s, on), parts, o.halve), { dropped, lost } = applyDamage(on, h.amount), dying = afterDamage(on, before, lost, o.crit);
   const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
   const c = concentrationSave(s, on, h.amount, rng, o.prior), again = h.amount > 0 && on.hp > 0 ? damageSaves(s, on, rng) : "";
   return { amount: h.halved, dealt: h.amount, dropped, ...(c.conc ? { conc: c.conc } : {}),
-    text: `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${moves}${c.text}${again}` };
+    text: `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${moves}${c.text}${again}` };
 }
 
 /** a fresh turn for actor (an id or name), on s itself: the actor's effects (the masteries' and the lasting ones with a count) that end at its
