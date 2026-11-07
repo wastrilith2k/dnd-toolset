@@ -72,6 +72,7 @@ test("Sneak Attack on another creature's turn (an opportunity attack) is that tu
   const s = startTurn(party(), "orc");
   const opp = ok(resolveAttack(s, stab({ mode: "advantage" }), faces([15, 20], [3, 20], [2, 8], [1, 6], [1, 6], [1, 6])));
   assert.deepEqual(opp.scene.turn, { actor: "orc", tracked: true, sneak: ["vesh"] });
+  delete c(opp.scene, "vesh").reacted; // a second reaction this turn (one a round is the rule: this stands in for a creature with two)
   assert.equal(ok(resolveAttack(opp.scene, stab({ mode: "advantage" }), faces([15, 20], [3, 20], [2, 8]))).result.damage!.parts.length, 1, "not twice on the Orc's turn");
   assert.equal(ok(resolveAttack(startTurn(opp.scene, "vesh"), stab({ mode: "advantage" }), faces([15, 20], [3, 20], [2, 8], [1, 6], [1, 6], [1, 6]))).result.damage!.parts.length, 2);
 });
@@ -136,6 +137,7 @@ test("Sneak Attack is not spent on a creature immune to the weapon's type, nor g
   assert.equal(imm.scene.turn?.sneak, undefined, "nothing would land");
   const once = ok(resolveAttack(party(), stab({ mode: "advantage", reaction: true }), faces([15, 20], [3, 20], [2, 8], [1, 6], [1, 6], [1, 6])));
   assert.equal(once.result.damage!.parts.length, 2);
+  delete c(once.scene, "vesh").reacted; // a second reaction (one a round is the rule: this stands in for a creature with two)
   const again = ok(resolveAttack(once.scene, stab({ mode: "advantage", reaction: true }), faces([15, 20], [3, 20], [2, 8])));
   assert.equal(again.result.damage!.parts.length, 1, "the first reaction's use is kept");
 });

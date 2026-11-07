@@ -4,7 +4,7 @@
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { d20Expr, d20s, doubled, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { COVER, conditionSources, exhaustion } from "./conditions.ts";
+import { COVER, conditionSources, exhaustion, has } from "./conditions.ts";
 import { acOf, againstOf, armored, bearing, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
@@ -17,8 +17,9 @@ import type { Asked, Cover, Outcome, Scene, Turn } from "./types.ts";
  * for a character with the Two-Weapon Fighting style). ponytail: no Bonus Action or Light check; the action-economy slice adds them.
  * ally: an ally of the attacker (not Incapacitated) is within 5 ft of the target, for Sneak Attack (the app knows the positions, or asks).
  * hold: on a hit, roll the damage but leave it on scene.pending for the target's reaction (Shield, Uncanny Dodge: pending.ts).
- * cover: the target's, +2 or +5 to its AC */
-export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover }
+ * cover: the target's, +2 or +5 to its AC. legendaryAction: a legendary action's attack, off the attacker's turn, spending cost (1 by default) of
+ * its legendary actions instead of its reaction */
+export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number }
 
 export interface AttackResult {
   attacker: string;
@@ -62,11 +63,22 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const atk = found.spell ? { ...found, mastery: undefined } : found; // a mastery is a weapon's: never Graze on a missed beam
 
   // off-turn (an opportunity attack): during another's turn the app tracks (startTurn), or with reaction during one it doesn't. It starts no turn
-  const off = s.turn?.actor !== by.id && (!!s.turn?.tracked || !!input.reaction);
+  const legendary = !!input.legendaryAction, cost = input.cost ?? 1, off = legendary || (s.turn?.actor !== by.id && (!!s.turn?.tracked || !!input.reaction));
+  if (legendary && s.turn?.actor === by.id) return { error: `A legendary action comes at the end of another creature's turn, not ${by.name}'s own.` };
+  if (legendary && !by.legendaryActions) return { error: `${by.name} has no legendary actions.` };
+  if (legendary && (!Number.isInteger(cost) || cost < 1 || cost > by.legendaryActions! - (by.legendarySpent ?? 0)))
+    return { error: `${by.name} has ${by.legendaryActions! - (by.legendarySpent ?? 0)} legendary action${by.legendaryActions! - (by.legendarySpent ?? 0) === 1 ? "" : "s"} left this round, not ${cost}.` };
+  if (off && !legendary && by.reacted) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
+  const charge = by.recharge?.find((r) => r.name.trim().toLowerCase() === atk.name.toLowerCase());
+  if (charge?.spent) return { error: `${atk.name} hasn't recharged: it comes back on a ${charge.min}+ on the d6 at the start of ${by.name}'s turn.` };
   const began = !off && s.turn?.actor !== by.id ? beginTurn(s, by.id) : "";
   // ponytail: off-turn there's no Cleave and no beam attack (War Caster's spell would be one); its scratch turn keeps the actor's turn untouched
   if (off && (atk.beams ?? 1) > 1) return { error: `${atk.name} can't be made off ${by.name}'s turn.` };
   const turn: Turn = off ? { actor: by.id } : s.turn!;
+  if (legendary) by.legendarySpent = (by.legendarySpent ?? 0) + cost;
+  else if (off) by.reacted = true;
+  if (charge) charge.spent = true;
+  const spent = legendary ? ` Legendary action: ${by.legendarySpent} of ${by.legendaryActions} spent this round.` : off ? ` ${by.name}'s reaction is spent.` : "";
   if (!off) delete turn.lastHit; // a smite follows only the attack just made
   if (input.cleave) {
     const c = turn.cleave;
@@ -85,6 +97,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
 
   const ag = againstOf(s, on), melee = !atk.spell && !atk.ranged, reckless = melee ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
+  if (input.ally && has(by.traits, "pack tactics")) reckless.push("Pack Tactics: Advantage");
   const m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless], dis: [...cond.dis, ...ag.dis] });
   const fx = rollDice(s, by, "attack"), exh = exhaustion(by), cov = input.cover ? COVER[input.cover] : 0, armor = acOf(s, on), ac = armor.ac + cov;
   const why = [m.note, ...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`, armor.note, cov && `${input.cover} cover: AC +${cov}`].filter(Boolean).join("; ");
@@ -94,7 +107,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const nat = d.kept[0]!, hit = nat === 20 || (nat !== 1 && d.total >= ac), crit = nat === 20 || (hit && cond.crit);
   // Invisibility ends right after its bearer's attack roll (the roll had its Advantage)
   const seen = reveal(s, by);
-  const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + seen + began;
+  const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + seen + began + spent;
   const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total: d.total, ac, hit, crit, beam };
   if (!hit) {
     const g = graze(atk), miss = `Miss: ${d.total} vs AC ${ac} (${d.text}${why && `; ${why}`}).`;

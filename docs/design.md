@@ -64,7 +64,9 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
    - Conditions' Advantage and Disadvantage: Prone (Topple's), Blinded, Invisible, Restrained, Poisoned. Paralyzed's and Unconscious's crits. A tool to end a condition (standing up from Prone).
    - Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor and the rest of om_runner Phase 5.
    - Save spells' conditions, with repeat saves.
-5. **Class features**, new in both apps: Lay on Hands (pool spend and heal in one call), Channel Divinity, and the rest of om_runner's Phase 6.
+5. **Class features and monster features**, new in both apps:
+   - 5a (done 2026-11-06, plan `docs/plans/2026-11-06-slice-5a-reactions-monsters.md`): reactions (one a round), legendary actions, Recharge, Pack Tactics; `save`'s timed failures (`until`, `rounds`, `hurtEnds`: Stunning Strike, Turn Undead). Lay on Hands and Second Wind are `heal`'s amount and dice; Rage, Reckless Attack, Dodge are `effect`'s; Uncanny Dodge is `resolvePending`'s halve.
+   - Next: Channel Divinity's other uses, Bardic Inspiration, Cunning Strike, Metamagic, Wild Shape, and the rest of om_runner's Phase 6.
 6. **App adoption:**
    - solo-adventuring maps its sheet and encounter tracker to a `Scene` and swaps `attack_roll`/`damage_roll` for `attack`.
      - Phase 1 (2026-11-01, solo branch `dnd-toolset-attack`, plan `docs/plans/2026-11-01-solo-attack.md`): the player's attacks on tracked creatures, with the player's own d20. Foes still use `attack_roll`, so Sap is a text cue for now.

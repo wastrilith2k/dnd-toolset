@@ -50,11 +50,14 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
 
 /** targets save against dc. damage: rolled once for all of them, each target's share through its own defenses; half (the default with damage):
  * a success takes half, else none; conditions: what a failure gives each target ("Exhaustion": a level of it). source names it ("Fireball").
- * cover: a target's own. rolls: a player's own d20 faces for their character. by, concentration, repeat: a spell's lasting failure (a caster's
- * concentration holds the conditions, or a save at the end of each of the target's turns ends them: lasting.ts, turns.ts), named source */
+ * cover: a target's own. rolls: a player's own d20 faces for their character. by and source: who forces it and what (a Recharge ability of by's,
+ * Fire Breath, is spent: refused until it's back). A lasting failure, named source (lasting.ts, turns.ts): concentration (by's concentration
+ * holds the conditions), repeat (a save at the end of each of the target's turns ends them), until (the start or end of by's next turn: Stunning
+ * Strike), rounds (counted on by's turn starts: 1 minute is 10), hurtEnds (taking damage ends them: Turn Undead) */
 export interface SaveInput {
   targets: string[]; ability: Ability; dc: number; source?: string; spell?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
   mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
+  until?: "start" | "end"; rounds?: number; hurtEnds?: boolean;
 }
 /** one target's save: damage: its share before and after its defenses; conditions: the ones a failure gave it (none when immune or already in them) */
 export interface TargetSave {
@@ -80,12 +83,17 @@ export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.rand
   }
   for (const x of input.cover ?? []) { const on = pick(x.target, "cover"); if ("error" in on) return on; covers.set(on.id, x.cover); }
   for (const x of input.rolls ?? []) { const on = pick(x.target, "a player's roll"); if ("error" in on) return on; faces.set(on.id, x.d20); }
-  const lasts = !!(input.concentration || input.repeat), by = input.by ? find(s, input.by) : undefined;
+  const lasts = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds), by = input.by ? find(s, input.by) : undefined;
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
-  if (lasts && (!by || !input.source)) return { error: "A lasting failure (concentration, repeat) needs by (its caster) and source (the spell's name)." };
+  if (lasts && (!by || !input.source)) return { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds) needs by (its caster) and source (the spell's name)." };
+  if (input.until && input.rounds) return { error: "Give until or rounds, not both." };
+  if (input.rounds !== undefined && (!Number.isInteger(input.rounds) || input.rounds < 1)) return { error: "rounds is a whole number of rounds, 1 or more (1 minute is 10)." };
+  const charge = by && input.source ? by.recharge?.find((r) => r.name.trim().toLowerCase() === input.source!.trim().toLowerCase()) : undefined;
+  if (charge?.spent) return { error: `${charge.name} hasn't recharged: it comes back on a ${charge.min}+ on the d6 at the start of ${by!.name}'s turn.` };
+  if (charge) charge.spent = true;
   const wanted = [...new Set((input.conditions ?? []).map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = wanted.includes("exhaustion");
   const wants = wanted.filter((k) => k !== "exhaustion").map(title);
-  if (lasts && !wants.length) return { error: `concentration and repeat make a failure's conditions last: name them (conditions).` };
+  if (lasts && !wants.length) return { error: `A lasting failure makes its conditions last: name them (conditions).` };
   const rage = by && input.concentration ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
   if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };
   let rolled: { type: string; r: { total: number; text: string } }[];
@@ -114,14 +122,16 @@ export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.rand
     }
     if (!t.saved && (wants.length || tired) && (on.hp > 0 || on.dying)) {
       const given = wants.filter((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
-      const note = lasts ? ` (${[input.repeat && `a ${input.ability.toUpperCase()} save at the end of each of its turns ends it`, input.concentration && `${by!.name}'s concentration`].filter(Boolean).join("; ")})` : "";
+      const note = lasts ? ` (${[input.repeat && `a ${input.ability.toUpperCase()} save at the end of each of its turns ends it`, input.concentration && `${by!.name}'s concentration`,
+        input.until && `until the ${input.until} of ${by!.name}'s next turn`, input.rounds && `for ${input.rounds} round${input.rounds === 1 ? "" : "s"}`, input.hurtEnds && "taking damage ends it"].filter(Boolean).join("; ")})` : "";
       if (given.length) { on.conditions = [...(on.conditions ?? []), ...given]; line += ` ${on.name} is ${given.join(" and ")}${note}.`; }
       for (const k of wants.filter((k) => !given.includes(k))) line += has(armored(s, on).immune, k.toLowerCase()) ? ` ${on.name} can't be ${k} (immune).` : ` ${on.name} is already ${k}.`;
       if (tired) { on.exhaustion = Math.min(6, exhaustion(on) + 1); line += ` ${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).`; }
       const holds = wants.filter((k) => !has(armored(s, on).immune, k.toLowerCase())); // it holds them even where another effect gave them first
       if (lasts && holds.length) {
         s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by!.id, on: on.id, ...(input.concentration ? { conc: true as const } : {}), conditions: holds,
-          ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc } } : {}) }];
+          ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc } } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}),
+          ...(input.rounds ? { left: input.rounds - 1 } : {}), ...(input.hurtEnds ? { hurtEnds: true as const } : {}) }];
         held = true;
       }
       out.conditions = given;

@@ -42,15 +42,18 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
   const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
   // a smite after its hit is that hit's damage: one damage-triggered save (Hideous Laughter), made on the hit unless it dealt none
   const c = concentrationSave(s, on, h.amount, rng, o.prior), again = h.amount > 0 && on.hp > 0 && !(o.prior && o.prior.dealt > 0) ? damageSaves(s, on, rng) : "";
+  const hurt = h.amount > 0 ? (s.lasting ?? []).filter((l) => l.on === on.id && l.hurtEnds) : [];
+  const broke = hurt.map((l) => ` ${l.name} ends on ${on.name} (damage).`).join("") + endLasting(s, (l) => hurt.includes(l));
   return { amount: h.halved, dealt: h.amount, dropped, ...(c.conc ? { conc: c.conc } : {}),
-    text: `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${moves}${c.text}${again}` };
+    text: `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${moves}${c.text}${again}${broke}` };
 }
 
 /** a fresh turn for actor (an id or name), on s itself: the actor's effects (the masteries' and the lasting ones with a count) that end at its
  * turn's start go, the rest count one down. text: the conditions that went with them.
  * ponytail: an effect whose author takes no more turns (killed) lasts until it is spent; drop the author's effects when the app removes it */
 export function beginTurn(s: Scene, actor: string): string {
-  const id = find(s, actor)?.id ?? actor;
+  const who = find(s, actor), id = who?.id ?? actor;
+  if (who) { delete who.reacted; delete who.legendarySpent; } // its reaction and legendary actions come back
   s.turn = { actor: id };
   delete s.pending; // a new turn: the DM moved on (the app lands a pending hit first)
   if (s.effects) s.effects = s.effects.filter((e) => e.by !== id || e.left > 0).map((e) => (e.by === id ? { ...e, left: e.left - 1 } : e));

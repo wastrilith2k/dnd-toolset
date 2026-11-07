@@ -2,7 +2,7 @@
 // the end of each of the target's turns), then the new turn's expiries (beginTurn) and its start-of-turn effects: Heroism's temporary HP, Searing
 // Smite's burn and its save. Ported from obvious_mimic_runner src/play/timers.ts' tick. Rules paraphrased from the System Reference Document
 // 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { rollPart } from "./dice.ts";
+import { roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { endLasting } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
@@ -25,10 +25,16 @@ export function endTurn(s: Scene, who: Combatant, rng: Rng): string {
   return text;
 }
 
-/** the start of who's turn, after beginTurn (mutates s): Heroism's temporary HP (kept when it already has more), then each tick's damage and its
- * repeat save made at the start */
+/** the start of who's turn, after beginTurn (mutates s): its spent Recharge abilities roll their d6, Heroism's temporary HP (kept when it already
+ * has more), then each tick's damage and its repeat save made at the start */
 export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
   let text = "";
+  for (const r of who.recharge ?? []) {
+    if (!r.spent) continue;
+    const d = roll("1d6", rng), back = d.total >= r.min;
+    if (back) delete r.spent;
+    text += ` ${r.name}: recharge ${d.text}, ${back ? "back" : `not back (it needs ${r.min}+)`}.`;
+  }
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.temp)) {
     if ((who.tempHp ?? 0) >= l.temp!) continue;
     who.tempHp = l.temp!;

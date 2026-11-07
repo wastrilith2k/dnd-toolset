@@ -30,6 +30,9 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
   - `cover`: the target's half (+2 AC) or three-quarters (+5 AC) cover.
   - `offhand: true` (the Light weapon's extra attack) leaves a positive ability modifier off the damage, as Cleave's attack does.
   - An opportunity attack starts no turn. During a turn the app started, that's automatic. Without one, the model says `reaction: true`.
+  - Reactions: one a round (`reacted`). An attack off the attacker's turn and a reaction to a held hit (Shield, Uncanny Dodge) spend it; a second is refused until the start of the creature's turn.
+  - `legendaryAction: true` (with `cost`): an attack at the end of another creature's turn that spends the monster's `legendaryActions` instead of its reaction; they come back at the start of its turn.
+  - A Recharge attack (its name in the attacker's `recharge`) is spent when used and refused until the d6 at the start of its turn brings it back. Pack Tactics (a trait) gives Advantage with `ally: true`.
   - Nick waits for the action economy.
   - Sneak Attack (a combatant's `sneak` dice): once per turn on a Finesse or Ranged weapon's hit with Advantage, or with `ally: true` and no Disadvantage. It's the weapon's type, doubled on a crit, and never spent on a blow that drops the target by itself.
 - 0 HP and death saves, for a creature with `deathSaves` set (a PC, an important NPC: set it to `{ success: 0, fail: 0 }`):
@@ -51,7 +54,8 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
   - Topple's CON save goes through the same roll, so Exhaustion and Legendary Resistance count there too.
   - `rolls`: a player's own d20 for their character, by target, while the tool rolls everyone else's (the damage is still rolled once).
   - "Exhaustion" among the `conditions` adds a level. Legendary Resistance is kept when failing would change nothing.
-  - `by` with `concentration` and/or `repeat` (and `source`, the spell's name) makes a failure's conditions last: they end with the caster's concentration, or when the target's repeat save succeeds (Entangle, Blindness, any save spell `effect` doesn't list).
+  - `by` with `concentration` and/or `repeat` (and `source`, the spell's name) makes a failure's conditions last: they end with the caster's concentration, or when the target's repeat save succeeds (Entangle, Blindness, any save spell `effect` doesn't list). `until` (the start or end of `by`'s next turn: Stunning Strike), `rounds` (1 minute: 10) and `hurtEnds` (taking damage ends them: Turn Undead) time them too.
+  - `by` and `source` naming a Recharge ability (Fire Breath) spend it, as an attack does.
 - `effect`: a spell or feature that lasts, on creatures. The tools apply it from then on. Guidance (`skill`) adds its d4 to that skill's checks.
   - Bless and Bane (±1d4 on attack rolls and saves), Shield of Faith (+2 AC), Faerie Fire (attack rolls against it have Advantage), Haste (+2 AC, Advantage on DEX saves), Heroism (immune to Frightened), Blur, Barkskin (AC at least 17), Hold Person and Hold Monster (Paralyzed), Hideous Laughter (Prone and Incapacitated, a save again with Advantage on taking damage), Invisibility (ends after the bearer's attack roll), Greater Invisibility, Enlarge (+1d4 weapon damage, Advantage on STR saves), Divine Favor (+1d4 radiant).
   - Features and actions: Dodge, Rage (Resistance to bludgeoning, piercing and slashing; +2/+3/+4 on melee weapon damage by `level`; Advantage on STR saves; no spells), Reckless Attack.
@@ -90,6 +94,7 @@ What the app maps for the masteries:
 - A combatant's `prof`, `saves` and `size` (Push). `saves` lists every ability's bonus, proficient or not. Topple skips a creature with no `con`; the `save` tool rolls a missing one at +0 and says so.
 - A combatant's `traits` (Evasion, Danger Sense, Magic Resistance, War Caster, Reliable Talent, by name) and `legendary` (Legendary Resistance uses left).
 - A combatant's `skills` (the proficient ones, with their bonus), `checks` (each ability's check bonus) and `initiative` (when it isn't `checks.dex`).
+- A monster's `legendaryActions` (a round's count) and `recharge` (`[{ name: "Fire Breath", min: 5 }]`); back from the scene: `reacted`, `legendarySpent`, a recharge's `spent`.
 - A PC's `deathSaves` (its tally), to have the library run its 0 HP; and back from the scene: `hp`, `tempHp`, `conditions`, `exhaustion`, `dying`, `stable`, `dead`.
 - `immune` takes conditions too (`"prone"`), as a 2024 stat block's Immunities line does.
 - When `mod`, `prof` or a CON save is missing, the attack still resolves and the text names the mastery it skipped.

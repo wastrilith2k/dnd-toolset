@@ -222,7 +222,7 @@ test("a save spell not in the table lasts through save: by and concentration (En
   const e = ok(resolveEnd(r.scene, { who: "Tomas" }));
   assert.equal(e.result.text, "Tomas's concentration on Entangle ends. Goblin is no longer Restrained.");
   assert.deepEqual(resolveSave(party(), { targets: ["Goblin"], ability: "str", dc: 13, concentration: true, conditions: ["Restrained"] }, faces()),
-    { error: "A lasting failure (concentration, repeat) needs by (its caster) and source (the spell's name)." });
+    { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds) needs by (its caster) and source (the spell's name)." });
 });
 
 test("end: an effect by name, a condition (Prone), not one a spell holds, and nothing it doesn't have", () => {
@@ -311,8 +311,9 @@ test("review: casting ends Invisibility; Rage refuses a concentration save spell
   assert.deepEqual(resolvePending(held, { kind: "ac", ac: 5, name: "Shield" }), { error: "Brann is in a Rage: it can't cast Shield." });
   const first = ok(resolvePending(ok(resolveAttack(startTurn(party(), "goblin"), { ...scim, hold: true }, faces([13, 20], [3, 6]))).scene, { kind: "ac", ac: 5, name: "Shield" }, faces())).scene;
   const again = ok(resolveAttack(first, { ...scim, hold: true }, faces([17, 20], [3, 6]))).scene; // 21 vs AC 20 (Shield's +5 in it)
-  const r = ok(resolvePending(again, { kind: "ac", ac: 5, name: "Shield" }, faces()));
-  assert.equal(r.result.hit, true, "no second +5");
+  assert.deepEqual(resolvePending(again, { kind: "ac", ac: 5, name: "Shield" }, faces()), { error: "Tomas has used its reaction this round: the hit lands as it is (kind: none)." });
+  delete c(again, "pc").reacted; // even with a reaction to spend, Shield already up adds no second +5
+  assert.equal(ok(resolvePending(again, { kind: "ac", ac: 5, name: "Shield" }, faces())).result.hit, true);
   const s = party();
   c(s, "pc").conditions = ["Frightened"];
   const h = ok(resolveEffect(s, { caster: "Brann", name: "Heroism", targets: ["Tomas"] }, faces()));

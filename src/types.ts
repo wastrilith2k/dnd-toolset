@@ -53,6 +53,13 @@ export interface Combatant {
   checks?: Partial<Record<Ability, number>>;
   /** its Initiative bonus, when it isn't checks.dex (Alert) */
   initiative?: number;
+  /** its reaction is spent this round (an opportunity attack, Shield, Uncanny Dodge); back at the start of its turn */
+  reacted?: true;
+  /** legendary actions a round, and how many it has spent since its turn started */
+  legendaryActions?: number;
+  legendarySpent?: number;
+  /** its Recharge abilities by name ("Fire Breath"): min, the lowest d6 that brings it back (Recharge 5-6: 5); spent, used and not yet back */
+  recharge?: { name: string; min: number; spent?: true }[];
   /** Exhaustion's level: -2 per level on its d20 Tests */
   exhaustion?: number;
   /** Sneak Attack's dice ("3d6"), a Rogue's */
@@ -95,6 +102,8 @@ export interface Mods {
 export interface Lasting {
   name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true };
   left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string }; endOf?: true;
+  /** it ends when on takes damage (Turn Undead) */
+  hurtEnds?: true;
 }
 
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam

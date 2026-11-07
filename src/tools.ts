@@ -35,6 +35,8 @@ const attackInput = z.object({
   cleave: z.boolean().optional().describe("true: Cleave's extra attack, when the last hit's result offered it"),
   reaction: z.boolean().optional().describe("true: an opportunity attack or other attack off the attacker's turn"),
   offhand: z.boolean().optional().describe("true: the Light weapon's extra attack (two-weapon fighting): no positive ability modifier on its damage"),
+  legendaryAction: z.boolean().optional().describe("true: a legendary action's attack, at the end of another creature's turn (it spends legendary actions, not the reaction)"),
+  cost: z.number().int().min(1).max(3).optional().describe("A legendary action's cost (1 when left out)"),
   ally: z.boolean().optional().describe("true: an ally of the attacker (not Incapacitated) is within 5 ft of the target (Sneak Attack)"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
     .describe("The player's own d20 roll for their character's attack: the die's face before any bonus, both faces with Advantage or Disadvantage. Leave out and the tool rolls"),
@@ -58,6 +60,9 @@ const saveInput = z.object({
   by: who("The spell's caster, for a lasting failure").optional(),
   concentration: z.boolean().optional().describe("true: the failure's conditions last while the caster (by) concentrates on the spell (source)"),
   repeat: z.boolean().optional().describe("true: the target repeats the save at the end of each of its turns, a success ending the conditions"),
+  until: z.enum(["start", "end"]).optional().describe("The failure's conditions last until the start or end of by's next turn (Stunning Strike: start)"),
+  rounds: z.number().int().min(1).max(1000).optional().describe("The failure's conditions last this many rounds (1 minute: 10)"),
+  hurtEnds: z.boolean().optional().describe("true: taking damage ends the failure's conditions (Turn Undead)"),
 });
 
 const effectInput = z.object({
@@ -146,7 +151,8 @@ const ATTACK =
   "applies the target's resistances and changes its HP. Each Eldritch Blast beam is its own call; the tool counts the beams. The weapon's " +
   "mastery is the tool's too (Vex, Sap, Slow, Topple, Graze, Push; Advantage and Disadvantage from Vex and Sap included): narrate what the " +
   "text says. When a hit offers Cleave, call again on the second creature with cleave: true. An opportunity attack takes reaction: true. " +
-  "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target). " +
+  "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target; Pack Tactics reads it too). " +
+  "An attack off the attacker's turn spends its reaction (one a round, back on its turn); a Recharge attack waits for its recharge. " +
   "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
 
 const SAVE =
@@ -154,7 +160,8 @@ const SAVE =
   "save with its bonus, conditions (Paralyzed fails STR and DEX saves), traits (Evasion, Magic Resistance, Legendary Resistance), cover and " +
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
-  "tool's other save spells go through effect). Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
+  "tool's other save spells go through effect). With by and source naming a Recharge ability (Fire Breath), the tool spends it and rolls its " +
+  "recharge at the start of by's turn. Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
   "An {error} changed nothing.";
 
 const EFFECT =
