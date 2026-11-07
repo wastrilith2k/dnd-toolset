@@ -60,6 +60,11 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (on.hp <= 0 && !on.dying && !on.deathSaves) return { error: `${on.name} is at 0 HP: choose another target.` };
   const cond = conditionSources(by, on, found.ranged === true); // the conditions (conditions.ts): a melee attack is within 5 ft
   if (cond.refuse) return { error: cond.refuse };
+  // a condition someone holds (condition's by): Charmed bars attacking the charmer; Grappled gives Disadvantage on any target but the grappler
+  const from = (k: string) => (s.lasting ?? []).filter((l) => l.on === by.id && l.by !== by.id && has(l.conditions, k) && has(by.conditions, k)).map((l) => l.by);
+  if (from("charmed").includes(on.id)) return { error: `${by.name} is Charmed by ${on.name}: it can't attack it.` };
+  const grappler = from("grappled");
+  if (grappler.length && !grappler.includes(on.id)) cond.dis.push("Grappled: Disadvantage (a target other than its grappler)");
   const atk = found.spell ? { ...found, mastery: undefined } : found; // a mastery is a weapon's: never Graze on a missed beam
 
   // off-turn (an opportunity attack): during another's turn the app tracks (startTurn), or with reaction during one it doesn't. It starts no turn

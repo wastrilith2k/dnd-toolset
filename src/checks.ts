@@ -52,8 +52,8 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   return { scene: s, result: { who: c.name, ability: input.ability, ...(input.skill ? { skill: input.skill } : {}), d20: d20s(d), total: d.total, ...(input.dc !== undefined ? { dc: input.dc, success } : {}), text } };
 }
 
-/** who: the creatures rolling (everyone not dead or out, by default); rolls: a player's own faces, by creature */
-export interface InitiativeInput { who?: string[]; rolls?: { who: string; d20: number[] }[] }
+/** who: the creatures rolling (everyone not dead or out, by default); rolls: a player's own faces, by creature; surprised: Disadvantage on theirs */
+export interface InitiativeInput { who?: string[]; rolls?: { who: string; d20: number[] }[]; surprised?: string[] }
 
 /** Initiative for each creature, a DEX check (its initiative bonus, else checks.dex): Invisible Advantage, Incapacitated Disadvantage. The order
  * (highest first; a tie to the higher bonus, then the order named) becomes the scene's, round 1, for the turn tool */
@@ -68,7 +68,8 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
   if (!ons.length) return { error: "No one to roll Initiative for." };
   const rolled: { c: Combatant; total: number; bonus: number; text: string }[] = [];
   for (const c of ons) {
-    const stuck = cantAct(c), extra = { adv: has(c.conditions, "invisible") ? ["Invisible: Advantage"] : [], dis: stuck ? [`${title(stuck)}: Disadvantage`] : [] };
+    const stuck = cantAct(c), surprised = (input.surprised ?? []).some((x) => find(s, x) === c);
+    const extra = { adv: has(c.conditions, "invisible") ? ["Invisible: Advantage"] : [], dis: [...(stuck ? [`${title(stuck)}: Disadvantage`] : []), ...(surprised ? ["Surprised: Disadvantage"] : [])] };
     const r = checkRoll(s, { ...c, checks: { ...c.checks, dex: c.initiative ?? c.checks?.dex } } as Combatant, "dex", undefined, undefined, extra);
     const faces = input.rolls?.find((x) => find(s, x.who) === c)?.d20, own = faces && playerFaces(faces, r.m.mode, `${c.name}'s Initiative`, r.m.note, rng);
     if (own && "error" in own) return own;

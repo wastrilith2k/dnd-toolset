@@ -130,8 +130,17 @@ export function endConcentration(s: Scene, c: Combatant, why = ""): string {
   return ` ${c.name}'s concentration on ${spell} ends${why}.${endLasting(s, (l) => l.by === c.id && !!l.conc)}`;
 }
 
-/** ends c's concentration when it can no longer act (an Incapacitating condition) */
-export const checkActs = (s: Scene, c: Combatant): string => { const k = cantAct(c); return k && c.concentrating ? endConcentration(s, c, ` (${title(k)})`) : ""; };
+/** c lets go (mutates s): the grapples it holds end (it can't act, or it dropped) */
+export function release(s: Scene, c: Combatant): string {
+  const held = (s.lasting ?? []).filter((l) => l.by === c.id && l.on !== c.id && has(l.conditions, "grappled"));
+  return held.map((l) => ` ${c.name} lets go of ${s.combatants.find((x) => x.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => held.includes(l));
+}
+
+/** when c can no longer act (an Incapacitating condition): its concentration ends and its grapples let go */
+export const checkActs = (s: Scene, c: Combatant): string => {
+  const k = cantAct(c);
+  return k ? (c.concentrating ? endConcentration(s, c, ` (${title(k)})`) : "") + release(s, c) : "";
+};
 
 /** the DC to keep concentration after damage: 10 or half the damage, whichever is higher, at most 30 */
 export const concDc = (dealt: number) => Math.min(30, Math.max(10, Math.floor(dealt / 2)));
@@ -268,8 +277,10 @@ export function resolveEnd(scene: Scene, input: EndInput): Outcome<{ text: strin
   const mark = s.marks?.find((m) => m.by === c.id && norm(m.spell) === w);
   if (mark) { s.marks = s.marks!.filter((m) => m !== mark); return done(`${mark.spell} ends.`); }
   if (has(c.conditions, w)) {
-    const held = (s.lasting ?? []).find((l) => l.on === c.id && has(l.conditions, w));
-    if (held) return { error: `${c.name}'s ${title(w)} is ${held.name}'s: it ends when that does.` };
+    // a spell's (concentration, a repeat save, a duration) ends with it; one a creature merely holds (a grapple) ends here, with what it holds
+    const holds = (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, w)), timed = holds.find((l) => l.conc || l.repeat || l.left !== undefined || l.hurtEnds || l.tick);
+    if (timed) return { error: `${c.name}'s ${title(w)} is ${timed.name}'s: it ends when that does.` };
+    if (holds.length) return done(`${holds.map((l) => `${l.name} ends on ${c.name}.`).join(" ")}${endLasting(s, (l) => holds.includes(l))}`);
     c.conditions = c.conditions!.filter((k) => k.trim().toLowerCase() !== w);
     if (!c.conditions.length) delete c.conditions;
     return done(`${c.name} is no longer ${title(w)}.`);

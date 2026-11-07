@@ -66,6 +66,7 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
    - Save spells' conditions, with repeat saves.
 5. **Class features and monster features**, new in both apps:
    - 5a (done 2026-11-06, plan `docs/plans/2026-11-06-slice-5a-reactions-monsters.md`): reactions (one a round), legendary actions, Recharge, Pack Tactics; `save`'s timed failures (`until`, `rounds`, `hurtEnds`: Stunning Strike, Turn Undead). Lay on Hands and Second Wind are `heal`'s amount and dice; Rage, Reckless Attack, Dodge are `effect`'s; Uncanny Dodge is `resolvePending`'s halve.
+   - 5b (done 2026-11-06, plan `docs/plans/2026-11-06-slice-5b-grapple-charm-fortitude.md`): conditions held by a creature (`condition`'s `by`: Grappled's Disadvantage and its end, Charmed's bar), Undead Fortitude, Exhaustion 6 from a save, surprise.
    - Next: Channel Divinity's other uses, Bardic Inspiration, Cunning Strike, Metamagic, Wild Shape, and the rest of om_runner's Phase 6.
 6. **App adoption:**
    - solo-adventuring maps its sheet and encounter tracker to a `Scene` and swaps `attack_roll`/`damage_roll` for `attack`.

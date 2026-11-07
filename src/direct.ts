@@ -38,7 +38,8 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
 }
 
 /** conditions put on who. by and until: they last until the start or the end of by's next turn (Stunning Strike: the Monk's start), as an effect
- * named source; else until ended (the end tool, a check's ends). "Exhaustion" adds a level */
+ * named source; by alone: by holds them until ended (Grappled by the Orc: Disadvantage on attacks but on it, and it lets go when it can't act;
+ * Charmed by the Vampire: no attack on it); else until ended (the end tool, a check's ends). "Exhaustion" adds a level */
 export interface ConditionInput { who: string; add: string[]; source?: string; by?: string; until?: "start" | "end" }
 
 /** who's new conditions, each unless it's immune or already in it; an Incapacitating one ends its concentration */
@@ -54,12 +55,13 @@ export function resolveCondition(scene: Scene, input: ConditionInput): Outcome<{
   if (given.length) {
     on.conditions = [...(on.conditions ?? []), ...given];
     const until = input.until && by ? ` until the ${input.until} of ${by.name}'s next turn` : "";
-    lines.push(`${on.name} is ${given.join(" and ")}${until}.`);
+    lines.push(`${on.name} is ${given.join(" and ")}${until || (by ? ` (by ${by.name})` : "")}.`);
   }
   const held = ks.filter((k) => !has(immune, k.toLowerCase())); // it holds them even where another effect gave them first
-  if (input.until && by && held.length) s.lasting = [...(s.lasting ?? []), { name: input.source ?? held.join(" and "), by: by.id, on: on.id, conditions: held, left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) }];
+  if (by && held.length) s.lasting = [...(s.lasting ?? []), { name: input.source ?? held.join(" and "), by: by.id, on: on.id, conditions: held,
+    ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}) }];
   for (const k of ks.filter((k) => !given.includes(k))) lines.push(has(immune, k.toLowerCase()) ? `${on.name} can't be ${k} (immune).` : `${on.name} is already ${k}.`);
-  if (tired) { on.exhaustion = Math.min(6, exhaustion(on) + 1); lines.push(`${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).`); if (on.exhaustion >= 6) on.dead = true; }
+  if (tired) { on.exhaustion = Math.min(6, exhaustion(on) + 1); lines.push(`${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).`); if (on.exhaustion >= 6) { on.dead = true; delete on.dying; } }
   const after = checkActs(s, on).trim();
   return { scene: s, result: { who: on.name, added: given, text: [...lines, after].filter(Boolean).join(" ") } };
 }

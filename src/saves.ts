@@ -126,7 +126,11 @@ export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.rand
         input.until && `until the ${input.until} of ${by!.name}'s next turn`, input.rounds && `for ${input.rounds} round${input.rounds === 1 ? "" : "s"}`, input.hurtEnds && "taking damage ends it"].filter(Boolean).join("; ")})` : "";
       if (given.length) { on.conditions = [...(on.conditions ?? []), ...given]; line += ` ${on.name} is ${given.join(" and ")}${note}.`; }
       for (const k of wants.filter((k) => !given.includes(k))) line += has(armored(s, on).immune, k.toLowerCase()) ? ` ${on.name} can't be ${k} (immune).` : ` ${on.name} is already ${k}.`;
-      if (tired) { on.exhaustion = Math.min(6, exhaustion(on) + 1); line += ` ${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).`; }
+      if (tired) {
+        on.exhaustion = Math.min(6, exhaustion(on) + 1);
+        line += ` ${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).`;
+        if (on.exhaustion >= 6) { on.dead = true; delete on.dying; }
+      }
       const holds = wants.filter((k) => !has(armored(s, on).immune, k.toLowerCase())); // it holds them even where another effect gave them first
       if (lasts && holds.length) {
         s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by!.id, on: on.id, ...(input.concentration ? { conc: true as const } : {}), conditions: holds,

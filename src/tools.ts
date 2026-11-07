@@ -106,6 +106,7 @@ const checkInput = z.object({
 const initiativeInput = z.object({
   who: z.array(who("A creature in the fight")).optional().describe("Who rolls (everyone in the scene still up when left out)"),
   rolls: z.array(z.object({ who: who("A player's character"), d20: d20("Initiative") })).optional(),
+  surprised: z.array(who("A surprised creature")).optional().describe("Creatures taken by surprise: Disadvantage on their Initiative"),
 });
 
 const damageInput = z.object({
@@ -118,8 +119,8 @@ const conditionInput = z.object({
   who: who("Who takes the conditions"),
   add: z.array(z.string()).min(1).describe('The conditions: ["Grappled"], ["Stunned"]; "Exhaustion" adds a level'),
   source: z.string().optional().describe('What gives them: "Stunning Strike"'),
-  by: who("The creature whose next turn they last to").optional(),
-  until: z.enum(["start", "end"]).optional().describe("With by: they last until the start or the end of by's next turn. Left out: until ended"),
+  by: who("Who holds them (the grappler, the charmer), or whose next turn they last to").optional(),
+  until: z.enum(["start", "end"]).optional().describe("With by: they last until the start or the end of by's next turn. Left out: until ended (by holds them: a grapple ends when by can't act)"),
 });
 
 const deathInput = z.object({

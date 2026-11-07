@@ -3,7 +3,10 @@
 import type { Rng } from "./dice.ts";
 import { hurt } from "./defenses.ts";
 import { afterDamage } from "./death.ts";
-import { armored, concentrationSave, damageSaves, endLasting } from "./lasting.ts";
+import { armored, concentrationSave, damageSaves, endLasting, release } from "./lasting.ts";
+import { saveThrow } from "./saves.ts";
+import type { Thrown } from "./saves.ts";
+import { has } from "./conditions.ts";
 import type { Combatant, Scene } from "./types.ts";
 
 const key = (s: string) => s.trim().toLowerCase();
@@ -38,14 +41,22 @@ export const defended = (on: Combatant, parts: { amount: number; type: string }[
  * same hit's earlier damage and concentration save (a smite after its hit). amount: the parts' sum after any halving, before the defenses;
  * dealt: what landed; conc: the concentration save made. text: what landed, its HP, the marks that can move off it once it drops, and the saves */
 export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[], rng: Rng, o: { halve?: boolean; crit?: boolean; prior?: { dealt: number; conc?: { total?: number } } } = {}) {
-  const before = on.hp, h = defended(armored(s, on), parts, o.halve), { dropped, lost } = applyDamage(on, h.amount), dying = afterDamage(on, before, lost, o.crit);
+  const before = on.hp, h = defended(armored(s, on), parts, o.halve), hit = applyDamage(on, h.amount), lost = hit.lost;
+  let dropped = hit.dropped, fort = "";
+  // Undead Fortitude: dropped to 0 by damage that isn't Radiant or a Critical Hit, a CON save (DC 5 + the damage) leaves it at 1 HP
+  if (dropped && has(on.traits, "undead fortitude") && !o.crit && !parts.some((p) => p.type.trim().toLowerCase() === "radiant" && p.amount > 0)) {
+    const t = saveThrow(s, on, "con", 5 + h.amount, rng) as Thrown;
+    fort = ` Undead Fortitude: ${t.text}${t.saved ? `, ${on.name} drops to 1 HP instead` : ""}.`;
+    if (t.saved) { on.hp = 1; dropped = false; }
+  }
+  const dying = afterDamage(on, before, lost, o.crit) + (dropped ? release(s, on) : "");
   const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
   // a smite after its hit is that hit's damage: one damage-triggered save (Hideous Laughter), made on the hit unless it dealt none
   const c = concentrationSave(s, on, h.amount, rng, o.prior), again = h.amount > 0 && on.hp > 0 && !(o.prior && o.prior.dealt > 0) ? damageSaves(s, on, rng) : "";
   const hurt = h.amount > 0 ? (s.lasting ?? []).filter((l) => l.on === on.id && l.hurtEnds) : [];
   const broke = hurt.map((l) => ` ${l.name} ends on ${on.name} (damage).`).join("") + endLasting(s, (l) => hurt.includes(l));
   return { amount: h.halved, dealt: h.amount, dropped, ...(c.conc ? { conc: c.conc } : {}),
-    text: `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${moves}${c.text}${again}${broke}` };
+    text: `${h.amount} dealt${h.note}.${fort} ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${moves}${c.text}${again}${broke}` };
 }
 
 /** a fresh turn for actor (an id or name), on s itself: the actor's effects (the masteries' and the lasting ones with a count) that end at its
