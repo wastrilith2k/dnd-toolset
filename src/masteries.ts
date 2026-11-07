@@ -48,7 +48,7 @@ export function onHit(s: Scene, by: Combatant, on: Combatant, atk: Attack, dealt
       return on.size === "Huge" || on.size === "Gargantuan" ? ` Push: ${on.name} is ${on.size}: too big to push.`
         : ` Push: ${by.name} can push ${on.name} up to 10 ft straight away${on.size ? "" : " if it is Large or smaller"}.`;
     case "Topple":
-      return topple(by, on, atk, rng);
+      return topple(s, by, on, atk, rng);
     default:
       return "";
   }
@@ -56,12 +56,12 @@ export function onHit(s: Scene, by: Combatant, on: Combatant, atk: Attack, dealt
 
 /** Topple: on's CON save (saveThrow: Exhaustion, Legendary Resistance) against 8 + the attack's ability modifier + by's Proficiency Bonus;
  * Prone on a failure */
-function topple(by: Combatant, on: Combatant, atk: Attack, rng: Rng): string {
+function topple(s: Scene, by: Combatant, on: Combatant, atk: Attack, rng: Rng): string {
   if (atk.mod === undefined || by.prof === undefined) return ` Topple not applied: ${atk.mod === undefined ? `${atk.name} has no mod` : `${by.name} has no prof`} in the scene.`;
   if (has(on.immune, "prone")) return ` Topple: ${on.name} can't be knocked Prone (immune).`;
   if (has(on.conditions, "prone")) return ` Topple: ${on.name} is already Prone.`;
   if (on.saves?.con === undefined) return ` Topple not applied: ${on.name} has no CON save in the scene.`;
-  const t = saveThrow(on, "con", 8 + atk.mod + by.prof, rng) as Thrown; // no player's faces: never an error
+  const t = saveThrow(s, on, "con", 8 + atk.mod + by.prof, rng) as Thrown; // no player's faces: never an error
   if (!t.saved) on.conditions = [...(on.conditions ?? []), "Prone"];
   return ` Topple: ${t.text}${t.saved ? "." : ", Prone."}`;
 }

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { resolveAttack } from "./attack.ts";
 import type { Rng } from "./dice.ts";
+import { resolveEffect, resolveEnd } from "./lasting.ts";
 import { placeMark } from "./marks.ts";
 import { resolveSave } from "./saves.ts";
 import { resolveSmite } from "./smite.ts";
@@ -39,16 +40,33 @@ const saveInput = z.object({
   targets: z.array(who("A creature that saves")).min(1).describe("Every creature that makes this save (everyone in the area)"),
   ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]).describe("The saving throw's ability"),
   dc: z.number().int().min(1).max(40).describe("The save's DC"),
-  source: z.string().optional().describe('What forces the save: "Fireball", "Poison Spray", "the pit trap"'),
+  source: z.string().optional().describe('What forces the save: "Fireball", "Sacred Flame", "the pit trap"'),
   spell: z.boolean().optional().describe("true: a spell's save (Magic Resistance gives Advantage on it)"),
   damage: z.array(z.object({ dice: z.string().describe('"8d6", "2d10+4"'), type: z.string().describe('"fire"') })).optional()
     .describe("The effect's damage, rolled once for every target"),
   half: z.boolean().optional().describe("With damage: true (the default) halves it on a success; false: a success takes none (most cantrips)"),
-  conditions: z.array(z.string()).optional().describe('Conditions a failure gives, e.g. ["Poisoned"]'),
+  conditions: z.array(z.string()).optional().describe('Conditions a failure gives, e.g. ["Poisoned"]; "Exhaustion" adds a level'),
   mode: mode("save"),
   cover: z.array(z.object({ target: who("A target"), cover })).optional().describe("A target's cover from the effect's origin: +2 or +5 to its DEX save"),
-  d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
-    .describe("The player's own d20 for their character's save (one target): the face before any bonus, both with Advantage or Disadvantage. Leave out and the tool rolls"),
+  rolls: z.array(z.object({ target: who("The player's character"), d20: z.array(z.number().int().min(1).max(20)).min(1).max(2) })).optional()
+    .describe("A player's own d20 for their character's save: the face before any bonus, both with Advantage or Disadvantage. The tool rolls the rest"),
+  by: who("The spell's caster, for a lasting failure").optional(),
+  concentration: z.boolean().optional().describe("true: the failure's conditions last while the caster (by) concentrates on the spell (source)"),
+  repeat: z.boolean().optional().describe("true: the target repeats the save at the end of each of its turns, a success ending the conditions"),
+});
+
+const effectInput = z.object({
+  caster: who("Who casts the spell or uses the feature"),
+  name: z.string().describe('The effect: "Bless", "Bane", "Shield of Faith", "Faerie Fire", "Haste", "Heroism", "Blur", "Barkskin", "Hold Person", "Hold Monster", ' +
+    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Divine Favor", "Dodge", "Rage", "Reckless Attack"'),
+  targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
+  level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level"),
+  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter)"),
+});
+
+const endInput = z.object({
+  who: who("Whose concentration, effect or condition ends"),
+  what: z.string().optional().describe('Left out: their concentration. Else an effect\'s name ("Rage", "Bless"), a mark ("Hex") or a condition on them ("Prone": they stand up)'),
 });
 
 const smiteInput = z.object({
@@ -77,8 +95,20 @@ const SAVE =
   "A saving throw for one creature or many: a spell's (Fireball, Hold Person), a trap's, a monster's breath or poison. The tool rolls each " +
   "save with its bonus, conditions (Paralyzed fails STR and DEX saves), traits (Evasion, Magic Resistance, Legendary Resistance), cover and " +
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
-  "gives a failure the conditions you name. Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
+  "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
+  "tool's other save spells go through effect). Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
   "An {error} changed nothing.";
+
+const EFFECT =
+  "A spell or feature that lasts, on creatures: Bless, Bane, Shield of Faith, Faerie Fire, Haste, Heroism, Blur, Barkskin, Hold Person, Hold " +
+  "Monster, Hideous Laughter, Invisibility, Greater Invisibility, Enlarge, Divine Favor, the Dodge action, Rage, Reckless Attack. The tool " +
+  "rolls a save spell's saves, records the effect, and from then on attack and save apply it themselves (Bless's d4, Shield of Faith's AC, " +
+  "Faerie Fire's Advantage, Hold Person's Paralyzed). It keeps the caster's concentration: a new concentration spell ends the old one, and " +
+  "damage rolls the CON save. Never add these to a roll yourself. Spend the slot yourself. An {error} changed nothing.";
+
+const END =
+  "End something early: a creature's concentration (it drops the spell, and its effects end), an effect (Rage, Dodge, Bless), a mark (Hex), " +
+  "or a condition on it (Prone, when it stands up). A condition a spell holds ends with the spell, not here. An {error} changed nothing.";
 
 const SMITE =
   "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +
@@ -106,5 +136,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     mark: bind(MARK, markInput, (i, s) => placeMark(s, { by: i.caster, spell: i.spell, target: i.target })),
     smite: bind(SMITE, smiteInput, (i, s, rng) => resolveSmite(s, i, rng)),
     save: bind(SAVE, saveInput, (i, s, rng) => resolveSave(s, i, rng)),
+    effect: bind(EFFECT, effectInput, (i, s, rng) => resolveEffect(s, i, rng)),
+    end: bind(END, endInput, (i, s) => resolveEnd(s, i)),
   };
 }

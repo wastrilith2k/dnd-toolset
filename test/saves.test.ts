@@ -142,14 +142,38 @@ test("cover: +2 and +5 on DEX saves (each target its own), on no other save; on 
   assert.equal(ok(resolveAttack(s, { attacker: "pc", attack: "Rapier", target: "orc", cover: "three-quarters" }, faces([12, 20]))).result.ac, 18);
 });
 
-test("the player's own d20: one target only, and two faces with Advantage or Disadvantage", () => {
+test("the player's own d20 for their character, among other targets: the damage still rolled once; two faces with Advantage", () => {
   const s = saving();
-  const r = ok(resolveSave(s, { targets: ["Tomas"], ability: "wis", dc: 12, d20: [11] }, faces()));
-  assert.deepEqual([r.result.saves[0]!.total, r.result.saves[0]!.saved], [12, true]);
-  assert.deepEqual(resolveSave(s, { targets: ["Tomas", "Orc"], ability: "wis", dc: 12, d20: [11] }, faces()), { error: "d20 is the player's own roll for one creature's save: name one target." });
+  const breath = { targets: ["Tomas", "Orc"], ability: "dex" as const, dc: 13, damage: [{ dice: "2d6", type: "fire" }], rolls: [{ target: "tomas", d20: [11] }] };
+  const r = ok(resolveSave(s, breath, faces([3, 6], [3, 6], [2, 20])));
+  assert.deepEqual(r.result.saves.map((x) => [x.target, x.d20, x.saved]), [["Tomas", [11], true], ["Orc", [2], false]]);
+  assert.deepEqual([c(r.scene, "pc").hp, c(r.scene, "orc").hp], [27, 9]);
+  assert.deepEqual(resolveSave(s, { ...breath, rolls: [{ target: "Goblin", d20: [11] }] }, faces()), { error: "Goblin isn't one of the targets: a player's roll is a target's." });
   c(s, "pc").traits = ["Magic Resistance"];
-  assert.deepEqual(resolveSave(s, { targets: ["Tomas"], ability: "wis", dc: 12, spell: true, d20: [11] }, faces()),
+  assert.deepEqual(resolveSave(s, { targets: ["Tomas"], ability: "wis", dc: 12, spell: true, rolls: [{ target: "Tomas", d20: [11] }] }, faces()),
     { error: "Tomas's WIS save has Advantage (Magic Resistance: Advantage): it takes two d20s, the player's both." });
+});
+
+test("review fixes: empty and repeated conditions, Exhaustion as a level, a dying creature's conditions, cover on a non-target, auto", () => {
+  const s = saving();
+  const r = ok(resolveSave(s, { targets: ["Goblin"], ability: "con", dc: 15, conditions: ["", " ", "Poisoned", "poisoned", "Exhaustion"] }, faces([2, 20])));
+  assert.deepEqual(c(r.scene, "goblin").conditions, ["Poisoned"]);
+  assert.equal(c(r.scene, "goblin").exhaustion, 1);
+  assert.match(r.result.text, /Goblin is Poisoned\. Goblin gains a level of Exhaustion \(1\)\.$/);
+  Object.assign(c(s, "pc"), { hp: 0, dying: true });
+  assert.deepEqual(c(ok(resolveSave(s, { targets: ["Tomas"], ability: "con", dc: 15, conditions: ["Poisoned"] }, faces([2, 20]))).scene, "pc").conditions, ["Poisoned"]);
+  assert.deepEqual(resolveSave(s, { targets: ["Orc"], ability: "dex", dc: 10, cover: [{ target: "Goblin", cover: "half" }] }, faces()), { error: "Goblin isn't one of the targets: cover is a target's." });
+  c(s, "orc").conditions = ["Stunned"];
+  assert.equal(ok(resolveSave(s, { targets: ["Orc"], ability: "dex", dc: 10 }, faces())).result.saves[0]!.auto, "Stunned");
+});
+
+test("Legendary Resistance is kept when failing changes nothing (immune to the damage, no condition)", () => {
+  const s = saving();
+  Object.assign(c(s, "orc"), { legendary: 3, immune: ["fire"] });
+  const r = ok(resolveSave(s, { targets: ["Orc"], ability: "dex", dc: 15, damage: [{ dice: "1d6", type: "fire" }] }, faces([3, 6], [2, 20])));
+  assert.deepEqual([r.result.saves[0]!.saved, c(r.scene, "orc").legendary], [false, 3]);
+  const poisoned = ok(resolveSave(s, { targets: ["Orc"], ability: "dex", dc: 15, damage: [{ dice: "1d6", type: "fire" }], conditions: ["Poisoned"] }, faces([3, 6], [2, 20])));
+  assert.deepEqual([poisoned.result.saves[0]!.saved, c(poisoned.scene, "orc").legendary], [true, 2]);
 });
 
 test("a target at 0 HP is skipped; an unknown target, a repeated one or none is an error; no save bonus rolls +0 and says so", () => {

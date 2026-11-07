@@ -1,10 +1,11 @@
 // The smite spells (2024): a Bonus Action spell cast right after a melee weapon hit (an Unarmed Strike's too), its dice added to that hit, so
-// doubled when it was a critical hit. Divine Smite deals 1d8 more to a Fiend or an Undead. Searing and Shining Smite's lasting effects are told,
-// not run (the conditions slice). The app checks the caster has the spell and spends the slot. Ported from obvious_mimic_runner
+// doubled when it was a critical hit. Divine Smite deals 1d8 more to a Fiend or an Undead. Shining Smite's lasting effect is the tools' (lasting.ts:
+// attack rolls against the target have Advantage, with the caster's concentration); Searing Smite's burn is told, not run. The app checks the caster has the spell and spends the slot. Ported from obvious_mimic_runner
 // src/play/smite.ts. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
+import { endConcentration } from "./lasting.ts";
 import { find, land, names } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
 
@@ -35,11 +36,21 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   if (!t || !last || !on) return { error: `${k.name} follows a melee weapon hit, right after it: ${by.name}'s last attack this turn wasn't one.` };
   if (input.target && find(s, input.target)?.id !== on.id) return { error: `${k.name} strikes the creature just hit: ${on.name}.` };
   if (on.hp <= 0) return { error: `${on.name} is at 0 HP: no smite needed.` };
+  const rage = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
+  if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
   const fiend = k.name === "Divine Smite" && /^(?:fiend|undead)$/i.test(on.type ?? ""), n = k.n + input.level - k.level;
-  const dice = `${(n + (fiend ? 1 : 0)) * (last.crit ? 2 : 1)}d${k.die}`, r = roll(dice, rng), l = land(s, on, [{ amount: r.total, type: k.type }]);
+  const dice = `${(n + (fiend ? 1 : 0)) * (last.crit ? 2 : 1)}d${k.die}`, r = roll(dice, rng), l = land(s, on, [{ amount: r.total, type: k.type }], rng, { prior: last }); // one concentration save with the hit
   t.smite = true;
+  last.dealt += l.dealt;
+  if (l.conc) last.conc = l.conc;
+  // Shining Smite: concentration on its glow (a new concentration ends the caster's earlier one)
+  const glow = k.name === "Shining Smite" && on.hp > 0 ? `${endConcentration(s, by, " (Shining Smite replaces it)")}` : "";
+  if (k.name === "Shining Smite" && on.hp > 0) {
+    s.lasting = [...(s.lasting ?? []), { name: k.name, by: by.id, on: on.id, conc: true, mods: { against: "advantage" } }];
+    by.concentrating = k.name;
+  }
   return { scene: s, result: {
     caster: by.name, spell: k.name, level: input.level, target: on.name, dice, damage: { amount: r.total, dealt: l.dealt }, hp: on.hp, dropped: l.dropped,
-    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${k.after?.(on.name, `${n}d${k.die}`) ?? ""}`,
+    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${glow}`,
   } };
 }

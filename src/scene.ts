@@ -1,6 +1,8 @@
 // Finding combatants and changing their HP. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import type { Rng } from "./dice.ts";
 import { hurt } from "./defenses.ts";
+import { armored, concentrationSave, damageSaves, endLasting } from "./lasting.ts";
 import type { Combatant, Scene } from "./types.ts";
 
 const key = (s: string) => s.trim().toLowerCase();
@@ -29,21 +31,29 @@ export const defended = (on: Combatant, parts: { amount: number; type: string }[
   return hurt([...byType].map(([type, amount]) => ({ amount, type })), on, halve);
 };
 
-/** parts onto on: through its defenses (defended), onto its HP (mutates on). amount: the parts' sum after any halving, before the defenses;
- * dealt: what landed. text: what landed, its HP, and the marks that can move off it once it drops */
-export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[], halve = false) {
-  const h = defended(on, parts, halve), { dropped } = applyDamage(on, h.amount);
+/** parts onto on: through its defenses and its effects' (defended, armored), onto its HP (mutates s and on), then its concentration (a CON save, or
+ * 0 HP ends it) and any effect whose save comes again on damage (Hideous Laughter). halve: a successful save's half, Uncanny Dodge's; prior: the
+ * same hit's earlier damage and concentration save (a smite after its hit). amount: the parts' sum after any halving, before the defenses;
+ * dealt: what landed; conc: the concentration save made. text: what landed, its HP, the marks that can move off it once it drops, and the saves */
+export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[], rng: Rng, o: { halve?: boolean; prior?: { dealt: number; conc?: { total?: number } } } = {}) {
+  const h = defended(armored(s, on), parts, o.halve), { dropped } = applyDamage(on, h.amount);
   const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
-  return { amount: h.halved, dealt: h.amount, dropped, text: `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${moves}` };
+  const c = concentrationSave(s, on, h.amount, rng, o.prior), again = h.amount > 0 && on.hp > 0 ? damageSaves(s, on, rng) : "";
+  return { amount: h.halved, dealt: h.amount, dropped, ...(c.conc ? { conc: c.conc } : {}),
+    text: `${h.amount} dealt${h.note}. ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${moves}${c.text}${again}` };
 }
 
-/** a fresh turn for actor (an id or name), on s itself: the actor's effects that end at its turn's start go, the rest count one down.
+/** a fresh turn for actor (an id or name), on s itself: the actor's effects (the masteries' and the lasting ones with a count) that end at its
+ * turn's start go, the rest count one down. text: the conditions that went with them.
  * ponytail: an effect whose author takes no more turns (killed) lasts until it is spent; drop the author's effects when the app removes it */
-export function beginTurn(s: Scene, actor: string): void {
+export function beginTurn(s: Scene, actor: string): string {
   const id = find(s, actor)?.id ?? actor;
   s.turn = { actor: id };
   delete s.pending; // a new turn: the DM moved on (the app lands a pending hit first)
   if (s.effects) s.effects = s.effects.filter((e) => e.by !== id || e.left > 0).map((e) => (e.by === id ? { ...e, left: e.left - 1 } : e));
+  const ended = s.lasting?.filter((l) => l.by === id && l.left !== undefined && l.left <= 0) ?? [], text = endLasting(s, (l) => ended.includes(l));
+  if (s.lasting) s.lasting = s.lasting.map((l) => (l.by === id && l.left !== undefined ? { ...l, left: l.left - 1 } : l));
+  return ended.map((l) => ` ${l.name} ends on ${find(s, l.on)?.name ?? l.on}.`).join("") + text;
 }
 
 /** a fresh turn for actor, tracked: the app calls it from its initiative order, and until its next call an attack by anyone else is off-turn

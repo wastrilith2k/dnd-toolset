@@ -1,0 +1,254 @@
+// Lasting effects (2024): the curated spells and features whose changes to rolls and defenses the tools apply (EFFECTS), the effects a creature
+// bears (bearing) and what they add (rollDice, acOf, againstOf, armored), their end (endLasting, endConcentration), concentration's save after
+// damage (concentrationSave), the damage-triggered repeat save (damageSaves), and the effect and end tools' handlers. Ported from
+// obvious_mimic_runner src/play/spell-effects.ts, rollmods.ts and concentration.ts, onto many creatures. Rules paraphrased from the System Reference
+// Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import type { Rng } from "./dice.ts";
+import { cantAct, has, title } from "./conditions.ts";
+import { saveThrow } from "./saves.ts";
+import type { Thrown } from "./saves.ts";
+import { beginTurn, find, names } from "./scene.ts";
+import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.ts";
+
+/** a curated effect. level: its lowest slot (0: a feature or an action, whose level input is its class level); save: the ability a target saves
+ * with, a failure taking it; mods (Rage's from its level); conditions it gives; repeat: a failure's save again at the end of each of its turns
+ * (damageSave: and with Advantage each time it takes damage); targets: how many ("self": the user only; "area": any number); more: one more per
+ * slot level above its lowest; left, lapse, attackEnds, noSpells: as Lasting's */
+interface Def {
+  name: string; level: number; conc?: true; save?: Ability; mods?: Mods | ((level: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
+  targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true;
+}
+
+// ponytail: a concentration spell lasts until its concentration ends (its 1 minute or 1 hour isn't counted); Heroism's temp HP, Haste's extra action
+// and lethargy, Faerie Fire's end of Invisible, Blur's Blindsight and Truesight, and Dodge's seeing the attacker are the DM's; Rage lasts until it is
+// ended (its extension each turn isn't checked) and only lapses while Incapacitated; its damage counts on melee weapon attacks (a Finesse weapon's
+// DEX attack too)
+export const EFFECTS: Record<string, Def> = {
+  "bless": { name: "Bless", level: 1, conc: true, mods: { attack: "+1d4", save: "+1d4" }, targets: 3, more: true },
+  "bane": { name: "Bane", level: 1, conc: true, save: "cha", mods: { attack: "-1d4", save: "-1d4" }, targets: 3, more: true },
+  "shield of faith": { name: "Shield of Faith", level: 1, conc: true, mods: { ac: 2 }, targets: 1 },
+  "faerie fire": { name: "Faerie Fire", level: 1, conc: true, save: "dex", mods: { against: "advantage" }, targets: "area" },
+  "haste": { name: "Haste", level: 3, conc: true, mods: { ac: 2, advSaves: ["dex"] }, targets: 1 },
+  "heroism": { name: "Heroism", level: 1, conc: true, mods: { immune: ["frightened"] }, targets: 1, more: true },
+  "blur": { name: "Blur", level: 2, conc: true, mods: { against: "disadvantage" }, targets: "self" },
+  "barkskin": { name: "Barkskin", level: 2, mods: { acMin: 17 }, targets: 1 },
+  "hold person": { name: "Hold Person", level: 2, conc: true, save: "wis", conditions: ["Paralyzed"], repeat: true, targets: 1, more: true },
+  "hold monster": { name: "Hold Monster", level: 5, conc: true, save: "wis", conditions: ["Paralyzed"], repeat: true, targets: 1, more: true },
+  "hideous laughter": { name: "Hideous Laughter", level: 1, conc: true, save: "wis", conditions: ["Prone", "Incapacitated"], repeat: true, damageSave: true, targets: 1 },
+  "invisibility": { name: "Invisibility", level: 2, conc: true, conditions: ["Invisible"], attackEnds: true, targets: 1, more: true },
+  "greater invisibility": { name: "Greater Invisibility", level: 4, conc: true, conditions: ["Invisible"], targets: 1 },
+  "enlarge": { name: "Enlarge", level: 2, conc: true, mods: { damage: { dice: "1d4" }, advSaves: ["str"] }, targets: 1 },
+  "divine favor": { name: "Divine Favor", level: 1, mods: { damage: { dice: "1d4", type: "radiant" } }, targets: "self", left: 9 },
+  "dodge": { name: "Dodge", level: 0, mods: { against: "disadvantage", advSaves: ["dex"] }, targets: "self", left: 0, lapse: "moves" },
+  "rage": { name: "Rage", level: 0, mods: (l) => ({ resist: ["bludgeoning", "piercing", "slashing"], damage: { dice: `+${l >= 16 ? 4 : l >= 9 ? 3 : 2}`, melee: true }, advSaves: ["str"] }),
+    targets: "self", lapse: "acts", noSpells: true },
+  "reckless attack": { name: "Reckless Attack", level: 0, mods: { advMelee: true, against: "advantage" }, targets: "self", left: 0 },
+};
+
+const norm = (n: string) => n.trim().toLowerCase().replace(/’/g, "'");
+const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
+const lapsed = (c: Combatant, l: Lasting) => !!l.lapse && (!!cantAct(c) || (l.lapse === "moves" && (has(c.conditions, "grappled") || has(c.conditions, "restrained"))));
+
+/** the effects c bears that apply now: each name once (the same spell twice doesn't stack), none that lapses while it can't act or move */
+export function bearing(s: Scene, c: Combatant): Lasting[] {
+  const seen = new Set<string>();
+  return (s.lasting ?? []).filter((l) => l.on === c.id && !lapsed(c, l) && !seen.has(l.name) && !!seen.add(l.name));
+}
+
+/** the dice c's effects add to its attack rolls or saves ("+1d4-1d4") and their notes ("Bless +1d4") */
+export function rollDice(s: Scene, c: Combatant, kind: "attack" | "save"): { dice: string; notes: string[] } {
+  const fx = bearing(s, c).filter((l) => l.mods?.[kind]);
+  return { dice: fx.map((l) => l.mods![kind]!).join(""), notes: fx.map((l) => `${l.name} ${l.mods![kind]}`) };
+}
+
+/** c's AC with its effects: their bonuses, then the highest floor (Barkskin's 17); note names them, "" with none */
+export function acOf(s: Scene, c: Combatant): { ac: number; note: string } {
+  const fx = bearing(s, c), add = fx.filter((l) => l.mods?.ac), floor = fx.filter((l) => l.mods?.acMin).sort((a, b) => b.mods!.acMin! - a.mods!.acMin!)[0];
+  const raised = c.ac + add.reduce((n, l) => n + l.mods!.ac!, 0), ac = Math.max(raised, floor?.mods!.acMin ?? 0);
+  return { ac, note: [...add.map((l) => `${l.name}: AC ${sgn(l.mods!.ac!)}`), ...(ac > raised ? [`${floor!.name}: AC ${ac}`] : [])].join("; ") };
+}
+
+/** the Advantage and Disadvantage c's effects give attack rolls against it (Faerie Fire, Blur, Dodge, Reckless Attack) */
+export function againstOf(s: Scene, c: Combatant): { adv: string[]; dis: string[] } {
+  const fx = bearing(s, c);
+  return { adv: fx.filter((l) => l.mods?.against === "advantage").map((l) => `${l.name} target: Advantage`), dis: fx.filter((l) => l.mods?.against === "disadvantage").map((l) => `${l.name} target: Disadvantage`) };
+}
+
+/** c's defenses with its effects' resistances and condition immunities (Rage, Heroism) */
+export function armored(s: Scene, c: Combatant): Combatant {
+  const fx = bearing(s, c), resist = fx.flatMap((l) => l.mods?.resist ?? []), immune = fx.flatMap((l) => l.mods?.immune ?? []);
+  return resist.length || immune.length ? { ...c, resist: [...(c.resist ?? []), ...resist], immune: [...(c.immune ?? []), ...immune] } : c;
+}
+
+/** the effects pred picks ended (mutates s), each bearer losing the conditions the effect gave it unless another effect on it still gives
+ * them. text: the conditions that went, " Orc is no longer Paralyzed." each */
+export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
+  const gone = (s.lasting ?? []).filter(pred);
+  if (!gone.length) return "";
+  s.lasting = (s.lasting ?? []).filter((l) => !gone.includes(l));
+  if (!s.lasting.length) delete s.lasting;
+  let text = "";
+  for (const l of gone) {
+    const on = s.combatants.find((c) => c.id === l.on);
+    if (!on) continue;
+    const held = (s.lasting ?? []).filter((x) => x.on === l.on).flatMap((x) => x.conditions ?? []).map((k) => k.toLowerCase());
+    const drop = (l.conditions ?? []).filter((k) => !held.includes(k.toLowerCase()) && has(on.conditions, k.toLowerCase())), low = drop.map((k) => k.toLowerCase());
+    if (!drop.length) continue;
+    on.conditions = on.conditions!.filter((k) => !low.includes(k.trim().toLowerCase()));
+    if (!on.conditions.length) delete on.conditions;
+    text += ` ${on.name} is no longer ${drop.join(" or ")}.`;
+  }
+  // a concentration spell gone from its last creature (Invisibility after an attack, a save that frees the last target) ends the concentration
+  for (const by of new Set(gone.filter((l) => l.conc).map((l) => l.by))) {
+    const c = s.combatants.find((x) => x.id === by), spell = c?.concentrating;
+    if (!c || !spell || !gone.some((l) => l.by === by && l.name === spell)) continue;
+    if ((s.lasting ?? []).some((l) => l.by === by && l.name === spell) || s.marks?.some((m) => m.by === by && m.spell === spell)) continue;
+    delete c.concentrating;
+    text += ` ${c.name}'s concentration on ${spell} ends.`;
+  }
+  return text;
+}
+
+/** c's concentration ended (mutates s): its spell's effects and their conditions, and its mark (Hex, Hunter's Mark). why: " (0 HP)". text, "" when
+ * it concentrates on nothing */
+export function endConcentration(s: Scene, c: Combatant, why = ""): string {
+  const spell = c.concentrating;
+  if (!spell) return "";
+  delete c.concentrating;
+  if (s.marks?.some((m) => m.by === c.id && m.spell === spell)) s.marks = s.marks.filter((m) => m.by !== c.id || m.spell !== spell);
+  return ` ${c.name}'s concentration on ${spell} ends${why}.${endLasting(s, (l) => l.by === c.id && !!l.conc)}`;
+}
+
+/** ends c's concentration when it can no longer act (an Incapacitating condition) */
+export const checkActs = (s: Scene, c: Combatant): string => { const k = cantAct(c); return k && c.concentrating ? endConcentration(s, c, ` (${title(k)})`) : ""; };
+
+/** the DC to keep concentration after damage: 10 or half the damage, whichever is higher, at most 30 */
+export const concDc = (dealt: number) => Math.min(30, Math.max(10, Math.floor(dealt / 2)));
+
+/** c's concentration after it took dealt damage (mutates s). 0 HP ends it; else a CON save against concDc (War Caster: Advantage), a failure ending
+ * it. prior: the same hit's earlier damage and save (a smite after its hit): the one save is judged against the DC of their total. conc: the save
+ * made, for a smite that may follow (total: its roll; none: Legendary Resistance kept it) */
+export function concentrationSave(s: Scene, c: Combatant, dealt: number, rng: Rng, prior?: { dealt: number; conc?: { total?: number } }): { conc?: { total?: number }; text: string } {
+  const spell = c.concentrating;
+  if (!spell) return { text: "" };
+  if (c.hp <= 0) return { text: endConcentration(s, c, " (0 HP)") };
+  const sum = dealt + (prior?.dealt ?? 0), dc = concDc(sum);
+  if (prior?.conc) {
+    const kept = prior.conc.total === undefined || prior.conc.total >= dc;
+    return kept ? { conc: prior.conc, text: "" } : { text: ` Concentration (${spell}): the hit's ${sum} damage raises the DC to ${dc}, above the save's ${prior.conc.total}.${endConcentration(s, c)}` };
+  }
+  if (dealt <= 0) return { text: "" };
+  const t = saveThrow(s, c, "con", dc, rng, { adv: has(c.traits, "war caster") ? ["War Caster: Advantage"] : [] }) as Thrown;
+  const text = ` Concentration (${spell}): ${t.text}.`;
+  return t.saved ? { conc: t.legendary ? {} : { total: t.total! }, text } : { text: text + endConcentration(s, c) };
+}
+
+/** on's effects whose save comes again when it takes damage (Hideous Laughter), with Advantage: a success ends the effect on it (mutates s) */
+export function damageSaves(s: Scene, on: Combatant, rng: Rng): string {
+  let text = "";
+  for (const l of (s.lasting ?? []).filter((x) => x.on === on.id && x.repeat?.damage)) {
+    const t = saveThrow(s, on, l.repeat!.ability, l.repeat!.dc, rng, { spell: true, adv: ["taking damage: Advantage"] }) as Thrown;
+    text += ` ${l.name}: ${t.text}.${t.saved ? ` ${l.name} ends on ${on.name}.${endLasting(s, (x) => x === l)}` : ""}`;
+  }
+  return text;
+}
+
+/** the effect's mods in words: "+1d4 on attack rolls and saves", "AC +2" */
+function describe(m: Mods = {}): string[] {
+  return [
+    m.attack && m.attack === m.save ? `${m.attack} on attack rolls and saves` : "", m.attack !== m.save && m.attack ? `${m.attack} on attack rolls` : "",
+    m.attack !== m.save && m.save ? `${m.save} on saves` : "", m.ac ? `AC ${sgn(m.ac)}` : "", m.acMin ? `AC at least ${m.acMin}` : "",
+    m.against ? `attack rolls against it have ${title(m.against)}` : "", m.advSaves ? `Advantage on ${m.advSaves.map((a) => a.toUpperCase()).join(" and ")} saves` : "",
+    m.advMelee ? "Advantage on its melee attack rolls" : "", m.damage ? `${m.damage.dice.startsWith("+") ? m.damage.dice : `+${m.damage.dice}`}${m.damage.type ? ` ${m.damage.type}` : ""} on ${m.damage.melee ? "melee " : ""}weapon hits` : "",
+    m.resist ? `Resistance to ${m.resist.join(", ")} damage` : "", m.immune ? `immune to ${m.immune.map(title).join(", ")}` : "",
+  ].filter(Boolean);
+}
+
+/** caster's curated effect (EFFECTS, by name) on targets (the caster when none). level: the slot level (its lowest by default), or Rage's
+ * Barbarian level; dc: a save spell's DC */
+export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number }
+export interface EffectResult { name: string; caster: string; on: string[]; text: string }
+
+/** caster's effect, applied: a save spell's targets save (saveThrow) and a failure takes it; a concentration spell (or Rage) ends the caster's
+ * earlier concentration, and the caster concentrates on it once it takes hold; the same caster's same effect again replaces its earlier one.
+ * With no tracked turn (startTurn), it starts the caster's turn, as an attack does (so its "until the start of your next turn" counts from it) */
+export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.random): Outcome<EffectResult> {
+  const s = structuredClone(scene), by = find(s, input.caster), def = EFFECTS[norm(input.name)];
+  if (!by) return { error: `No combatant "${input.caster}". In the scene: ${names(s)}.` };
+  if (!def) return { error: `${input.name} isn't an effect this tool knows: ${Object.values(EFFECTS).map((d) => d.name).join(", ")}. A save spell's lasting condition goes through save (by, concentration, repeat).` };
+  const level = input.level ?? Math.max(1, def.level), stuck = cantAct(by);
+  if (def.level && (!Number.isInteger(level) || level < def.level || level > 9)) return { error: `${def.name} takes a level ${def.level} or higher slot.` };
+  if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
+  const rage = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
+  if (def.level && rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
+  if (def.save && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc).` };
+  if (def.save && !input.targets?.length) return { error: `Name the creatures ${def.name} targets.` };
+  const ons: Combatant[] = [];
+  for (const t of input.targets?.length ? input.targets : [by.id]) {
+    const on = find(s, t);
+    if (!on) return { error: `No combatant "${t}". In the scene: ${names(s)}.` };
+    if (ons.includes(on)) return { error: `${on.name} is named twice.` };
+    ons.push(on);
+  }
+  if (def.targets === "self" && (ons.length !== 1 || ons[0] !== by)) return { error: `${def.name} is on ${by.name} only.` };
+  const max = def.targets === "self" ? 1 : def.targets === "area" ? Infinity : def.targets + (def.more ? level - def.level : 0);
+  if (ons.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };
+
+  const began = s.turn?.actor !== by.id && !s.turn?.tracked ? beginTurn(s, by.id).trim() : "";
+  const mods = typeof def.mods === "function" ? def.mods(level) : def.mods, lines: string[] = [], took: Combatant[] = [];
+  let text = (def.conc || def.noSpells) && by.concentrating ? endConcentration(s, by, ` (${def.name} replaces it)`).trim() : "";
+  const old = endLasting(s, (l) => l.by === by.id && l.name === def.name);
+  for (const on of ons) {
+    if (on.hp <= 0 && !on.dying) { lines.push(`${on.name} is at 0 HP: skipped.`); continue; }
+    if (def.save) {
+      const t = saveThrow(s, on, def.save, input.dc!, rng, { spell: true }) as Thrown; // no player's faces: never an error
+      lines.push(`${t.text}.`);
+      if (t.saved) continue;
+    }
+    const want = def.conditions ?? [], given = want.filter((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
+    for (const k of want.filter((k) => has(armored(s, on).immune, k.toLowerCase()))) lines.push(`${on.name} can't be ${k} (immune).`);
+    if (want.length && !given.length && want.every((k) => has(armored(s, on).immune, k.toLowerCase()))) continue;
+    s.lasting = [...(s.lasting ?? []), {
+      name: def.name, by: by.id, on: on.id, ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(given.length ? { conditions: given } : {}),
+      ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
+      ...(def.left !== undefined ? { left: def.left } : {}), ...(def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
+    }];
+    if (given.length) on.conditions = [...(on.conditions ?? []), ...given];
+    took.push(on);
+  }
+  if (def.conc && took.length) by.concentrating = def.name;
+  const what = [...describe(mods), ...(def.conditions ? [def.conditions.join(" and ")] : []), ...(def.repeat && def.save ? [`a ${def.save.toUpperCase()} save at the end of each of its turns ends it`] : []),
+    ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
+  lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}: ${what.join("; ")}.` : `${def.name} takes hold on no one.`);
+  for (const on of took) { const t = checkActs(s, on); if (t) lines.push(t.trim()); }
+  text = [began, text, old.trim(), ...lines].filter(Boolean).join(" ");
+  return { scene: s, result: { name: def.name, caster: by.name, on: took.map((c) => c.name), text } };
+}
+
+/** who's concentration (what unset, or "concentration"), an effect by name (who's own: on everyone; else the one on who), who's mark, or a
+ * condition on who (Prone: it stands up), ended */
+export interface EndInput { who: string; what?: string }
+
+/** the end tool's handler: refused for a condition an effect holds (it ends with the effect) and for anything who doesn't have */
+export function resolveEnd(scene: Scene, input: EndInput): Outcome<{ text: string }> {
+  const s = structuredClone(scene), c = find(s, input.who), w = norm(input.what ?? "");
+  if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
+  const done = (text: string) => ({ scene: s, result: { text: text.trim() } });
+  if (!w || w === "concentration" || norm(c.concentrating ?? "") === w) return c.concentrating ? done(endConcentration(s, c)) : { error: `${c.name} isn't concentrating on anything.` };
+  const named = (l: Lasting) => norm(l.name) === w, own = (s.lasting ?? []).filter((l) => l.by === c.id && named(l)), on = (s.lasting ?? []).filter((l) => l.on === c.id && named(l));
+  if (own.length || on.length) {
+    const ends = own.length ? own : on, text = endLasting(s, (l) => ends.includes(l));
+    return done(`${ends[0]!.name} ends${own.length ? "" : ` on ${c.name}`}.${text}`);
+  }
+  const mark = s.marks?.find((m) => m.by === c.id && norm(m.spell) === w);
+  if (mark) { s.marks = s.marks!.filter((m) => m !== mark); return done(`${mark.spell} ends.`); }
+  if (has(c.conditions, w)) {
+    const held = (s.lasting ?? []).find((l) => l.on === c.id && has(l.conditions, w));
+    if (held) return { error: `${c.name}'s ${title(w)} is ${held.name}'s: it ends when that does.` };
+    c.conditions = c.conditions!.filter((k) => k.trim().toLowerCase() !== w);
+    if (!c.conditions.length) delete c.conditions;
+    return done(`${c.name} is no longer ${title(w)}.`);
+  }
+  const fx = [...new Set((s.lasting ?? []).filter((l) => l.on === c.id || l.by === c.id).map((l) => l.name))];
+  return { error: `${c.name} has no "${input.what}" to end. Its effects: ${fx.join(", ") || "none"}; its conditions: ${c.conditions?.join(", ") || "none"}.` };
+}

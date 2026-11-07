@@ -2,6 +2,7 @@
 // drops to 0 HP, a cast again moves it. Ported from obvious_mimic_runner src/play/marks.ts. Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { endConcentration } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
 
@@ -10,8 +11,9 @@ export const MARK_SPELLS: Record<string, { name: string; die: string; type: stri
   "hunter's mark": { name: "Hunter's Mark", die: "1d6", type: "force" },
 };
 
-// ponytail: no Bonus Action, slot or concentration accounting here yet (the turn economy is a later slice); the app ends marks with endMarks
-/** by's mark spell on target, replacing by's earlier one of that spell once its creature is at 0 HP (moved) */
+// ponytail: no Bonus Action or slot accounting here yet (the turn economy is a later slice); the app ends marks with endMarks or endConcentration
+/** by's mark spell on target, replacing by's earlier one of that spell once its creature is at 0 HP (moved). It's by's concentration: a new cast
+ * ends by's earlier concentration (lasting.ts), a move keeps it */
 export function placeMark(scene: Scene, { by, spell, target }: { by: string; spell: string; target: string }): Outcome<{ text: string; moved: boolean }> {
   const s = structuredClone(scene), sp = MARK_SPELLS[spell.trim().toLowerCase().replace(/’/g, "'")], caster = find(s, by), on = find(s, target);
   if (!sp) return { error: `${spell} is not a mark spell. Mark spells: ${Object.values(MARK_SPELLS).map((m) => m.name).join(", ")}.` };
@@ -20,8 +22,12 @@ export function placeMark(scene: Scene, { by, spell, target }: { by: string; spe
   if (on.hp <= 0) return { error: `${on.name} is at 0 HP: choose another target.` };
   const old = s.marks?.find((m) => m.by === caster.id && m.spell === sp.name), still = old && find(s, old.on);
   if (still && still.hp > 0 && still.id !== on.id) return { error: `${sp.name} is still on ${still.name}: it moves only once that creature drops to 0 HP.` };
+  const rage = (s.lasting ?? []).find((l) => l.on === caster.id && l.noSpells);
+  if (rage) return { error: `${caster.name} is in a ${rage.name}: it can't cast spells.` };
+  const ended = old && caster.concentrating === sp.name ? "" : endConcentration(s, caster, ` (${sp.name} replaces it)`);
   s.marks = [...(s.marks ?? []).filter((m) => m !== old), { spell: sp.name, by: caster.id, on: on.id, die: sp.die, type: sp.type }];
-  return { scene: s, result: { moved: !!old, text: `${sp.name} on ${on.name}: each of ${caster.name}'s hits on it adds ${sp.die} ${sp.type}.` } };
+  caster.concentrating = sp.name;
+  return { scene: s, result: { moved: !!old, text: `${sp.name} on ${on.name}: each of ${caster.name}'s hits on it adds ${sp.die} ${sp.type}.${ended}` } };
 }
 
 /** the caster's marks ended (their concentration ended), or only spell's */

@@ -36,8 +36,9 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
   - `prepare` builds it, so a git dependency pinned to a commit installs in both apps' Dockerfiles.
   - zod is a peer dependency, so the app's zod copy is the only one.
 - **Turns:**
-  - Per-turn limits (Eldritch Blast's beams, Cleave; Sneak Attack later) live in `scene.turn`.
+  - Per-turn limits (Eldritch Blast's beams, Cleave, Sneak Attack, the smite) live in `scene.turn`.
   - Effects that run to the start or the end of someone's next turn (Vex, Sap, Slow) live in `scene.effects`. Each one counts down on its author's turn starts.
+  - Spells' and features' lasting effects live in `scene.lasting`, one per creature they're on, with their mods copied in (an app can add its own). Those with a count (`left`: Dodge, Shield, Divine Favor) count down on their author's turn starts; a concentration spell's last until its concentration ends.
   - The app calls `startTurn(scene, actorId)` from its initiative tool. That turn is tracked: an attack by anyone else is off-turn (an opportunity attack), so the model needn't say so.
   - Without `startTurn`, an attack by a different actor starts that actor's turn, unless the model marks it `reaction`. This is a fallback; it misses a turn with no attack in it.
 
@@ -56,6 +57,8 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
    - With solo's phase 2 (library side done 2026-11-03, plan `docs/plans/2026-11-03-solo-phase-2-foes.md`): a `dying` creature can be attacked (Unconscious makes a melee hit a crit), and `hold`/`resolvePending` land a hit after the target's reaction (Shield, Uncanny Dodge). The app counts the death save failures.
 4. **Conditions and spell effects on rolls and AC:** (4a, the conditions on attack rolls: done 2026-11-03, plan `docs/plans/2026-11-03-slice-4a-conditions.md`; 4b, saving throws: done 2026-11-06, plan `docs/plans/2026-11-06-slice-4b-saves.md`)
    - Saving throws (4b): a `save` tool for one creature or many, the damage rolled once, half or none on a success, conditions on a failure; auto-fails, Evasion, Magic Resistance, Danger Sense, Legendary Resistance; cover on attacks and DEX saves.
+   - Lasting effects and concentration (4c, done 2026-11-06, plan `docs/plans/2026-11-06-slice-4c-lasting.md`): `Scene.lasting`, the `effect` tool's curated table (Bless, Bane, Shield of Faith, Faerie Fire, Haste, Hold Person and the rest, plus Dodge, Rage and Reckless Attack), read by `attack` and `save`; concentration kept by the library, with its CON save in `land`; the `end` tool; `save`'s lasting failures.
+   - Next (4d): the turn's clock: repeat saves at the end of a creature's turn, start-of-turn effects (Heroism's temp HP, Searing Smite's burn), and an app-facing turn advance that reports them.
    - Conditions' Advantage and Disadvantage: Prone (Topple's), Blinded, Invisible, Restrained, Poisoned. Paralyzed's and Unconscious's crits. A tool to end a condition (standing up from Prone).
    - Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor and the rest of om_runner Phase 5.
    - Save spells' conditions, with repeat saves.

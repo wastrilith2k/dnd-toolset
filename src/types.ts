@@ -49,6 +49,8 @@ export interface Combatant {
   traits?: string[];
   /** Legendary Resistance's uses left: each turns a failed save into a success */
   legendary?: number;
+  /** the spell it concentrates on (lasting.ts): damage calls for a CON save to keep it */
+  concentrating?: string;
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */
@@ -58,19 +60,39 @@ export interface Mark { spell: string; by: string; on: string; die: string; type
  * Sap and Slow 0: to its start) */
 export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: string; left: number }
 
+/** a lasting effect's changes to its bearer's rolls and defenses: attack, save: dice on its attack rolls and saves ("+1d4", "-1d4"); damage: on its
+ * weapon hits (type: the weapon's when unset; melee: melee weapon attacks only); ac: added to its AC; acMin: its AC at least; against: on attack
+ * rolls against it; advSaves: Advantage on those saves; advMelee: Advantage on its melee weapon attack rolls; resist: damage types it resists;
+ * immune: conditions it can't have */
+export interface Mods {
+  attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true }; ac?: number; acMin?: number;
+  against?: "advantage" | "disadvantage"; advSaves?: Ability[]; advMelee?: true; resist?: string[]; immune?: string[];
+}
+
+/** a spell's or feature's lasting effect: by (its caster or user) put it on on (ids). conc: it ends with by's concentration. conditions: the ones
+ * it gave on, which go when it ends. repeat: on saves again at the end of each of its turns (damage: and each time it takes damage, with
+ * Advantage), a success ending it on on. left: as Effect's, counted on by's turn starts; unset: until something ends it. lapse: its mods don't
+ * apply while on can't act ("acts"), nor while it can't move either ("moves": Grappled, Restrained). attackEnds: it ends once on makes an attack
+ * roll (Invisibility). noSpells: on can't cast or concentrate (Rage) */
+export interface Lasting {
+  name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true };
+  left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true;
+}
+
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam
  * attack used in it; Cleave's extra attack (after hits on from, with attack) or "used"; sneak: who used Sneak Attack in it (an opportunity
  * attack's counts on this turn); smite: the actor's smite (a Bonus Action); lastHit: the actor's last attack, when it was a melee weapon hit, and
- * what it dealt (a smite is that hit's damage too: one concentration save for both) */
+ * what it dealt (a smite is that hit's damage too: one concentration save for both); conc: the target's concentration save on it (total: its roll;
+ * none: Legendary Resistance kept it) */
 export interface Turn {
   actor: string; tracked?: true; beams?: Record<string, number>; cleave?: { from: string[]; attack: string } | "used";
-  sneak?: string[]; smite?: true; lastHit?: { by: string; on: string; crit: boolean; dealt: number };
+  sneak?: string[]; smite?: true; lastHit?: { by: string; on: string; crit: boolean; dealt: number; conc?: { total?: number } };
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */
 export interface PendingHit { by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
 
-export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; turn?: Turn; pending?: PendingHit }
+export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; lasting?: Lasting[]; turn?: Turn; pending?: PendingHit }
 
 /** a handler's answer: the new scene and its result, or why nothing changed */
 export type Outcome<R> = { scene: Scene; result: R } | { error: string };

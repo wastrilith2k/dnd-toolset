@@ -2,9 +2,10 @@
 // (masteries.ts). The model never adds dice, decides a hit or applies damage, so a missed Eldritch Blast beam can't deal damage. Ported from
 // obvious_mimic_runner src/play/resolve.ts' attack path. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { d20Expr, doubled, playerFaces, roll, rollPart } from "./dice.ts";
+import { d20Expr, d20s, doubled, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, conditionSources, exhaustion } from "./conditions.ts";
+import { acOf, againstOf, armored, bearing, endLasting, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import type { Asked, Cover, Outcome, Scene, Turn } from "./types.ts";
@@ -43,7 +44,10 @@ export interface AttackResult {
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 
 /** attacker's attack (by name) on target. A natural 20 hits and doubles every damage part's dice; a natural 1 misses; else total >= AC hits.
- * The attacker's Hex or Hunter's Mark on the target adds its die to each hit. A beam attack (Eldritch Blast) counts its beams per turn. */
+ * The attacker's Hex or Hunter's Mark on the target adds its die to each hit. A beam attack (Eldritch Blast) counts its beams per turn. The
+ * lasting effects (lasting.ts) count: the attacker's dice (Bless, Bane), the target's AC (Shield of Faith, Barkskin), Advantage or Disadvantage
+ * against the target (Faerie Fire, Blur, Dodge), Reckless Attack's, a weapon hit's extra damage (Rage, Enlarge, Divine Favor); Invisibility ends
+ * once its bearer has attacked. */
 export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.random): Outcome<AttackResult> {
   const s = structuredClone(scene), by = find(s, input.attacker), on = find(s, input.target);
   if (!by) return { error: `No combatant "${input.attacker}". In the scene: ${names(s)}.` };
@@ -58,7 +62,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
 
   // off-turn (an opportunity attack): during another's turn the app tracks (startTurn), or with reaction during one it doesn't. It starts no turn
   const off = s.turn?.actor !== by.id && (!!s.turn?.tracked || !!input.reaction);
-  if (!off && s.turn?.actor !== by.id) beginTurn(s, by.id);
+  const began = !off && s.turn?.actor !== by.id ? beginTurn(s, by.id) : "";
   // ponytail: off-turn there's no Cleave and no beam attack (War Caster's spell would be one); its scratch turn keeps the actor's turn untouched
   if (off && (atk.beams ?? 1) > 1) return { error: `${atk.name} can't be made off ${by.name}'s turn.` };
   const turn: Turn = off ? { actor: by.id } : s.turn!;
@@ -79,43 +83,49 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     beam = { n: used + 1, of };
   }
 
-  const m = rollMode(s, by.id, on.id, input.mode, cond), exh = exhaustion(by), cov = input.cover ? COVER[input.cover] : 0, ac = on.ac + cov;
-  const why = [m.note, exh && `Exhaustion ${exh}: -${2 * exh}`, cov && `${input.cover} cover: AC +${cov}`].filter(Boolean).join("; ");
-  const own = input.d20 && playerFaces(input.d20, m.mode, `${by.name}'s attack roll`, m.note); // the player's faces, in the order rolled
+  const ag = againstOf(s, on), melee = !atk.spell && !atk.ranged, reckless = melee ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
+  const m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless], dis: [...cond.dis, ...ag.dis] });
+  const fx = rollDice(s, by, "attack"), exh = exhaustion(by), cov = input.cover ? COVER[input.cover] : 0, armor = acOf(s, on), ac = armor.ac + cov;
+  const why = [m.note, ...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`, armor.note, cov && `${input.cover} cover: AC +${cov}`].filter(Boolean).join("; ");
+  const own = input.d20 && playerFaces(input.d20, m.mode, `${by.name}'s attack roll`, m.note, rng); // the player's faces, in the order rolled
   if (own && "error" in own) return own;
-  const d = roll(d20Expr(atk.toHit - 2 * exh, m.mode), own || rng);
+  const d = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), own || rng);
   const nat = d.kept[0]!, hit = nat === 20 || (nat !== 1 && d.total >= ac), crit = nat === 20 || (hit && cond.crit);
-  const beamText = beam ? ` Beam ${beam.n} of ${beam.of}.` : "";
-  const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d.dice, total: d.total, ac, hit, crit, beam };
+  // Invisibility ends right after its bearer's attack roll (the roll had its Advantage)
+  const gone = (s.lasting ?? []).filter((l) => l.on === by.id && l.attackEnds), seen = gone.map((l) => ` ${l.name} ends on ${by.name}.`).join("") + endLasting(s, (l) => gone.includes(l));
+  const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + seen + began;
+  const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total: d.total, ac, hit, crit, beam };
   if (!hit) {
     const g = graze(atk), miss = `Miss: ${d.total} vs AC ${ac} (${d.text}${why && `; ${why}`}).`;
     if (!g.part) return { scene: s, result: { ...base, hp: on.hp, dropped: false, text: `${miss}${g.note}${beamText}` } };
-    const l = land(s, on, [g.part]);
+    const l = land(s, on, [g.part], rng);
     return { scene: s, result: { ...base, damage: { parts: [g.part], dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${miss} Graze: ${g.part.amount} ${g.part.type}. ${l.text}${beamText}` } };
   }
 
   const marks = (s.marks ?? []).filter((mk) => mk.by === by.id && mk.on === on.id);
   // Cleave's attack and the off-hand attack add no ability modifier unless it is negative: the first part's dice carry it, so take it back off
   const lose = (input.cleave || input.offhand) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : "";
-  const parts = [...atk.damage.map((p, i) => ({ ...p, dice: i ? p.dice : p.dice + lose, label: atk.name })), ...marks.map((mk) => ({ dice: mk.die, type: mk.type, label: mk.spell }))]
+  const extra = atk.spell ? [] : bearing(s, by).filter((l) => l.mods?.damage && (melee || !l.mods.damage.melee))
+    .map((l) => ({ dice: l.mods!.damage!.dice, type: l.mods!.damage!.type ?? atk.damage[0]!.type, label: l.name })); // Rage, Enlarge, Divine Favor
+  const parts = [...atk.damage.map((p, i) => ({ ...p, dice: i ? p.dice : p.dice + lose, label: atk.name })), ...marks.map((mk) => ({ dice: mk.die, type: mk.type, label: mk.spell })), ...extra]
     .map((p) => ({ ...p, r: rollPart(crit ? doubled(p.dice) : p.dice, rng) }));
   // Sneak Attack: once per turn (the turn it is made on, an opportunity attack's included), a Finesse or Ranged weapon, Advantage or an ally by
   // the target without Disadvantage; not spent on a blow that drops the target by itself. ponytail: no Cunning Strike
   // with no turn in the scene at all (a reaction before anyone's turn), one with no actor keeps the count until a turn starts
   const qualifies = !!by.sneak && !atk.spell && (atk.finesse || atk.ranged) && (m.mode === "advantage" || (input.ally === true && m.mode !== "disadvantage"));
-  const used = s.turn ?? (s.turn = { actor: "" }), type = atk.damage[0]!.type, lands = defended(on, [{ amount: 1, type }]).amount > 0; // not on an immunity
-  if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && defended(on, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0)) {
+  const used = s.turn ?? (s.turn = { actor: "" }), type = atk.damage[0]!.type, dfn = armored(s, on), lands = defended(dfn, [{ amount: 1, type }]).amount > 0; // not on an immunity
+  if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0)) {
     parts.push({ dice: by.sneak!, type, label: "Sneak Attack", r: roll(crit ? doubled(by.sneak!) : by.sneak!, rng) });
     used.sneak = [...(used.sneak ?? []), by.id];
   }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
   if (input.hold) { // ponytail: no mastery, Cleave or smite on a held hit (a foe's, on a PC who can react)
-    s.pending = { by: by.id, on: on.id, attack: atk.name, d20: d.dice, total: d.total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
+    s.pending = { by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total: d.total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
       text: `${crit ? "Critical hit" : "Hit"}: ${d.total} vs AC ${ac}${why && ` (${why})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}` } };
   }
-  const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })));
-  if (!off && !atk.spell && !atk.ranged) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt }; // a smite can follow it (smite.ts)
+  const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng);
+  if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}) }; // a smite can follow it (smite.ts)
   let mastery = input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng);
   if (atk.mastery === "Cleave" && !input.cleave && !off && turn.cleave !== "used") {
     if (atk.mod === undefined) mastery = ` Cleave not applied: ${atk.name} has no mod in the scene.`;

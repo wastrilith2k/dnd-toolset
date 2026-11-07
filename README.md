@@ -33,7 +33,7 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
   - Nick waits for the action economy.
   - Sneak Attack (a combatant's `sneak` dice): once per turn on a Finesse or Ranged weapon's hit with Advantage, or with `ally: true` and no Disadvantage. It's the weapon's type, doubled on a crit, and never spent on a blow that drops the target by itself.
 - A dying creature (`dying`, at 0 HP and making death saves) can be attacked. The app counts the failures, and Unconscious makes a melee hit a crit.
-- `hold: true` rolls a hit's damage but leaves it on `scene.pending`. `resolvePending` lands it after the target's reaction: `none`, `halve` (Uncanny Dodge), or `ac` (Shield's +5, a miss below the new AC, never on a crit). A new turn drops it.
+- `hold: true` rolls a hit's damage but leaves it on `scene.pending`. `resolvePending` lands it after the target's reaction: `none`, `halve` (Uncanny Dodge), or `ac` (Shield's +5, a miss below the new AC, never on a crit; with `name: "Shield"` the +5 stays on the target until the start of its next turn). A new turn drops it.
 - `save`: a saving throw for one creature or many (a spell, a trap, a breath weapon).
   - Each target rolls d20 + its save bonus against the DC, with its conditions (Paralyzed, Petrified, Stunned and Unconscious fail STR and DEX saves unrolled; Restrained: Disadvantage on DEX saves), Exhaustion, and its cover on a DEX save.
   - Traits by name (`traits`): Magic Resistance (Advantage on a spell's save), Danger Sense (DEX saves, unless it can't act), Evasion (on a DEX save for half: none on a success, half on a failure).
@@ -41,9 +41,19 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
   - Damage is rolled once for all the targets. A success takes half (`half: false`: none), each target's share through its own defenses.
   - A failure gives the `conditions` named, unless the target is immune or already in them. A target at 0 HP that isn't dying is skipped.
   - Topple's CON save goes through the same roll, so Exhaustion and Legendary Resistance count there too.
-- `smite`: Divine, Searing or Shining Smite right after the caster's melee weapon hit, on that creature. Its dice are doubled when the hit was a crit, Divine Smite deals +1d8 to a fiend or undead (a combatant's `type`), and there's one smite a turn. The app spends the slot.
+  - `rolls`: a player's own d20 for their character, by target, while the tool rolls everyone else's (the damage is still rolled once).
+  - "Exhaustion" among the `conditions` adds a level. Legendary Resistance is kept when failing would change nothing.
+  - `by` with `concentration` and/or `repeat` (and `source`, the spell's name) makes a failure's conditions last: they end with the caster's concentration, or when the target's repeat save succeeds (Entangle, Blindness, any save spell `effect` doesn't list).
+- `effect`: a spell or feature that lasts, on creatures. The tools apply it from then on.
+  - Bless and Bane (±1d4 on attack rolls and saves), Shield of Faith (+2 AC), Faerie Fire (attack rolls against it have Advantage), Haste (+2 AC, Advantage on DEX saves), Heroism (immune to Frightened), Blur, Barkskin (AC at least 17), Hold Person and Hold Monster (Paralyzed), Hideous Laughter (Prone and Incapacitated, a save again with Advantage on taking damage), Invisibility (ends after the bearer's attack roll), Greater Invisibility, Enlarge (+1d4 weapon damage, Advantage on STR saves), Divine Favor (+1d4 radiant).
+  - Features and actions: Dodge, Rage (Resistance to bludgeoning, piercing and slashing; +2/+3/+4 on melee weapon damage by `level`; Advantage on STR saves; no spells), Reckless Attack.
+  - A save spell (Bane, Faerie Fire, Hold Person, Hideous Laughter) rolls each target's save with `dc`; a failure takes it. Target counts follow the slot `level`.
+  - Each effect counts once on a creature, however many casters gave it. An effect's conditions go when it ends, unless another effect still gives them.
+- Concentration (`concentrating`): a concentration spell (Hex and Hunter's Mark too) ends its caster's earlier one. Damage rolls the CON save (DC 10 or half the damage, at most 30; War Caster: Advantage) and a failure ends the spell and its effects; so do 0 HP and an Incapacitating condition. A smite's damage joins its hit's: one save against their total's DC. A spell gone from its last creature ends its concentration.
+- `end`: a creature's concentration, an effect (Rage, Dodge), a mark, or a condition (Prone, when it stands up). A condition an effect holds ends with the effect instead.
+- `smite`: Divine, Searing or Shining Smite right after the caster's melee weapon hit, on that creature. Its dice are doubled when the hit was a crit, Divine Smite deals +1d8 to a fiend or undead (a combatant's `type`), and there's one smite a turn. Shining Smite's glow is an effect on the caster's concentration (attack rolls against the target have Advantage). The app spends the slot.
 - `mark`: Hex (1d6 necrotic) or Hunter's Mark (1d6 force) on a creature. Each of the caster's hits on it adds the die. It moves once the creature drops to 0 HP.
-- Pure functions: `resolveAttack`, `resolvePending`, `resolveSave`, `saveThrow`, `resolveSmite`, `placeMark`, `endMarks`, `startTurn`, `beginTurn`, `land`, `hurt`, `roll`, `seeded`.
+- Pure functions: `resolveAttack`, `resolvePending`, `resolveSave`, `saveThrow`, `resolveEffect`, `resolveEnd`, `endConcentration`, `endLasting`, `concentrationSave`, `resolveSmite`, `placeMark`, `endMarks`, `startTurn`, `beginTurn`, `land`, `hurt`, `roll`, `seeded`. `EFFECTS` is the effect table.
 
 ## The Scene and the Session
 
@@ -72,8 +82,9 @@ Things the app does itself:
 - Call `startTurn(scene, actorId)` from its initiative order, at every turn, including a turn with no attack.
   - From then until the next call, an attack by anyone else is off-turn (an opportunity attack). It doesn't touch the actor's beams, Cleave or effects.
   - Without `startTurn`, an attack by a different actor starts that actor's turn as a fallback. When nothing attacks between two of a creature's turns (the foe only moved), the library never sees its new turn: its beams stay used and its Sap lingers.
-- Remove Prone (Topple's) through its own condition tool when the creature stands up. The library doesn't model movement.
-- Call `endMarks(scene, casterId)` when the caster's concentration ends.
+- Keep the whole Scene the tools return: `lasting`, `effects`, `marks`, `turn` and a combatant's `concentrating` are the library's, and all JSON.
+- Remove Prone (Topple's) when the creature stands up: the `end` tool, or the app's own condition tool. The library doesn't model movement.
+- When concentration ends some way the library doesn't see (the caster chose to, an app-side condition), call `endConcentration(scene, caster)` (or `end`); `endMarks` still ends only marks.
 - Create the Rng once (per playtest, or per encounter), not inside `getSession`. A fresh `seeded(n)` per call rolls the same dice every time.
 
 ## Using it
