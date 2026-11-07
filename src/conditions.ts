@@ -13,8 +13,10 @@ export const title = (k: string) => `${k[0]!.toUpperCase()}${k.slice(1)}`;
 const set = (c: Combatant) => { const k = new Set((c.conditions ?? []).map((x) => x.trim().toLowerCase())); if (k.has("unconscious")) k.add("prone"); return k; };
 /** l names x (lower case), in any case: a condition, an immunity, a trait */
 export const has = (l: string[] | undefined, x: string) => !!l?.some((y) => y.trim().toLowerCase() === x);
-/** the condition (lower case) that stops c acting at all (Incapacitated, or one that includes it), or undefined */
-export const cantAct = (c: Combatant) => { const a = set(c); return CANT_ACT.find((k) => a.has(k)); };
+/** the condition (lower case) that stops c acting at all (Incapacitated, or one that includes it; "dead"), or undefined */
+export const cantAct = (c: Combatant) => { if (c.dead) return "dead"; const a = set(c); return CANT_ACT.find((k) => a.has(k)); };
+/** c is still in the fight: up, or at 0 HP making death saves (dying, or a tally the app keeps), and not dead */
+export const inPlay = (c: Combatant) => !c.dead && (c.hp > 0 || !!c.dying || !!c.deathSaves);
 /** c's Exhaustion level, 0 to 6: -2 per level on its d20 Tests */
 export const exhaustion = (c: Combatant) => Math.max(0, Math.min(6, c.exhaustion ?? 0));
 /** cover's bonus to AC and to DEX saves */

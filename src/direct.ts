@@ -3,7 +3,8 @@
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { exhaustion, has, title } from "./conditions.ts";
+import { exhaustion, has, inPlay, title } from "./conditions.ts";
+import { kill } from "./death.ts";
 import { armored, checkActs } from "./lasting.ts";
 import { find, land, names } from "./scene.ts";
 import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
@@ -28,7 +29,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   const parts = rolled.map((p) => ({ type: p.type, amount: Math.max(0, p.r.total) })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
   const hits: DamageResult["hits"] = [], lines: string[] = [];
   for (const on of ons) {
-    if (on.dead || (on.hp <= 0 && !on.dying)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
+    if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
     const l = land(s, on, parts, rng);
     hits.push({ target: on.name, dealt: l.dealt, hp: on.hp, dropped: l.dropped });
     lines.push(l.text);
@@ -61,7 +62,7 @@ export function resolveCondition(scene: Scene, input: ConditionInput): Outcome<{
   if (by && held.length) s.lasting = [...(s.lasting ?? []), { name: input.source ?? held.join(" and "), by: by.id, on: on.id, conditions: held,
     ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}) }];
   for (const k of ks.filter((k) => !given.includes(k))) lines.push(has(immune, k.toLowerCase()) ? `${on.name} can't be ${k} (immune).` : `${on.name} is already ${k}.`);
-  if (tired) { on.exhaustion = Math.min(6, exhaustion(on) + 1); lines.push(`${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).`); if (on.exhaustion >= 6) { on.dead = true; delete on.dying; } }
+  if (tired) { on.exhaustion = Math.min(6, exhaustion(on) + 1); lines.push(`${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).${on.exhaustion >= 6 ? kill(s, on) : ""}`); }
   const after = checkActs(s, on).trim();
   return { scene: s, result: { who: on.name, added: given, text: [...lines, after].filter(Boolean).join(" ") } };
 }

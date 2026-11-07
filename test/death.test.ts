@@ -61,7 +61,7 @@ test("death saves: 10 or higher a success, below a failure, a natural 1 two, a n
   assert.deepEqual([n1.result.dead, c(n1.scene, "pc").dead], [true, true]);
   assert.match(n1.result.text, /a natural 1: two failures\. Tomas dies\.$/);
   const up = ok(resolveDeathSave(s, { who: "Tomas" }, faces([20, 20])));
-  assert.deepEqual([c(up.scene, "pc").hp, c(up.scene, "pc").dying, c(up.scene, "pc").conditions, up.result.up], [1, undefined, undefined, true]);
+  assert.deepEqual([c(up.scene, "pc").hp, c(up.scene, "pc").dying, c(up.scene, "pc").conditions, up.result.up], [1, undefined, ["Prone"], true], "awake, still Prone");
   let st = s;
   for (const f of [12, 15, 18]) st = ok(resolveDeathSave(st, { who: "Tomas" }, faces([f, 20]))).scene;
   assert.deepEqual([c(st, "pc").stable, c(st, "pc").deathSaves], [true, { success: 0, fail: 0 }]);
@@ -91,7 +91,7 @@ test("heal: a spell's dice at its level plus the caster's modifier, rolled once 
   c(s, "orc").hp = 10;
   const cw = ok(resolveHeal(s, { targets: ["Tomas"], spell: "Cure Wounds", level: 2, mod: 3 }, faces([1, 8], [2, 8], [3, 8], [4, 8])));
   assert.equal(cw.result.text, "Cure Wounds: 4d8+3 = [1, 2, 3, 4] + 3 = 13. Tomas regains 13 HP: 13/30, and wakes.");
-  assert.deepEqual([c(cw.scene, "pc").dying, c(cw.scene, "pc").conditions, cw.result.healed[0]!.up], [undefined, undefined, true]);
+  assert.deepEqual([c(cw.scene, "pc").dying, c(cw.scene, "pc").conditions, cw.result.healed[0]!.up], [undefined, ["Prone"], true]);
   const mass = ok(resolveHeal(cw.scene, { targets: ["Tomas", "Orc"], spell: "mass healing word", level: 3, mod: 3 }, faces([4, 4], [4, 4])));
   assert.deepEqual(mass.result.healed.map((h) => [h.target, h.amount, h.hp]), [["Tomas", 11, 24], ["Orc", 5, 15]]);
   assert.match(ok(resolveHeal(s, { targets: ["Tomas"], spell: "Healing Word" }, faces([1, 4], [1, 4]))).result.text, /^Healing Word: 2d4 = \[1, 1\] = 2 \(no mod given: \+0\)\./);
@@ -129,4 +129,32 @@ test("the death_save and heal tools through a Session", async () => {
   assert.ok("error" in (await tools.death_save.execute({ who: "Tomas" }, undefined)));
   assert.equal(m.saves, 2);
   for (const t of [tools.death_save, tools.heal]) assert.ok(/never roll/i.test(t.description));
+});
+
+test("review: Exhaustion 6 kills (concentration ends, no more acts or turns); one death save a turn; a tally without dying still counts as in the fight", async () => {
+  const { resolveCondition } = await import("../src/direct.ts");
+  const s = ok(resolveEffect(fight(), { caster: "Tomas", name: "Bless" }, faces())).scene;
+  c(s, "pc").exhaustion = 5;
+  const x = ok(resolveCondition(s, { who: "Tomas", add: ["Exhaustion"] }));
+  assert.match(x.result.text, /Tomas gains a level of Exhaustion \(6: it dies\)\. Tomas's concentration on Bless ends \(dead\)\.$/);
+  assert.deepEqual([c(x.scene, "pc").dead, c(x.scene, "pc").hp, x.scene.lasting], [true, 0, undefined]);
+  assert.deepEqual(resolveAttack(x.scene, { attacker: "pc", attack: "Rapier", target: "orc" }, faces()), { error: "Tomas is Dead: it can't attack." });
+  assert.deepEqual(nextTurn(x.scene, "pc"), { error: "Tomas is dead: it takes no turns." });
+  const mine = ok(nextTurn(down(), "pc")).scene;
+  const one = ok(resolveDeathSave(mine, { who: "Tomas" }, faces([12, 20]))).scene;
+  assert.deepEqual(resolveDeathSave(one, { who: "Tomas" }, faces()), { error: "Tomas has made its death save this turn." });
+  const t = fight();
+  Object.assign(c(t, "pc"), { hp: 0 }); // the app's tally, no dying flag
+  assert.match(ok(resolveSave(t, { targets: ["Tomas"], ability: "dex", dc: 10, damage: [{ dice: "1", type: "fire" }] }, faces([2, 20]))).result.text, /death save failure 0 → 1/);
+});
+
+test("review: a named turn at or above the last in the order starts a new round; heal refuses temp HP from a healing spell and a blank spell", () => {
+  let s = scene();
+  s.order = ["orc", "pc", "goblin"];
+  s.round = 1;
+  for (const a of ["orc", "pc", "goblin"]) s = ok(nextTurn(s, a)).scene;
+  const r = ok(nextTurn(s, "Orc"));
+  assert.deepEqual([r.result.round, r.result.text], [2, "Round 2. Orc's turn."]);
+  assert.deepEqual(resolveHeal(fight(), { targets: ["Tomas"], spell: "Cure Wounds", temp: true }, faces()), { error: "Cure Wounds heals: it gives no temporary HP." });
+  assert.deepEqual(resolveHeal(fight(), { targets: ["Tomas"], spell: " " }, faces()), { error: "Give one of spell (a healing spell or potion), dice or amount." });
 });

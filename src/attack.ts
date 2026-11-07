@@ -4,7 +4,7 @@
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { d20Expr, d20s, doubled, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { COVER, conditionSources, exhaustion, has } from "./conditions.ts";
+import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
 import { acOf, againstOf, armored, bearing, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
@@ -85,7 +85,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (!found) return { error: `${by.name} has no attack "${input.attack}". Its attacks: ${by.attacks?.map((a) => a.name).join(", ") || "none"}.` };
   // a dying creature (a PC, an ally making death saves) can be attacked: the app counts the failures, the conditions make it Advantage and a crit
   if (on.dead) return { error: `${on.name} is dead: choose another target.` };
-  if (on.hp <= 0 && !on.dying && !on.deathSaves) return { error: `${on.name} is at 0 HP: choose another target.` };
+  if (!inPlay(on)) return { error: `${on.name} is at 0 HP: choose another target.` };
   const cond = conditionSources(by, on, found.ranged === true); // the conditions (conditions.ts): a melee attack is within 5 ft
   if (cond.refuse) return { error: cond.refuse };
   // a condition someone holds (condition's by): Charmed bars attacking the charmer; Grappled gives Disadvantage on any target but the grappler

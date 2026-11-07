@@ -4,6 +4,7 @@
 // 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
+import { inPlay } from "./conditions.ts";
 import { endLasting } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
@@ -41,7 +42,7 @@ export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
     text += ` ${l.name}: ${who.name} has ${l.temp} temporary HP.`;
   }
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && (x.tick || x.repeat?.start))) {
-    if (!s.lasting?.includes(l) || who.hp <= 0) continue;
+    if (!s.lasting?.includes(l) || !inPlay(who)) continue; // a dying creature burns too: a death save failure
     if (l.tick) {
       const r = rollPart(l.tick.dice, rng), hit = land(s, who, [{ amount: r.total, type: l.tick.type }], rng);
       text += ` ${l.name}: ${r.text} ${l.tick.type}. ${hit.text}`;
@@ -59,7 +60,7 @@ function upNext(s: Scene): Combatant | { error: string } {
   const at = s.turn ? order.findIndex((c) => c.id === s.turn!.actor) : -1;
   for (let i = 1; i <= order.length; i++) {
     const c = order[(at + i) % order.length]!;
-    if (c.dead || (c.hp <= 0 && !c.dying)) continue;
+    if (!inPlay(c)) continue;
     if (at >= 0 && at + i >= order.length) s.round = (s.round ?? 1) + 1;
     return c;
   }
@@ -73,12 +74,16 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): 
   if (!next) return { error: `No combatant "${actor}". In the scene: ${names(s)}.` };
   if ("error" in next) return next;
   const who = next;
+  if (who.dead) return { error: `${who.name} is dead: it takes no turns.` };
+  // a named actor at or above the last one in the initiative order is a new round
+  const at = (id?: string) => (id ? (s.order ?? []).indexOf(id) : -1), was = at(s.turn?.actor), now = at(who.id);
+  if (actor !== undefined && was >= 0 && now >= 0 && now <= was) s.round = (s.round ?? 1) + 1;
   const prev = s.turn?.actor ? s.combatants.find((c) => c.id === s.turn!.actor) : undefined;
   let text = prev ? endTurn(s, prev, rng) : "";
   text += beginTurn(s, who.id);
   s.turn!.tracked = true;
   text += startOfTurn(s, who, rng);
-  if (who.dying && who.deathSaves && !who.stable && !who.dead && who.hp <= 0) text += ` ${who.name} is dying: its death save is due (death_save).`;
-  const head = actor === undefined && s.round !== undefined && s.round !== round ? `Round ${s.round}. ` : "";
+  if (who.deathSaves && !who.stable && !who.dead && who.hp <= 0) text += ` ${who.name} is dying: its death save is due (death_save).`;
+  const head = s.round !== undefined && s.round !== round ? `Round ${s.round}. ` : "";
   return { scene: s, result: { actor: who.name, ...(s.round !== undefined ? { round: s.round } : {}), text: `${head}${who.name}'s turn.${text}` } };
 }

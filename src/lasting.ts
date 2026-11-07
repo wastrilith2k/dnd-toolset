@@ -4,7 +4,7 @@
 // obvious_mimic_runner src/play/spell-effects.ts, rollmods.ts and concentration.ts, onto many creatures. Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import type { Rng } from "./dice.ts";
-import { cantAct, has, title } from "./conditions.ts";
+import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
 import { beginTurn, find, names } from "./scene.ts";
@@ -225,7 +225,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   const old = endLasting(s, (l) => l.by === by.id && l.name === def.name && ons.some((o) => o.id === l.on)); // Barkskin twice: one each
   const shown = def.level || def.cantrip ? reveal(s, by) : ""; // casting a spell ends the caster's Invisibility
   for (const on of ons) {
-    if (on.hp <= 0 && !on.dying) { lines.push(`${on.name} is at 0 HP: skipped.`); continue; }
+    if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
     const want = def.conditions ?? [], immune = (k: string) => has(armored(s, on).immune, k.toLowerCase()), none = !mods && want.length > 0 && want.every(immune);
     if (def.save) {
       const t = saveThrow(s, on, def.save, input.dc!, rng, { spell: true, keep: none }) as Thrown; // no player's faces: never an error; keep: failing changes nothing

@@ -5,7 +5,8 @@
 // under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { d20Expr, d20s, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { COVER, cantAct, exhaustion, fold, has, title } from "./conditions.ts";
+import { COVER, cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
+import { kill } from "./death.ts";
 import { armored, bearing, checkActs, endConcentration, rollDice } from "./lasting.ts";
 import { inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
@@ -105,7 +106,7 @@ export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.rand
   if (input.concentration && by!.concentrating) lines.push(endConcentration(s, by!, ` (${input.source} replaces it)`).trim());
   let held = false;
   for (const on of ons) {
-    if (on.hp <= 0 && !on.dying) { lines.push(`${on.name} is at 0 HP: skipped.`); continue; }
+    if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
     const evasion = input.ability === "dex" && half && has(on.traits, "evasion") && !cantAct(on);
     const share = (saved: boolean) => (saved ? (half && !evasion ? "half" : "none") : evasion ? "half" : "all");
     const hurts = (x: string) => (x === "none" || !parts.length ? 0 : defended(armored(s, on), parts, x === "half").amount);
@@ -122,7 +123,7 @@ export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.rand
       Object.assign(out, { damage: { amount: l.amount, dealt: l.dealt }, dropped: l.dropped });
       line += ` ${evasion ? "Evasion: half. " : x === "half" ? "Half: " : ""}${l.text}`;
     }
-    if (!t.saved && (wants.length || tired) && (on.hp > 0 || on.dying)) {
+    if (!t.saved && (wants.length || tired) && inPlay(on)) {
       const given = wants.filter((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
       const note = lasts ? ` (${[input.repeat && `a ${input.ability.toUpperCase()} save at the end of each of its turns ends it`, input.concentration && `${by!.name}'s concentration`,
         input.until && `until the ${input.until} of ${by!.name}'s next turn`, input.rounds && `for ${input.rounds} round${input.rounds === 1 ? "" : "s"}`, input.hurtEnds && "taking damage ends it"].filter(Boolean).join("; ")})` : "";
@@ -131,7 +132,7 @@ export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.rand
       if (tired) {
         on.exhaustion = Math.min(6, exhaustion(on) + 1);
         line += ` ${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).`;
-        if (on.exhaustion >= 6) { on.dead = true; delete on.dying; }
+        if (on.exhaustion >= 6) line += kill(s, on);
       }
       const holds = wants.filter((k) => !has(armored(s, on).immune, k.toLowerCase())); // it holds them even where another effect gave them first
       if (lasts && holds.length) {

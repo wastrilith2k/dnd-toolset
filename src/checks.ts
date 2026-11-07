@@ -5,7 +5,7 @@
 // Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { cantAct, exhaustion, fold, has, title } from "./conditions.ts";
+import { cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { inspired } from "./inspiration.ts";
 import { bearing, endLasting } from "./lasting.ts";
 import { find, names } from "./scene.ts";
@@ -35,12 +35,12 @@ function checkRoll(s: Scene, c: Combatant, ability: Ability, skill: string | und
 
 /** who's ability check: against dc a success or not, and a success ends ends on who (the condition, and any effect on who that holds it) */
 export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.random): Outcome<CheckResult> {
-  const s = structuredClone(scene), c = find(s, input.who), ends = input.ends?.trim().toLowerCase();
+  const s = structuredClone(scene), c = find(s, input.who), ends = input.ends?.trim().toLowerCase() || undefined, skill = input.skill?.trim() || undefined;
   if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
   if (c.dead) return { error: `${c.name} is dead.` };
   if (ends && input.dc === undefined) return { error: "ends takes a dc: the check ends the condition on a success." };
   if (ends && !has(c.conditions, ends)) return { error: `${c.name} isn't ${title(ends)}.` };
-  const r = checkRoll(s, c, input.ability, input.skill, input.mode), what = `${c.name}'s ${input.ability.toUpperCase()}${input.skill ? ` (${title(input.skill.trim())})` : ""} check`;
+  const r = checkRoll(s, c, input.ability, skill, input.mode), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
   const own = input.d20 && playerFaces(input.d20, r.m.mode, what, r.m.note, rng);
   if (own && "error" in own) return own;
   const d = roll(r.expr, own || rng), bi = input.dc === undefined || d.total >= input.dc ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng);
@@ -51,7 +51,7 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
     text += held.map((l) => ` ${l.name} ends on ${c.name}.`).join("") + endLasting(s, (l) => held.includes(l));
     if (has(c.conditions, ends)) { c.conditions = c.conditions!.filter((k) => k.trim().toLowerCase() !== ends); if (!c.conditions.length) delete c.conditions; text += ` ${c.name} is no longer ${title(ends)}.`; }
   }
-  return { scene: s, result: { who: c.name, ability: input.ability, ...(input.skill ? { skill: input.skill } : {}), d20: d20s(d), total: bi.total, ...(input.dc !== undefined ? { dc: input.dc, success } : {}), text } };
+  return { scene: s, result: { who: c.name, ability: input.ability, ...(skill ? { skill } : {}), d20: d20s(d), total: bi.total, ...(input.dc !== undefined ? { dc: input.dc, success } : {}), text } };
 }
 
 /** who: the creatures rolling (everyone not dead or out, by default); rolls: a player's own faces, by creature; surprised: Disadvantage on theirs */
@@ -61,7 +61,7 @@ export interface InitiativeInput { who?: string[]; rolls?: { who: string; d20: n
  * (highest first; a tie to the higher bonus, then the order named) becomes the scene's, round 1, for the turn tool */
 export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng: Rng = Math.random): Outcome<{ order: { name: string; total: number }[]; text: string }> {
   const s = structuredClone(scene), ons: Combatant[] = [];
-  for (const t of input.who ?? s.combatants.filter((c) => !c.dead && (c.hp > 0 || c.dying)).map((c) => c.id)) {
+  for (const t of input.who ?? s.combatants.filter(inPlay).map((c) => c.id)) {
     const c = find(s, t);
     if (!c) return { error: `No combatant "${t}". In the scene: ${names(s)}.` };
     if (ons.includes(c)) return { error: `${c.name} is named twice.` };

@@ -6,26 +6,37 @@ import { d20Expr, d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { exhaustion, fold, has } from "./conditions.ts";
 import { inspired } from "./inspiration.ts";
-import { rollDice } from "./lasting.ts";
+import { endConcentration, release, rollDice } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Asked, Combatant, Outcome, Scene } from "./types.ts";
 
 const NONE = { success: 0, fail: 0 };
 const tally = (c: Combatant) => `${c.deathSaves!.success} success${c.deathSaves!.success === 1 ? "" : "es"}, ${c.deathSaves!.fail} failure${c.deathSaves!.fail === 1 ? "" : "s"}`;
 
-/** c dies (mutates c): no longer dying or Stable */
+/** c dies (mutates c): no longer dying or Stable, at 0 HP */
 function dies(c: Combatant): void {
   c.dead = true;
+  c.hp = 0;
   delete c.dying;
   delete c.stable;
 }
 
-/** c back up from 0 HP (mutates c, after its HP rose): no longer dying or Stable, the tally reset, its Unconscious gone */
+/** c dies of something other than damage (Exhaustion 6; mutates s): dies, its concentration ends and its grapples let go. text */
+export function kill(s: Scene, c: Combatant): string {
+  dies(c);
+  return endConcentration(s, c, " (dead)") + release(s, c);
+}
+
+/** c back up from 0 HP (mutates c, after its HP rose): no longer dying or Stable, the tally reset, its Unconscious gone, leaving it Prone (unless
+ * immune or already) */
 export function revive(c: Combatant): void {
   delete c.dying;
   delete c.stable;
   if (c.deathSaves) c.deathSaves = { ...NONE };
-  if (c.conditions) { c.conditions = c.conditions.filter((k) => k.trim().toLowerCase() !== "unconscious"); if (!c.conditions.length) delete c.conditions; }
+  if (!has(c.conditions, "unconscious")) return;
+  c.conditions = c.conditions!.filter((k) => k.trim().toLowerCase() !== "unconscious");
+  if (!has(c.conditions, "prone") && !has(c.immune, "prone")) c.conditions.push("Prone");
+  if (!c.conditions.length) delete c.conditions;
 }
 
 /** damage's 0 HP rules on c, after applyDamage (mutates c): before, its HP before; lost, the HP the damage took (after temp HP); crit, a Critical
@@ -64,6 +75,8 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   if (c.hp > 0) return { error: `${c.name} has ${c.hp} HP: no death save.` };
   if (!c.deathSaves) return { error: `${c.name} makes no death saves here: at 0 HP it's out.` };
   if (c.stable) return { error: `${c.name} is Stable: no death saves until it takes damage.` };
+  if (s.turn?.actor === c.id && s.turn.deathSave) return { error: `${c.name} has made its death save this turn.` };
+  if (s.turn?.actor === c.id) s.turn.deathSave = true;
   const m = fold([], [], input.mode), fx = rollDice(s, c, "save"), exh = exhaustion(c);
   const own = input.d20 && playerFaces(input.d20, m.mode, `${c.name}'s death save`, m.note, rng);
   if (own && "error" in own) return own;

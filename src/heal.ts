@@ -45,10 +45,11 @@ export interface HealResult { source: string; rolled: number; dice: string; heal
 /** the heal, rolled once for all its targets: each regains HP up to its maximum (a dying one wakes), or temporary HP that stay only when higher.
  * Refused for a dead creature, or one at 0 HP that makes no death saves (it's out) */
 export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.random): Outcome<HealResult> {
-  const s = structuredClone(scene), h = input.spell ? entry(HEALS, input.spell) : undefined;
-  const given = [input.spell, input.dice, input.amount].filter((x) => x !== undefined).length;
+  const spell = input.spell?.trim() || undefined, dice = input.dice?.trim() || undefined, s = structuredClone(scene), h = spell ? entry(HEALS, spell) : undefined;
+  const given = [spell, dice, input.amount].filter((x) => x !== undefined).length;
   if (given !== 1) return { error: "Give one of spell (a healing spell or potion), dice or amount." };
-  if (input.spell && !h) return { error: `${input.spell} isn't a heal this tool knows: ${Object.values(HEALS).map((x) => x.name).join(", ")}. Give its dice instead.` };
+  if (h && input.temp && !h.temp) return { error: `${h.name} heals: it gives no temporary HP.` };
+  if (spell && !h) return { error: `${spell} isn't a heal this tool knows: ${Object.values(HEALS).map((x) => x.name).join(", ")}. Give its dice instead.` };
   if (input.amount !== undefined && (!Number.isInteger(input.amount) || input.amount < 0)) return { error: "amount is a whole number, 0 or more." };
   const level = input.level ?? h?.level ?? 0;
   if (h?.level && (!Number.isInteger(level) || level < h.level || level > 9)) return { error: `${h.name} takes a level ${h.level} or higher slot.` };
@@ -64,7 +65,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   }
   if (h && ons.length > h.targets) return { error: `${h.name} heals up to ${h.targets} creature${h.targets === 1 ? "" : "s"}.` };
   const mod = h?.mod ? (input.mod ?? 0) : 0;
-  const expr = h ? `${scale(h.dice, h.per, level - h.level)}${mod ? (mod < 0 ? mod : `+${mod}`) : ""}` : input.dice ?? `${input.amount}`;
+  const expr = h ? `${scale(h.dice, h.per, level - h.level)}${mod ? (mod < 0 ? mod : `+${mod}`) : ""}` : dice ?? `${input.amount}`;
   let r: { total: number; text: string };
   try { r = rollPart(expr, rng); }
   catch (e) { return { error: `${(e as Error).message}: give dice as "1d10+5".` }; }

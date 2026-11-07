@@ -122,3 +122,7 @@ test("the 4e tools through a Session", async () => {
   assert.equal(m.saves, 5);
   for (const tool of [t.check, t.damage, t.initiative]) assert.ok(/never (roll|apply)/i.test(tool.description));
 });
+
+test("review: a blank skill is no skill", () => {
+  assert.equal(ok(resolveCheck(party(), { who: "Tomas", ability: "str", skill: " " }, faces([10, 20]))).result.text, "Tomas's STR check: 1d20 = [10] = 10.");
+});

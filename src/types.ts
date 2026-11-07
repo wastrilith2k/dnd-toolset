@@ -120,6 +120,8 @@ export interface Turn {
   sneak?: string[]; smite?: true; lastHit?: { by: string; on: string; crit: boolean; dealt: number; conc?: { total?: number } };
   /** the actor's Attack-action attacks this turn, the Attack actions it has taken (Action Surge: 2), its off-hand attack (attacksPerAction set) */
   attacks?: number; actions?: number; offhand?: true;
+  /** the actor's death save is made this turn */
+  deathSave?: true;
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */
