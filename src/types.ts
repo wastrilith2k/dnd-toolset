@@ -46,6 +46,13 @@ export interface Combatant {
   stable?: true;
   /** dead by the rules the library keeps (three death save failures, massive damage, Exhaustion 6) */
   dead?: true;
+  /** the skills it's proficient in, by name, any case, with their check bonus (Expertise included): "Athletics": 5. Any other skill rolls its
+   * ability's check (checks) */
+  skills?: Record<string, number>;
+  /** ability check bonuses (the ability modifier, Jack of All Trades included) */
+  checks?: Partial<Record<Ability, number>>;
+  /** its Initiative bonus, when it isn't checks.dex (Alert) */
+  initiative?: number;
   /** Exhaustion's level: -2 per level on its d20 Tests */
   exhaustion?: number;
   /** Sneak Attack's dice ("3d6"), a Rogue's */
@@ -74,6 +81,8 @@ export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: strin
 export interface Mods {
   attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true }; ac?: number; acMin?: number;
   against?: "advantage" | "disadvantage"; advSaves?: Ability[]; advMelee?: true; resist?: string[]; immune?: string[];
+  /** check: dice on its ability checks (with skill: that skill's only: Guidance); advChecks: Advantage on those abilities' checks */
+  check?: { dice: string; skill?: string }; advChecks?: Ability[];
 }
 
 /** a spell's or feature's lasting effect: by (its caster or user) put it on on (ids). conc: it ends with by's concentration. conditions: the ones
@@ -81,10 +90,11 @@ export interface Mods {
  * Advantage), a success ending it on on. left: as Effect's, counted on by's turn starts; unset: until something ends it. lapse: its mods don't
  * apply while on can't act ("acts"), nor while it can't move either ("moves": Grappled, Restrained). attackEnds: it ends once on makes an attack
  * roll (Invisibility). noSpells: on can't cast or concentrate (Rage). temp: temporary HP on gains at the start of each of its turns (Heroism);
- * tick: damage it takes at the start of each of its turns (Searing Smite), before a repeat save made then (repeat.start) */
+ * tick: damage it takes at the start of each of its turns (Searing Smite), before a repeat save made then (repeat.start). endOf: it ends at the end of
+ * by's turn once left is below 0 (until the end of by's next turn), not at a turn's start */
 export interface Lasting {
   name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true };
-  left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string };
+  left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string }; endOf?: true;
 }
 
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam
@@ -100,7 +110,8 @@ export interface Turn {
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */
 export interface PendingHit { by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
 
-export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; lasting?: Lasting[]; turn?: Turn; pending?: PendingHit }
+/** order: the initiative order (ids, highest first), round: the current round (the turn tool's next actor and its count) */
+export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; lasting?: Lasting[]; turn?: Turn; pending?: PendingHit; order?: string[]; round?: number }
 
 /** a handler's answer: the new scene and its result, or why nothing changed */
 export type Outcome<R> = { scene: Scene; result: R } | { error: string };

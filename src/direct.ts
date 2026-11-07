@@ -1,0 +1,64 @@
+// Damage with no attack roll and no save (Magic Missile's darts, a fall, a trap, a hit's rider), and conditions put on directly (a hit's Grappled,
+// Stunning Strike's Stunned), until ended or until the start or end of a creature's next turn. Rules paraphrased from the System Reference
+// Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { rollPart } from "./dice.ts";
+import type { Rng } from "./dice.ts";
+import { exhaustion, has, title } from "./conditions.ts";
+import { armored, checkActs } from "./lasting.ts";
+import { find, land, names } from "./scene.ts";
+import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
+
+/** damage rolled once and dealt to each target named (a creature named twice takes it twice: two darts); source names it */
+export interface DamageInput { targets: string[]; damage: Damage[]; source?: string }
+export interface DamageResult { source: string; amount: number; dice: string; hits: { target: string; dealt: number; hp: number; dropped: boolean }[]; text: string }
+
+/** the damage on each target through land (its defenses, concentration, death saves). A target at 0 HP that isn't dying, or dead, is skipped */
+export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.random): Outcome<DamageResult> {
+  const s = structuredClone(scene), ons: Combatant[] = [];
+  if (!input.targets.length) return { error: "Name at least one creature the damage hits." };
+  if (!input.damage.length) return { error: "Give the damage: its dice and type." };
+  for (const t of input.targets) {
+    const on = find(s, t);
+    if (!on) return { error: `No combatant "${t}". In the scene: ${names(s)}.` };
+    ons.push(on);
+  }
+  let rolled: { type: string; r: { total: number; text: string } }[];
+  try { rolled = input.damage.map((p) => ({ type: p.type.trim().toLowerCase(), r: rollPart(p.dice, rng) })); }
+  catch (e) { return { error: `${(e as Error).message}: give dice as "1d4+1" or "3d6".` }; }
+  const parts = rolled.map((p) => ({ type: p.type, amount: Math.max(0, p.r.total) })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
+  const hits: DamageResult["hits"] = [], lines: string[] = [];
+  for (const on of ons) {
+    if (on.dead || (on.hp <= 0 && !on.dying)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
+    const l = land(s, on, parts, rng);
+    hits.push({ target: on.name, dealt: l.dealt, hp: on.hp, dropped: l.dropped });
+    lines.push(l.text);
+  }
+  const source = input.source ?? "Damage";
+  return { scene: s, result: { source, amount: parts.reduce((n, p) => n + p.amount, 0), dice, hits, text: `${source}: ${dice}. ${lines.join(" ")}` } };
+}
+
+/** conditions put on who. by and until: they last until the start or the end of by's next turn (Stunning Strike: the Monk's start), as an effect
+ * named source; else until ended (the end tool, a check's ends). "Exhaustion" adds a level */
+export interface ConditionInput { who: string; add: string[]; source?: string; by?: string; until?: "start" | "end" }
+
+/** who's new conditions, each unless it's immune or already in it; an Incapacitating one ends its concentration */
+export function resolveCondition(scene: Scene, input: ConditionInput): Outcome<{ who: string; added: string[]; text: string }> {
+  const s = structuredClone(scene), on = find(s, input.who), by = input.by ? find(s, input.by) : undefined;
+  if (!on) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
+  if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
+  if (input.until && !by) return { error: "until needs by: whose next turn the conditions last to." };
+  if (on.dead) return { error: `${on.name} is dead.` };
+  const want = [...new Set(input.add.map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = want.includes("exhaustion"), ks = want.filter((k) => k !== "exhaustion").map(title);
+  if (!want.length) return { error: "Name the conditions to add." };
+  const immune = armored(s, on).immune, given = ks.filter((k) => !has(immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase())), lines: string[] = [];
+  if (given.length) {
+    on.conditions = [...(on.conditions ?? []), ...given];
+    const until = input.until && by ? ` until the ${input.until} of ${by.name}'s next turn` : "";
+    lines.push(`${on.name} is ${given.join(" and ")}${until}.`);
+    if (until) s.lasting = [...(s.lasting ?? []), { name: input.source ?? given.join(" and "), by: by!.id, on: on.id, conditions: given, left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) }];
+  }
+  for (const k of ks.filter((k) => !given.includes(k))) lines.push(has(immune, k.toLowerCase()) ? `${on.name} can't be ${k} (immune).` : `${on.name} is already ${k}.`);
+  if (tired) { on.exhaustion = Math.min(6, exhaustion(on) + 1); lines.push(`${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).`); if (on.exhaustion >= 6) on.dead = true; }
+  const after = checkActs(s, on).trim();
+  return { scene: s, result: { who: on.name, added: given, text: [...lines, after].filter(Boolean).join(" ") } };
+}

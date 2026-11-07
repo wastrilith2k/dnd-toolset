@@ -52,17 +52,21 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
   - `rolls`: a player's own d20 for their character, by target, while the tool rolls everyone else's (the damage is still rolled once).
   - "Exhaustion" among the `conditions` adds a level. Legendary Resistance is kept when failing would change nothing.
   - `by` with `concentration` and/or `repeat` (and `source`, the spell's name) makes a failure's conditions last: they end with the caster's concentration, or when the target's repeat save succeeds (Entangle, Blindness, any save spell `effect` doesn't list).
-- `effect`: a spell or feature that lasts, on creatures. The tools apply it from then on.
+- `effect`: a spell or feature that lasts, on creatures. The tools apply it from then on. Guidance (`skill`) adds its d4 to that skill's checks.
   - Bless and Bane (±1d4 on attack rolls and saves), Shield of Faith (+2 AC), Faerie Fire (attack rolls against it have Advantage), Haste (+2 AC, Advantage on DEX saves), Heroism (immune to Frightened), Blur, Barkskin (AC at least 17), Hold Person and Hold Monster (Paralyzed), Hideous Laughter (Prone and Incapacitated, a save again with Advantage on taking damage), Invisibility (ends after the bearer's attack roll), Greater Invisibility, Enlarge (+1d4 weapon damage, Advantage on STR saves), Divine Favor (+1d4 radiant).
   - Features and actions: Dodge, Rage (Resistance to bludgeoning, piercing and slashing; +2/+3/+4 on melee weapon damage by `level`; Advantage on STR saves; no spells), Reckless Attack.
   - A save spell (Bane, Faerie Fire, Hold Person, Hideous Laughter) rolls each target's save with `dc`; a failure takes it. Target counts follow the slot `level`.
   - Each effect counts once on a creature, however many casters gave it. An effect's conditions go when it ends, unless another effect still gives them.
 - Concentration (`concentrating`): a concentration spell (Hex and Hunter's Mark too) ends its caster's earlier one. Damage rolls the CON save (DC 10 or half the damage, at most 30; War Caster: Advantage) and a failure ends the spell and its effects; so do 0 HP and an Incapacitating condition. A smite's damage joins its hit's: one save against their total's DC. A spell gone from its last creature ends its concentration.
 - `end`: a creature's concentration, an effect (Rage, Dodge), a mark, or a condition (Prone, when it stands up). A condition an effect holds ends with the effect instead.
+- `check`: an ability check, with a skill or not. Its bonus is the skill's (`skills`: the proficient ones, Expertise included) or the ability's (`checks`). Poisoned and Frightened give Disadvantage; Exhaustion; Rage and Enlarge give Advantage on STR checks; Guidance's d4 on its skill; Reliable Talent floors a proficient skill's d20 at 10. Against a `dc`, a success can end a condition (`ends`: escaping a grapple, or an effect's Restrained, which ends that effect on it).
+- `initiative`: everyone's Initiative (a DEX check: `initiative`, else `checks.dex`; Invisible Advantage, Incapacitated Disadvantage), highest first. The order becomes the scene's (`order`, `round`), and `turn` with no actor follows it, skipping the dead and those out at 0 HP, and counting rounds.
+- `damage`: damage with no attack roll and no save (Magic Missile, a fall, a trap), rolled once and dealt to each creature named (twice for two darts), each through its defenses, concentration and death saves.
+- `condition`: conditions put on directly (a hit's Grappled, Stunning Strike's Stunned), until ended or, with `by` and `until`, until the start or end of that creature's next turn. Immunities, Exhaustion as a level, and the end of concentration as in `save`.
 - `turn` (`nextTurn`): the next creature's turn, in initiative order. It ends the last turn first (its creature's repeat saves: Hold Person, Hideous Laughter), then starts this one: Dodge, Shield, Vex and Sap end, Heroism gives its temporary HP (`effect`'s `mod`: the caster's spellcasting modifier), Searing Smite burns and then rolls its CON save (`smite`'s `dc`: the caster's spell save DC).
 - `smite`: Divine, Searing or Shining Smite right after the caster's melee weapon hit, on that creature. Its dice are doubled when the hit was a crit, Divine Smite deals +1d8 to a fiend or undead (a combatant's `type`), and there's one smite a turn. Shining Smite's glow is an effect on the caster's concentration (attack rolls against the target have Advantage). The app spends the slot.
 - `mark`: Hex (1d6 necrotic) or Hunter's Mark (1d6 force) on a creature. Each of the caster's hits on it adds the die. It moves once the creature drops to 0 HP.
-- Pure functions: `resolveAttack`, `resolvePending`, `resolveSave`, `saveThrow`, `resolveDeathSave`, `resolveHeal`, `resolveEffect`, `resolveEnd`, `endConcentration`, `endLasting`, `concentrationSave`, `resolveSmite`, `placeMark`, `endMarks`, `nextTurn`, `startTurn`, `beginTurn`, `land`, `hurt`, `roll`, `seeded`. `EFFECTS` is the effect table.
+- Pure functions: `resolveAttack`, `resolvePending`, `resolveSave`, `saveThrow`, `resolveDeathSave`, `resolveHeal`, `resolveCheck`, `resolveInitiative`, `resolveDamage`, `resolveCondition`, `resolveEffect`, `resolveEnd`, `endConcentration`, `endLasting`, `concentrationSave`, `resolveSmite`, `placeMark`, `endMarks`, `nextTurn`, `startTurn`, `beginTurn`, `land`, `hurt`, `roll`, `seeded`. `EFFECTS` is the effect table.
 
 ## The Scene and the Session
 
@@ -83,7 +87,8 @@ What the app maps for the masteries:
 - Its `mod`: the attack's ability modifier, already in the first damage part's dice.
 - An attack's `ranged` and `finesse` (Sneak Attack and smites). A combatant's `sneak` and `type`.
 - A combatant's `prof`, `saves` and `size` (Push). `saves` lists every ability's bonus, proficient or not. Topple skips a creature with no `con`; the `save` tool rolls a missing one at +0 and says so.
-- A combatant's `traits` (Evasion, Danger Sense, Magic Resistance, War Caster, by name) and `legendary` (Legendary Resistance uses left).
+- A combatant's `traits` (Evasion, Danger Sense, Magic Resistance, War Caster, Reliable Talent, by name) and `legendary` (Legendary Resistance uses left).
+- A combatant's `skills` (the proficient ones, with their bonus), `checks` (each ability's check bonus) and `initiative` (when it isn't `checks.dex`).
 - A PC's `deathSaves` (its tally), to have the library run its 0 HP; and back from the scene: `hp`, `tempHp`, `conditions`, `exhaustion`, `dying`, `stable`, `dead`.
 - `immune` takes conditions too (`"prone"`), as a 2024 stat block's Immunities line does.
 - When `mod`, `prof` or a CON save is missing, the attack still resolves and the text names the mastery it skipped.

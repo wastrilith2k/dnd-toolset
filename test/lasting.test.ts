@@ -154,7 +154,7 @@ test("Invisibility: the bearer's attack roll has Advantage, then the spell ends 
 test("Rage: Resistance to slashing, +2/+3/+4 on melee weapon damage, Advantage on STR saves, no spells; it ends the Barbarian's concentration", () => {
   let s = fx(party(), "Brann", "Bless");
   const r = ok(resolveEffect(s, { caster: "Brann", name: "Rage", level: 9 }, faces()));
-  assert.match(r.result.text, /^Brann's concentration on Bless ends \(Rage replaces it\)\. Rage on Brann: Advantage on STR saves; \+3 on melee weapon hits; Resistance to bludgeoning, piercing, slashing damage\.$/);
+  assert.match(r.result.text, /^Brann's concentration on Bless ends \(Rage replaces it\)\. Rage on Brann: Advantage on STR saves; \+3 on melee weapon hits; Resistance to bludgeoning, piercing, slashing damage; Advantage on STR checks\.$/);
   s = r.scene;
   const a = ok(resolveAttack(s, { attacker: "brann", attack: "Greataxe", target: "orc" }, faces([15, 20], [5, 12])));
   assert.match(a.result.text, /Damage: Greataxe 1d12\+3 = \[5\] \+ 3 = 8 slashing; Rage \+3 slashing\. 11 dealt\./);

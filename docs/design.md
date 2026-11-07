@@ -60,6 +60,7 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
    - Saving throws (4b): a `save` tool for one creature or many, the damage rolled once, half or none on a success, conditions on a failure; auto-fails, Evasion, Magic Resistance, Danger Sense, Legendary Resistance; cover on attacks and DEX saves.
    - Lasting effects and concentration (4c, done 2026-11-06, plan `docs/plans/2026-11-06-slice-4c-lasting.md`): `Scene.lasting`, the `effect` tool's curated table (Bless, Bane, Shield of Faith, Faerie Fire, Haste, Hold Person and the rest, plus Dodge, Rage and Reckless Attack), read by `attack` and `save`; concentration kept by the library, with its CON save in `land`; the `end` tool; `save`'s lasting failures.
    - The turn's clock (4d, done 2026-11-06, plan `docs/plans/2026-11-06-slice-4d-turns.md`): `nextTurn` and the `turn` tool: the ending turn's repeat saves, then the new turn's expiries, Heroism's temporary HP and Searing Smite's burn.
+   - Checks, direct damage, conditions, initiative (4e, done 2026-11-06, plan `docs/plans/2026-11-06-slice-4e-checks-damage-conditions.md`): the `check`, `damage`, `condition` and `initiative` tools; `turn` follows the rolled order and counts rounds.
    - Conditions' Advantage and Disadvantage: Prone (Topple's), Blinded, Invisible, Restrained, Poisoned. Paralyzed's and Unconscious's crits. A tool to end a condition (standing up from Prone).
    - Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor and the rest of om_runner Phase 5.
    - Save spells' conditions, with repeat saves.

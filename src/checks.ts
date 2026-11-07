@@ -1,0 +1,83 @@
+// Ability checks and Initiative (2024). A check's bonus is its skill's (proficient: Combatant.skills) or its ability's (checks); Poisoned and
+// Frightened give Disadvantage, Exhaustion -2 per level, effects their Advantage (Rage, Enlarge: STR) and dice (Guidance), Reliable Talent
+// floors a proficient skill's d20 at 10. Initiative is a DEX check: Invisible gives Advantage, Incapacitated Disadvantage. Ported from
+// obvious_mimic_runner src/play/conditions.ts' checkSources and initiativeSources and rollmods.ts' checkMods. Rules paraphrased from the System
+// Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { d20s, playerFaces, roll } from "./dice.ts";
+import type { Rng } from "./dice.ts";
+import { cantAct, exhaustion, fold, has, title } from "./conditions.ts";
+import { bearing, endLasting } from "./lasting.ts";
+import { find, names } from "./scene.ts";
+import type { Ability, Asked, Combatant, Outcome, Scene } from "./types.ts";
+
+const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
+const suffix = (mode: string) => (mode === "advantage" ? " adv" : mode === "disadvantage" ? " dis" : "");
+
+/** who's check: ability, with a skill ("Athletics"); dc: the DC it's against; ends: a condition a success ends on who (escaping Grappled, an
+ * effect's Restrained: the effect ends on it); mode: from circumstances only; d20: the player's own faces */
+export interface CheckInput { who: string; ability: Ability; skill?: string; dc?: number; ends?: string; mode?: Asked; d20?: number[] }
+export interface CheckResult { who: string; ability: Ability; skill?: string; d20: number[]; total: number; dc?: number; success?: boolean; text: string }
+
+/** c's d20 for an ability check (mutates nothing): the expression, its note and the proficient skill's name, if any */
+function checkRoll(s: Scene, c: Combatant, ability: Ability, skill: string | undefined, mode: Asked | undefined, extra: { adv: string[]; dis: string[] } = { adv: [], dis: [] }) {
+  const key = skill && Object.keys(c.skills ?? {}).find((k) => k.trim().toLowerCase() === skill.trim().toLowerCase());
+  const bonus = key ? c.skills![key]! : c.checks?.[ability], adv = [...extra.adv], dis = [...extra.dis];
+  for (const k of ["poisoned", "frightened"]) if (has(c.conditions, k)) dis.push(`${title(k)}: Disadvantage`);
+  const fx = bearing(s, c);
+  for (const l of fx) if (l.mods?.advChecks?.includes(ability)) adv.push(`${l.name}: Advantage`);
+  const dice = fx.filter((l) => l.mods?.check && (!l.mods.check.skill || (!!skill && l.mods.check.skill.toLowerCase() === skill.trim().toLowerCase())));
+  const m = fold(adv, dis, mode), exh = exhaustion(c), reliable = !!key && has(c.traits, "reliable talent");
+  const note = [m.note, ...dice.map((l) => `${l.name} ${l.mods!.check!.dice}`), exh && `Exhaustion ${exh}: -${2 * exh}`, reliable && "Reliable Talent: at least 10",
+    bonus === undefined && `no ${skill ? `${skill} or ` : ""}${ability.toUpperCase()} check bonus in the scene: +0`].filter(Boolean).join("; ");
+  return { m, note, expr: `1d20${reliable ? "min10" : ""}${sgn((bonus ?? 0) - 2 * exh)}${dice.map((l) => l.mods!.check!.dice).join("")}${suffix(m.mode)}` };
+}
+
+/** who's ability check: against dc a success or not, and a success ends ends on who (the condition, and any effect on who that holds it) */
+export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.random): Outcome<CheckResult> {
+  const s = structuredClone(scene), c = find(s, input.who), ends = input.ends?.trim().toLowerCase();
+  if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
+  if (c.dead) return { error: `${c.name} is dead.` };
+  if (ends && input.dc === undefined) return { error: "ends takes a dc: the check ends the condition on a success." };
+  if (ends && !has(c.conditions, ends)) return { error: `${c.name} isn't ${title(ends)}.` };
+  const r = checkRoll(s, c, input.ability, input.skill, input.mode), what = `${c.name}'s ${input.ability.toUpperCase()}${input.skill ? ` (${title(input.skill.trim())})` : ""} check`;
+  const own = input.d20 && playerFaces(input.d20, r.m.mode, what, r.m.note, rng);
+  if (own && "error" in own) return own;
+  const d = roll(r.expr, own || rng), success = input.dc === undefined ? undefined : d.total >= input.dc;
+  let text = `${what}: ${d.text}${input.dc !== undefined ? ` vs DC ${input.dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
+  if (success && ends) {
+    const held = (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, ends));
+    text += held.map((l) => ` ${l.name} ends on ${c.name}.`).join("") + endLasting(s, (l) => held.includes(l));
+    if (has(c.conditions, ends)) { c.conditions = c.conditions!.filter((k) => k.trim().toLowerCase() !== ends); if (!c.conditions.length) delete c.conditions; text += ` ${c.name} is no longer ${title(ends)}.`; }
+  }
+  return { scene: s, result: { who: c.name, ability: input.ability, ...(input.skill ? { skill: input.skill } : {}), d20: d20s(d), total: d.total, ...(input.dc !== undefined ? { dc: input.dc, success } : {}), text } };
+}
+
+/** who: the creatures rolling (everyone not dead or out, by default); rolls: a player's own faces, by creature */
+export interface InitiativeInput { who?: string[]; rolls?: { who: string; d20: number[] }[] }
+
+/** Initiative for each creature, a DEX check (its initiative bonus, else checks.dex): Invisible Advantage, Incapacitated Disadvantage. The order
+ * (highest first; a tie to the higher bonus, then the order named) becomes the scene's, round 1, for the turn tool */
+export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng: Rng = Math.random): Outcome<{ order: { name: string; total: number }[]; text: string }> {
+  const s = structuredClone(scene), ons: Combatant[] = [];
+  for (const t of input.who ?? s.combatants.filter((c) => !c.dead && (c.hp > 0 || c.dying)).map((c) => c.id)) {
+    const c = find(s, t);
+    if (!c) return { error: `No combatant "${t}". In the scene: ${names(s)}.` };
+    if (ons.includes(c)) return { error: `${c.name} is named twice.` };
+    ons.push(c);
+  }
+  if (!ons.length) return { error: "No one to roll Initiative for." };
+  const rolled: { c: Combatant; total: number; bonus: number; text: string }[] = [];
+  for (const c of ons) {
+    const stuck = cantAct(c), extra = { adv: has(c.conditions, "invisible") ? ["Invisible: Advantage"] : [], dis: stuck ? [`${title(stuck)}: Disadvantage`] : [] };
+    const r = checkRoll(s, { ...c, checks: { ...c.checks, dex: c.initiative ?? c.checks?.dex } } as Combatant, "dex", undefined, undefined, extra);
+    const faces = input.rolls?.find((x) => find(s, x.who) === c)?.d20, own = faces && playerFaces(faces, r.m.mode, `${c.name}'s Initiative`, r.m.note, rng);
+    if (own && "error" in own) return own;
+    const d = roll(r.expr, own || rng);
+    rolled.push({ c, total: d.total, bonus: c.initiative ?? c.checks?.dex ?? 0, text: `${c.name} ${d.text}${r.note && ` (${r.note.replace(/no DEX check bonus/, "no Initiative bonus")})`}` });
+  }
+  const order = [...rolled].sort((a, b) => b.total - a.total || b.bonus - a.bonus);
+  s.order = order.map((x) => x.c.id);
+  s.round = 1;
+  delete s.turn;
+  return { scene: s, result: { order: order.map((x) => ({ name: x.c.name, total: x.total })), text: `Initiative: ${rolled.map((x) => x.text).join("; ")}. Order: ${order.map((x) => `${x.c.name} ${x.total}`).join(", ")}.` } };
+}

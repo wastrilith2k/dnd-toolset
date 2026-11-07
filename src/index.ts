@@ -11,4 +11,6 @@ export * from "./lasting.ts";
 export * from "./turns.ts";
 export * from "./death.ts";
 export * from "./heal.ts";
+export * from "./checks.ts";
+export * from "./direct.ts";
 export * from "./tools.ts";

@@ -16,9 +16,11 @@ function repeatSave(s: Scene, on: Combatant, l: Lasting, rng: Rng): string {
   return ` ${l.name}: ${t.text}.${t.saved ? ` ${l.name} ends on ${on.name}.${endLasting(s, (x) => x === l)}` : ""}`;
 }
 
-/** the end of who's turn (mutates s): each effect on it with a repeat save at the end of its turns rolls it */
+/** the end of who's turn (mutates s): who's effects that last until the end of its turn end (endOf), then each effect on it with a repeat save at
+ * the end of its turns rolls it */
 export function endTurn(s: Scene, who: Combatant, rng: Rng): string {
-  let text = "";
+  const over = (s.lasting ?? []).filter((l) => l.by === who.id && l.endOf && (l.left ?? 0) < 0);
+  let text = over.map((l) => ` ${l.name} ends on ${s.combatants.find((c) => c.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => over.includes(l));
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.repeat && !x.repeat.start)) if (s.lasting?.includes(l) && who.hp > 0) text += repeatSave(s, who, l, rng);
   return text;
 }
@@ -43,16 +45,34 @@ export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
   return text;
 }
 
-/** the current turn ends (its creature's end-of-turn saves) and actor's starts, tracked (startTurn's: an attack by anyone else until the next call
- * is off-turn): its expiries, then its start-of-turn effects. The app calls it from its initiative order, at every turn */
-export function nextTurn(scene: Scene, actor: string, rng: Rng = Math.random): Outcome<{ actor: string; text: string }> {
-  const s = structuredClone(scene), who = find(s, actor);
-  if (!who) return { error: `No combatant "${actor}". In the scene: ${names(s)}.` };
+/** the creature after the current one in the scene's initiative order, skipping the dead and those out at 0 HP (a dying one still takes its
+ * turn: its death save); wrapping to the top starts a new round (mutates s.round) */
+function upNext(s: Scene): Combatant | { error: string } {
+  const order = (s.order ?? []).map((id) => s.combatants.find((c) => c.id === id)).filter((c): c is Combatant => !!c);
+  if (!order.length) return { error: "No initiative order in the scene: roll initiative, or name the actor." };
+  const at = s.turn ? order.findIndex((c) => c.id === s.turn!.actor) : -1;
+  for (let i = 1; i <= order.length; i++) {
+    const c = order[(at + i) % order.length]!;
+    if (c.dead || (c.hp <= 0 && !c.dying)) continue;
+    if (at >= 0 && at + i >= order.length) s.round = (s.round ?? 1) + 1;
+    return c;
+  }
+  return { error: "No one in the initiative order can take a turn." };
+}
+
+/** the current turn ends (its creature's end-of-turn saves) and actor's starts (unset: the next in the initiative order), tracked (startTurn's: an
+ * attack by anyone else until the next call is off-turn): its expiries, then its start-of-turn effects. Call it at every turn */
+export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): Outcome<{ actor: string; round?: number; text: string }> {
+  const s = structuredClone(scene), round = s.round, next = actor === undefined ? upNext(s) : find(s, actor);
+  if (!next) return { error: `No combatant "${actor}". In the scene: ${names(s)}.` };
+  if ("error" in next) return next;
+  const who = next;
   const prev = s.turn?.actor ? s.combatants.find((c) => c.id === s.turn!.actor) : undefined;
   let text = prev ? endTurn(s, prev, rng) : "";
   text += beginTurn(s, who.id);
   s.turn!.tracked = true;
   text += startOfTurn(s, who, rng);
   if (who.dying && who.deathSaves && !who.stable && !who.dead && who.hp <= 0) text += ` ${who.name} is dying: its death save is due (death_save).`;
-  return { scene: s, result: { actor: who.name, text: `${who.name}'s turn.${text}` } };
+  const head = actor === undefined && s.round !== undefined && s.round !== round ? `Round ${s.round}. ` : "";
+  return { scene: s, result: { actor: who.name, ...(s.round !== undefined ? { round: s.round } : {}), text: `${head}${who.name}'s turn.${text}` } };
 }

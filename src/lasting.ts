@@ -13,9 +13,9 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
 /** a curated effect. level: its lowest slot (0: a feature or an action, whose level input is its class level); save: the ability a target saves
  * with, a failure taking it; mods (Rage's from its level); conditions it gives; repeat: a failure's save again at the end of each of its turns
  * (damageSave: and with Advantage each time it takes damage); targets: how many ("self": the user only; "area": any number); more: one more per
- * slot level above its lowest; left, lapse, attackEnds, noSpells: as Lasting's */
+ * slot level above its lowest; left, lapse, attackEnds, noSpells: as Lasting's; cantrip: a spell with no slot */
 interface Def {
-  name: string; level: number; conc?: true; save?: Ability; mods?: Mods | ((level: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
+  name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
   targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true;
 }
 
@@ -37,10 +37,11 @@ export const EFFECTS: Record<string, Def> = {
   "hideous laughter": { name: "Hideous Laughter", level: 1, conc: true, save: "wis", conditions: ["Prone", "Incapacitated"], repeat: true, damageSave: true, targets: 1 },
   "invisibility": { name: "Invisibility", level: 2, conc: true, conditions: ["Invisible"], attackEnds: true, targets: 1, more: true },
   "greater invisibility": { name: "Greater Invisibility", level: 4, conc: true, conditions: ["Invisible"], targets: 1 },
-  "enlarge": { name: "Enlarge", level: 2, conc: true, mods: { damage: { dice: "1d4" }, advSaves: ["str"] }, targets: 1 },
+  "enlarge": { name: "Enlarge", level: 2, conc: true, mods: { damage: { dice: "1d4" }, advSaves: ["str"], advChecks: ["str"] }, targets: 1 },
+  "guidance": { name: "Guidance", level: 0, cantrip: true, conc: true, mods: (_, skill) => ({ check: { dice: "+1d4", ...(skill ? { skill } : {}) } }), targets: 1 },
   "divine favor": { name: "Divine Favor", level: 1, mods: { damage: { dice: "1d4", type: "radiant" } }, targets: "self", left: 9 },
   "dodge": { name: "Dodge", level: 0, mods: { against: "disadvantage", advSaves: ["dex"] }, targets: "self", left: 0, lapse: "moves" },
-  "rage": { name: "Rage", level: 0, mods: (l) => ({ resist: ["bludgeoning", "piercing", "slashing"], damage: { dice: `+${l >= 16 ? 4 : l >= 9 ? 3 : 2}`, melee: true }, advSaves: ["str"] }),
+  "rage": { name: "Rage", level: 0, mods: (l) => ({ resist: ["bludgeoning", "piercing", "slashing"], damage: { dice: `+${l >= 16 ? 4 : l >= 9 ? 3 : 2}`, melee: true }, advSaves: ["str"], advChecks: ["str"] }),
     targets: "self", lapse: "acts", noSpells: true },
   "reckless attack": { name: "Reckless Attack", level: 0, mods: { advMelee: true, against: "advantage" }, targets: "self", left: 0 },
 };
@@ -161,12 +162,13 @@ function describe(m: Mods = {}): string[] {
     m.against ? `attack rolls against it have ${title(m.against)}` : "", m.advSaves ? `Advantage on ${m.advSaves.map((a) => a.toUpperCase()).join(" and ")} saves` : "",
     m.advMelee ? "Advantage on its melee attack rolls" : "", m.damage ? `${m.damage.dice.startsWith("+") ? m.damage.dice : `+${m.damage.dice}`}${m.damage.type ? ` ${m.damage.type}` : ""} on ${m.damage.melee ? "melee " : ""}weapon hits` : "",
     m.resist ? `Resistance to ${m.resist.join(", ")} damage` : "", m.immune ? `immune to ${m.immune.map(title).join(", ")}` : "",
+    m.check ? `${m.check.dice} on ${m.check.skill ? `${m.check.skill} checks` : "ability checks"}` : "", m.advChecks ? `Advantage on ${m.advChecks.map((a) => a.toUpperCase()).join(" and ")} checks` : "",
   ].filter(Boolean);
 }
 
 /** caster's curated effect (EFFECTS, by name) on targets (the caster when none). level: the slot level (its lowest by default), or Rage's
- * Barbarian level; dc: a save spell's DC; mod: the caster's spellcasting ability modifier (Heroism's temp HP each turn) */
-export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number }
+ * Barbarian level; dc: a save spell's DC; mod: the caster's spellcasting ability modifier (Heroism's temp HP each turn); skill: Guidance's */
+export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string }
 export interface EffectResult { name: string; caster: string; on: string[]; text: string }
 
 /** caster's effect, applied: a save spell's targets save (saveThrow) and a failure takes it; a concentration spell (or Rage) ends the caster's
@@ -180,7 +182,8 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (def.level && (!Number.isInteger(level) || level < def.level || level > 9)) return { error: `${def.name} takes a level ${def.level} or higher slot.` };
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
   const rage = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
-  if (def.level && rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
+  if ((def.level || def.cantrip) && rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
+  if (def.name === "Guidance" && !input.skill?.trim()) return { error: "Guidance needs the skill it helps (skill)." };
   if (def.save && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc).` };
   if (def.save && !input.targets?.length) return { error: `Name the creatures ${def.name} targets.` };
   const ons: Combatant[] = [];
@@ -195,7 +198,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (ons.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };
 
   const began = s.turn?.actor !== by.id && !s.turn?.tracked ? beginTurn(s, by.id).trim() : "";
-  const mods = typeof def.mods === "function" ? def.mods(level) : def.mods, lines: string[] = [], took: Combatant[] = [];
+  const mods = typeof def.mods === "function" ? def.mods(level, input.skill?.trim()) : def.mods, lines: string[] = [], took: Combatant[] = [];
   let text = (def.conc || def.noSpells) && by.concentrating ? endConcentration(s, by, ` (${def.name} replaces it)`).trim() : "";
   const old = endLasting(s, (l) => l.by === by.id && l.name === def.name);
   for (const on of ons) {

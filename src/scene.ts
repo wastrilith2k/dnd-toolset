@@ -53,7 +53,8 @@ export function beginTurn(s: Scene, actor: string): string {
   s.turn = { actor: id };
   delete s.pending; // a new turn: the DM moved on (the app lands a pending hit first)
   if (s.effects) s.effects = s.effects.filter((e) => e.by !== id || e.left > 0).map((e) => (e.by === id ? { ...e, left: e.left - 1 } : e));
-  const ended = s.lasting?.filter((l) => l.by === id && l.left !== undefined && l.left <= 0) ?? [], text = endLasting(s, (l) => ended.includes(l));
+  // an endOf effect ends at the end of by's turn (turns.ts endTurn); without that call (startTurn), at the start of the one after, as a fallback
+  const ended = s.lasting?.filter((l) => l.by === id && l.left !== undefined && (l.endOf ? l.left < 0 : l.left <= 0)) ?? [], text = endLasting(s, (l) => ended.includes(l));
   if (s.lasting) s.lasting = s.lasting.map((l) => (l.by === id && l.left !== undefined ? { ...l, left: l.left - 1 } : l));
   return ended.map((l) => ` ${l.name} ends on ${find(s, l.on)?.name ?? l.on}.`).join("") + text;
 }

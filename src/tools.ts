@@ -3,7 +3,9 @@
 import { z } from "zod";
 import { resolveAttack } from "./attack.ts";
 import type { Rng } from "./dice.ts";
+import { resolveCheck, resolveInitiative } from "./checks.ts";
 import { resolveDeathSave } from "./death.ts";
+import { resolveCondition, resolveDamage } from "./direct.ts";
 import { resolveHeal } from "./heal.ts";
 import { resolveEffect, resolveEnd } from "./lasting.ts";
 import { placeMark } from "./marks.ts";
@@ -61,11 +63,12 @@ const saveInput = z.object({
 const effectInput = z.object({
   caster: who("Who casts the spell or uses the feature"),
   name: z.string().describe('The effect: "Bless", "Bane", "Shield of Faith", "Faerie Fire", "Haste", "Heroism", "Blur", "Barkskin", "Hold Person", "Hold Monster", ' +
-    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Divine Favor", "Dodge", "Rage", "Reckless Attack"'),
+    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Dodge", "Rage", "Reckless Attack"'),
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
   level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level"),
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter)"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn)"),
+  skill: z.string().optional().describe("Guidance's skill"),
 });
 
 const endInput = z.object({
@@ -81,7 +84,38 @@ const smiteInput = z.object({
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC: Searing Smite's burn then runs by itself each turn"),
 });
 
-const turnInput = z.object({ actor: who("Whose turn starts, in initiative order") });
+const turnInput = z.object({ actor: who("Whose turn starts; left out, the next in the initiative order").optional() });
+const ability = z.enum(["str", "dex", "con", "int", "wis", "cha"]);
+const d20 = (what: string) => z.array(z.number().int().min(1).max(20)).min(1).max(2).describe(`The player's own d20 for their character's ${what}: the face before any bonus, both with Advantage or Disadvantage`);
+
+const checkInput = z.object({
+  who: who("Who makes the check"),
+  ability: ability.describe("The check's ability"),
+  skill: z.string().optional().describe('The skill, if any: "Athletics", "Stealth", "Perception"'),
+  dc: z.number().int().min(1).max(40).optional().describe("The DC it's against (left out: the total is the answer, as for a contest you judge)"),
+  ends: z.string().optional().describe('A condition a success ends on them: "Grappled" (escaping), "Restrained" (out of Entangle\'s vines)'),
+  mode: mode("check (the Help action)"),
+  d20: d20("check").optional(),
+});
+
+const initiativeInput = z.object({
+  who: z.array(who("A creature in the fight")).optional().describe("Who rolls (everyone in the scene still up when left out)"),
+  rolls: z.array(z.object({ who: who("A player's character"), d20: d20("Initiative") })).optional(),
+});
+
+const damageInput = z.object({
+  targets: z.array(who("A creature hit")).min(1).describe("Each creature the damage hits; name one twice for two hits (two Magic Missile darts)"),
+  damage: z.array(z.object({ dice: z.string().describe('"1d4+1", "3d6", "10"'), type: z.string().describe('"force"') })).min(1),
+  source: z.string().optional().describe('What deals it: "Magic Missile", "a 30-foot fall"'),
+});
+
+const conditionInput = z.object({
+  who: who("Who takes the conditions"),
+  add: z.array(z.string()).min(1).describe('The conditions: ["Grappled"], ["Stunned"]; "Exhaustion" adds a level'),
+  source: z.string().optional().describe('What gives them: "Stunning Strike"'),
+  by: who("The creature whose next turn they last to").optional(),
+  until: z.enum(["start", "end"]).optional().describe("With by: they last until the start or the end of by's next turn. Left out: until ended"),
+});
 
 const deathInput = z.object({
   who: who("The dying creature"),
@@ -135,9 +169,28 @@ const END =
   "or a condition on it (Prone, when it stands up). A condition a spell holds ends with the spell, not here. An {error} changed nothing.";
 
 const TURN =
-  "Start the next creature's turn, in initiative order, every turn (one with no attack too). The tool ends the last turn first: its " +
+  "Start the next creature's turn, in initiative order (left out: the next in the order initiative rolled), every turn, one with no attack too. The tool ends the last turn first: its " +
   "creature's repeat saves (Hold Person, Hideous Laughter). Then the new turn's effects: Dodge and Shield end, Heroism's temporary HP, " +
   "Searing Smite's burn and save. Never roll these yourself: narrate from the result's text. An {error} changed nothing.";
+
+const CHECK =
+  "An ability check, with a skill or not: the tool adds the creature's bonus, its conditions (Poisoned, Frightened), Exhaustion, Rage and " +
+  "Guidance, and Reliable Talent; against a dc it says success or failure, and a success can end a condition (ends: escaping a grapple). " +
+  "Never roll a check yourself. An {error} changed nothing.";
+
+const INITIATIVE =
+  "Roll Initiative for the fight: each creature's DEX check (Invisible: Advantage, Incapacitated: Disadvantage). The order becomes the " +
+  "scene's, and the turn tool with no actor follows it. Never roll Initiative yourself. An {error} changed nothing.";
+
+const DAMAGE =
+  "Damage with no attack roll and no save: Magic Missile's darts, a fall, a trap, a hit's extra damage the attack didn't roll. Rolled once " +
+  "and dealt to each creature named (twice for two hits), through its resistances, concentration and death saves. A save's damage goes " +
+  "through save, an attack's through attack. Never apply damage yourself. An {error} changed nothing.";
+
+const CONDITION =
+  "Put conditions on a creature directly: a hit's Grappled or Prone, Stunning Strike's Stunned (by: the Monk, until: start). Immunities " +
+  "count, and an Incapacitating one ends its concentration. A save's conditions go through save. End them with end or a check's ends. " +
+  "An {error} changed nothing.";
 
 const DEATH_SAVE =
   "A dying creature's death save, at the start of its turn (the turn tool says when one is due). 10 or higher succeeds, a natural 1 is two " +
@@ -179,6 +232,10 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     end: bind(END, endInput, (i, s) => resolveEnd(s, i)),
     turn: bind(TURN, turnInput, (i, s, rng) => nextTurn(s, i.actor, rng)),
     death_save: bind(DEATH_SAVE, deathInput, (i, s, rng) => resolveDeathSave(s, i, rng)),
+    check: bind(CHECK, checkInput, (i, s, rng) => resolveCheck(s, i, rng)),
+    initiative: bind(INITIATIVE, initiativeInput, (i, s, rng) => resolveInitiative(s, i, rng)),
+    damage: bind(DAMAGE, damageInput, (i, s, rng) => resolveDamage(s, i, rng)),
+    condition: bind(CONDITION, conditionInput, (i, s) => resolveCondition(s, i)),
     heal: bind(HEAL, healInput, (i, s, rng) => resolveHeal(s, i, rng)),
   };
 }
