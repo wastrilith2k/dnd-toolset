@@ -53,6 +53,8 @@ export interface Combatant {
   checks?: Partial<Record<Ability, number>>;
   /** its Initiative bonus, when it isn't checks.dex (Alert) */
   initiative?: number;
+  /** weapon attacks per Attack action (Extra Attack, a Multiattack's): when set, the attack tool counts them (turn.attacks) */
+  attacksPerAction?: number;
   /** its reaction is spent this round (an opportunity attack, Shield, Uncanny Dodge); back at the start of its turn */
   reacted?: true;
   /** legendary actions a round, and how many it has spent since its turn started */
@@ -114,6 +116,8 @@ export interface Lasting {
 export interface Turn {
   actor: string; tracked?: true; beams?: Record<string, number>; cleave?: { from: string[]; attack: string } | "used";
   sneak?: string[]; smite?: true; lastHit?: { by: string; on: string; crit: boolean; dealt: number; conc?: { total?: number } };
+  /** the actor's Attack-action attacks this turn, the Attack actions it has taken (Action Surge: 2), its off-hand attack (attacksPerAction set) */
+  attacks?: number; actions?: number; offhand?: true;
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */

@@ -75,3 +75,5 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
    - om_runner swaps its modules for the library's, one at a time, with its tests as the gate.
 7. **Automatic playtest:** later. The library only has to stay headless and seedable.
 8. **Action economy**, when an app needs it: the Attack action's attacks (Extra Attack), the Light extra attack and Nick, the Bonus Action, and reactions (om_runner `resolve.ts` attackEconomy).
+   - Reactions: done in 5a. The Attack action's attacks, opt-in with `attacksPerAction`, Action Surge's `extraAction`, the off-hand attack once a turn after one: done 2026-11-06 (plan `docs/plans/2026-11-06-slice-8-attack-action.md`).
+   - Still to do: Nick, Bonus Actions beyond the smite and the off-hand attack (Hex's move, Healing Word), a spell's action against the Attack action.

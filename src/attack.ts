@@ -18,8 +18,9 @@ import type { Asked, Cover, Outcome, Scene, Turn } from "./types.ts";
  * ally: an ally of the attacker (not Incapacitated) is within 5 ft of the target, for Sneak Attack (the app knows the positions, or asks).
  * hold: on a hit, roll the damage but leave it on scene.pending for the target's reaction (Shield, Uncanny Dodge: pending.ts).
  * cover: the target's, +2 or +5 to its AC. legendaryAction: a legendary action's attack, off the attacker's turn, spending cost (1 by default) of
- * its legendary actions instead of its reaction */
-export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number }
+ * its legendary actions instead of its reaction. extraAction: this attack opens another Attack action (Action Surge), for an attacker whose
+ * attacksPerAction is counted */
+export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -80,6 +81,21 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // ponytail: off-turn there's no Cleave and no beam attack (War Caster's spell would be one); its scratch turn keeps the actor's turn untouched
   if (off && (atk.beams ?? 1) > 1) return { error: `${atk.name} can't be made off ${by.name}'s turn.` };
   const turn: Turn = off ? { actor: by.id } : s.turn!;
+  // the Attack action's attacks, counted for an attacker with attacksPerAction: weapon attacks on its own turn but Cleave's and the off-hand one
+  const per = by.attacksPerAction, counts = !!per && !off && !atk.spell && !input.cleave && !input.offhand;
+  if (per && !off && input.offhand) {
+    if (!turn.attacks) return { error: `The off-hand attack follows an Attack action's attack with a Light weapon: ${by.name} hasn't attacked this turn.` };
+    if (turn.offhand) return { error: `${by.name} has made its off-hand attack this turn (a Bonus Action).` };
+    turn.offhand = true;
+  }
+  if (counts) {
+    const actions = (turn.actions ?? 1) + (input.extraAction && (turn.attacks ?? 0) >= per * (turn.actions ?? 1) ? 1 : 0);
+    if ((turn.attacks ?? 0) >= per * actions)
+      return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn. Another Attack action (Action Surge): extraAction: true.` };
+    turn.actions = actions;
+    turn.attacks = (turn.attacks ?? 0) + 1;
+  }
+  const count = counts ? ` Attack ${turn.attacks} of ${per! * turn.actions!}.` : "";
   if (legendary) by.legendarySpent = (by.legendarySpent ?? 0) + cost;
   else if (off) by.reacted = true;
   if (charge) charge.spent = true;
@@ -112,7 +128,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const nat = d.kept[0]!, hit = nat === 20 || (nat !== 1 && d.total >= ac), crit = nat === 20 || (hit && cond.crit);
   // Invisibility ends right after its bearer's attack roll (the roll had its Advantage)
   const seen = reveal(s, by);
-  const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + seen + began + spent;
+  const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + began + spent;
   const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total: d.total, ac, hit, crit, beam };
   if (!hit) {
     const g = graze(atk), miss = `Miss: ${d.total} vs AC ${ac} (${d.text}${why && `; ${why}`}).`;

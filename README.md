@@ -33,7 +33,7 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
   - Reactions: one a round (`reacted`). An attack off the attacker's turn and a reaction to a held hit (Shield, Uncanny Dodge) spend it; a second is refused until the start of the creature's turn.
   - `legendaryAction: true` (with `cost`): an attack at the end of another creature's turn that spends the monster's `legendaryActions` instead of its reaction; they come back at the start of its turn.
   - A Recharge attack (its name in the attacker's `recharge`) is spent when used and refused until the d6 at the start of its turn brings it back. Pack Tactics (a trait) gives Advantage with `ally: true`.
-  - Nick waits for the action economy.
+  - The Attack action's attacks, for a creature with `attacksPerAction` (Extra Attack, a Multiattack's weapon attacks): each weapon attack on its own turn counts, one past the count is refused, and `extraAction: true` opens another Attack action (Action Surge). The off-hand attack needs one of them first and is one a turn. Without `attacksPerAction`, nothing is counted. Nick isn't counted yet.
   - Sneak Attack (a combatant's `sneak` dice): once per turn on a Finesse or Ranged weapon's hit with Advantage, or with `ally: true` and no Disadvantage. It's the weapon's type, doubled on a crit, and never spent on a blow that drops the target by itself.
 - 0 HP and death saves, for a creature with `deathSaves` set (a PC, an important NPC: set it to `{ success: 0, fail: 0 }`):
   - Dropped to 0 HP, it's Unconscious and `dying`; damage left over that reaches its HP maximum kills it (`dead`).
