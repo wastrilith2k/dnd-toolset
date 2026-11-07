@@ -159,7 +159,7 @@ npm run build     # dist/: .js and .d.ts
 
 ## Roadmap
 
-See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice): Sneak Attack and smites, conditions and spell effects on rolls and AC, class features (Lay on Hands first), the action economy, then adoption by both apps.
+See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice). Done: attacks, masteries, riders, conditions, saves, lasting effects and concentration, the turn's clock, death saves and healing, checks, direct damage and conditions, initiative, reactions, legendary actions, recharge, the Attack action's attacks. Next: more class features (Channel Divinity, Bardic Inspiration, Cunning Strike, Metamagic, Wild Shape), the rest of the action economy (Nick, Bonus Actions), then adoption by both apps (solo-adventuring's phase 2, om_runner).
 
 ## Attribution
 
