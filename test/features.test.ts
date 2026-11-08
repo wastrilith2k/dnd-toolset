@@ -80,9 +80,9 @@ test("Indomitable: a failed save rerolled with the Fighter's level added, while 
   assert.equal(r.result.saves[0]!.saved, true);
   assert.equal(ok(resolveSave(r.scene, { targets: ["Tomas"], ability: "wis", dc: 15, conditions: ["Frightened"], indomitable: ["Tomas"] }, faces([3, 20]))).result.saves[0]!.saved, false);
   const moot = fight();
-  c(moot, "pc").indomitable = 1;
-  ok(resolveSave(moot, { targets: ["Tomas"], ability: "wis", dc: 15, indomitable: ["Tomas"] }, faces([3, 20]))); // failing changes nothing: kept
-  assert.equal(c(ok(resolveSave(moot, { targets: ["Tomas"], ability: "wis", dc: 15, indomitable: ["Tomas"] }, faces([3, 20]))).scene, "pc").indomitable, 1);
+  Object.assign(c(moot, "pc"), { indomitable: 1, immune: ["frightened"] });
+  const kept = ok(resolveSave(moot, { targets: ["Tomas"], ability: "wis", dc: 15, conditions: ["Frightened"], indomitable: ["Tomas"] }, faces([3, 20])));
+  assert.equal(c(kept.scene, "pc").indomitable, 1); // its stakes (Frightened) can't land: not spent
 });
 
 test("Relentless Rage: a raging creature dropped to 0 makes a CON save, DC 10 then 15, and stays up at twice its level; a rest resets it", () => {

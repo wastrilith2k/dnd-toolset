@@ -43,7 +43,7 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   const r = checkRoll(s, c, input.ability, skill, input.mode), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
   const own = input.d20 && playerFaces(input.d20, r.m.mode, what, r.m.note, rng);
   if (own && "error" in own) return own;
-  const d0 = roll(r.expr, own || rng), h = input.dc !== undefined && d0.total < input.dc ? heroic(c, input.heroic, d0, rng) : { d: d0, text: "" }, d = h.d;
+  const d0 = roll(r.expr, own || rng), h = input.dc !== undefined && d0.total < input.dc ? heroic(c, input.heroic, d0, rng, (_, t) => t >= input.dc!) : { d: d0, text: "" }, d = h.d;
   const bi = input.dc === undefined || d.total >= input.dc ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng);
   const success = input.dc === undefined ? undefined : bi.total >= input.dc;
   let text = `${what}: ${d0.text}${h.text}${bi.text}${input.dc !== undefined ? ` vs DC ${input.dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;

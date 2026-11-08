@@ -3,7 +3,7 @@
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { hurt } from "./defenses.ts";
-import { afterDamage } from "./death.ts";
+import { afterDamage, kill, revive } from "./death.ts";
 import { armored, bearing, concentrationSave, damageSaves, endLasting, release } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
@@ -61,11 +61,15 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
   }
   const dying = afterDamage(on, before, lost, o.crit) + (dropped ? release(s, on) : "");
   const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
-  const regen = dropped && on.regenerate?.zero ? ` It regenerates at the start of its turn${on.regenerate.stop?.length ? ` unless it takes ${on.regenerate.stop.join(" or ")} damage first, else it dies then` : ""}.` : "";
-  // a smite after its hit is that hit's damage: one damage-triggered save (Hideous Laughter), made on the hit unless it dealt none
-  const c = concentrationSave(s, on, h.amount, rng, o.prior), again = h.amount > 0 && on.hp > 0 && !(o.prior && o.prior.dealt > 0) ? damageSaves(s, on, rng) : "";
   // Regeneration's stop types (a Troll's acid and fire) switch it off on its next turn
   if (on.regenerate?.stop && parts.some((p) => p.amount > 0 && has(on.regenerate!.stop, p.type.trim().toLowerCase())) && h.amount > 0) on.regenOff = true;
+  // a creature that regenerates from 0 HP isn't dead there: Unconscious until its turn, when it regenerates or dies
+  if (dropped && on.regenerate?.zero && !on.deathSaves && !has(on.conditions, "unconscious")) on.conditions = [...(on.conditions ?? []), "Unconscious"];
+  const regen = !dropped || !on.regenerate?.zero ? "" : on.regenOff ? ` Its Regeneration is off: it dies at the start of its turn unless healed first.`
+    : ` It regenerates at the start of its turn${on.regenerate.stop?.length ? ` unless it takes ${on.regenerate.stop.join(" or ")} damage first, else it dies then` : ""}.`;
+  // a smite after its hit is that hit's damage: one damage-triggered save (Hideous Laughter), made on the hit unless it dealt none
+  const c = concentrationSave(s, on, h.amount, rng, o.prior), again = h.amount > 0 && on.hp > 0 && !(o.prior && o.prior.dealt > 0) ? damageSaves(s, on, rng) : "";
+  if (h.amount > 0 && on.regenerate?.stop && parts.some((p) => p.amount > 0 && has(on.regenerate!.stop, p.type.trim().toLowerCase()))) on.regenOff = true; // (a smite's part too)
   const hurt = h.amount > 0 ? (s.lasting ?? []).filter((l) => l.on === on.id && l.hurtEnds) : [];
   const broke = hurt.map((l) => ` ${l.name} ends on ${on.name} (damage).`).join("") + endLasting(s, (l) => hurt.includes(l));
   return { amount: h.halved, dealt: h.amount, dropped, ...(c.conc ? { conc: c.conc } : {}),
@@ -91,7 +95,24 @@ export function beginTurn(s: Scene, actor: string, rng?: Rng): string {
   // an endOf effect ends at the end of by's turn (turns.ts endTurn); without that call (startTurn), at the start of the one after, as a fallback
   const ended = s.lasting?.filter((l) => l.by === id && l.left !== undefined && (l.endOf ? l.left < 0 : l.left <= 0)) ?? [], text = endLasting(s, (l) => ended.includes(l));
   if (s.lasting) s.lasting = s.lasting.map((l) => (l.by === id && l.left !== undefined ? { ...l, left: l.left - 1 } : l));
-  return charged + ended.map((l) => ` ${l.name} ends on ${find(s, l.on)?.name ?? l.on}.`).join("") + text;
+  return charged + ended.map((l) => ` ${l.name} ends on ${find(s, l.on)?.name ?? l.on}.`).join("") + text + (who ? regenerate(s, who) : "");
+}
+
+/** who's Regeneration at the start of its turn (mutates s): its HP back, unless a stop type's damage switched it off, an effect bars regaining
+ * HP (Chill Touch), or it needs 1 HP and is at 0; back from 0 HP it wakes (Prone). One that works at 0 HP dies when it starts its turn at 0 and
+ * doesn't regenerate */
+function regenerate(s: Scene, who: Combatant): string {
+  const r = who.regenerate, off = !!who.regenOff, barred = bearing(s, who).find((l) => l.noHeal);
+  delete who.regenOff;
+  if (!r || who.dead) return "";
+  if (off || barred || (who.hp <= 0 && !r.zero)) {
+    const why = barred ? `${barred.name}: it can't regain HP` : off ? "it took " + (r.stop ?? []).join(" or ") + " damage" : "";
+    return who.hp <= 0 && r.zero ? ` ${who.name} doesn't regenerate at 0 HP (${why}): it dies.${kill(s, who)}` : why ? ` ${who.name}'s Regeneration doesn't work this turn (${why}).` : "";
+  }
+  const was = who.hp;
+  who.hp = Math.min(who.maxHp, who.hp + r.hp);
+  if (was <= 0 && who.hp > 0) revive(who);
+  return who.hp > was ? ` Regeneration: ${who.name} regains ${who.hp - was} HP: ${who.hp}/${who.maxHp}${was <= 0 ? ", and wakes (Prone)" : ""}.` : "";
 }
 
 /** a fresh turn for actor, tracked: the app calls it from its initiative order, and until its next call an attack by anyone else is off-turn

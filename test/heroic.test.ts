@@ -63,3 +63,13 @@ test("a fall: 1d6 Bludgeoning a 10 ft, at most 20d6, and Prone when it took dama
   assert.equal(err(resolveDamage(scene(), { targets: ["Orc"], fall: 5 })), "A fall of 5 ft deals no damage (1d6 a 10 ft).");
   assert.equal(err(resolveDamage(scene(), { targets: ["Orc"], fall: 20, damage: [{ dice: "1", type: "fire" }] })), "Give fall or damage, not both.");
 });
+
+test("review: Heroic Inspiration isn't spent when no reroll could turn it, nor on a save whose stakes are the same either way", () => {
+  const s = hero();
+  const hopeless = ok(resolveAttack(s, { attacker: "Tomas", attack: "Rapier", target: "Orc", mode: "disadvantage", heroic: true }, faces([5, 20], [3, 20])));
+  assert.equal(c(hopeless.scene, "pc").heroic, true); // the 5 caps it: 10 can't reach AC 13
+  assert.match(hopeless.result.text, /Heroic Inspiration can't turn it \(kept\)/);
+  const m = hero();
+  Object.assign(c(m, "pc"), { saves: { wis: 1 }, immune: ["frightened"] });
+  assert.equal(c(ok(resolveSave(m, { targets: ["Tomas"], ability: "wis", dc: 12, conditions: ["Frightened"], heroic: ["Tomas"] }, faces([4, 20]))).scene, "pc").heroic, true);
+});

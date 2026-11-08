@@ -28,3 +28,13 @@ Sources: SRD 5.2.1 stat blocks (solo-adventuring's `src/reference/srd-2024-rules
 - Fire at 0 HP kills it, and fire while it's up skips one turn's regeneration.
 - An Oni at 0 HP doesn't regenerate.
 - Protection from Evil and Good against a fiend's attack and a humanoid's.
+
+## Review (2026-11-07)
+
+Fixed:
+- Regeneration now runs in `beginTurn`, so `startTurn` and the untracked turn starts run it too.
+- An effect that bars regaining HP (Chill Touch) stops Regeneration.
+- Regenerating from 0 HP revives the creature, which wakes Prone.
+- A `zero` regenerator at 0 HP is Unconscious, so it can't act and attacks on it get Advantage.
+- The text when it drops says it will die if acid or fire did the dropping.
+- `heal` reaches it at 0 HP (`inPlay`).

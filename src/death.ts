@@ -81,7 +81,7 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   const own = input.d20 && playerFaces(input.d20, m.mode, `${c.name}'s death save`, m.note, rng);
   if (own && "error" in own) return own;
   const d0 = roll(d20Expr(-2 * exh, m.mode, fx.dice), own || rng), failed = d0.kept[0] !== 20 && (d0.kept[0] === 1 || d0.total < 10);
-  const h = failed ? heroic(c, input.heroic, d0, rng) : { d: d0, text: "" }, d = h.d, nat = d.kept[0]!;
+  const h = failed ? heroic(c, input.heroic, d0, rng, (k, t) => k === 20 || (k !== 1 && t >= 10)) : { d: d0, text: "" }, d = h.d, nat = d.kept[0]!;
   const why = [...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`].filter(Boolean).join("; ");
   let head = `${c.name}'s death save: ${d0.text}${h.text}${why && ` (${why})`}`;
   c.dying = true;

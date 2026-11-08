@@ -28,3 +28,7 @@ Both rules come from the SRD 5.2.1 Rules Glossary:
 - A save, a check with Reliable Talent's floor, and a death save rerolled to a 20.
 - `inspire`'s `heroic`.
 - A fall's dice, its 20d6 cap, Prone, and its refusals.
+
+## Review (2026-11-07)
+
+Heroic Inspiration is no longer spent when no reroll could turn the roll (with Disadvantage the other die caps it). Heroic and Bardic Inspiration and Indomitable aren't spent on a save whose stated damage and conditions are the same either way (`moot`). A bare save with no stated stakes still spends them: the DM narrates its consequence. Legendary Resistance keeps its own `keep`.

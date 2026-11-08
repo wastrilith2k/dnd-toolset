@@ -25,13 +25,18 @@ export function inspired(c: Combatant, asked: boolean | undefined, total: number
  * straight roll: rerolling the lower is the better pick with Advantage and with Disadvantage) rolled again and the roll kept as its mode keeps it
  * (Reliable Talent's floor too). d: the new roll; text: "; Heroic Inspiration rerolls the 3: 14 = 19", or a note that it has none. ponytail: the
  * tool rolls the new die, even for a player who rolls their own */
-export function heroic(c: Combatant, asked: boolean | undefined, d: RollResult, rng: Rng): { d: RollResult; text: string } {
+export function heroic(c: Combatant, asked: boolean | undefined, d: RollResult, rng: Rng, beats?: (kept: number, total: number) => boolean): { d: RollResult; text: string } {
   if (!asked) return { d, text: "" };
   if (!c.heroic) return { d, text: `; ${c.name} has no Heroic Inspiration` };
+  const was = d20s(d), i = was.length === 2 && was[1]! < was[0]! ? 1 : 0, floor = Number(/min(\d+)/i.exec(d.expression)?.[1] ?? 0);
+  const kept = (now: number[]) => Math.max(floor, d.mode === "adv" ? Math.max(...now) : d.mode === "dis" ? Math.min(...now) : now[i]!);
+  // kept when no reroll could turn it (a 20 on the rerolled die is the best it can do: with Disadvantage the other die caps it)
+  const best = kept(was.map((f, j) => (j === i ? 20 : f)));
+  if (beats && !beats(best, d.total - d.kept[0]! + best)) return { d, text: `; Heroic Inspiration can't turn it (kept)` };
   delete c.heroic;
-  const was = d20s(d), i = was.length === 2 && was[1]! < was[0]! ? 1 : 0, r = Math.floor(rng() * 20) + 1, now = [...was];
+  const r = Math.floor(rng() * 20) + 1, now = [...was];
   now[i] = r;
-  const floor = Number(/min(\d+)/i.exec(d.expression)?.[1] ?? 0), keep = Math.max(floor, d.mode === "adv" ? Math.max(...now) : d.mode === "dis" ? Math.min(...now) : r);
+  const keep = kept(now);
   const total = d.total - d.kept[0]! + keep;
   return { d: { ...d, total, dice: [...now, ...d.dice.slice(was.length)], kept: [keep, ...d.kept.slice(1)] },
     text: `; Heroic Inspiration rerolls the ${was[i]}: ${r}${was.length === 2 || keep !== r ? ` (keep ${keep})` : ""} = ${total}` };

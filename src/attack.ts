@@ -181,7 +181,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const faced = input.d20 && playerFaces(input.d20, m.mode, `${by.name}'s attack roll`, m.note, rng); // the player's faces, in the order rolled
   if (faced && "error" in faced) return faced;
   const d0 = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), faced || rng), missed = d0.kept[0] === 1 || (d0.kept[0] !== 20 && d0.total < ac);
-  const h = missed ? heroic(by, input.heroic, d0, rng) : { d: d0, text: "" }, d = h.d;
+  const h = missed ? heroic(by, input.heroic, d0, rng, (k, t) => k === 20 || (k !== 1 && t >= ac)) : { d: d0, text: "" }, d = h.d;
   const nat = d.kept[0]!, bi = nat === 1 || nat === 20 || d.total >= ac ? { total: d.total, text: "" } : inspired(by, input.inspired, d.total, rng);
   const total = bi.total, hit = nat === 20 || (nat !== 1 && total >= ac), crit = nat === 20 || (hit && cond.crit), rolled = d0.text + h.text + bi.text;
   // Invisibility ends right after its bearer's attack roll (the roll had its Advantage)

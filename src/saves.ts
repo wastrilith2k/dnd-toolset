@@ -21,8 +21,9 @@ export interface Thrown { saved: boolean; d20: number[]; total?: number; auto?: 
 /** spell: a spell's save (Magic Resistance); mode: from circumstances only; cover: its (DEX saves); d20: the player's own faces; adv, dis: more named
  * Advantage (War Caster, a damage-triggered repeat save) and Disadvantage (Shatter on a Construct); fails: it fails unrolled, and why (Blight on a
  * Plant); succeeds: it succeeds unrolled, and why (Sleep on an elf); keep: Legendary Resistance isn't spent (failing changes nothing);
- * indomitable: a failure is rerolled with its level added (Indomitable, while it has a use) */
-export interface ThrowOpts { heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean }
+ * indomitable: a failure is rerolled with its level added (Indomitable, while it has a use); moot: the save's stated stakes (damage,
+ * conditions) are the same either way, so a player's die (Heroic, Bardic, Indomitable) isn't spent on it */
+export interface ThrowOpts { moot?: boolean; heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean }
 
 /** on's save against dc (mutates on: a Legendary Resistance use). Paralyzed, Petrified, Stunned and Unconscious fail STR and DEX saves unrolled;
  * Restrained: Disadvantage on DEX saves; Magic Resistance: Advantage on a spell's; Danger Sense: Advantage on DEX saves unless it can't act;
@@ -46,12 +47,13 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
       cov && `${o.cover} cover: +${cov}`, bonus === undefined && `no ${a} save in the scene: +0`].filter(Boolean).join("; ");
     const own = o.d20 && playerFaces(o.d20, m.mode, `${on.name}'s ${a} save`, m.note, rng);
     if (own && "error" in own) return own;
-    const d0 = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus, m.mode, fx.dice), own || rng), h = d0.total < dc ? heroic(on, o.heroic, d0, rng) : { d: d0, text: "" }, d = h.d;
-    const bi = d.total >= dc ? { total: d.total, text: "" } : inspired(on, o.inspired, d.total, rng), saved = bi.total >= dc;
+    const d0 = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus, m.mode, fx.dice), own || rng), h = d0.total < dc && !o.moot ? heroic(on, o.heroic, d0, rng, (_, t) => t >= dc) : { d: d0, text: "" }, d = h.d;
+    // no player's die is spent when the stated stakes are the same either way (moot)
+    const bi = d.total >= dc || o.moot ? { total: d.total, text: "" } : inspired(on, o.inspired, d.total, rng), saved = bi.total >= dc;
     r = { saved, d20: d20s(d), total: bi.total, text: `${on.name} ${a} save ${d0.text}${h.text}${bi.text} vs DC ${dc}${why && ` (${why})`}: ${saved ? "success" : "fail"}` };
     // Indomitable: the failed save rerolled with its Fighter level added, and the new roll stands
-    // ponytail: the tool rolls the new d20, even for a player who rolled their own; not spent when failing changes nothing (keep)
-    if (!saved && o.indomitable && !o.keep && (on.indomitable ?? 0) > 0 && on.level) {
+    // ponytail: the tool rolls the new d20, even for a player who rolled their own
+    if (!saved && o.indomitable && !o.moot && (on.indomitable ?? 0) > 0 && on.level) {
       on.indomitable! -= 1;
       const again = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus + on.level, m.mode, fx.dice), rng), ok = again.total >= dc;
       r = { saved: ok, d20: d20s(again), total: again.total, text: `${r.text}; Indomitable (+${on.level}, ${on.indomitable} left): ${again.text}, ${ok ? "success" : "fail"}` };
@@ -137,6 +139,7 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
     const hurts = (x: string) => (x === "none" || !parts.length ? 0 : defended(armored(s, on), parts, x === "half").amount);
     const lands = tired || wants.some((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
     const t = saveThrow(s, on, input.ability, input.dc, rng, { spell: input.spell, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !def?.fail && hurts(share(false)) === hurts(share(true)),
+      moot: (parts.length > 0 || wants.length > 0 || tired) && !lands && !def?.fail && hurts(share(false)) === hurts(share(true)),
       inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), heroic: (input.heroic ?? []).some((x) => find(s, x) === on), ...spellThrow(def, on) });
     if ("error" in t) return t;
     const out: TargetSave = { target: on.name, ...t, hp: on.hp, dropped: false, text: "" };

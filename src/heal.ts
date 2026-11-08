@@ -4,7 +4,7 @@
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { rollPart, scale } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { has } from "./conditions.ts";
+import { has, inPlay } from "./conditions.ts";
 import { revive } from "./death.ts";
 import { bearing, entry } from "./lasting.ts";
 import { find, names } from "./scene.ts";
@@ -51,7 +51,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     if (!on) return { error: `No combatant "${t}". In the scene: ${names(s)}.` };
     if (ons.includes(on)) return { error: `${on.name} is named twice.` };
     if (on.dead) return { error: `${on.name} is dead: healing can't reach it.` };
-    if (on.hp <= 0 && !on.deathSaves && !on.dying) return { error: `${on.name} is at 0 HP and makes no death saves: it's out.` };
+    if (!inPlay(on)) return { error: `${on.name} is at 0 HP and makes no death saves: it's out.` };
     ons.push(on);
   }
   if (h && ons.length > h.targets) return { error: `${h.name} heals up to ${h.targets} creature${h.targets === 1 ? "" : "s"}.` };
