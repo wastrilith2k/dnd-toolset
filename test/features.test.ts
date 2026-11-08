@@ -51,7 +51,7 @@ test("Sleep: Incapacitated, then a failed save at the end of its turn is Unconsc
   assert.deepEqual(c(t1.scene, "goblin").conditions, ["Unconscious"]);
   assert.doesNotMatch(ok(nextTurn(startTurn(t1.scene, "goblin"), "orc", faces())).result.text, /WIS save/); // no more saves
   const woke = ok(resolveDamage(t1.scene, { targets: ["Goblin"], damage: [{ dice: "1", type: "fire" }] }));
-  assert.equal(c(woke.scene, "goblin").conditions, undefined);
+  assert.deepEqual(c(woke.scene, "goblin").conditions, ["Prone"]); // Unconscious ends, Prone stays
   const saved = ok(nextTurn(startTurn(r.scene, "goblin"), "orc", faces([18, 20])));
   assert.equal(c(saved.scene, "goblin").conditions, undefined);
 });
@@ -75,10 +75,14 @@ test("Slow: AC -2, DEX saves -2, no reactions, one attack an Attack action, a WI
 test("Indomitable: a failed save rerolled with the Fighter's level added, while it has a use", () => {
   const s = fight();
   c(s, "pc").indomitable = 1;
-  const r = ok(resolveSave(s, { targets: ["Tomas"], ability: "wis", dc: 15, indomitable: ["Tomas"] }, faces([3, 20], [6, 20])));
+  const r = ok(resolveSave(s, { targets: ["Tomas"], ability: "wis", dc: 15, conditions: ["Frightened"], indomitable: ["Tomas"] }, faces([3, 20], [6, 20])));
   assert.match(r.result.text, /Tomas WIS save 1d20\+1 = \[3\] \+ 1 = 4 vs DC 15: fail; Indomitable \(\+9, 0 left\): 1d20\+10 = \[6\] \+ 10 = 16, success\./);
   assert.equal(r.result.saves[0]!.saved, true);
-  assert.equal(ok(resolveSave(r.scene, { targets: ["Tomas"], ability: "wis", dc: 15, indomitable: ["Tomas"] }, faces([3, 20]))).result.saves[0]!.saved, false);
+  assert.equal(ok(resolveSave(r.scene, { targets: ["Tomas"], ability: "wis", dc: 15, conditions: ["Frightened"], indomitable: ["Tomas"] }, faces([3, 20]))).result.saves[0]!.saved, false);
+  const moot = fight();
+  c(moot, "pc").indomitable = 1;
+  ok(resolveSave(moot, { targets: ["Tomas"], ability: "wis", dc: 15, indomitable: ["Tomas"] }, faces([3, 20]))); // failing changes nothing: kept
+  assert.equal(c(ok(resolveSave(moot, { targets: ["Tomas"], ability: "wis", dc: 15, indomitable: ["Tomas"] }, faces([3, 20]))).scene, "pc").indomitable, 1);
 });
 
 test("Relentless Rage: a raging creature dropped to 0 makes a CON save, DC 10 then 15, and stays up at twice its level; a rest resets it", () => {
@@ -95,4 +99,27 @@ test("Relentless Rage: a raging creature dropped to 0 makes a CON save, DC 10 th
   const rested = ok(resolveRest(one.scene, { kind: "short", who: ["Tomas"] }));
   assert.equal(c(rested.scene, "pc").relentless, undefined);
   assert.doesNotMatch(ok(resolveDamage(raging, { targets: ["Tomas"], damage: [{ dice: "40", type: "fire" }] })).result.text, /Relentless/); // killed outright
+});
+
+test("review: a successful Stunning Strike keeps an earlier failure's Stunned to its end; Sleep's damage leaves a dropped creature Unconscious; Relentless Rage needs an active Rage; Slow stops a flee", async () => {
+  const s = startTurn(fight(), "pc");
+  const fail = ok(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Stunning Strike", by: "Tomas" }, faces([2, 20])));
+  const win = ok(resolveSave(fail.scene, { targets: ["Orc"], dc: 14, source: "Stunning Strike", by: "Tomas" }, faces([18, 20])));
+  const later = ok(nextTurn(ok(nextTurn(win.scene, "orc", faces())).scene, "pc", faces()));
+  assert.equal(c(later.scene, "orc").conditions, undefined);
+  const g = fight();
+  c(g, "goblin").deathSaves = { success: 0, fail: 0 };
+  const slept = ok(resolveSave(g, { targets: ["Goblin"], dc: 13, source: "Sleep", by: "Tomas" }, faces([3, 20])));
+  const out = ok(nextTurn(startTurn(slept.scene, "goblin"), "orc", faces([4, 20])));
+  const burnt = ok(resolveDamage(out.scene, { targets: ["Goblin"], damage: [{ dice: "9", type: "fire" }] }));
+  assert.equal(c(burnt.scene, "goblin").dying, true);
+  assert.deepEqual(c(burnt.scene, "goblin").conditions, ["Unconscious"]);
+  const r = fight();
+  Object.assign(c(r, "pc"), { traits: ["Relentless Rage"], deathSaves: { success: 0, fail: 0 }, hp: 5 });
+  const raging = ok(resolveEffect(r, { caster: "Tomas", name: "Rage", level: 11 })).scene;
+  c(raging, "pc").conditions = ["Stunned"];
+  assert.doesNotMatch(ok(resolveDamage(raging, { targets: ["Tomas"], damage: [{ dice: "6", type: "fire" }] }, faces())).result.text, /Relentless Rage/);
+  const slow = ok(resolveEffect(fight(), { caster: "Tomas", name: "Slow", targets: ["Orc"], dc: 15 }, faces([3, 20]))).scene;
+  const dw = ok(resolveSave(slow, { targets: ["Orc"], dc: 13, source: "Dissonant Whispers", by: "Tomas" }, faces(...Array.from({ length: 3 }, () => [1, 6] as [number, number]), [2, 20])));
+  assert.match(dw.result.text, /Orc has no reaction to flee with\./);
 });

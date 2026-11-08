@@ -50,7 +50,8 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
     const bi = d.total >= dc ? { total: d.total, text: "" } : inspired(on, o.inspired, d.total, rng), saved = bi.total >= dc;
     r = { saved, d20: d20s(d), total: bi.total, text: `${on.name} ${a} save ${d0.text}${h.text}${bi.text} vs DC ${dc}${why && ` (${why})`}: ${saved ? "success" : "fail"}` };
     // Indomitable: the failed save rerolled with its Fighter level added, and the new roll stands
-    if (!saved && o.indomitable && (on.indomitable ?? 0) > 0 && on.level) {
+    // ponytail: the tool rolls the new d20, even for a player who rolled their own; not spent when failing changes nothing (keep)
+    if (!saved && o.indomitable && !o.keep && (on.indomitable ?? 0) > 0 && on.level) {
       on.indomitable! -= 1;
       const again = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus + on.level, m.mode, fx.dice), rng), ok = again.total >= dc;
       r = { saved: ok, d20: d20s(again), total: again.total, text: `${r.text}; Indomitable (+${on.level}, ${on.indomitable} left): ${again.text}, ${ok ? "success" : "fail"}` };

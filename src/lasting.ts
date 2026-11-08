@@ -100,11 +100,15 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
     const on = s.combatants.find((c) => c.id === l.on);
     if (!on) continue;
     const held = (s.lasting ?? []).filter((x) => x.on === l.on).flatMap((x) => x.conditions ?? []).map((k) => k.toLowerCase());
-    const drop = (l.conditions ?? []).filter((k) => !held.includes(k.toLowerCase()) && has(on.conditions, k.toLowerCase())), low = drop.map((k) => k.toLowerCase());
+    // a creature at 0 HP stays Unconscious (Sleep ended by the damage that dropped it); one that wakes stays Prone (Unconscious included it)
+    const drop = (l.conditions ?? []).filter((k) => !held.includes(k.toLowerCase()) && has(on.conditions, k.toLowerCase()) && !(on.hp <= 0 && k.toLowerCase() === "unconscious"));
+    const low = drop.map((k) => k.toLowerCase());
     if (!drop.length) continue;
     on.conditions = on.conditions!.filter((k) => !low.includes(k.trim().toLowerCase()));
+    const prone = low.includes("unconscious") && !has(on.conditions, "prone") && !has(on.immune, "prone");
+    if (prone) on.conditions.push("Prone");
     if (!on.conditions.length) delete on.conditions;
-    text += ` ${on.name} is no longer ${drop.join(" or ")}.`;
+    text += ` ${on.name} is no longer ${drop.join(" or ")}${prone ? ` (still Prone)` : ""}.`;
   }
   // a concentration spell gone from its last creature (Invisibility after an attack, a save that frees the last target) ends the concentration
   for (const by of new Set(gone.filter((l) => l.conc).map((l) => l.by))) {

@@ -4,7 +4,7 @@ import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { hurt } from "./defenses.ts";
 import { afterDamage } from "./death.ts";
-import { armored, concentrationSave, damageSaves, endLasting, release } from "./lasting.ts";
+import { armored, bearing, concentrationSave, damageSaves, endLasting, release } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
 import { has } from "./conditions.ts";
@@ -52,7 +52,7 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
   }
   // Relentless Rage: a raging creature dropped to 0 (not killed outright) makes a CON save, DC 10 and 5 more for each use since its last rest,
   // and stays up at twice its level. ponytail: its level is the character's (a multiclass Barbarian's is lower)
-  const outright = !!on.deathSaves && lost - before >= on.maxHp, raging = (s.lasting ?? []).some((l) => l.on === on.id && l.name === "Rage");
+  const outright = !!on.deathSaves && lost - before >= on.maxHp, raging = bearing(s, on).some((l) => l.name === "Rage"); // not while it lapses (Incapacitated)
   if (dropped && !outright && raging && on.level && has(on.traits, "relentless rage")) {
     const dc = 10 + 5 * (on.relentless ?? 0), t = saveThrow(s, on, "con", dc, rng) as Thrown;
     on.relentless = (on.relentless ?? 0) + 1;

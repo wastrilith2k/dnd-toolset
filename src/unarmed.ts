@@ -6,7 +6,7 @@ import { countAttack } from "./attack.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { resolveCondition } from "./direct.ts";
-import { armored } from "./lasting.ts";
+import { armored, bearing } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
 import { beginTurn, find, names } from "./scene.ts";
 import type { Ability, Asked, Outcome, Scene, Size } from "./types.ts";
@@ -20,7 +20,8 @@ export interface GrappleResult { attacker: string; target: string; dc: number; a
 
 /** the grapple or shove: refused when the attacker can't act, has no STR (checks.str) or prof in the scene, or the target is more than one size
  * larger, already Grappled by it, or already Prone. The DC: 8 + checks.str + prof (Martial Arts: the better of STR and DEX). On a tracked turn,
- * by's own: it counts as one of its Attack action's attacks. ponytail: no Unarmed Strike as an opportunity attack, and the free hand is the app's */
+ * by's own: it counts as one of its Attack action's attacks. ponytail: no Unarmed Strike as an opportunity attack, and the free hand is the app's;
+ * the target's better save is by its bonus alone (not its Advantage or Disadvantage) */
 export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Math.random): Outcome<GrappleResult> {
   let s = structuredClone(scene);
   const by = find(s, input.attacker), on = find(s, input.target), what = input.shove ? "shove" : "grapple";
@@ -34,6 +35,8 @@ export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Mat
   if (str === undefined || by.prof === undefined) return { error: `A ${what}'s DC is 8 + STR + Proficiency Bonus: ${by.name} has no ${str === undefined ? "STR (checks.str)" : "prof"} in the scene.` };
   const a = by.size && SIZES.indexOf(by.size), b = on.size && SIZES.indexOf(on.size);
   if (typeof a === "number" && typeof b === "number" && b > a + 1) return { error: `${on.name} is ${on.size}: more than one size larger than ${by.name} (${by.size}).` };
+  // an Unarmed Strike is an attack: Charmed bars it on the charmer
+  if ((s.lasting ?? []).some((l) => l.on === by.id && l.by === on.id && has(l.conditions, "charmed") && has(by.conditions, "charmed"))) return { error: `${by.name} is Charmed by ${on.name}: it can't attack it.` };
   const held = (s.lasting ?? []).some((l) => l.by === by.id && l.on === on.id && has(l.conditions, "grappled"));
   if (!input.shove && held && has(on.conditions, "grappled")) return { error: `${on.name} is already Grappled by ${by.name}.` };
   if (input.shove === "prone" && has(on.conditions, "prone")) return { error: `${on.name} is already Prone.` };
@@ -43,8 +46,10 @@ export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Mat
   const tracked = !!s.turn?.tracked;
   if (tracked && s.turn!.actor !== by.id) return { error: `It's not ${by.name}'s turn: a ${what} is made on its own turn.` };
   const began = !tracked && s.turn?.actor !== by.id ? beginTurn(s, by.id, rng) : ""; // as attack does: an untracked actor's turn starts
-  const counted = tracked && by.attacksPerAction ? countAttack(s.turn!, by, by.attacksPerAction, input.extraAction) : { text: "" };
+  const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction; // Slow: one attack an Attack action
+  const counted = tracked && per ? countAttack(s.turn!, by, per, input.extraAction) : { text: "" };
   if ("error" in counted) return counted;
+  if (s.turn) delete s.turn.lastHit; // a smite follows only the attack just made
 
   const monk = has(by.traits, "martial arts") && dex !== undefined && dex > str, dc = 8 + (monk ? dex! : str) + by.prof;
   const pick: "str" | "dex" = input.ability ?? ((on.saves?.dex ?? -99) > (on.saves?.str ?? -99) ? "dex" : "str");

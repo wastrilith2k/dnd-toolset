@@ -41,3 +41,13 @@ All are in SRD 5.2.1 (solo-adventuring's `src/reference/srd-2024.json`).
 - Slow: AC, DEX saves, reactions, the attack count, and its end.
 - Indomitable: the reroll and its uses.
 - Relentless Rage: the rising DC, a rest resetting it, and massive damage.
+
+## Review (2026-11-07, slices 10 to 12)
+
+Fixed:
+- A successful Stunning Strike no longer wipes an earlier failure's Stunned. A `replace` leaves an effect that holds a condition.
+- Sleep ended by the damage that drops a creature leaves it Unconscious.
+- Unconscious ending through an effect leaves the creature Prone (`endLasting`).
+- Relentless Rage needs an active Rage, not one lapsed while Incapacitated.
+- Slow stops Dissonant Whispers' flee.
+- Indomitable isn't spent when failing changes nothing.

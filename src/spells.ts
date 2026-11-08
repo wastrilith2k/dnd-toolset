@@ -158,7 +158,9 @@ export const spellThrow = (def: SaveSpell | undefined, on: Combatant): { dis?: s
   ...(def?.fails && on.type?.trim().toLowerCase() === def.fails ? { fails: `${def.name}: a ${def.fails} fails` } : {}),
 });
 
-const replace = (s: Scene, l: Lasting) => { s.lasting = [...(s.lasting ?? []).filter((x) => !(x.name === l.name && x.by === l.by && x.on === l.on)), l]; };
+/** l in place of the same caster's same effect on the same creature, unless that one holds a condition (Stunning Strike's Stunned, Ray of
+ * Sickness's Poisoned: it ends in its own time, through endLasting) */
+const replace = (s: Scene, l: Lasting) => { s.lasting = [...(s.lasting ?? []).filter((x) => !(x.name === l.name && x.by === l.by && x.on === l.on && !x.conditions?.length)), l]; };
 
 /** a table spell's rider on on's failed save (mutates s): text */
 export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | undefined, on: Combatant, dropped: boolean): string {
@@ -170,7 +172,7 @@ export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | 
       return ` ${on.name}'s next attack roll before the end of its next turn has Disadvantage.`;
     case "flee":
       if (on.hp <= 0) return "";
-      if (on.reacted || cantAct(on)) return ` ${on.name} has no reaction to flee with.`;
+      if (on.reacted || cantAct(on) || (s.lasting ?? []).some((l) => l.on === on.id && l.noReact)) return ` ${on.name} has no reaction to flee with.`;
       on.reacted = true;
       return ` ${on.name} uses its reaction to move as far from ${from} as it can.`;
     case "push":

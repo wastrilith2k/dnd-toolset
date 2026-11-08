@@ -33,3 +33,12 @@
 - The size limit, no prof, not the attacker's turn, a player's pick and d20.
 - The Attack action's count; Martial Arts' DC.
 - Both tools through a Session.
+
+## Review (2026-11-07)
+
+Fixed:
+- Slow's one attack per Attack action counts a grapple or shove.
+- A grapple or shove clears the last hit, so no smite follows it.
+- Charmed bars grappling or shoving the charmer.
+
+The target's "better save" is picked by its bonus alone (ponytail).
