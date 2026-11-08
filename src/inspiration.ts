@@ -1,9 +1,10 @@
 // Bardic Inspiration (2024): a Bard gives a creature a die (d6, d8 at Bard level 5, d10 at 10, d12 at 15); once, when that creature fails a
 // D20 Test, it can roll the die and add it, maybe turning the failure into a success. The tools take the player's choice beforehand
-// (inspired: "use it if this fails") and spend the die only on a failure it could still turn around. Rules paraphrased from the System Reference
+// (inspired: "use it if this fails") and spend the die only on a failure it could still turn around. Heroic Inspiration (2024): spent to
+// reroll a die right after rolling it, the new roll standing; the tools reroll a failed d20 when asked (heroic). Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { roll } from "./dice.ts";
-import type { Rng } from "./dice.ts";
+import { d20s, roll } from "./dice.ts";
+import type { RollResult, Rng } from "./dice.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
@@ -20,11 +21,34 @@ export function inspired(c: Combatant, asked: boolean | undefined, total: number
   return { total: total + r.total, text: `; Bardic Inspiration ${r.text}: ${total + r.total}` };
 }
 
+/** c's failed d20 roll d rerolled with its Heroic Inspiration, when asked and it has it (mutates c: spent): the lower d20 (the only one on a
+ * straight roll: rerolling the lower is the better pick with Advantage and with Disadvantage) rolled again and the roll kept as its mode keeps it
+ * (Reliable Talent's floor too). d: the new roll; text: "; Heroic Inspiration rerolls the 3: 14 = 19", or a note that it has none. ponytail: the
+ * tool rolls the new die, even for a player who rolls their own */
+export function heroic(c: Combatant, asked: boolean | undefined, d: RollResult, rng: Rng): { d: RollResult; text: string } {
+  if (!asked) return { d, text: "" };
+  if (!c.heroic) return { d, text: `; ${c.name} has no Heroic Inspiration` };
+  delete c.heroic;
+  const was = d20s(d), i = was.length === 2 && was[1]! < was[0]! ? 1 : 0, r = Math.floor(rng() * 20) + 1, now = [...was];
+  now[i] = r;
+  const floor = Number(/min(\d+)/i.exec(d.expression)?.[1] ?? 0), keep = Math.max(floor, d.mode === "adv" ? Math.max(...now) : d.mode === "dis" ? Math.min(...now) : r);
+  const total = d.total - d.kept[0]! + keep;
+  return { d: { ...d, total, dice: [...now, ...d.dice.slice(was.length)], kept: [keep, ...d.kept.slice(1)] },
+    text: `; Heroic Inspiration rerolls the ${was[i]}: ${r}${was.length === 2 || keep !== r ? ` (keep ${keep})` : ""} = ${total}` };
+}
+
 /** a Bard's Bardic Inspiration on another creature: its die by the Bard's level (it replaces one the creature already holds from it) */
-export function resolveInspire(scene: Scene, input: { bard: string; target: string; level: number }): Outcome<{ die: string; text: string }> {
-  const s = structuredClone(scene), by = find(s, input.bard), on = find(s, input.target);
-  if (!by) return { error: `No combatant "${input.bard}". In the scene: ${names(s)}.` };
+export function resolveInspire(scene: Scene, input: { bard?: string; target: string; level?: number; heroic?: boolean }): Outcome<{ die?: string; text: string }> {
+  const s = structuredClone(scene), on = find(s, input.target);
   if (!on) return { error: `No combatant "${input.target}". In the scene: ${names(s)}.` };
+  if (input.heroic) { // Heroic Inspiration: one at a time
+    if (on.heroic) return { error: `${on.name} has Heroic Inspiration already: it can't have more than one.` };
+    on.heroic = true;
+    return { scene: s, result: { text: `${on.name} has Heroic Inspiration: it can reroll a die it just rolled, once.` } };
+  }
+  const by = input.bard ? find(s, input.bard) : undefined;
+  if (!by) return { error: input.bard ? `No combatant "${input.bard}". In the scene: ${names(s)}.` : "Name the Bard (bard), or give heroic: true for Heroic Inspiration." };
+  if (input.level === undefined) return { error: "level is the Bard's level, 1 to 20." };
   if (by === on) return { error: "Bardic Inspiration goes to another creature, not the Bard." };
   if (!Number.isInteger(input.level) || input.level < 1 || input.level > 20) return { error: "level is the Bard's level, 1 to 20." };
   const die = inspirationDie(input.level);

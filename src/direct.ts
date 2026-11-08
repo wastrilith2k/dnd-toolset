@@ -12,7 +12,7 @@ import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
 
 /** damage rolled once and dealt to each target named (a creature named twice takes it twice: two darts); source names it. Magic Missile by
  * name (source) with no damage: its darts at level (its slot), a target named for each */
-export interface DamageInput { targets: string[]; damage?: Damage[]; source?: string; level?: number }
+export interface DamageInput { targets: string[]; damage?: Damage[]; source?: string; level?: number; fall?: number }
 export interface DamageResult { source: string; amount: number; dice: string; hits: { target: string; dealt: number; hp: number; dropped: boolean }[]; text: string }
 
 /** the damage on each target through land (its defenses, concentration, death saves). A target at 0 HP that isn't dying, or dead, is skipped */
@@ -21,7 +21,11 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   if (!input.targets.length) return { error: "Name at least one creature the damage hits." };
   const missile = darts(input.source, input.damage, input.targets, input.level);
   if (missile && "error" in missile) return missile;
-  const damage = missile ?? input.damage ?? [];
+  // a fall: 1d6 Bludgeoning a 10 ft, at most 20d6; it lands Prone unless it took none
+  if (input.fall !== undefined && input.damage?.length) return { error: "Give fall or damage, not both." };
+  const fallen = input.fall === undefined ? 0 : Math.min(20, Math.floor(input.fall / 10));
+  if (input.fall !== undefined && !fallen) return { error: `A fall of ${input.fall} ft deals no damage (1d6 a 10 ft).` };
+  const damage = missile ?? (fallen ? [{ dice: `${fallen}d6`, type: "bludgeoning" }] : input.damage ?? []);
   if (!damage.length) return { error: "Give the damage: its dice and type." };
   for (const t of input.targets) {
     const on = find(s, t);
@@ -37,9 +41,11 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
     const l = land(s, on, parts, rng);
     hits.push({ target: on.name, dealt: l.dealt, hp: on.hp, dropped: l.dropped });
-    lines.push(l.text);
+    const prone = fallen && l.dealt > 0 && !on.dead && !has(armored(s, on).immune, "prone") && !has(on.conditions, "prone");
+    if (prone) on.conditions = [...(on.conditions ?? []), "Prone"];
+    lines.push(l.text + (prone ? ` ${on.name} lands Prone.` : ""));
   }
-  const source = missile ? "Magic Missile" : input.source ?? "Damage";
+  const source = missile ? "Magic Missile" : input.source ?? (fallen ? `A ${input.fall}-foot fall` : "Damage");
   return { scene: s, result: { source, amount: parts.reduce((n, p) => n + p.amount, 0), dice, hits, text: `${source}: ${dice}. ${lines.join(" ")}` } };
 }
 

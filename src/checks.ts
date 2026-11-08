@@ -6,7 +6,7 @@
 import { d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
-import { inspired } from "./inspiration.ts";
+import { heroic, inspired } from "./inspiration.ts";
 import { bearing, endLasting } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Ability, Asked, Combatant, Outcome, Scene } from "./types.ts";
@@ -16,7 +16,7 @@ const suffix = (mode: string) => (mode === "advantage" ? " adv" : mode === "disa
 
 /** who's check: ability, with a skill ("Athletics"); dc: the DC it's against; ends: a condition a success ends on who (escaping Grappled, an
  * effect's Restrained: the effect ends on it); mode: from circumstances only; d20: the player's own faces */
-export interface CheckInput { who: string; ability: Ability; skill?: string; dc?: number; ends?: string; mode?: Asked; d20?: number[]; inspired?: boolean }
+export interface CheckInput { who: string; ability: Ability; skill?: string; dc?: number; ends?: string; mode?: Asked; d20?: number[]; inspired?: boolean; heroic?: boolean }
 export interface CheckResult { who: string; ability: Ability; skill?: string; d20: number[]; total: number; dc?: number; success?: boolean; text: string }
 
 /** c's d20 for an ability check (mutates nothing): the expression, its note and the proficient skill's name, if any */
@@ -43,9 +43,10 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   const r = checkRoll(s, c, input.ability, skill, input.mode), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
   const own = input.d20 && playerFaces(input.d20, r.m.mode, what, r.m.note, rng);
   if (own && "error" in own) return own;
-  const d = roll(r.expr, own || rng), bi = input.dc === undefined || d.total >= input.dc ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng);
+  const d0 = roll(r.expr, own || rng), h = input.dc !== undefined && d0.total < input.dc ? heroic(c, input.heroic, d0, rng) : { d: d0, text: "" }, d = h.d;
+  const bi = input.dc === undefined || d.total >= input.dc ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng);
   const success = input.dc === undefined ? undefined : bi.total >= input.dc;
-  let text = `${what}: ${d.text}${bi.text}${input.dc !== undefined ? ` vs DC ${input.dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
+  let text = `${what}: ${d0.text}${h.text}${bi.text}${input.dc !== undefined ? ` vs DC ${input.dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
   if (success && ends) {
     const held = (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, ends));
     text += held.map((l) => ` ${l.name} ends on ${c.name}.`).join("") + endLasting(s, (l) => held.includes(l));

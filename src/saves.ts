@@ -8,7 +8,7 @@ import type { Rng } from "./dice.ts";
 import { COVER, cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { kill } from "./death.ts";
 import { armored, bearing, checkActs, endConcentration, rollDice } from "./lasting.ts";
-import { inspired } from "./inspiration.ts";
+import { heroic, inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
 import { castSave, failRider, spellThrow, winRider } from "./spells.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
@@ -22,7 +22,7 @@ export interface Thrown { saved: boolean; d20: number[]; total?: number; auto?: 
  * Advantage (War Caster, a damage-triggered repeat save) and Disadvantage (Shatter on a Construct); fails: it fails unrolled, and why (Blight on a
  * Plant); succeeds: it succeeds unrolled, and why (Sleep on an elf); keep: Legendary Resistance isn't spent (failing changes nothing);
  * indomitable: a failure is rerolled with its level added (Indomitable, while it has a use) */
-export interface ThrowOpts { spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean }
+export interface ThrowOpts { heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean }
 
 /** on's save against dc (mutates on: a Legendary Resistance use). Paralyzed, Petrified, Stunned and Unconscious fail STR and DEX saves unrolled;
  * Restrained: Disadvantage on DEX saves; Magic Resistance: Advantage on a spell's; Danger Sense: Advantage on DEX saves unless it can't act;
@@ -46,8 +46,9 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
       cov && `${o.cover} cover: +${cov}`, bonus === undefined && `no ${a} save in the scene: +0`].filter(Boolean).join("; ");
     const own = o.d20 && playerFaces(o.d20, m.mode, `${on.name}'s ${a} save`, m.note, rng);
     if (own && "error" in own) return own;
-    const d = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus, m.mode, fx.dice), own || rng), bi = d.total >= dc ? { total: d.total, text: "" } : inspired(on, o.inspired, d.total, rng), saved = bi.total >= dc;
-    r = { saved, d20: d20s(d), total: bi.total, text: `${on.name} ${a} save ${d.text}${bi.text} vs DC ${dc}${why && ` (${why})`}: ${saved ? "success" : "fail"}` };
+    const d0 = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus, m.mode, fx.dice), own || rng), h = d0.total < dc ? heroic(on, o.heroic, d0, rng) : { d: d0, text: "" }, d = h.d;
+    const bi = d.total >= dc ? { total: d.total, text: "" } : inspired(on, o.inspired, d.total, rng), saved = bi.total >= dc;
+    r = { saved, d20: d20s(d), total: bi.total, text: `${on.name} ${a} save ${d0.text}${h.text}${bi.text} vs DC ${dc}${why && ` (${why})`}: ${saved ? "success" : "fail"}` };
     // Indomitable: the failed save rerolled with its Fighter level added, and the new roll stands
     if (!saved && o.indomitable && (on.indomitable ?? 0) > 0 && on.level) {
       on.indomitable! -= 1;
@@ -71,7 +72,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
 export interface SaveInput {
   targets: string[]; ability?: Ability; dc: number; level?: number; source?: string; spell?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
   mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
-  until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; inspired?: string[]; indomitable?: string[];
+  until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; inspired?: string[]; indomitable?: string[]; heroic?: string[];
   /** a new casting of a concentration spell by already concentrates on (a second Web): the first one ends */
   cast?: boolean;
 }
@@ -105,6 +106,7 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   for (const x of input.rolls ?? []) { const on = pick(x.target, "a player's roll"); if ("error" in on) return on; faces.set(on.id, x.d20); }
   for (const x of input.inspired ?? []) { const on = pick(x, "a Bardic Inspiration die"); if ("error" in on) return on; }
   for (const x of input.indomitable ?? []) { const on = pick(x, "Indomitable"); if ("error" in on) return on; }
+  for (const x of input.heroic ?? []) { const on = pick(x, "Heroic Inspiration"); if ("error" in on) return on; }
   const lasts = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds), by = input.by ? find(s, input.by) : undefined;
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   if (lasts && (!by || !input.source)) return { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds) needs by (its caster) and source (the spell's name)." };
@@ -134,7 +136,7 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
     const hurts = (x: string) => (x === "none" || !parts.length ? 0 : defended(armored(s, on), parts, x === "half").amount);
     const lands = tired || wants.some((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
     const t = saveThrow(s, on, input.ability, input.dc, rng, { spell: input.spell, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !def?.fail && hurts(share(false)) === hurts(share(true)),
-      inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), ...spellThrow(def, on) });
+      inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), heroic: (input.heroic ?? []).some((x) => find(s, x) === on), ...spellThrow(def, on) });
     if ("error" in t) return t;
     const out: TargetSave = { target: on.name, ...t, hp: on.hp, dropped: false, text: "" };
     let line = `${t.text}.`;

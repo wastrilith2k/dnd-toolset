@@ -47,6 +47,7 @@ const attackInput = z.object({
   cost: z.number().int().min(1).max(3).optional().describe("A legendary action's cost (1 when left out)"),
   extraAction: z.boolean().optional().describe("true: this attack opens another Attack action (Action Surge) once the first one's attacks are made"),
   inspired: z.boolean().optional().describe("true: the player uses their Bardic Inspiration die if this roll misses"),
+  heroic: z.boolean().optional().describe("true: they reroll this d20 with their Heroic Inspiration if it fails (the new roll stands)"),
   cunning: z.enum(["poison", "trip", "withdraw"]).optional().describe("A Rogue's Cunning Strike on this hit's Sneak Attack: one Sneak Attack die fewer, the tool rolls the save"),
   ally: z.boolean().optional().describe("true: an ally of the attacker (not Incapacitated) is within 5 ft of the target (Sneak Attack)"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
@@ -78,6 +79,7 @@ const saveInput = z.object({
   hurtEnds: z.boolean().optional().describe("true: taking damage ends the failure's conditions (Turn Undead)"),
   inspired: z.array(who("A creature using its Bardic Inspiration die")).optional().describe("Creatures that add their Bardic Inspiration die if they fail"),
   cast: z.boolean().optional().describe("true: a new casting of a concentration spell by already concentrates on (a second Web): the first one ends. Left out, a call on that spell continues it (Spirit Guardians' next turn)"),
+  heroic: z.array(who("A creature using its Heroic Inspiration")).optional().describe("Creatures that reroll a failed save with their Heroic Inspiration"),
   indomitable: z.array(who("A Fighter using Indomitable")).optional().describe("Fighters who reroll a failed save with their level added (Indomitable, while they have a use)"),
 });
 
@@ -116,6 +118,7 @@ const checkInput = z.object({
   dc: z.number().int().min(1).max(40).optional().describe("The DC it's against (left out: the total is the answer, as for a contest you judge)"),
   ends: z.string().optional().describe('A condition a success ends on them: "Grappled" (escaping), "Restrained" (out of Entangle\'s vines)'),
   inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails"),
+  heroic: z.boolean().optional().describe("true: they reroll this d20 with their Heroic Inspiration if it fails (the new roll stands)"),
   mode: mode("check (the Help action)"),
   d20: d20("check").optional(),
 });
@@ -132,6 +135,7 @@ const damageInput = z.object({
     .describe("The damage (left out for Magic Missile: the tool knows its darts)"),
   source: z.string().optional().describe('What deals it: "Magic Missile", "a 30-foot fall"'),
   level: slot.optional().describe("Magic Missile's slot level: 3 darts, one more a level above 1 (name a target for each)"),
+  fall: z.number().int().min(1).max(10000).optional().describe("A fall's height in feet, for falling damage (left out damage): 1d6 a 10 ft, at most 20d6, and Prone"),
 });
 
 const conditionInput = z.object({
@@ -146,6 +150,7 @@ const deathInput = z.object({
   who: who("The dying creature"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional().describe("The player's own d20 for their character's death save. Leave out and the tool rolls"),
   inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the death save fails"),
+  heroic: z.boolean().optional().describe("true: they reroll this d20 with their Heroic Inspiration if it fails (the new roll stands)"),
   mode: mode("death save"),
 });
 
@@ -236,7 +241,7 @@ const INITIATIVE =
   "scene's, and the turn tool with no actor follows it. Never roll Initiative yourself. An {error} changed nothing.";
 
 const DAMAGE =
-  "Damage with no attack roll and no save: Magic Missile's darts (source and level: the tool knows their dice), a fall, a trap, a hit's extra damage the attack didn't roll. Rolled once " +
+  "Damage with no attack roll and no save: Magic Missile's darts (source and level: the tool knows their dice), a fall (fall: its feet), a trap, a hit's extra damage the attack didn't roll. Rolled once " +
   "and dealt to each creature named (twice for two hits), through its resistances, concentration and death saves. A save's damage goes " +
   "through save, an attack's through attack. Never apply damage yourself. An {error} changed nothing.";
 
@@ -245,10 +250,12 @@ const CONDITION =
   "count, and an Incapacitating one ends its concentration. A save's conditions go through save. End them with end or a check's ends. " +
   "An {error} changed nothing.";
 
-const inspireInput = z.object({ bard: who("The Bard"), target: who("Who gets the die (another creature)"), level: z.number().int().min(1).max(20).describe("The Bard's level") });
+const inspireInput = z.object({ bard: who("The Bard").optional(), target: who("Who gets the die (another creature), or Heroic Inspiration"),
+  level: z.number().int().min(1).max(20).optional().describe("The Bard's level"), heroic: z.boolean().optional().describe("true: Heroic Inspiration instead (a DM's reward, a Human's Resourceful): no bard") });
 const INSPIRE =
   "Bardic Inspiration: give a creature its die (by the Bard's level). Later, a roll's inspired asks to add it if that roll fails: the tool " +
-  "rolls it and spends it then. Never roll it yourself. Spend the Bard's use yourself. An {error} changed nothing.";
+  "rolls it and spends it then. heroic: true gives Heroic Inspiration instead; a roll's heroic rerolls a failed d20 with it. Never roll either " +
+  "yourself. Spend the Bard's use yourself. An {error} changed nothing.";
 
 const DEATH_SAVE =
   "A dying creature's death save, at the start of its turn (the turn tool says when one is due). 10 or higher succeeds, a natural 1 is two " +

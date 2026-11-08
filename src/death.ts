@@ -5,7 +5,7 @@
 import { d20Expr, d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { exhaustion, fold, has } from "./conditions.ts";
-import { inspired } from "./inspiration.ts";
+import { heroic, inspired } from "./inspiration.ts";
 import { bearing, endConcentration, release, rollDice } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Asked, Combatant, Outcome, Scene } from "./types.ts";
@@ -63,7 +63,7 @@ export function afterDamage(c: Combatant, before: number, lost: number, crit = f
 }
 
 /** who's death save; d20: the player's own face (two with Advantage or Disadvantage); mode: from circumstances only */
-export interface DeathSaveInput { who: string; d20?: number[]; mode?: Asked; inspired?: boolean }
+export interface DeathSaveInput { who: string; d20?: number[]; mode?: Asked; inspired?: boolean; heroic?: boolean }
 export interface DeathSaveResult { who: string; d20: number[]; total: number; deathSaves: { success: number; fail: number }; stable?: true; dead?: true; up?: true; text: string }
 
 /** who's death save: at 0 HP, dying, neither Stable nor dead. A natural 20 regains 1 HP (it wakes); a natural 1 is two failures; else 10 or
@@ -80,9 +80,10 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   const m = fold([], [], input.mode), fx = rollDice(s, c, "save"), exh = exhaustion(c);
   const own = input.d20 && playerFaces(input.d20, m.mode, `${c.name}'s death save`, m.note, rng);
   if (own && "error" in own) return own;
-  const d = roll(d20Expr(-2 * exh, m.mode, fx.dice), own || rng), nat = d.kept[0]!;
+  const d0 = roll(d20Expr(-2 * exh, m.mode, fx.dice), own || rng), failed = d0.kept[0] !== 20 && (d0.kept[0] === 1 || d0.total < 10);
+  const h = failed ? heroic(c, input.heroic, d0, rng) : { d: d0, text: "" }, d = h.d, nat = d.kept[0]!;
   const why = [...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`].filter(Boolean).join("; ");
-  let head = `${c.name}'s death save: ${d.text}${why && ` (${why})`}`;
+  let head = `${c.name}'s death save: ${d0.text}${h.text}${why && ` (${why})`}`;
   c.dying = true;
   const base = { who: c.name, d20: d20s(d), total: d.total };
   const block = nat === 20 ? bearing(s, c).find((l) => l.noHeal) : undefined; // Chill Touch: no HP back, a success instead

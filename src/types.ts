@@ -55,6 +55,8 @@ export interface Combatant {
   initiative?: number;
   /** a Bardic Inspiration die it holds ("1d8"): spent on a failed D20 Test it asks to add it to (inspiration.ts) */
   inspiration?: string;
+  /** it has Heroic Inspiration: spent rerolling a failed d20 it asks to reroll (inspiration.ts heroic) */
+  heroic?: true;
   /** weapon attacks per Attack action (Extra Attack, a Multiattack's): when set, the attack tool counts them (turn.attacks) */
   attacksPerAction?: number;
   /** its reaction is spent this round (an opportunity attack, Shield, Uncanny Dodge); back at the start of its turn */

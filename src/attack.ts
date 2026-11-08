@@ -8,7 +8,7 @@ import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.t
 import { acOf, againstOf, armored, bearing, endLasting, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
-import { inspired } from "./inspiration.ts";
+import { heroic, inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
 import { castAttack, concentrate, hitRider } from "./spells.ts";
 import type { Thrown } from "./saves.ts";
@@ -47,9 +47,10 @@ function strike(s: Scene, by: Combatant, on: Combatant, asked: AttackInput["cunn
  * cover: the target's, +2 or +5 to its AC. legendaryAction: a legendary action's attack, off the attacker's turn, spending cost (1 by default) of
  * its legendary actions instead of its reaction. extraAction: this attack opens another Attack action (Action Surge), for an attacker whose
  * attacksPerAction is counted. cunning: a Rogue's Cunning Strike on this hit's Sneak Attack (one d6 fewer): Poison, Trip or Withdraw.
- * inspired: the attacker adds its Bardic Inspiration die if the roll misses (not a natural 1). level: a spell attack's slot (spells.ts: Guiding Bolt
+ * inspired: the attacker adds its Bardic Inspiration die if the roll misses (not a natural 1); heroic: it rerolls a miss with its Heroic
+ * Inspiration first. level: a spell attack's slot (spells.ts: Guiding Bolt
  * at level 2 adds 1d6, Scorching Ray's rays) */
-export interface AttackInput { level?: number; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw"; inspired?: boolean }
+export interface AttackInput { level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw"; inspired?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -179,9 +180,10 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const why = [m.note, ...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`, armor.note, cov && `${input.cover} cover: AC +${cov}`].filter(Boolean).join("; ");
   const faced = input.d20 && playerFaces(input.d20, m.mode, `${by.name}'s attack roll`, m.note, rng); // the player's faces, in the order rolled
   if (faced && "error" in faced) return faced;
-  const d = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), faced || rng);
+  const d0 = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), faced || rng), missed = d0.kept[0] === 1 || (d0.kept[0] !== 20 && d0.total < ac);
+  const h = missed ? heroic(by, input.heroic, d0, rng) : { d: d0, text: "" }, d = h.d;
   const nat = d.kept[0]!, bi = nat === 1 || nat === 20 || d.total >= ac ? { total: d.total, text: "" } : inspired(by, input.inspired, d.total, rng);
-  const total = bi.total, hit = nat === 20 || (nat !== 1 && total >= ac), crit = nat === 20 || (hit && cond.crit), rolled = d.text + bi.text;
+  const total = bi.total, hit = nat === 20 || (nat !== 1 && total >= ac), crit = nat === 20 || (hit && cond.crit), rolled = d0.text + h.text + bi.text;
   // Invisibility ends right after its bearer's attack roll (the roll had its Advantage)
   // so does what this roll spends: Vicious Mockery's Disadvantage on the attacker, Guiding Bolt's Advantage against the target
   const spentFx = (s.lasting ?? []).filter((l) => (l.next === "attack" && l.on === by.id) || (l.next === "against" && l.on === on.id));
@@ -221,7 +223,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (input.hold) { // ponytail: no mastery, Cleave or smite on a held hit (a foe's, on a PC who can react); a spell's rider lands with it (pending.ts)
     s.pending = { by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
-      text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}` } };
+      text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}` } };
   }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit });
   if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}) }; // a smite can follow it (smite.ts)
@@ -233,7 +235,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
       mastery = ` Cleave: ${by.name} can make one more ${atk.name} attack roll on a second creature within 5 ft of ${on.name} (attack with cleave: true).`;
     }
   }
-  const head = [bi.text.slice(2), why].filter(Boolean).join("; ");
+  const head = [h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ");
   const text = `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${head && ` (${head})`}. Damage: ${dice}. ` +
     `${l.text}${mastery}${beamText}`;
   return { scene: s, result: { ...base, damage: { parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text } };
