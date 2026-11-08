@@ -15,4 +15,5 @@ export * from "./checks.ts";
 export * from "./direct.ts";
 export * from "./inspiration.ts";
 export * from "./spells.ts";
+export * from "./unarmed.ts";
 export * from "./tools.ts";

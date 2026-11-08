@@ -14,6 +14,7 @@ import { resolveSave } from "./saves.ts";
 import { resolveSmite } from "./smite.ts";
 import { ATTACK_SPELLS, SAVE_SPELLS } from "./spells.ts";
 import { nextTurn } from "./turns.ts";
+import { resolveGrapple } from "./unarmed.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** where a tool call's Scene comes from and goes back to: the app's storage for this call (its user, its encounter) */
@@ -155,6 +156,20 @@ const healInput = z.object({
   source: z.string().optional().describe('What heals, for the text: "Lay on Hands", "Second Wind"'),
 });
 
+const grappleInput = z.object({
+  attacker: who("Who grapples"),
+  target: who("Who is grabbed (no more than one size larger)"),
+  ability: z.enum(["str", "dex"]).optional().describe("The target's pick of a STR or DEX save, when a player picks for their character (left out: its better save)"),
+  d20: d20("save").optional(),
+  mode: mode("target's save"),
+  extraAction: z.boolean().optional().describe("true: this opens another Attack action (Action Surge) once the first one's attacks are made"),
+});
+const shoveInput = grappleInput.extend({
+  attacker: who("Who shoves"),
+  target: who("Who is shoved (no more than one size larger)"),
+  prone: z.boolean().describe("true: knock it Prone; false: push it 5 ft away"),
+});
+
 const markInput = z.object({
   caster: who("Who cast it"),
   spell: z.string().describe('"Hex" or "Hunter\'s Mark"'),
@@ -237,6 +252,14 @@ const SMITE =
   "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +
   "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn. Spend the slot yourself. Never roll it by hand. An {error} changed nothing.";
 
+const GRAPPLE =
+  "Grapple a creature (an Unarmed Strike's option, one of the Attack action's attacks): it makes a STR or DEX save (its better one) against " +
+  "8 + the attacker's STR + Proficiency Bonus, and a failure is Grappled by the attacker (Disadvantage on its attacks on anyone else; it ends " +
+  "when the attacker can't act, or the creature escapes: check with ends: \"Grappled\" against the same DC). Never roll it yourself. An {error} changed nothing.";
+const SHOVE =
+  "Shove a creature (an Unarmed Strike's option, one of the Attack action's attacks): its STR or DEX save against 8 + the attacker's STR + " +
+  "Proficiency Bonus, and a failure knocks it Prone (prone: true) or pushes it 5 ft. Never roll it yourself. An {error} changed nothing.";
+
 const MARK =
   "Hex or Hunter's Mark: put the caster's mark on a creature, or move it once the marked creature drops to 0 HP. From then on each of the " +
   "caster's attack hits on that creature adds the mark's die by itself: never roll it. An {error} changed nothing.";
@@ -269,5 +292,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     damage: bind(DAMAGE, damageInput, (i, s, rng) => resolveDamage(s, i, rng)),
     condition: bind(CONDITION, conditionInput, (i, s) => resolveCondition(s, i)),
     heal: bind(HEAL, healInput, (i, s, rng) => resolveHeal(s, i, rng)),
+    grapple: bind(GRAPPLE, grappleInput, (i, s, rng) => resolveGrapple(s, i, rng)),
+    shove: bind(SHOVE, shoveInput, (i, s, rng) => resolveGrapple(s, { ...i, shove: i.prone ? "prone" : "push" }, rng)),
   };
 }

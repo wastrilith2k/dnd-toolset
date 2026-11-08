@@ -74,6 +74,17 @@ export interface AttackResult {
 
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 
+/** one of by's Attack-action attacks on its turn (attacksPerAction: per), counted (mutates turn): extraAction opens another Attack action once
+ * the first one's attacks are made (Action Surge, once a turn). text: " Attack 2 of 3." */
+export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?: boolean): { text: string } | { error: string } {
+  const actions = (turn.actions ?? 1) + (extraAction && (turn.actions ?? 1) < 2 && (turn.attacks ?? 0) >= per * (turn.actions ?? 1) ? 1 : 0);
+  if ((turn.attacks ?? 0) >= per * actions)
+    return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 ? " Only Action Surge (once a turn) gives another: extraAction: true." : ""}` };
+  turn.actions = actions;
+  turn.attacks = (turn.attacks ?? 0) + 1;
+  return { text: ` Attack ${turn.attacks} of ${per * actions}.` };
+}
+
 /** attacker's attack (by name) on target. A natural 20 hits and doubles every damage part's dice; a natural 1 misses; else total >= AC hits.
  * The attacker's Hex or Hunter's Mark on the target adds its die to each hit. A beam attack (Eldritch Blast) counts its beams per turn. The
  * lasting effects (lasting.ts) count: the attacker's dice (Bless, Bane), the target's AC (Shield of Faith, Barkskin), Advantage or Disadvantage
@@ -130,14 +141,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     if (turn.offhand) return { error: `${by.name} has made its off-hand attack this turn (a Bonus Action).` };
     turn.offhand = true;
   }
-  if (counts) {
-    const actions = (turn.actions ?? 1) + (input.extraAction && (turn.actions ?? 1) < 2 && (turn.attacks ?? 0) >= per * (turn.actions ?? 1) ? 1 : 0);
-    if ((turn.attacks ?? 0) >= per * actions)
-      return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 ? " Only Action Surge (once a turn) gives another: extraAction: true." : ""}` };
-    turn.actions = actions;
-    turn.attacks = (turn.attacks ?? 0) + 1;
-  }
-  const count = counts ? ` Attack ${turn.attacks} of ${per! * turn.actions!}.` : "";
+  const counted = counts ? countAttack(turn, by, per!, input.extraAction) : { text: "" };
+  if ("error" in counted) return counted;
+  const count = counted.text;
   if (legendary && tracked) { by.legendarySpent = (by.legendarySpent ?? 0) + cost; by.legendaryTurn = s.turn!.actor; }
   else if (off && !legendary && tracked) by.reacted = true;
   if (charge) charge.spent = true;
