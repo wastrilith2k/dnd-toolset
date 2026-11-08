@@ -2,11 +2,11 @@
 // every target. Healing never passes the HP maximum and wakes a dying creature (death.ts revive); temporary HP don't stack (the higher stays).
 // Ported from obvious_mimic_runner src/play/healing.ts. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { rollPart } from "./dice.ts";
+import { rollPart, scale } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { has } from "./conditions.ts";
 import { revive } from "./death.ts";
-import { entry } from "./lasting.ts";
+import { bearing, entry } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
@@ -27,15 +27,6 @@ export const HEALS: Record<string, Heal> = {
   "potion of supreme healing": { name: "Potion of Supreme Healing", dice: "10d4+20", level: 0, targets: 1 },
 };
 
-/** dice with n more of per (each slot level above the lowest), merged where they can be: ("2d8", "2d8", 1) → "4d8", ("70", "10", 2) → "90",
- * ("2d4+4", "5", 1) → "2d4+4+5" */
-function scale(dice: string, per: string | undefined, n: number): string {
-  if (!per || n <= 0) return dice;
-  if (/^\d+$/.test(dice) && /^\d+$/.test(per)) return `${Number(dice) + Number(per) * n}`;
-  const a = /^(\d+)d(\d+)/.exec(dice), b = /^(\d+)d(\d+)$/.exec(per);
-  if (a && b && a[2] === b[2]) return `${Number(a[1]) + Number(b[1]) * n}d${a[2]}${dice.slice(a[0].length)}`;
-  return `${dice}+${b ? `${Number(b[1]) * n}d${b[2]}` : Number(per) * n}`;
-}
 
 /** targets healed. One of: spell (HEALS, by name: a spell or a potion; level, its slot; mod, the caster's spellcasting modifier), dice ("1d10+5":
  * Second Wind), amount (a number: Lay on Hands). temp: temporary HP instead (dice or amount; a temp spell is one already). source names it */
@@ -79,6 +70,8 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
       lines.push(keep ? `${on.name} keeps its ${on.tempHp} temporary HP (more than ${amount}).` : `${on.name} has ${amount} temporary HP.`);
       continue;
     }
+    const block = bearing(s, on).find((l) => l.noHeal);
+    if (block) { healed.push({ target: on.name, amount: 0, hp: on.hp }); lines.push(`${on.name} can't regain HP (${block.name}).`); continue; }
     const was = on.hp, up = was <= 0 && amount > 0;
     on.hp = Math.min(on.maxHp, was + amount);
     if (up) revive(on);

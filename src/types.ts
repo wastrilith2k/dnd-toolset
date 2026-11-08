@@ -78,6 +78,8 @@ export interface Combatant {
   legendary?: number;
   /** the spell it concentrates on (lasting.ts): damage calls for a CON save to keep it */
   concentrating?: string;
+  /** its character level (a monster: none): a cantrip's dice (spells.ts), Eldritch Blast's beams when its attack leaves them out */
+  level?: number;
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */
@@ -96,6 +98,8 @@ export interface Mods {
   against?: "advantage" | "disadvantage"; advSaves?: Ability[]; advMelee?: true; resist?: string[]; immune?: string[];
   /** check: dice on its ability checks (with skill: that skill's only: Guidance); advChecks: Advantage on those abilities' checks */
   check?: { dice: string; skill?: string }; advChecks?: Ability[];
+  /** Advantage or Disadvantage on its own attack rolls (Vicious Mockery's) */
+  own?: "advantage" | "disadvantage";
 }
 
 /** a spell's or feature's lasting effect: by (its caster or user) put it on on (ids). conc: it ends with by's concentration. conditions: the ones
@@ -110,6 +114,10 @@ export interface Lasting {
   left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string }; endOf?: true;
   /** it ends when on takes damage (Turn Undead) */
   hurtEnds?: true;
+  /** it's spent by on's next attack roll ("attack": Vicious Mockery) or by the next attack roll against on ("against": Guiding Bolt) */
+  next?: "attack" | "against";
+  /** on can't regain HP (Chill Touch); on can't make Opportunity Attacks (Shocking Grasp) */
+  noHeal?: true; noOA?: true;
 }
 
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam

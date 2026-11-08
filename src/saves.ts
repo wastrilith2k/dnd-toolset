@@ -10,6 +10,7 @@ import { kill } from "./death.ts";
 import { armored, bearing, checkActs, endConcentration, rollDice } from "./lasting.ts";
 import { inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
+import { castSave, failRider, spellThrow } from "./spells.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
 
 const AUTO_FAIL = ["paralyzed", "petrified", "stunned", "unconscious"];
@@ -17,9 +18,10 @@ const AUTO_FAIL = ["paralyzed", "petrified", "stunned", "unconscious"];
 /** one creature's save: saved; the d20s rolled (none on an automatic failure, auto naming its condition); legendary: Legendary Resistance turned a
  * failure into it */
 export interface Thrown { saved: boolean; d20: number[]; total?: number; auto?: string; legendary?: true; text: string }
-/** spell: a spell's save (Magic Resistance); mode: from circumstances only; cover: its (DEX saves); d20: the player's own faces; adv: more named
- * Advantage (War Caster, a damage-triggered repeat save); keep: Legendary Resistance isn't spent (failing changes nothing) */
-export interface ThrowOpts { spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; keep?: boolean; inspired?: boolean }
+/** spell: a spell's save (Magic Resistance); mode: from circumstances only; cover: its (DEX saves); d20: the player's own faces; adv, dis: more named
+ * Advantage (War Caster, a damage-triggered repeat save) and Disadvantage (Shatter on a Construct); fails: it fails unrolled, and why (Blight on a
+ * Plant); keep: Legendary Resistance isn't spent (failing changes nothing) */
+export interface ThrowOpts { spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; keep?: boolean; inspired?: boolean }
 
 /** on's save against dc (mutates on: a Legendary Resistance use). Paralyzed, Petrified, Stunned and Unconscious fail STR and DEX saves unrolled;
  * Restrained: Disadvantage on DEX saves; Magic Resistance: Advantage on a spell's; Danger Sense: Advantage on DEX saves unless it can't act;
@@ -27,11 +29,11 @@ export interface ThrowOpts { spell?: boolean; mode?: Asked; cover?: Cover; d20?:
  * the scene rolls +0, and the text says so. Legendary Resistance, while it has a use, turns a failure into a success. ponytail: it's spent on any
  * failure that changes something (resolveSave's keep); a DM may keep it for a bigger save, add a choice when an app asks */
 export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number, rng: Rng, o: ThrowOpts = {}): Thrown | { error: string } {
-  const a = ability.toUpperCase(), auto = ability === "str" || ability === "dex" ? AUTO_FAIL.find((k) => has(on.conditions, k)) : undefined;
+  const a = ability.toUpperCase(), cond = ability === "str" || ability === "dex" ? AUTO_FAIL.find((k) => has(on.conditions, k)) : undefined, auto = cond ? title(cond) : o.fails;
   let r: Thrown;
-  if (auto) r = { saved: false, d20: [], auto: title(auto), text: `${on.name} ${a} save vs DC ${dc}: fails automatically (${title(auto)})` };
+  if (auto) r = { saved: false, d20: [], auto, text: `${on.name} ${a} save vs DC ${dc}: fails automatically (${auto})` };
   else {
-    const adv = [...(o.adv ?? [])], dis: string[] = [];
+    const adv = [...(o.adv ?? [])], dis = [...(o.dis ?? [])];
     if (ability === "dex" && has(on.conditions, "restrained")) dis.push("Restrained: Disadvantage");
     if (o.spell && has(on.traits, "magic resistance")) adv.push("Magic Resistance: Advantage");
     if (ability === "dex" && !cantAct(on) && has(on.traits, "danger sense")) adv.push("Danger Sense: Advantage");
@@ -57,7 +59,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
  * holds the conditions), repeat (a save at the end of each of the target's turns ends them), until (the start or end of by's next turn: Stunning
  * Strike), rounds (counted on by's turn starts: 1 minute is 10), hurtEnds (taking damage ends them: Turn Undead) */
 export interface SaveInput {
-  targets: string[]; ability: Ability; dc: number; source?: string; spell?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
+  targets: string[]; ability?: Ability; dc: number; level?: number; source?: string; spell?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
   mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
   until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; inspired?: string[];
 }
@@ -69,9 +71,13 @@ export interface TargetSave {
 export interface SaveResult { source?: string; ability: Ability; dc: number; damage?: { amount: number; dice: string }; saves: TargetSave[]; text: string }
 
 /** a saving throw effect on its targets. A target at 0 HP that isn't dying is skipped. Evasion (not while it can't act): on a DEX save for half,
- * none on a success and half on a failure. Legendary Resistance is kept when failing would change nothing (the same damage, no condition) */
-export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.random): Outcome<SaveResult> {
+ * none on a success and half on a failure. Legendary Resistance is kept when failing would change nothing (the same damage, no condition).
+ * source naming a spell the table knows (spells.ts: Fireball, Sacred Flame) fills the rest from it, at level (its slot) */
+export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.random): Outcome<SaveResult> {
   const s = structuredClone(scene), ons: Combatant[] = [], covers = new Map<string, Cover>(), faces = new Map<string, number[]>();
+  const cast = castSave(s, asked);
+  if ("error" in cast) return cast;
+  const { input, def } = cast;
   const pick = (t: string, what: string): Combatant | { error: string } => {
     const on = find(s, t);
     return !on ? { error: `No combatant "${t}". In the scene: ${names(s)}.` } : ons.includes(on) ? on : { error: `${on.name} isn't one of the targets: ${what} is a target's.` };
@@ -103,8 +109,10 @@ export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.rand
   try { rolled = (input.damage ?? []).map((p) => ({ type: p.type.trim().toLowerCase(), r: rollPart(p.dice, rng) })); }
   catch (e) { return { error: `${(e as Error).message}: give dice as "8d6" or "2d10+4".` }; }
   const half = input.half ?? true, parts = rolled.map((p) => ({ type: p.type, amount: p.r.total })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
-  const saves: TargetSave[] = [], lines: string[] = [];
-  if (input.concentration && by!.concentrating) lines.push(endConcentration(s, by!, ` (${input.source} replaces it)`).trim());
+  const saves: TargetSave[] = [], lines: string[] = cast.text.trim() ? [cast.text.trim()] : [];
+  // a concentration spell's later call (a creature entering the Web) continues it; another spell replaces it
+  if (input.concentration && by!.concentrating && by!.concentrating.trim().toLowerCase() !== input.source!.trim().toLowerCase())
+    lines.push(endConcentration(s, by!, ` (${input.source} replaces it)`).trim());
   let held = false;
   for (const on of ons) {
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
@@ -113,7 +121,7 @@ export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.rand
     const hurts = (x: string) => (x === "none" || !parts.length ? 0 : defended(armored(s, on), parts, x === "half").amount);
     const lands = tired || wants.some((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
     const t = saveThrow(s, on, input.ability, input.dc, rng, { spell: input.spell, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && hurts(share(false)) === hurts(share(true)),
-      inspired: (input.inspired ?? []).some((x) => find(s, x) === on) });
+      inspired: (input.inspired ?? []).some((x) => find(s, x) === on), ...spellThrow(def, on) });
     if ("error" in t) return t;
     const out: TargetSave = { target: on.name, ...t, hp: on.hp, dropped: false, text: "" };
     let line = `${t.text}.`;
@@ -145,6 +153,7 @@ export function resolveSave(scene: Scene, input: SaveInput, rng: Rng = Math.rand
       out.conditions = given;
       line += checkActs(s, on);
     }
+    if (!t.saved) line += failRider(s, def, by, on, out.dropped);
     Object.assign(out, { hp: on.hp, text: line });
     saves.push(out);
     lines.push(line);

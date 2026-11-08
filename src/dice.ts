@@ -83,3 +83,13 @@ export function playerFaces(d20: number[], mode: Mode, what: string, note = "", 
   const faces = [...d20];
   return () => (faces.length ? (faces.shift()! - 0.5) / 20 : rng());
 }
+
+/** dice with n more of per (each slot level above the lowest), merged where they can be: ("2d8", "2d8", 1) → "4d8", ("70", "10", 2) → "90",
+ * ("2d4+4", "5", 1) → "2d4+4+5" */
+export function scale(dice: string, per: string | undefined, n: number): string {
+  if (!per || n <= 0) return dice;
+  if (/^\d+$/.test(dice) && /^\d+$/.test(per)) return `${Number(dice) + Number(per) * n}`;
+  const a = /^(\d+)d(\d+)/.exec(dice), b = /^(\d+)d(\d+)$/.exec(per);
+  if (a && b && a[2] === b[2]) return `${Number(a[1]) + Number(b[1]) * n}d${a[2]}${dice.slice(a[0].length)}`;
+  return `${dice}+${b ? `${Number(b[1]) * n}d${b[2]}` : Number(per) * n}`;
+}

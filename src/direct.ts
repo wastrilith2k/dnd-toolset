@@ -7,24 +7,29 @@ import { exhaustion, has, inPlay, title } from "./conditions.ts";
 import { kill } from "./death.ts";
 import { armored, checkActs } from "./lasting.ts";
 import { find, land, names } from "./scene.ts";
+import { darts } from "./spells.ts";
 import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
 
-/** damage rolled once and dealt to each target named (a creature named twice takes it twice: two darts); source names it */
-export interface DamageInput { targets: string[]; damage: Damage[]; source?: string }
+/** damage rolled once and dealt to each target named (a creature named twice takes it twice: two darts); source names it. Magic Missile by
+ * name (source) with no damage: its darts at level (its slot), a target named for each */
+export interface DamageInput { targets: string[]; damage?: Damage[]; source?: string; level?: number }
 export interface DamageResult { source: string; amount: number; dice: string; hits: { target: string; dealt: number; hp: number; dropped: boolean }[]; text: string }
 
 /** the damage on each target through land (its defenses, concentration, death saves). A target at 0 HP that isn't dying, or dead, is skipped */
 export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.random): Outcome<DamageResult> {
   const s = structuredClone(scene), ons: Combatant[] = [];
   if (!input.targets.length) return { error: "Name at least one creature the damage hits." };
-  if (!input.damage.length) return { error: "Give the damage: its dice and type." };
+  const missile = darts(input.source, input.damage, input.targets, input.level);
+  if (missile && "error" in missile) return missile;
+  const damage = missile ?? input.damage ?? [];
+  if (!damage.length) return { error: "Give the damage: its dice and type." };
   for (const t of input.targets) {
     const on = find(s, t);
     if (!on) return { error: `No combatant "${t}". In the scene: ${names(s)}.` };
     ons.push(on);
   }
   let rolled: { type: string; r: { total: number; text: string } }[];
-  try { rolled = input.damage.map((p) => ({ type: p.type.trim().toLowerCase(), r: rollPart(p.dice, rng) })); }
+  try { rolled = damage.map((p) => ({ type: p.type.trim().toLowerCase(), r: rollPart(p.dice, rng) })); }
   catch (e) { return { error: `${(e as Error).message}: give dice as "1d4+1" or "3d6".` }; }
   const parts = rolled.map((p) => ({ type: p.type, amount: Math.max(0, p.r.total) })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
   const hits: DamageResult["hits"] = [], lines: string[] = [];
@@ -34,7 +39,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     hits.push({ target: on.name, dealt: l.dealt, hp: on.hp, dropped: l.dropped });
     lines.push(l.text);
   }
-  const source = input.source ?? "Damage";
+  const source = missile ? "Magic Missile" : input.source ?? "Damage";
   return { scene: s, result: { source, amount: parts.reduce((n, p) => n + p.amount, 0), dice, hits, text: `${source}: ${dice}. ${lines.join(" ")}` } };
 }
 

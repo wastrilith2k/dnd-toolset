@@ -12,6 +12,7 @@ import { resolveEffect, resolveEnd } from "./lasting.ts";
 import { placeMark } from "./marks.ts";
 import { resolveSave } from "./saves.ts";
 import { resolveSmite } from "./smite.ts";
+import { ATTACK_SPELLS, SAVE_SPELLS } from "./spells.ts";
 import { nextTurn } from "./turns.ts";
 import type { Outcome, Scene } from "./types.ts";
 
@@ -27,6 +28,9 @@ const who = (role: string) => z.string().describe(`${role}: a combatant's name o
 const cover = z.enum(["half", "three-quarters"]);
 const mode = (what: string) => z.enum(["normal", "advantage", "disadvantage", "both"]).optional()
   .describe(`Advantage or Disadvantage on the ${what} from circumstances only; both: it has each. Leave out conditions, traits and masteries: the tool adds them`);
+
+const slot = z.number().int().min(1).max(9);
+const known = (t: Record<string, { name: string }>) => Object.values(t).map((x) => x.name).join(", ");
 
 const attackInput = z.object({
   attacker: who("Who attacks"),
@@ -45,13 +49,15 @@ const attackInput = z.object({
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
     .describe("The player's own d20 roll for their character's attack: the die's face before any bonus, both faces with Advantage or Disadvantage. Leave out and the tool rolls"),
   cover: cover.optional().describe("The target's cover from the attacker: half (+2 AC) or three-quarters (+5 AC)"),
+  level: slot.optional().describe(`A spell attack's slot level, for one cast above its lowest (${known(Object.fromEntries(Object.entries(ATTACK_SPELLS).filter(([, x]) => x.level)))}): the tool adds its dice or rays`),
 });
 
 const saveInput = z.object({
   targets: z.array(who("A creature that saves")).min(1).describe("Every creature that makes this save (everyone in the area)"),
-  ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]).describe("The saving throw's ability"),
-  dc: z.number().int().min(1).max(40).describe("The save's DC"),
-  source: z.string().optional().describe('What forces the save: "Fireball", "Sacred Flame", "the pit trap"'),
+  ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]).optional().describe("The saving throw's ability (a spell the tool knows by name has its own)"),
+  dc: z.number().int().min(1).max(40).describe("The save's DC (a spell's: its caster's spell save DC)"),
+  source: z.string().optional().describe(`What forces the save: "Fireball", "the pit trap". A spell the tool knows by name brings its ability, dice, targets and failure (give by and level): ${known(SAVE_SPELLS)}`),
+  level: slot.optional().describe("The spell's slot level (its lowest when left out); a cantrip takes none: its dice grow with by's level"),
   spell: z.boolean().optional().describe("true: a spell's save (Magic Resistance gives Advantage on it)"),
   damage: z.array(z.object({ dice: z.string().describe('"8d6", "2d10+4"'), type: z.string().describe('"fire"') })).optional()
     .describe("The effect's damage, rolled once for every target"),
@@ -61,7 +67,7 @@ const saveInput = z.object({
   cover: z.array(z.object({ target: who("A target"), cover })).optional().describe("A target's cover from the effect's origin: +2 or +5 to its DEX save"),
   rolls: z.array(z.object({ target: who("The player's character"), d20: z.array(z.number().int().min(1).max(20)).min(1).max(2) })).optional()
     .describe("A player's own d20 for their character's save: the face before any bonus, both with Advantage or Disadvantage. The tool rolls the rest"),
-  by: who("The spell's caster, for a lasting failure").optional(),
+  by: who("The spell's caster (a spell the tool knows by name needs it), or who forces a lasting failure or a Recharge ability").optional(),
   concentration: z.boolean().optional().describe("true: the failure's conditions last while the caster (by) concentrates on the spell (source)"),
   repeat: z.boolean().optional().describe("true: the target repeats the save at the end of each of its turns, a success ending the conditions"),
   until: z.enum(["start", "end"]).optional().describe("The failure's conditions last until the start or end of by's next turn (Stunning Strike: start)"),
@@ -117,8 +123,10 @@ const initiativeInput = z.object({
 
 const damageInput = z.object({
   targets: z.array(who("A creature hit")).min(1).describe("Each creature the damage hits; name one twice for two hits (two Magic Missile darts)"),
-  damage: z.array(z.object({ dice: z.string().describe('"1d4+1", "3d6", "10"'), type: z.string().describe('"force"') })).min(1),
+  damage: z.array(z.object({ dice: z.string().describe('"1d4+1", "3d6", "10"'), type: z.string().describe('"force"') })).optional()
+    .describe("The damage (left out for Magic Missile: the tool knows its darts)"),
   source: z.string().optional().describe('What deals it: "Magic Missile", "a 30-foot fall"'),
+  level: slot.optional().describe("Magic Missile's slot level: 3 darts, one more a level above 1 (name a target for each)"),
 });
 
 const conditionInput = z.object({
@@ -156,7 +164,8 @@ const markInput = z.object({
 const ATTACK =
   "One attack roll: a weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
   "only on a hit, rolls the damage (with the attacker's Hex or Hunter's Mark when it is on the target, and doubled dice on a critical hit), " +
-  "applies the target's resistances and changes its HP. Each Eldritch Blast beam is its own call; the tool counts the beams. The weapon's " +
+  "applies the target's resistances and changes its HP. Each Eldritch Blast beam and Scorching Ray ray is its own call; the tool counts them. " +
+  "A spell attack above its lowest slot takes level. Spells' riders are the tool's (Guiding Bolt's Advantage, Chill Touch's no healing, Ray of Sickness's Poisoned). The weapon's " +
   "mastery is the tool's too (Vex, Sap, Slow, Topple, Graze, Push; Advantage and Disadvantage from Vex and Sap included): narrate what the " +
   "text says. When a hit offers Cleave, call again on the second creature with cleave: true. An opportunity attack takes reaction: true. " +
   "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target; Pack Tactics reads it too). " +
@@ -164,7 +173,9 @@ const ATTACK =
   "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
 
 const SAVE =
-  "A saving throw for one creature or many: a spell's (Fireball, Hold Person), a trap's, a monster's breath or poison. The tool rolls each " +
+  "A saving throw for one creature or many: a spell's (Fireball, Hold Person), a trap's, a monster's breath or poison. A spell the tool knows by " +
+  "name (source, with by and level) brings its own ability, dice at that slot or at by's level, and failure (Vicious Mockery's Disadvantage, " +
+  "Hypnotic Pattern's Charmed, Spirit Guardians' concentration): don't give its damage. The tool rolls each " +
   "save with its bonus, conditions (Paralyzed fails STR and DEX saves), traits (Evasion, Magic Resistance, Legendary Resistance), cover and " +
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
@@ -198,7 +209,7 @@ const INITIATIVE =
   "scene's, and the turn tool with no actor follows it. Never roll Initiative yourself. An {error} changed nothing.";
 
 const DAMAGE =
-  "Damage with no attack roll and no save: Magic Missile's darts, a fall, a trap, a hit's extra damage the attack didn't roll. Rolled once " +
+  "Damage with no attack roll and no save: Magic Missile's darts (source and level: the tool knows their dice), a fall, a trap, a hit's extra damage the attack didn't roll. Rolled once " +
   "and dealt to each creature named (twice for two hits), through its resistances, concentration and death saves. A save's damage goes " +
   "through save, an attack's through attack. Never apply damage yourself. An {error} changed nothing.";
 

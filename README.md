@@ -36,6 +36,8 @@ In detail:
     - Exhaustion is -2 per level.
   - `mode` is the model's Advantage or Disadvantage from circumstances only (`both` when it has each). The tool adds the conditions, Vex and Sap.
   - `cover`: the target's half (+2 AC) or three-quarters (+5 AC) cover.
+  - A spell attack the tool knows by name (`ATTACK_SPELLS`) takes `level`, its slot: Guiding Bolt, Chromatic Orb, Ray of Sickness, Acid Arrow, Spiritual Weapon and Vampiric Touch add their dice; Scorching Ray has 3 rays and one more a level (each its own call, counted like beams). Eldritch Blast's beams come from the caster's `level` when the attack leaves `beams` out. The attacks list carries a cantrip's dice at its caster's level.
+  - Its rider on a hit: Guiding Bolt (the next attack roll against the target before the end of the caster's next turn has Advantage, spent by that roll), Chill Touch (no HP regained until the end of the caster's next turn), Ray of Sickness (Poisoned until then), Shocking Grasp (no Opportunity Attacks until the target's turn), Ray of Frost (the Speed drop is said), Vampiric Touch (the caster regains half the damage dealt).
   - `offhand: true` (the Light weapon's extra attack) leaves a positive ability modifier off the damage, as Cleave's attack does.
   - An opportunity attack starts no turn. During a turn the app started, that's automatic. Without one, the model says `reaction: true`.
   - The economy below (reactions, legendary actions, Recharge, the Attack action's count) is kept on tracked turns only (`nextTurn`, `startTurn`): without them the library never sees a turn with no attack in it, so it couldn't give anything back. Off a tracked turn, `reaction: true` says what is off-turn; on one, the tracker does.
@@ -52,6 +54,7 @@ In detail:
 - `heal`: healing or temporary HP, rolled once for every target.
   - By name: Cure Wounds, Healing Word, Mass Healing Word, Mass Cure Wounds, Prayer of Healing (their dice at the slot `level`, plus `mod`, the caster's spellcasting modifier), Heal (70, +10 a level; it ends Blinded, Deafened and Poisoned), False Life (temporary HP), the Potions of Healing (Greater, Superior, Supreme).
   - Or `dice` (Second Wind: "1d10+5") or an `amount` (Lay on Hands), with `temp: true` for temporary HP.
+  - A creature under Chill Touch regains no HP (temporary HP still come).
   - HP never pass the maximum; a dying creature wakes (no longer Unconscious but still Prone, its tally reset). Temporary HP don't stack: the higher stays. A dead creature, or a monster at 0 HP, can't be healed.
 - `hold: true` rolls a hit's damage but leaves it on `scene.pending`. `resolvePending` lands it after the target's reaction: `none`, `halve` (Uncanny Dodge), or `ac` (Shield's +5, a miss below the new AC, never on a crit; with `name: "Shield"` the +5 stays on the target until the start of its next turn). A new turn drops it.
 - `save`: a saving throw for one creature or many (a spell, a trap, a breath weapon).
@@ -65,6 +68,13 @@ In detail:
   - "Exhaustion" among the `conditions` adds a level. Legendary Resistance is kept when failing would change nothing.
   - `by` with `concentration` and/or `repeat` (and `source`, the spell's name) makes a failure's conditions last: they end with the caster's concentration, or when the target's repeat save succeeds (Entangle, Blindness, any save spell `effect` doesn't list). `until` (the start or end of `by`'s next turn: Stunning Strike), `rounds` (1 minute: 10) and `hurtEnds` (taking damage ends them: Turn Undead) time them too.
   - `by` and `source` naming a Recharge ability (Fire Breath) spend it, as an attack does.
+  - A spell by name (`source`, with `level` for its slot and `by` for its caster) brings its own ability, damage, targets and failure (`src/spells.ts`, `SAVE_SPELLS`):
+    - Cantrips: Acid Splash, Sacred Flame (cover doesn't help), Vicious Mockery (Disadvantage on the target's next attack roll before the end of its next turn). Their dice grow at the caster's `level` 5, 11 and 17.
+    - Burning Hands, Dissonant Whispers (the target's reaction is spent fleeing), Entangle, Hellish Rebuke (the caster's reaction, on a tracked turn), Ice Knife's burst, Inflict Wounds, Thunderwave (the push is said).
+    - Flaming Sphere, Mind Spike, Moonbeam, Shatter (a Construct: Disadvantage), Web, Call Lightning, Fireball, Hypnotic Pattern (Charmed and Incapacitated until damage), Lightning Bolt, Spirit Guardians.
+    - Blight (a Plant fails), Ice Storm, Vitriolic Sphere, Cone of Cold, Flame Strike, Chain Lightning, Circle of Death, Disintegrate (0 HP is dust), Harm, Sunbeam (Blinded to the start of the caster's next turn), Finger of Death, Fire Storm, Sunburst (Blinded, a CON save each turn), Meteor Swarm.
+    - Each slot level above the lowest adds its dice (Fireball at 5: 10d6). Given `damage` wins and isn't scaled (Spirit Guardians' Necrotic). `by` is needed where the spell reads it: a cantrip's `level`, concentration, a duration, a reaction.
+    - A concentration spell's caster concentrates from the call that casts it. A later call on the same spell (Spirit Guardians on a later turn, a creature entering the Web) continues it; another concentration spell ends it.
 - `effect`: a spell or feature that lasts, on creatures. The tools apply it from then on. Guidance (`skill`) adds its d4 to that skill's checks.
   - Bless and Bane (±1d4 on attack rolls and saves), Shield of Faith (+2 AC), Faerie Fire (attack rolls against it have Advantage), Haste (+2 AC, Advantage on DEX saves), Heroism (immune to Frightened), Blur, Barkskin (AC at least 17), Hold Person and Hold Monster (Paralyzed), Hideous Laughter (Prone and Incapacitated, a save again with Advantage on taking damage), Invisibility (ends after the bearer's attack roll), Greater Invisibility, Enlarge (+1d4 weapon damage, Advantage on STR saves), Divine Favor (+1d4 radiant).
   - Features and actions: Dodge, Rage (Resistance to bludgeoning, piercing and slashing; +2/+3/+4 on melee weapon damage by `level`; Advantage on STR saves; no spells), Reckless Attack.
@@ -77,7 +87,7 @@ In detail:
 - `inspire`: a Bard gives another creature its Bardic Inspiration die (`inspiration`: d6, d8 at Bard level 5, d10 at 10, d12 at 15). A later attack, save, check or death save with `inspired` adds it if that roll fails (not a natural 1), spending it; a success keeps it.
 - Undead Fortitude (a trait): dropped to 0 HP by damage that isn't Radiant or a Critical Hit, a CON save (DC 5 + the damage) leaves it at 1 HP.
 - `initiative`: everyone's Initiative, a DEX check (`initiative`, else `checks.dex`; Invisible Advantage, Incapacitated or `surprised` Disadvantage), highest first. The order becomes the scene's (`order`, `round`), and `turn` with no actor follows it, skipping the dead and those out at 0 HP, and counting rounds.
-- `damage`: damage with no attack roll and no save (Magic Missile, a fall, a trap), rolled once and dealt to each creature named (twice for two darts), each through its defenses, concentration and death saves.
+- `damage`: damage with no attack roll and no save (Magic Missile, a fall, a trap), rolled once and dealt to each creature named (twice for two darts), each through its defenses, concentration and death saves. `source: "Magic Missile"` with no `damage` is 1d4+1 Force a dart: 3 darts and one more a `level` above 1, a target named for each.
 - `condition`: conditions put on directly (a hit's Grappled, Stunning Strike's Stunned), until ended or, with `by` and `until`, until the start or end of that creature's next turn. Immunities, Exhaustion as a level (6 kills), and the end of concentration as in `save`.
   - With `by` alone, `by` holds them: Grappled by the Orc gives Disadvantage on attacks at anyone but the Orc, and ends when the Orc can't act or drops (or the grappled creature escapes: `check`'s `ends`, or `end`); Charmed by the Vampire bars attacking it.
 - `turn` (`nextTurn`): the next creature's turn, in initiative order. It ends the last turn first (its creature's repeat saves: Hold Person, Hideous Laughter), then starts this one: Dodge, Shield, Vex and Sap end, Heroism gives its temporary HP (`effect`'s `mod`: the caster's spellcasting modifier), Searing Smite burns and then rolls its CON save (`smite`'s `dc`: the caster's spell save DC).
@@ -180,7 +190,7 @@ npm run build     # dist/: .js and .d.ts
 
 ## Roadmap
 
-See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice). Done: attacks, masteries, riders, conditions, saves, lasting effects and concentration, the turn's clock, death saves and healing, checks, direct damage and conditions, initiative, reactions, legendary actions, recharge, the Attack action's attacks. Next: more class features (Metamagic, Wild Shape, Devious Strikes), the rest of the action economy (Nick, Bonus Actions), then adoption by both apps (solo-adventuring's phase 2, om_runner).
+See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice). Done: attacks, masteries, riders, conditions, saves, lasting effects and concentration, the turn's clock, death saves and healing, checks, direct damage and conditions, initiative, reactions, legendary actions, recharge, the Attack action's attacks, the common spells by name. Next: more class features (Metamagic, Wild Shape, Devious Strikes), the rest of the action economy (Nick, Bonus Actions), then adoption by both apps (solo-adventuring's phase 2, om_runner).
 
 ## Attribution
 

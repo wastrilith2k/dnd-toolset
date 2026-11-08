@@ -5,11 +5,12 @@
 import { d20Expr, d20s, doubled, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
-import { acOf, againstOf, armored, bearing, reveal, rollDice } from "./lasting.ts";
+import { acOf, againstOf, armored, bearing, endLasting, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
+import { castAttack, hitRider } from "./spells.ts";
 import type { Thrown } from "./saves.ts";
 import type { Asked, Combatant, Cover, Outcome, Scene, Turn } from "./types.ts";
 
@@ -46,8 +47,9 @@ function strike(s: Scene, by: Combatant, on: Combatant, asked: AttackInput["cunn
  * cover: the target's, +2 or +5 to its AC. legendaryAction: a legendary action's attack, off the attacker's turn, spending cost (1 by default) of
  * its legendary actions instead of its reaction. extraAction: this attack opens another Attack action (Action Surge), for an attacker whose
  * attacksPerAction is counted. cunning: a Rogue's Cunning Strike on this hit's Sneak Attack (one d6 fewer): Poison, Trip or Withdraw.
- * inspired: the attacker adds its Bardic Inspiration die if the roll misses (not a natural 1) */
-export interface AttackInput { attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw"; inspired?: boolean }
+ * inspired: the attacker adds its Bardic Inspiration die if the roll misses (not a natural 1). level: a spell attack's slot (spells.ts: Guiding Bolt
+ * at level 2 adds 1d6, Scorching Ray's rays) */
+export interface AttackInput { level?: number; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw"; inspired?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -94,7 +96,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (from("charmed").includes(on.id)) return { error: `${by.name} is Charmed by ${on.name}: it can't attack it.` };
   const grappler = from("grappled");
   if (grappler.length && !grappler.includes(on.id)) cond.dis.push("Grappled: Disadvantage (a target other than its grappler)");
-  const atk = found.spell ? { ...found, mastery: undefined } : found; // a mastery is a weapon's: never Graze on a missed beam
+  const cast = castAttack(found, by, input.level); // a spell the table knows: its dice at the slot, its rays, its rider on a hit
+  if ("error" in cast) return cast;
+  const atk = found.spell ? { ...cast.atk, mastery: undefined } : cast.atk; // a mastery is a weapon's: never Graze on a missed beam
 
   // off-turn (an opportunity attack): with reaction, or during another's turn the app tracks (startTurn, nextTurn). It starts no turn.
   // The economy (reactions, legendary actions, Recharge, the Attack action's count) is kept on tracked turns only: without them the library
@@ -111,6 +115,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     if (!Number.isInteger(cost) || cost < 1 || cost > left) return { error: `${by.name} has ${left} legendary action${left === 1 ? "" : "s"} left this round, not ${cost}.` };
   }
   if (off && !legendary && tracked && by.reacted) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
+  const noOA = off && !legendary ? bearing(s, by).find((l) => l.noOA) : undefined; // ponytail: every reaction attack counts as an opportunity attack
+  if (noOA) return { error: `${by.name} can't make Opportunity Attacks until the start of its next turn (${noOA.name}).` };
   const charge = tracked ? by.recharge?.find((r) => r.name.trim().toLowerCase() === atk.name.toLowerCase()) : undefined;
   if (charge?.spent) return { error: `${atk.name} hasn't recharged: it comes back on a ${charge.min}+ on the d6 at the start of ${by.name}'s turn.` };
   const began = !off && s.turn?.actor !== by.id ? beginTurn(s, by.id, rng) : "";
@@ -155,16 +161,19 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
 
   const ag = againstOf(s, on), melee = !atk.spell && !atk.ranged, reckless = melee ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
   if (input.ally && has(by.traits, "pack tactics")) reckless.push("Pack Tactics: Advantage");
-  const m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless], dis: [...cond.dis, ...ag.dis] });
+  const own = (k: "advantage" | "disadvantage") => bearing(s, by).filter((l) => l.mods?.own === k).map((l) => `${l.name}: ${k === "advantage" ? "Advantage" : "Disadvantage"}`);
+  const m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless, ...own("advantage")], dis: [...cond.dis, ...ag.dis, ...own("disadvantage")] });
   const fx = rollDice(s, by, "attack"), exh = exhaustion(by), cov = input.cover ? COVER[input.cover] : 0, armor = acOf(s, on), ac = armor.ac + cov;
   const why = [m.note, ...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`, armor.note, cov && `${input.cover} cover: AC +${cov}`].filter(Boolean).join("; ");
-  const own = input.d20 && playerFaces(input.d20, m.mode, `${by.name}'s attack roll`, m.note, rng); // the player's faces, in the order rolled
-  if (own && "error" in own) return own;
-  const d = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), own || rng);
+  const faced = input.d20 && playerFaces(input.d20, m.mode, `${by.name}'s attack roll`, m.note, rng); // the player's faces, in the order rolled
+  if (faced && "error" in faced) return faced;
+  const d = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), faced || rng);
   const nat = d.kept[0]!, bi = nat === 1 || nat === 20 || d.total >= ac ? { total: d.total, text: "" } : inspired(by, input.inspired, d.total, rng);
   const total = bi.total, hit = nat === 20 || (nat !== 1 && total >= ac), crit = nat === 20 || (hit && cond.crit), rolled = d.text + bi.text;
   // Invisibility ends right after its bearer's attack roll (the roll had its Advantage)
-  const seen = reveal(s, by);
+  // so does what this roll spends: Vicious Mockery's Disadvantage on the attacker, Guiding Bolt's Advantage against the target
+  const spentFx = (s.lasting ?? []).filter((l) => (l.next === "attack" && l.on === by.id) || (l.next === "against" && l.on === on.id));
+  const seen = reveal(s, by) + endLasting(s, (l) => spentFx.includes(l));
   const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + began + spent;
   const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total, ac, hit, crit, beam };
   if (!hit) {
@@ -204,7 +213,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit });
   if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}) }; // a smite can follow it (smite.ts)
-  let mastery = (input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng)) + strike(s, by, on, input.cunning, cunning, rng);
+  let mastery = (input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng)) + strike(s, by, on, input.cunning, cunning, rng) + hitRider(s, cast.def, by, on, l.dealt);
   if (atk.mastery === "Cleave" && !input.cleave && !off && turn.cleave !== "used") {
     if (atk.mod === undefined) mastery = ` Cleave not applied: ${atk.name} has no mod in the scene.`;
     else {
