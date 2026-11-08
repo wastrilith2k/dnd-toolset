@@ -5,8 +5,9 @@
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
 import type { AttackResult } from "./attack.ts";
 import type { Rng } from "./dice.ts";
-import { reveal } from "./lasting.ts";
+import { entry, reveal } from "./lasting.ts";
 import { find, land } from "./scene.ts";
+import { ATTACK_SPELLS, hitRider } from "./spells.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** ac: more AC against it; name: the reaction's (Shield), which keeps the AC on the target until the start of its next turn */
@@ -35,6 +36,6 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   }
   if (react.kind === "ac" && !p.crit && p.total < p.ac + plus)
     return { scene: s, result: { ...base, ac: p.ac + plus, hit: false, hp: on.hp, dropped: false, text: `With +${plus} AC: ${p.total} vs AC ${p.ac + plus}, a miss.${shown}` } };
-  const l = land(s, on, p.parts, rng, { halve: react.kind === "halve", crit: p.crit });
-  return { scene: s, result: { ...base, damage: { parts: p.parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${react.kind === "halve" ? "Halved, it lands" : "It lands"}: ${p.dice}. ${l.text}${shown}` } };
+  const l = land(s, on, p.parts, rng, { halve: react.kind === "halve", crit: p.crit }), rider = hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt); // a spell's (Chill Touch)
+  return { scene: s, result: { ...base, damage: { parts: p.parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${react.kind === "halve" ? "Halved, it lands" : "It lands"}: ${p.dice}. ${l.text}${rider}${shown}` } };
 }

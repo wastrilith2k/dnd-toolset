@@ -61,3 +61,16 @@ bookkeeping the rules fix, so the tools should do it. Source: the SRD 5.2.1 spel
 - Hypnotic Pattern: Charmed and Incapacitated, damage ends it. Sunburst: Blinded with a repeat save.
 - Scorching Ray: 3 beams at level 2, 4 at level 3. Eldritch Blast's beams from `level`.
 - A source the table doesn't know still needs `ability`; given `damage` overrides the table.
+
+## Review (2026-11-07)
+
+The tables match the SRD texts. Fixed:
+- Riders now apply to a dying target and to a held hit once it lands.
+- A held concentration spell concentrates even when everyone saves.
+- A table spell's conditions and durations come from the table only, whatever the call adds.
+- `cast: true` marks a new casting: a second Web ends the first.
+- Legendary Resistance counts a failure's rider as a change.
+- Heal's conditions end even under Chill Touch. Chill Touch also stops Vampiric Touch's healing and a natural 20's 1 HP.
+- A later Web trigger that deals no damage leaves Invisibility up.
+- Scorching Ray's later rays keep the first ray's count.
+- Vampiric Touch and Spiritual Weapon concentrate. Rage refuses a spell attack.

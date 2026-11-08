@@ -10,7 +10,7 @@ import { graze, onHit, rollMode } from "./masteries.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
-import { castAttack, hitRider } from "./spells.ts";
+import { castAttack, concentrate, hitRider } from "./spells.ts";
 import type { Thrown } from "./saves.ts";
 import type { Asked, Combatant, Cover, Outcome, Scene, Turn } from "./types.ts";
 
@@ -110,6 +110,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const cast = castAttack(found, by, input.level); // a spell the table knows: its dice at the slot, its rays, its rider on a hit
   if ("error" in cast) return cast;
   const atk = found.spell ? { ...cast.atk, mastery: undefined } : cast.atk; // a mastery is a weapon's: never Graze on a missed beam
+  const rage = atk.spell ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
+  if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
 
   // off-turn (an opportunity attack): with reaction, or during another's turn the app tracks (startTurn, nextTurn). It starts no turn.
   // The economy (reactions, legendary actions, Recharge, the Attack action's count) is kept on tracked turns only: without them the library
@@ -161,11 +163,13 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   let beam: AttackResult["beam"];
   if ((atk.beams ?? 1) > 1) {
-    const used = turn.beams?.[atk.name] ?? 0, of = atk.beams!;
+    const used = turn.beams?.[atk.name] ?? 0, of = (input.level === undefined ? turn.beamsOf?.[atk.name] : undefined) ?? atk.beams!;
     if (used >= of) return { error: `No beams left this turn (${atk.name}: ${used} of ${of} used).` };
     turn.beams = { ...turn.beams, [atk.name]: used + 1 };
+    turn.beamsOf = { ...turn.beamsOf, [atk.name]: of };
     beam = { n: used + 1, of };
   }
+  const conc = cast.def?.conc ? concentrate(s, by, cast.def.name).text : ""; // Vampiric Touch, Spiritual Weapon: its first attack casts it
 
   const ag = againstOf(s, on), melee = !atk.spell && !atk.ranged, reckless = melee ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
   if (input.ally && has(by.traits, "pack tactics")) reckless.push("Pack Tactics: Advantage");
@@ -182,7 +186,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // so does what this roll spends: Vicious Mockery's Disadvantage on the attacker, Guiding Bolt's Advantage against the target
   const spentFx = (s.lasting ?? []).filter((l) => (l.next === "attack" && l.on === by.id) || (l.next === "against" && l.on === on.id));
   const seen = reveal(s, by) + endLasting(s, (l) => spentFx.includes(l));
-  const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + began + spent;
+  const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + conc + began + spent;
   const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total, ac, hit, crit, beam };
   if (!hit) {
     const g = graze(atk), miss = `Miss: ${total} vs AC ${ac} (${rolled}${why && `; ${why}`}).`;
@@ -214,7 +218,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     used.sneak = [...(used.sneak ?? []), by.id];
   }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
-  if (input.hold) { // ponytail: no mastery, Cleave or smite on a held hit (a foe's, on a PC who can react)
+  if (input.hold) { // ponytail: no mastery, Cleave or smite on a held hit (a foe's, on a PC who can react); a spell's rider lands with it (pending.ts)
     s.pending = { by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
       text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}` } };

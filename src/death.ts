@@ -6,7 +6,7 @@ import { d20Expr, d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { exhaustion, fold, has } from "./conditions.ts";
 import { inspired } from "./inspiration.ts";
-import { endConcentration, release, rollDice } from "./lasting.ts";
+import { bearing, endConcentration, release, rollDice } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Asked, Combatant, Outcome, Scene } from "./types.ts";
 
@@ -85,7 +85,9 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   let head = `${c.name}'s death save: ${d.text}${why && ` (${why})`}`;
   c.dying = true;
   const base = { who: c.name, d20: d20s(d), total: d.total };
-  if (nat === 20) { // (the die isn't needed)
+  const block = nat === 20 ? bearing(s, c).find((l) => l.noHeal) : undefined; // Chill Touch: no HP back, a success instead
+  if (block) head += `, a natural 20 (${block.name}: no HP regained)`;
+  if (nat === 20 && !block) { // (the die isn't needed)
     c.hp = 1;
     revive(c);
     return { scene: s, result: { ...base, deathSaves: c.deathSaves!, up: true, text: `${head}, a natural 20: ${c.name} regains 1 HP and wakes.` } };

@@ -70,13 +70,17 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
       lines.push(keep ? `${on.name} keeps its ${on.tempHp} temporary HP (more than ${amount}).` : `${on.name} has ${amount} temporary HP.`);
       continue;
     }
+    const ended = (h?.ends ?? []).filter((k) => has(on.conditions, k.toLowerCase())); // Heal's: they end whether or not it regains HP
+    if (ended.length) { on.conditions = on.conditions!.filter((k) => !ended.some((x) => x.toLowerCase() === k.trim().toLowerCase())); if (!on.conditions.length) delete on.conditions; }
     const block = bearing(s, on).find((l) => l.noHeal);
-    if (block) { healed.push({ target: on.name, amount: 0, hp: on.hp }); lines.push(`${on.name} can't regain HP (${block.name}).`); continue; }
+    if (block) {
+      healed.push({ target: on.name, amount: 0, hp: on.hp });
+      lines.push(`${on.name} can't regain HP (${block.name}).${ended.length ? ` ${on.name} is no longer ${ended.join(" or ")}.` : ""}`);
+      continue;
+    }
     const was = on.hp, up = was <= 0 && amount > 0;
     on.hp = Math.min(on.maxHp, was + amount);
     if (up) revive(on);
-    const ended = (h?.ends ?? []).filter((k) => has(on.conditions, k.toLowerCase()));
-    if (ended.length) { on.conditions = on.conditions!.filter((k) => !ended.some((x) => x.toLowerCase() === k.trim().toLowerCase())); if (!on.conditions.length) delete on.conditions; }
     healed.push({ target: on.name, amount: on.hp - was, hp: on.hp, ...(up ? { up: true as const } : {}) });
     lines.push(`${on.name} regains ${on.hp - was} HP: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended.length ? ` ${on.name} is no longer ${ended.join(" or ")}.` : ""}`);
   }

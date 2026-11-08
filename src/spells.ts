@@ -3,9 +3,9 @@
 // darts (read by damage). The model names the spell; the tools do the arithmetic and the bookkeeping. Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { scale } from "./dice.ts";
-import { cantAct, has } from "./conditions.ts";
+import { cantAct, has, inPlay } from "./conditions.ts";
 import { kill } from "./death.ts";
-import { armored, endConcentration, entry, reveal } from "./lasting.ts";
+import { armored, bearing, endConcentration, entry, reveal } from "./lasting.ts";
 import { find } from "./scene.ts";
 import type { SaveInput } from "./saves.ts";
 import type { Ability, Attack, Combatant, Damage, Lasting, Scene } from "./types.ts";
@@ -72,7 +72,7 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
 /** an attack spell. level: its lowest slot (0: a cantrip); per: what each slot level above it adds to its first damage part; rays: its rays at its
  * lowest level, one more a slot level above (each its own attack call, counted as beams); beams: its beams grow with its caster's level
  * (Eldritch Blast); hit: its rider on a hit */
-interface AttackSpell { name: string; level: number; per?: string; rays?: number; beams?: true; hit?: "guiding" | "chill" | "sickness" | "shock" | "frost" | "vampiric" }
+interface AttackSpell { name: string; level: number; per?: string; rays?: number; beams?: true; conc?: true; hit?: "guiding" | "chill" | "sickness" | "shock" | "frost" | "vampiric" }
 
 // ponytail: Acid Arrow's miss and later damage, Chromatic Orb's leap, Sorcerous Burst's exploding d8s and Starry Wisp's light are the DM's; a
 // cantrip's dice are the attacks list's (an app's sheet has them at the caster's level)
@@ -86,8 +86,8 @@ export const ATTACK_SPELLS: Record<string, AttackSpell> = {
   "ray of sickness": { name: "Ray of Sickness", level: 1, per: "1d8", hit: "sickness" },
   "acid arrow": { name: "Acid Arrow", level: 2, per: "1d4" },
   "scorching ray": { name: "Scorching Ray", level: 2, rays: 3 },
-  "spiritual weapon": { name: "Spiritual Weapon", level: 2, per: "1d8" },
-  "vampiric touch": { name: "Vampiric Touch", level: 3, per: "1d6", hit: "vampiric" },
+  "spiritual weapon": { name: "Spiritual Weapon", level: 2, per: "1d8", conc: true },
+  "vampiric touch": { name: "Vampiric Touch", level: 3, per: "1d6", conc: true, hit: "vampiric" },
 };
 
 /** a cantrip's dice count (or Eldritch Blast's beams) at a character level: 1, 2 at 5, 3 at 11, 4 at 17 */
@@ -98,6 +98,17 @@ const slot = (name: string, lowest: number, level: number | undefined, by?: Comb
   if (!lowest) return `${name} is a cantrip: it takes no slot (its dice grow with ${by?.name ?? "its caster"}'s level).`;
   return !Number.isInteger(level) || level < lowest || level > 9 ? `${name} takes a level ${lowest} to 9 slot.` : undefined;
 };
+
+/** by's concentration spell name (mutates s): a new casting (recast, or by isn't concentrating on it) ends its earlier concentration (the same
+ * spell's too) and starts this one, said in the text; a later call on the spell it concentrates on (Spirit Guardians' next turn, a creature
+ * entering the Web, Vampiric Touch's next attack) continues it. fresh: it was cast now */
+export function concentrate(s: Scene, by: Combatant, name: string, recast?: boolean): { text: string; fresh: boolean } {
+  const on = by.concentrating?.trim().toLowerCase() === name.toLowerCase();
+  if (on && !recast) return { text: "", fresh: false };
+  const text = endConcentration(s, by, on ? " (cast again)" : ` (${name} replaces it)`);
+  by.concentrating = name;
+  return { text: `${text} ${by.name} concentrates on ${name}.`, fresh: true };
+}
 
 /** what save's input becomes for a table spell (source, by name): its ability, damage at the slot level (given damage wins, unscaled), half,
  * conditions and how long they last, spell: true. by casts it: its Rage refuses it, its Invisibility ends, Hellish Rebuke spends its reaction (on
@@ -127,17 +138,15 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
     const n = def.level ? level - def.level : tier(by!.level!) - 1;
     damage = def.damage.map((p): Damage => ({ dice: scale(p.dice, def.level ? p.per : p.dice, n), type: p.type }));
   }
-  let text = by && !def.feature ? reveal(s, by) : "";
-  const holds = def.holds === "conc";
-  if (by && def.conc && by.concentrating?.trim().toLowerCase() !== def.name.toLowerCase()) {
-    text += endConcentration(s, by, ` (${def.name} replaces it)`);
-    if (!holds) by.concentrating = def.name; // a held spell's concentration starts once a failure takes hold (resolveSave)
-  }
+  // a casting, or a later call that deals damage, ends the caster's Invisibility; a creature entering the Web doesn't
+  const conc = by && def.conc ? concentrate(s, by, def.name, input.cast) : undefined;
+  let text = by && !def.feature && (!conc || conc.fresh || !!damage?.length) ? reveal(s, by) : "";
+  text += conc?.text ?? "";
+  // the table's failure, whatever the model added: its conditions, how long they last, concentration holding them
   return { def, text, input: {
     ...input, source: def.name, spell: !def.feature, ability: def.ability, ...(damage?.length ? { damage } : {}), half: def.half ?? true,
-    ...(def.noCover ? { cover: undefined } : {}), ...(input.conditions?.length || !def.conditions ? {} : { conditions: def.conditions }),
-    ...(holds ? { concentration: true } : {}), ...(def.repeat ? { repeat: true } : {}), ...(def.until ? { until: def.until } : {}),
-    ...(def.rounds ? { rounds: def.rounds } : {}), ...(def.hurtEnds ? { hurtEnds: true } : {}),
+    ...(def.noCover ? { cover: undefined } : {}), conditions: def.conditions, concentration: def.holds === "conc" || undefined, repeat: def.repeat, until: def.until,
+    rounds: def.rounds, hurtEnds: def.hurtEnds,
   } };
 }
 
@@ -197,12 +206,13 @@ export function castAttack(atk: Attack, by: Combatant, level?: number): { atk: A
 export function hitRider(s: Scene, def: AttackSpell | undefined, by: Combatant, on: Combatant, dealt: number): string {
   if (!def?.hit) return "";
   if (def.hit === "vampiric") {
-    const back = Math.min(Math.floor(dealt / 2), by.maxHp - by.hp);
+    const back = Math.min(Math.floor(dealt / 2), by.maxHp - by.hp), block = bearing(s, by).find((l) => l.noHeal);
     if (by.hp <= 0 || back <= 0) return "";
+    if (block) return ` ${by.name} can't regain HP (${block.name}).`;
     by.hp += back;
     return ` ${by.name} regains ${back} HP: ${by.hp}/${by.maxHp}.`;
   }
-  if (on.hp <= 0) return "";
+  if (!inPlay(on)) return ""; // a dying creature still takes it (Chill Touch's no healing matters most there)
   const next = { by: by.id, on: on.id, left: 0, endOf: true as const };
   switch (def.hit) {
     case "guiding":

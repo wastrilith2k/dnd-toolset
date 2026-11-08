@@ -139,7 +139,7 @@ test("Scorching Ray: 3 rays at level 2, 4 at level 3; Eldritch Blast's beams fro
   c(v, "pc").hp = 20;
   const vt = ok(resolveAttack(v, { attacker: "Tomas", attack: "Vampiric Touch", target: "Orc" }, faces([15, 20], [3, 6], [3, 6], [3, 6])));
   assert.equal(c(vt.scene, "pc").hp, 24);
-  assert.match(vt.result.text, /Tomas regains 4 HP: 24\/30\.$/);
+  assert.match(vt.result.text, /Tomas regains 4 HP: 24\/30\. Tomas concentrates on Vampiric Touch\.$/);
 });
 
 test("Magic Missile: 1d4+1 force a dart, 3 darts and one more a level; a target for each dart", () => {
@@ -195,4 +195,73 @@ test("a source the table doesn't know needs its ability; the save tool takes a s
   const out = await dndTools(() => m.session).save.execute({ targets: ["Goblin"], dc: 13, source: "Fireball" }, undefined);
   assert.ok(!("error" in out));
   assert.equal(c(m.scene, "goblin").hp, 0);
+});
+
+test("review: a rider on a downed target; a held hit's rider when it lands; Chill Touch stops Vampiric Touch and a natural 20; Heal's conditions end anyway", async () => {
+  const { resolvePending } = await import("../src/pending.ts");
+  const { resolveDeathSave } = await import("../src/death.ts");
+  const s = casting();
+  Object.assign(c(s, "goblin"), { deathSaves: { success: 0, fail: 0 }, hp: 3 });
+  const down = ok(resolveAttack(s, { attacker: "Tomas", attack: "Chill Touch", target: "Goblin" }, faces([15, 20], [1, 10], [2, 10])));
+  assert.equal(c(down.scene, "goblin").dying, true);
+  assert.match(down.result.text, /Goblin can't regain HP until the end of Tomas's next turn\./);
+  assert.equal(c(ok(resolveHeal(down.scene, { targets: ["Goblin"], amount: 5 })).scene, "goblin").hp, 0);
+  const twenty = ok(resolveDeathSave(down.scene, { who: "Goblin" }, faces([20, 20])));
+  assert.deepEqual([c(twenty.scene, "goblin").hp, twenty.result.deathSaves.success], [0, 1]);
+  assert.match(twenty.result.text, /a natural 20 \(Chill Touch: no HP regained\)/);
+  const held = ok(resolveAttack(casting(), { attacker: "Tomas", attack: "Chill Touch", target: "Orc", hold: true }, faces([15, 20], [1, 10], [1, 10])));
+  const landed = ok(resolvePending(held.scene, { kind: "none" }));
+  assert.match(landed.result.text, /Orc can't regain HP until the end of Tomas's next turn\./);
+  const v = casting();
+  c(v, "pc").hp = 20;
+  v.lasting = [{ name: "Chill Touch", by: "orc", on: "pc", left: 0, endOf: true, noHeal: true }];
+  const vt = ok(resolveAttack(v, { attacker: "Tomas", attack: "Vampiric Touch", target: "Orc" }, faces([15, 20], [3, 6], [3, 6], [3, 6])));
+  assert.equal(c(vt.scene, "pc").hp, 20);
+  assert.match(vt.result.text, /Tomas can't regain HP \(Chill Touch\)\./);
+  const blind = ok(resolveAttack(casting(), { attacker: "Tomas", attack: "Chill Touch", target: "Orc" }, faces([15, 20], [1, 10], [1, 10]))).scene;
+  c(blind, "orc").conditions = ["Blinded"];
+  const healed = ok(resolveHeal(blind, { targets: ["Orc"], spell: "Heal" }));
+  assert.equal(c(healed.scene, "orc").conditions, undefined);
+});
+
+test("review: a held concentration spell concentrates when all save; the table's flags win; a new cast ends the first; Legendary Resistance against a rider", () => {
+  const s = casting();
+  c(s, "pc").concentrating = "Bless";
+  const web = ok(resolveSave(s, { targets: ["Orc"], dc: 13, source: "Web", by: "Tomas" }, faces([18, 20])));
+  assert.equal(c(web.scene, "pc").concentrating, "Web");
+  const sun = ok(resolveSave(casting(), { targets: ["Orc"], dc: 13, source: "Sunbeam", by: "Tomas", concentration: true, level: 6 }, faces(...n(6, 1, 8), [2, 20])));
+  assert.equal(sun.scene.lasting![0]!.conc, undefined); // Blinded to the start of Tomas's turn, not held by concentration
+  assert.equal(c(ok(nextTurn(sun.scene, "pc", faces())).scene, "pc").concentrating, "Sunbeam");
+  const one = ok(resolveSave(casting(), { targets: ["Goblin"], dc: 13, source: "Web", by: "Tomas" }, faces([2, 20])));
+  const again = ok(resolveSave(one.scene, { targets: ["Orc"], dc: 13, source: "Web", by: "Tomas", cast: true }, faces([18, 20])));
+  assert.equal(c(again.scene, "goblin").conditions, undefined);
+  assert.match(again.result.text, /Tomas's concentration on Web ends \(cast again\)\..*Tomas concentrates on Web\./);
+  const enter = ok(resolveSave(one.scene, { targets: ["Orc"], dc: 13, source: "Web", by: "Tomas" }, faces([18, 20])));
+  assert.deepEqual(c(enter.scene, "goblin").conditions, ["Restrained"]);
+  const lr = casting();
+  Object.assign(c(lr, "orc"), { immune: ["psychic"], legendary: 3 });
+  const dw = ok(resolveSave(lr, { targets: ["Orc"], dc: 13, source: "Dissonant Whispers", by: "Tomas" }, faces(...n(3, 1, 6), [2, 20])));
+  assert.equal(c(dw.scene, "orc").legendary, 2);
+  assert.equal(c(dw.scene, "orc").reacted, undefined);
+});
+
+test("review: a later Web trigger leaves Invisibility; Scorching Ray keeps its rays; Vampiric Touch concentrates and Rage refuses a spell attack", () => {
+  const s = casting();
+  const one = ok(resolveSave(s, { targets: ["Goblin"], dc: 13, source: "Web", by: "Tomas" }, faces([18, 20])));
+  one.scene.lasting = [...(one.scene.lasting ?? []), { name: "Invisibility", by: "pc", on: "pc", conc: true, attackEnds: true }];
+  assert.doesNotMatch(ok(resolveSave(one.scene, { targets: ["Orc"], dc: 13, source: "Web", by: "Tomas" }, faces([18, 20]))).result.text, /Invisibility ends/);
+  let r = ok(resolveAttack(casting(), { attacker: "Tomas", attack: "Scorching Ray", target: "Orc", level: 3 }, faces([1, 20]))).scene;
+  for (const k of [2, 3, 4]) {
+    const x = ok(resolveAttack(r, { attacker: "Tomas", attack: "Scorching Ray", target: "Orc" }, faces([1, 20])));
+    assert.deepEqual(x.result.beam, { n: k, of: 4 });
+    r = x.scene;
+  }
+  const b = casting();
+  c(b, "pc").concentrating = "Bless";
+  const vt = ok(resolveAttack(b, { attacker: "Tomas", attack: "Vampiric Touch", target: "Orc" }, faces([1, 20])));
+  assert.equal(c(vt.scene, "pc").concentrating, "Vampiric Touch");
+  assert.match(vt.result.text, /Tomas's concentration on Bless ends \(Vampiric Touch replaces it\)\. Tomas concentrates on Vampiric Touch\./);
+  const rage = casting();
+  rage.lasting = [{ name: "Rage", by: "pc", on: "pc", noSpells: true }];
+  assert.equal(err(resolveAttack(rage, { attacker: "Tomas", attack: "Guiding Bolt", target: "Orc" })), "Tomas is in a Rage: it can't cast spells.");
 });
