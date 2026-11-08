@@ -47,6 +47,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
   const rested: RestResult["rested"] = [];
   for (const c of ons) {
     const was = c.hp;
+    delete c.relentless; // Relentless Rage's DC is back to 10
     if (input.kind === "long") {
       c.hp = c.maxHp;
       for (const h of c.hitDice ?? []) h.left = h.max;

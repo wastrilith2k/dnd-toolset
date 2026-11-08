@@ -17,7 +17,7 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
  * target (a combatant whose type is set and isn't it is refused) */
 interface Def {
   name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
-  targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string;
+  targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; noReact?: true;
 }
 
 // ponytail: a concentration spell lasts until its concentration ends (its 1 minute or 1 hour isn't counted); Haste's extra action
@@ -44,6 +44,7 @@ export const EFFECTS: Record<string, Def> = {
   "dodge": { name: "Dodge", level: 0, mods: { against: "disadvantage", advSaves: ["dex"] }, targets: "self", left: 0, lapse: "moves" },
   "rage": { name: "Rage", level: 0, mods: (l) => ({ resist: ["bludgeoning", "piercing", "slashing"], damage: { dice: `+${l >= 16 ? 4 : l >= 9 ? 3 : 2}`, melee: true }, advSaves: ["str"], advChecks: ["str"] }),
     targets: "self", lapse: "acts", noSpells: true },
+  "slow": { name: "Slow", level: 3, conc: true, save: "wis", mods: { ac: -2, saves: { dex: -2 } }, repeat: true, targets: 6, noReact: true },
   "reckless attack": { name: "Reckless Attack", level: 0, mods: { advMelee: true, against: "advantage" }, targets: "self", left: 0 },
 };
 
@@ -184,6 +185,7 @@ function describe(m: Mods = {}): string[] {
     m.advMelee ? "Advantage on its melee attack rolls" : "", m.damage ? `${m.damage.dice.startsWith("+") ? m.damage.dice : `+${m.damage.dice}`}${m.damage.type ? ` ${m.damage.type}` : ""} on ${m.damage.melee ? "melee " : ""}weapon hits` : "",
     m.resist ? `Resistance to ${m.resist.join(", ")} damage` : "", m.immune ? `immune to ${m.immune.map(title).join(", ")}` : "",
     m.check ? `${m.check.dice} on ${m.check.skill ? `${m.check.skill} checks` : "ability checks"}` : "", m.advChecks ? `Advantage on ${m.advChecks.map((a) => a.toUpperCase()).join(" and ")} checks` : "",
+    ...Object.entries(m.saves ?? {}).map(([a, n]) => `${sgn(n)} on ${a.toUpperCase()} saves`),
   ].filter(Boolean);
 }
 
@@ -245,14 +247,14 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
       name: def.name, by: by.id, on: on.id, ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(held.length ? { conditions: held } : {}),
       ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
       ...(def.left !== undefined ? { left: def.left } : {}), ...(def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
-      ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}),
+      ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}), ...(def.noReact ? { noReact: true as const } : {}),
     }];
     if (given.length) on.conditions = [...(on.conditions ?? []), ...given];
     took.push(on);
   }
   if (def.conc && took.length) by.concentrating = def.name;
   const what = [...describe(mods), ...(def.temp ? [(input.mod ?? 0) > 0 ? `${input.mod} temporary HP at the start of each of its turns` : "no temporary HP (no mod given)"] : []), ...(def.conditions ? [def.conditions.join(" and ")] : []), ...(def.repeat && def.save ? [`a ${def.save.toUpperCase()} save at the end of each of its turns ends it`] : []),
-    ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
+    ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed"] : []), ...(def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
   lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}: ${what.join("; ")}.` : `${def.name} takes hold on no one.`);
   for (const on of took) { const t = checkActs(s, on); if (t) lines.push(t.trim()); }
   text = [began, text, old.trim(), shown.trim(), ...lines].filter(Boolean).join(" ");

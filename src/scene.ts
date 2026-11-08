@@ -50,6 +50,15 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
     fort = ` Undead Fortitude: ${t.text}${t.saved ? `, ${on.name} drops to 1 HP instead` : ""}.`;
     if (t.saved) { on.hp = 1; dropped = false; }
   }
+  // Relentless Rage: a raging creature dropped to 0 (not killed outright) makes a CON save, DC 10 and 5 more for each use since its last rest,
+  // and stays up at twice its level. ponytail: its level is the character's (a multiclass Barbarian's is lower)
+  const outright = !!on.deathSaves && lost - before >= on.maxHp, raging = (s.lasting ?? []).some((l) => l.on === on.id && l.name === "Rage");
+  if (dropped && !outright && raging && on.level && has(on.traits, "relentless rage")) {
+    const dc = 10 + 5 * (on.relentless ?? 0), t = saveThrow(s, on, "con", dc, rng) as Thrown;
+    on.relentless = (on.relentless ?? 0) + 1;
+    fort += ` Relentless Rage: ${t.text}${t.saved ? `, ${on.name} stays up at ${Math.min(on.maxHp, 2 * on.level)} HP` : ""}.`;
+    if (t.saved) { on.hp = Math.min(on.maxHp, 2 * on.level); dropped = false; }
+  }
   const dying = afterDamage(on, before, lost, o.crit) + (dropped ? release(s, on) : "");
   const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
   // a smite after its hit is that hit's damage: one damage-triggered save (Hideous Laughter), made on the hit unless it dealt none

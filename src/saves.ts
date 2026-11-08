@@ -10,7 +10,7 @@ import { kill } from "./death.ts";
 import { armored, bearing, checkActs, endConcentration, rollDice } from "./lasting.ts";
 import { inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
-import { castSave, failRider, spellThrow } from "./spells.ts";
+import { castSave, failRider, spellThrow, winRider } from "./spells.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
 
 const AUTO_FAIL = ["paralyzed", "petrified", "stunned", "unconscious"];
@@ -20,8 +20,9 @@ const AUTO_FAIL = ["paralyzed", "petrified", "stunned", "unconscious"];
 export interface Thrown { saved: boolean; d20: number[]; total?: number; auto?: string; legendary?: true; text: string }
 /** spell: a spell's save (Magic Resistance); mode: from circumstances only; cover: its (DEX saves); d20: the player's own faces; adv, dis: more named
  * Advantage (War Caster, a damage-triggered repeat save) and Disadvantage (Shatter on a Construct); fails: it fails unrolled, and why (Blight on a
- * Plant); keep: Legendary Resistance isn't spent (failing changes nothing) */
-export interface ThrowOpts { spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; keep?: boolean; inspired?: boolean }
+ * Plant); succeeds: it succeeds unrolled, and why (Sleep on an elf); keep: Legendary Resistance isn't spent (failing changes nothing);
+ * indomitable: a failure is rerolled with its level added (Indomitable, while it has a use) */
+export interface ThrowOpts { spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean }
 
 /** on's save against dc (mutates on: a Legendary Resistance use). Paralyzed, Petrified, Stunned and Unconscious fail STR and DEX saves unrolled;
  * Restrained: Disadvantage on DEX saves; Magic Resistance: Advantage on a spell's; Danger Sense: Advantage on DEX saves unless it can't act;
@@ -32,6 +33,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
   const a = ability.toUpperCase(), cond = ability === "str" || ability === "dex" ? AUTO_FAIL.find((k) => has(on.conditions, k)) : undefined, auto = cond ? title(cond) : o.fails;
   let r: Thrown;
   if (auto) r = { saved: false, d20: [], auto, text: `${on.name} ${a} save vs DC ${dc}: fails automatically (${auto})` };
+  else if (o.succeeds) r = { saved: true, d20: [], text: `${on.name} ${a} save vs DC ${dc}: succeeds automatically (${o.succeeds})` };
   else {
     const adv = [...(o.adv ?? [])], dis = [...(o.dis ?? [])];
     if (ability === "dex" && has(on.conditions, "restrained")) dis.push("Restrained: Disadvantage");
@@ -39,11 +41,19 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
     if (ability === "dex" && !cantAct(on) && has(on.traits, "danger sense")) adv.push("Danger Sense: Advantage");
     for (const l of bearing(s, on)) if (l.mods?.advSaves?.includes(ability)) adv.push(`${l.name}: Advantage`);
     const m = fold(adv, dis, o.mode), fx = rollDice(s, on, "save"), exh = exhaustion(on), cov = ability === "dex" && o.cover ? COVER[o.cover] : 0, bonus = on.saves?.[ability];
-    const why = [m.note, ...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`, cov && `${o.cover} cover: +${cov}`, bonus === undefined && `no ${a} save in the scene: +0`].filter(Boolean).join("; ");
+    const flat = bearing(s, on).filter((l) => l.mods?.saves?.[ability]), plus = flat.reduce((n, l) => n + l.mods!.saves![ability]!, 0);
+    const why = [m.note, ...fx.notes, ...flat.map((l) => `${l.name}: ${l.mods!.saves![ability]! < 0 ? "" : "+"}${l.mods!.saves![ability]}`), exh && `Exhaustion ${exh}: -${2 * exh}`,
+      cov && `${o.cover} cover: +${cov}`, bonus === undefined && `no ${a} save in the scene: +0`].filter(Boolean).join("; ");
     const own = o.d20 && playerFaces(o.d20, m.mode, `${on.name}'s ${a} save`, m.note, rng);
     if (own && "error" in own) return own;
-    const d = roll(d20Expr((bonus ?? 0) - 2 * exh + cov, m.mode, fx.dice), own || rng), bi = d.total >= dc ? { total: d.total, text: "" } : inspired(on, o.inspired, d.total, rng), saved = bi.total >= dc;
+    const d = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus, m.mode, fx.dice), own || rng), bi = d.total >= dc ? { total: d.total, text: "" } : inspired(on, o.inspired, d.total, rng), saved = bi.total >= dc;
     r = { saved, d20: d20s(d), total: bi.total, text: `${on.name} ${a} save ${d.text}${bi.text} vs DC ${dc}${why && ` (${why})`}: ${saved ? "success" : "fail"}` };
+    // Indomitable: the failed save rerolled with its Fighter level added, and the new roll stands
+    if (!saved && o.indomitable && (on.indomitable ?? 0) > 0 && on.level) {
+      on.indomitable! -= 1;
+      const again = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus + on.level, m.mode, fx.dice), rng), ok = again.total >= dc;
+      r = { saved: ok, d20: d20s(again), total: again.total, text: `${r.text}; Indomitable (+${on.level}, ${on.indomitable} left): ${again.text}, ${ok ? "success" : "fail"}` };
+    }
   }
   if (!r.saved && !o.keep && (on.legendary ?? 0) > 0) {
     on.legendary! -= 1;
@@ -61,7 +71,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
 export interface SaveInput {
   targets: string[]; ability?: Ability; dc: number; level?: number; source?: string; spell?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
   mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
-  until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; inspired?: string[];
+  until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; inspired?: string[]; indomitable?: string[];
 }
 /** one target's save: damage: its share before and after its defenses; conditions: the ones a failure gave it (none when immune or already in them) */
 export interface TargetSave {
@@ -92,6 +102,7 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   for (const x of input.cover ?? []) { const on = pick(x.target, "cover"); if ("error" in on) return on; covers.set(on.id, x.cover); }
   for (const x of input.rolls ?? []) { const on = pick(x.target, "a player's roll"); if ("error" in on) return on; faces.set(on.id, x.d20); }
   for (const x of input.inspired ?? []) { const on = pick(x, "a Bardic Inspiration die"); if ("error" in on) return on; }
+  for (const x of input.indomitable ?? []) { const on = pick(x, "Indomitable"); if ("error" in on) return on; }
   const lasts = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds), by = input.by ? find(s, input.by) : undefined;
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   if (lasts && (!by || !input.source)) return { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds) needs by (its caster) and source (the spell's name)." };
@@ -121,7 +132,7 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
     const hurts = (x: string) => (x === "none" || !parts.length ? 0 : defended(armored(s, on), parts, x === "half").amount);
     const lands = tired || wants.some((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
     const t = saveThrow(s, on, input.ability, input.dc, rng, { spell: input.spell, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && hurts(share(false)) === hurts(share(true)),
-      inspired: (input.inspired ?? []).some((x) => find(s, x) === on), ...spellThrow(def, on) });
+      inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), ...spellThrow(def, on) });
     if ("error" in t) return t;
     const out: TargetSave = { target: on.name, ...t, hp: on.hp, dropped: false, text: "" };
     let line = `${t.text}.`;
@@ -147,13 +158,13 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
       if (lasts && holds.length) {
         s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by!.id, on: on.id, ...(input.concentration ? { conc: true as const } : {}), conditions: holds,
           ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc } } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}),
-          ...(input.rounds ? { left: input.rounds - 1 } : {}), ...(input.hurtEnds ? { hurtEnds: true as const } : {}) }];
+          ...(input.rounds ? { left: input.rounds - 1 } : {}), ...(input.hurtEnds ? { hurtEnds: true as const } : {}), ...(def?.then ? { then: def.then } : {}) }];
         held = true;
       }
       out.conditions = given;
       line += checkActs(s, on);
     }
-    if (!t.saved) line += failRider(s, def, by, on, out.dropped);
+    line += t.saved ? winRider(s, def, by, on) : failRider(s, def, by, on, out.dropped);
     Object.assign(out, { hp: on.hp, text: line });
     saves.push(out);
     lines.push(line);

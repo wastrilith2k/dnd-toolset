@@ -82,6 +82,10 @@ export interface Combatant {
   level?: number;
   /** its Hit Point Dice by size (a multiclass character has several): die, the sides (8: d8); left of max (rest.ts) */
   hitDice?: { die: number; left: number; max: number }[];
+  /** Indomitable's uses left (a Fighter's: a failed save rerolled with its level added) */
+  indomitable?: number;
+  /** Relentless Rage's uses since its last rest: each raises the next one's DC by 5 */
+  relentless?: number;
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */
@@ -102,6 +106,8 @@ export interface Mods {
   check?: { dice: string; skill?: string }; advChecks?: Ability[];
   /** Advantage or Disadvantage on its own attack rolls (Vicious Mockery's) */
   own?: "advantage" | "disadvantage";
+  /** a number on its saves by ability (Slow: DEX -2) */
+  saves?: Partial<Record<Ability, number>>;
 }
 
 /** a spell's or feature's lasting effect: by (its caster or user) put it on on (ids). conc: it ends with by's concentration. conditions: the ones
@@ -120,6 +126,10 @@ export interface Lasting {
   next?: "attack" | "against";
   /** on can't regain HP (Chill Touch); on can't make Opportunity Attacks (Shocking Grasp) */
   noHeal?: true; noOA?: true;
+  /** on can't take reactions at all (Slow) */
+  noReact?: true;
+  /** a failed repeat save turns its conditions into these and ends its repeat saves (Sleep: Incapacitated, then Unconscious) */
+  then?: string[];
 }
 
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam

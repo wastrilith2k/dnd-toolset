@@ -5,16 +5,24 @@
 import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { inPlay } from "./conditions.ts";
-import { endLasting } from "./lasting.ts";
+import { checkActs, endLasting } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
 import { beginTurn, find, land, names } from "./scene.ts";
 import type { Combatant, Lasting, Outcome, Scene } from "./types.ts";
 
-/** l's repeat save on on (mutates s): a success ends l on on. text, " Hold Person: Orc WIS save ...: success. Hold Person ends on Orc. ..." */
+/** l's repeat save on on (mutates s): a success ends l on on; a failure of one with then turns its conditions into those (Sleep's Unconscious),
+ * with no more saves. text, " Hold Person: Orc WIS save ...: success. Hold Person ends on Orc. ..." */
 function repeatSave(s: Scene, on: Combatant, l: Lasting, rng: Rng): string {
   const t = saveThrow(s, on, l.repeat!.ability, l.repeat!.dc, rng, { spell: true }) as Thrown; // no player's faces: never an error
-  return ` ${l.name}: ${t.text}.${t.saved ? ` ${l.name} ends on ${on.name}.${endLasting(s, (x) => x === l)}` : ""}`;
+  if (t.saved) return ` ${l.name}: ${t.text}. ${l.name} ends on ${on.name}.${endLasting(s, (x) => x === l)}`;
+  if (!l.then) return ` ${l.name}: ${t.text}.`;
+  const next = l.then, held = (s.lasting ?? []).filter((x) => x !== l && x.on === on.id).flatMap((x) => x.conditions ?? []).map((k) => k.toLowerCase());
+  const drop = (l.conditions ?? []).filter((k) => !held.includes(k.toLowerCase()) && !next.some((n) => n.toLowerCase() === k.toLowerCase())).map((k) => k.toLowerCase());
+  on.conditions = [...(on.conditions ?? []).filter((k) => !drop.includes(k.trim().toLowerCase())), ...next.filter((k) => !(on.conditions ?? []).some((x) => x.trim().toLowerCase() === k.toLowerCase()))];
+  if (!on.conditions.length) delete on.conditions;
+  s.lasting = (s.lasting ?? []).map((x) => (x === l ? { ...x, conditions: next, repeat: undefined, then: undefined } : x)).map((x) => { if (x.repeat === undefined) delete x.repeat; if (x.then === undefined) delete x.then; return x; });
+  return ` ${l.name}: ${t.text}. ${on.name} is ${next.join(" and ")}.${checkActs(s, on)}`;
 }
 
 /** the end of who's turn (mutates s): who's effects that last until the end of its turn end (endOf), then each effect on it with a repeat save at

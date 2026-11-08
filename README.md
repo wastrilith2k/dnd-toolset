@@ -70,15 +70,19 @@ In detail:
   - "Exhaustion" among the `conditions` adds a level. Legendary Resistance is kept when failing would change nothing.
   - `by` with `concentration` and/or `repeat` (and `source`, the spell's name) makes a failure's conditions last: they end with the caster's concentration, or when the target's repeat save succeeds (Entangle, Blindness, any save spell `effect` doesn't list). `until` (the start or end of `by`'s next turn: Stunning Strike), `rounds` (1 minute: 10) and `hurtEnds` (taking damage ends them: Turn Undead) time them too.
   - `by` and `source` naming a Recharge ability (Fire Breath) spend it, as an attack does.
+  - `indomitable`: Fighters who reroll a failed save with their `level` added (Indomitable, while `indomitable` has a use).
   - A spell by name (`source`, with `level` for its slot and `by` for its caster) brings its own ability, damage, targets and failure (`src/spells.ts`, `SAVE_SPELLS`):
     - Cantrips: Acid Splash, Sacred Flame (cover doesn't help), Vicious Mockery (Disadvantage on the target's next attack roll before the end of its next turn). Their dice grow at the caster's `level` 5, 11 and 17.
     - Burning Hands, Dissonant Whispers (the target's reaction is spent fleeing), Entangle, Hellish Rebuke (the caster's reaction, on a tracked turn), Ice Knife's burst, Inflict Wounds, Thunderwave (the push is said).
     - Flaming Sphere, Mind Spike, Moonbeam, Shatter (a Construct: Disadvantage), Web, Call Lightning, Fireball, Hypnotic Pattern (Charmed and Incapacitated until damage), Lightning Bolt, Spirit Guardians.
     - Blight (a Plant fails), Ice Storm, Vitriolic Sphere, Cone of Cold, Flame Strike, Chain Lightning, Circle of Death, Disintegrate (0 HP is dust), Harm, Sunbeam (Blinded to the start of the caster's next turn), Finger of Death, Fire Storm, Sunburst (Blinded, a CON save each turn), Meteor Swarm.
+    - Sleep: Incapacitated on the caster's concentration; a failed save at the end of its turn turns it Unconscious with no more saves, damage wakes it, and a creature with Trance or immune to Exhaustion never sleeps.
+    - A feature by name: Stunning Strike (`by` the Monk): Stunned to the start of the Monk's next turn; a success halves its Speed and gives the next attack roll on it Advantage. No Magic Resistance, no slot.
     - Each slot level above the lowest adds its dice (Fireball at 5: 10d6). Given `damage` wins and isn't scaled (Spirit Guardians' Necrotic). `by` is needed where the spell reads it: a cantrip's `level`, concentration, a duration, a reaction.
     - A concentration spell's caster concentrates from the call that casts it. A later call on the same spell (Spirit Guardians on a later turn, a creature entering the Web) continues it; another concentration spell ends it.
 - `effect`: a spell or feature that lasts, on creatures. The tools apply it from then on. Guidance (`skill`) adds its d4 to that skill's checks.
   - Bless and Bane (±1d4 on attack rolls and saves), Shield of Faith (+2 AC), Faerie Fire (attack rolls against it have Advantage), Haste (+2 AC, Advantage on DEX saves), Heroism (immune to Frightened), Blur, Barkskin (AC at least 17), Hold Person and Hold Monster (Paralyzed), Hideous Laughter (Prone and Incapacitated, a save again with Advantage on taking damage), Invisibility (ends after the bearer's attack roll), Greater Invisibility, Enlarge (+1d4 weapon damage, Advantage on STR saves), Divine Favor (+1d4 radiant).
+  - Slow (AC -2, DEX saves -2, no reactions, one attack an Attack action, a WIS save at the end of each of its turns; `Mods.saves`, `noReact`).
   - Features and actions: Dodge, Rage (Resistance to bludgeoning, piercing and slashing; +2/+3/+4 on melee weapon damage by `level`; Advantage on STR saves; no spells), Reckless Attack.
   - A save spell (Bane, Faerie Fire, Hold Person, Hideous Laughter) rolls each target's save with `dc`; a failure takes it. Target counts follow the slot `level`.
   - Each effect counts once on a creature, however many casters gave it. An effect's conditions go when it ends, unless another effect still gives them.
@@ -87,6 +91,7 @@ In detail:
 - `end`: a creature's concentration, an effect (Rage, Dodge), a mark, or a condition (Prone, when it stands up). A condition an effect holds ends with the effect instead.
 - `check`: an ability check, with a skill or not. Its bonus is the skill's (`skills`: the proficient ones, Expertise included) or the ability's (`checks`). Poisoned and Frightened give Disadvantage; Exhaustion; Rage and Enlarge give Advantage on STR checks; Guidance's d4 on its skill; Reliable Talent floors a proficient skill's d20 at 10. Against a `dc`, a success can end a condition (`ends`: escaping a grapple, or an effect's Restrained, which ends that effect on it).
 - `inspire`: a Bard gives another creature its Bardic Inspiration die (`inspiration`: d6, d8 at Bard level 5, d10 at 10, d12 at 15). A later attack, save, check or death save with `inspired` adds it if that roll fails (not a natural 1), spending it; a success keeps it.
+- Relentless Rage (a trait): raging, dropped to 0 HP and not killed outright, a CON save (DC 10, then 5 more each use until a rest) leaves it at twice its `level` HP.
 - Undead Fortitude (a trait): dropped to 0 HP by damage that isn't Radiant or a Critical Hit, a CON save (DC 5 + the damage) leaves it at 1 HP.
 - `initiative`: everyone's Initiative, a DEX check (`initiative`, else `checks.dex`; Invisible Advantage, Incapacitated or `surprised` Disadvantage), highest first. The order becomes the scene's (`order`, `round`), and `turn` with no actor follows it, skipping the dead and those out at 0 HP, and counting rounds.
 - `grapple` and `shove`: an Unarmed Strike's options, each one of the Attack action's attacks on a tracked turn.
@@ -202,7 +207,7 @@ npm run build     # dist/: .js and .d.ts
 
 ## Roadmap
 
-See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice). Done: attacks, masteries, riders, conditions, saves, lasting effects and concentration, the turn's clock, death saves and healing, checks, direct damage and conditions, initiative, reactions, legendary actions, recharge, the Attack action's attacks, the common spells by name, Grapple and Shove, rests, Hide. Next: more class features (Metamagic, Wild Shape, Devious Strikes), the rest of the action economy (Nick, Bonus Actions), then adoption by both apps (solo-adventuring's phase 2, om_runner).
+See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice). Done: attacks, masteries, riders, conditions, saves, lasting effects and concentration, the turn's clock, death saves and healing, checks, direct damage and conditions, initiative, reactions, legendary actions, recharge, the Attack action's attacks, the common spells by name, Grapple and Shove, rests, Hide, Stunning Strike, Sleep, Slow, Indomitable, Relentless Rage. Next: more class features (Metamagic, Wild Shape, Devious Strikes), the rest of the action economy (Nick, Bonus Actions), then adoption by both apps (solo-adventuring's phase 2, om_runner).
 
 ## Attribution
 

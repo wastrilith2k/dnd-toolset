@@ -20,6 +20,8 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   delete s.pending;
   if (!by || !on) return { error: "The held hit's attacker or target is gone from the scene." };
   const base = { attacker: by.name, attack: p.attack, target: on.name, d20: p.d20, total: p.total, ac: p.ac, hit: true, crit: p.crit };
+  const slow = react.kind !== "none" ? (s.lasting ?? []).find((l) => l.on === on.id && l.noReact) : undefined;
+  if (slow) return { error: `${on.name} can't take reactions (${slow.name}): the hit lands as it is (kind: none).` };
   if (react.kind !== "none" && on.reacted) return { error: `${on.name} has used its reaction this round: the hit lands as it is (kind: none).` };
   if (react.kind !== "none") on.reacted = true; // Shield, Uncanny Dodge: its reaction
   // a named reaction (Shield) already up was in the held hit's AC: it adds nothing again

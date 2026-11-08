@@ -126,7 +126,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     if (!Number.isInteger(cost) || cost < 1 || cost > left) return { error: `${by.name} has ${left} legendary action${left === 1 ? "" : "s"} left this round, not ${cost}.` };
   }
   if (off && !legendary && tracked && by.reacted) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
-  const noOA = off && !legendary ? bearing(s, by).find((l) => l.noOA) : undefined; // ponytail: every reaction attack counts as an opportunity attack
+  const noOA = off && !legendary ? bearing(s, by).find((l) => l.noOA || l.noReact) : undefined; // ponytail: every reaction attack counts as an opportunity attack
+  if (noOA?.noReact) return { error: `${by.name} can't take reactions (${noOA.name}).` };
   if (noOA) return { error: `${by.name} can't make Opportunity Attacks until the start of its next turn (${noOA.name}).` };
   const charge = tracked ? by.recharge?.find((r) => r.name.trim().toLowerCase() === atk.name.toLowerCase()) : undefined;
   if (charge?.spent) return { error: `${atk.name} hasn't recharged: it comes back on a ${charge.min}+ on the d6 at the start of ${by.name}'s turn.` };
@@ -135,7 +136,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (off && (atk.beams ?? 1) > 1) return { error: `${atk.name} can't be made off ${by.name}'s turn.` };
   const turn: Turn = off ? { actor: by.id } : s.turn!;
   // the Attack action's attacks, counted for an attacker with attacksPerAction: weapon attacks on its own turn but Cleave's and the off-hand one
-  const per = tracked ? by.attacksPerAction : undefined, counts = !!per && !off && !atk.spell && !input.cleave && !input.offhand;
+  const slowed = bearing(s, by).some((l) => l.noReact); // Slow: one attack an Attack action
+  const per = tracked ? (slowed ? 1 : by.attacksPerAction) : undefined, counts = !!per && !off && !atk.spell && !input.cleave && !input.offhand;
   if (per && !off && input.offhand) {
     if (!turn.attacks) return { error: `The off-hand attack follows an Attack action's attack with a Light weapon: ${by.name} hasn't attacked this turn.` };
     if (turn.offhand) return { error: `${by.name} has made its off-hand attack this turn (a Bonus Action).` };

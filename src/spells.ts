@@ -17,11 +17,13 @@ interface Part { dice: string; type: string; per?: string }
  * with a repeat save, or until damage (hurtEnds); conc: it's a concentration spell (the caster concentrates from the call that casts it);
  * noCover: cover doesn't help; dis: a creature of this type saves with Disadvantage; fails: one of this type fails; reaction: it's cast as the
  * caster's reaction; fail: a failure's rider (mock: Disadvantage on its next attack roll; flee: its reaction spent moving away; push: 10 ft;
- * dust: 0 HP kills it) */
+ * dust: 0 HP kills it); win: a success's (stun: Stunning Strike's Advantage); then: a failed repeat save's conditions instead (Sleep); sleeps: a
+ * creature that doesn't sleep (Trance, immune to Exhaustion) succeeds; feature: a class feature's save, not a spell's (no slot, no Magic
+ * Resistance, Rage doesn't stop it) */
 interface SaveSpell {
   name: string; level: number; ability: Ability; damage?: Part[]; half?: false; targets?: number; more?: true; conditions?: string[]; holds?: "conc";
   until?: "start"; rounds?: number; repeat?: true; hurtEnds?: true; conc?: true; noCover?: true; dis?: string; fails?: string; reaction?: true;
-  fail?: "mock" | "flee" | "push" | "dust";
+  fail?: "mock" | "flee" | "push" | "dust"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
 }
 
 const d = (dice: string, type: string, per?: string): Part => ({ dice, type, ...(per ? { per } : {}) });
@@ -42,6 +44,8 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
   "flaming sphere": { name: "Flaming Sphere", level: 2, ability: "dex", damage: [d("2d6", "fire", "1d6")], conc: true },
   "mind spike": { name: "Mind Spike", level: 2, ability: "wis", damage: [d("3d8", "psychic", "1d8")], targets: 1, conc: true },
   "moonbeam": { name: "Moonbeam", level: 2, ability: "con", damage: [d("2d10", "radiant", "1d10")], conc: true },
+  "sleep": { name: "Sleep", level: 1, ability: "wis", conditions: ["Incapacitated"], holds: "conc", conc: true, repeat: true, then: ["Unconscious"], hurtEnds: true, sleeps: true },
+  "stunning strike": { name: "Stunning Strike", level: 0, feature: true, ability: "con", targets: 1, conditions: ["Stunned"], until: "start", win: "stun" },
   "shatter": { name: "Shatter", level: 2, ability: "con", damage: [d("3d8", "thunder", "1d8")], dis: "construct" },
   "web": { name: "Web", level: 2, ability: "dex", conditions: ["Restrained"], holds: "conc", conc: true },
   "call lightning": { name: "Call Lightning", level: 3, ability: "dex", damage: [d("3d10", "lightning", "1d10")], conc: true },
@@ -88,8 +92,9 @@ export const ATTACK_SPELLS: Record<string, AttackSpell> = {
 
 /** a cantrip's dice count (or Eldritch Blast's beams) at a character level: 1, 2 at 5, 3 at 11, 4 at 17 */
 export const tier = (level: number) => 1 + (level >= 5 ? 1 : 0) + (level >= 11 ? 1 : 0) + (level >= 17 ? 1 : 0);
-const slot = (name: string, lowest: number, level: number | undefined, by?: Combatant): string | undefined => {
+const slot = (name: string, lowest: number, level: number | undefined, by?: Combatant, feature?: true): string | undefined => {
   if (level === undefined) return undefined;
+  if (feature) return `${name} is a feature: it takes no slot.`;
   if (!lowest) return `${name} is a cantrip: it takes no slot (its dice grow with ${by?.name ?? "its caster"}'s level).`;
   return !Number.isInteger(level) || level < lowest || level > 9 ? `${name} takes a level ${lowest} to 9 slot.` : undefined;
 };
@@ -105,12 +110,13 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
   const by = input.by ? find(s, input.by) : undefined, given = !!input.damage?.length;
   const needs = def.conc ? "concentration" : def.until || def.rounds ? "turns, which time its failure" : def.reaction ? "reaction" : !def.level && !given ? "level, which sets its dice" : "";
   if (!by && (input.by || needs)) return { error: input.by ? `No combatant "${input.by}".` : `${def.name} needs by: who casts it (its ${needs}).` };
-  const bad = slot(def.name, def.level, input.level, by);
+  const bad = slot(def.name, def.level, input.level, by, def.feature);
   if (bad) return { error: bad };
   const level = input.level ?? def.level, max = def.targets && def.targets + (def.more ? level - def.level : 0);
   if (max && input.targets.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };
-  const rage = by && (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
+  const rage = by && !def.feature && (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
   if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };
+  if (by && def.reaction && (s.lasting ?? []).some((l) => l.on === by.id && l.noReact)) return { error: `${by.name} can't take reactions (Slow).` };
   if (by && def.reaction && s.turn?.tracked) {
     if (by.reacted) return { error: `${by.name} has used its reaction this round: ${def.name} waits for its next turn.` };
     by.reacted = true;
@@ -121,22 +127,24 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
     const n = def.level ? level - def.level : tier(by!.level!) - 1;
     damage = def.damage.map((p): Damage => ({ dice: scale(p.dice, def.level ? p.per : p.dice, n), type: p.type }));
   }
-  let text = by ? reveal(s, by) : "";
+  let text = by && !def.feature ? reveal(s, by) : "";
   const holds = def.holds === "conc";
   if (by && def.conc && by.concentrating?.trim().toLowerCase() !== def.name.toLowerCase()) {
     text += endConcentration(s, by, ` (${def.name} replaces it)`);
     if (!holds) by.concentrating = def.name; // a held spell's concentration starts once a failure takes hold (resolveSave)
   }
   return { def, text, input: {
-    ...input, source: def.name, spell: true, ability: def.ability, ...(damage?.length ? { damage } : {}), half: def.half ?? true,
+    ...input, source: def.name, spell: !def.feature, ability: def.ability, ...(damage?.length ? { damage } : {}), half: def.half ?? true,
     ...(def.noCover ? { cover: undefined } : {}), ...(input.conditions?.length || !def.conditions ? {} : { conditions: def.conditions }),
     ...(holds ? { concentration: true } : {}), ...(def.repeat ? { repeat: true } : {}), ...(def.until ? { until: def.until } : {}),
     ...(def.rounds ? { rounds: def.rounds } : {}), ...(def.hurtEnds ? { hurtEnds: true } : {}),
   } };
 }
 
-/** a table spell's change to on's save: Disadvantage for a creature of its dis type, an automatic failure for its fails type */
-export const spellThrow = (def: SaveSpell | undefined, on: Combatant): { dis?: string[]; fails?: string } => ({
+/** a table spell's change to on's save: Disadvantage for a creature of its dis type, an automatic failure for its fails type, an automatic
+ * success for one that doesn't sleep (Sleep) */
+export const spellThrow = (def: SaveSpell | undefined, on: Combatant): { dis?: string[]; fails?: string; succeeds?: string } => ({
+  ...(def?.sleeps && (has(on.traits, "trance") || has(on.immune, "exhaustion")) ? { succeeds: `${def.name}: it doesn't sleep` } : {}),
   ...(def?.dis && on.type?.trim().toLowerCase() === def.dis ? { dis: [`${def.name}: a ${def.dis} has Disadvantage`] } : {}),
   ...(def?.fails && on.type?.trim().toLowerCase() === def.fails ? { fails: `${def.name}: a ${def.fails} fails` } : {}),
 });
@@ -163,6 +171,13 @@ export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | 
     default:
       return "";
   }
+}
+
+/** a table spell's rider on on's successful save (mutates s): text */
+export function winRider(s: Scene, def: SaveSpell | undefined, by: Combatant | undefined, on: Combatant): string {
+  if (def?.win !== "stun" || !by || on.hp <= 0) return "";
+  replace(s, { name: def.name, by: by.id, on: on.id, left: 0, mods: { against: "advantage" }, next: "against" });
+  return ` ${on.name}'s Speed is halved, and the next attack roll against it has Advantage, until the start of ${by.name}'s next turn.`;
 }
 
 /** atk cast at a slot level (a table attack spell): its first part's dice with per for each level above its lowest, Scorching Ray's rays, Eldritch
