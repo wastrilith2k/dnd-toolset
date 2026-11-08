@@ -7,6 +7,8 @@ import { resolveCheck, resolveInitiative } from "./checks.ts";
 import { resolveDeathSave } from "./death.ts";
 import { resolveCondition, resolveDamage } from "./direct.ts";
 import { resolveHeal } from "./heal.ts";
+import { resolveHide } from "./hide.ts";
+import { resolveRest } from "./rest.ts";
 import { resolveInspire } from "./inspiration.ts";
 import { resolveEffect, resolveEnd } from "./lasting.ts";
 import { placeMark } from "./marks.ts";
@@ -170,6 +172,14 @@ const shoveInput = grappleInput.extend({
   prone: z.boolean().describe("true: knock it Prone; false: push it 5 ft away"),
 });
 
+const restInput = z.object({
+  kind: z.enum(["short", "long"]).describe("A Short Rest (1 hour) or a Long Rest (8 hours)"),
+  who: z.array(who("A creature that rests")).min(1),
+  spend: z.array(z.object({ who: who("A resting creature"), count: z.number().int().min(1).max(20).describe("How many Hit Point Dice it spends"),
+    die: z.string().optional().describe('Which size, "d10" (left out: its biggest first)') })).optional().describe("A Short Rest's Hit Point Dice, spent by each creature that wants HP"),
+});
+const hideInput = z.object({ who: who("Who hides"), d20: d20("Stealth check").optional(), mode: mode("Stealth check"), inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails") });
+
 const markInput = z.object({
   caster: who("Who cast it"),
   spell: z.string().describe('"Hex" or "Hunter\'s Mark"'),
@@ -260,6 +270,15 @@ const SHOVE =
   "Shove a creature (an Unarmed Strike's option, one of the Attack action's attacks): its STR or DEX save against 8 + the attacker's STR + " +
   "Proficiency Bonus, and a failure knocks it Prone (prone: true) or pushes it 5 ft. Never roll it yourself. An {error} changed nothing.";
 
+const REST =
+  "A Short or Long Rest for the creatures named (each needs at least 1 HP). A Short Rest spends the Hit Point Dice you list: each die rolled + " +
+  "the CON modifier, at least 1 HP a die. A Long Rest brings back all HP and all Hit Point Dice, ends temporary HP and concentration, and takes a " +
+  "level of Exhaustion off. Spell slots and features' uses stay yours to restore. Never roll Hit Point Dice yourself. An {error} changed nothing.";
+const HIDE =
+  "The Hide action: a DC 15 DEX (Stealth) check, when the creature is out of sight (Heavily Obscured, or behind three-quarters or total cover). A " +
+  "success makes it Invisible (Advantage on its attacks, Disadvantage on attacks at it) until its next attack roll or spell, or until it's found: a " +
+  "WIS (Perception) check against its Stealth total, then end its \"Hidden\". Never roll it yourself. An {error} changed nothing.";
+
 const MARK =
   "Hex or Hunter's Mark: put the caster's mark on a creature, or move it once the marked creature drops to 0 HP. From then on each of the " +
   "caster's attack hits on that creature adds the mark's die by itself: never roll it. An {error} changed nothing.";
@@ -293,6 +312,8 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     condition: bind(CONDITION, conditionInput, (i, s) => resolveCondition(s, i)),
     heal: bind(HEAL, healInput, (i, s, rng) => resolveHeal(s, i, rng)),
     grapple: bind(GRAPPLE, grappleInput, (i, s, rng) => resolveGrapple(s, i, rng)),
+    rest: bind(REST, restInput, (i, s, rng) => resolveRest(s, i, rng)),
+    hide: bind(HIDE, hideInput, (i, s, rng) => resolveHide(s, i, rng)),
     shove: bind(SHOVE, shoveInput, (i, s, rng) => resolveGrapple(s, { ...i, shove: i.prone ? "prone" : "push" }, rng)),
   };
 }

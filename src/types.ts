@@ -80,6 +80,8 @@ export interface Combatant {
   concentrating?: string;
   /** its character level (a monster: none): a cantrip's dice (spells.ts), Eldritch Blast's beams when its attack leaves them out */
   level?: number;
+  /** its Hit Point Dice by size (a multiclass character has several): die, the sides (8: d8); left of max (rest.ts) */
+  hitDice?: { die: number; left: number; max: number }[];
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */

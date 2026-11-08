@@ -9,7 +9,8 @@ D&D 2024 rules (SRD 5.2.1) as pure functions and as LLM tools, for solo-adventur
 The tools (`dndTools`), each in detail below:
 - Rolls: `attack` (an attack roll, resolved whole), `save` (a saving throw for one creature or many), `check` (an ability check), `initiative`, `death_save`.
 - HP: `damage` (no attack roll, no save), `heal` (healing and temporary HP).
-- Unarmed Strike's options: `grapple`, `shove`.
+- Unarmed Strike's options: `grapple`, `shove`. Actions: `hide`.
+- Rests: `rest` (Short, with Hit Point Dice, or Long).
 - Effects and conditions: `effect` (a spell or feature that lasts), `condition` (put on directly), `end` (concentration, an effect, a condition), `mark` (Hex, Hunter's Mark), `smite`, `inspire` (Bardic Inspiration).
 - Time: `turn` (the next creature's turn, with what ends and starts then).
 
@@ -93,6 +94,11 @@ In detail:
   - The DC is 8 + `checks.str` + `prof`. Martial Arts uses DEX when it's better.
   - A failed grapple: Grappled, held by the attacker; the text gives the escape DC (`check` with `ends: "Grappled"`). A failed shove: Prone (`prone: true`) or a 5 ft push, said, not moved.
   - Refused for a target more than one size larger, or one already Grappled by this attacker (or already Prone, for a Prone shove). Refused off the attacker's turn on a tracked turn.
+- `hide`: the Hide action, a DC 15 DEX (Stealth) check (Exhaustion, Guidance, Reliable Talent and a player's `d20` count). A success makes the creature Invisible through a "Hidden" effect. It ends at the hider's attack roll or spell, or with `end` once a WIS (Perception) check against its Stealth total (in the text) finds it. Refused off its own tracked turn.
+- `rest`: a Short or Long Rest for the creatures named, each with at least 1 HP.
+  - Short: `spend` lists the Hit Point Dice (`hitDice`: `{ die, left, max }` per size) each creature spends, biggest first unless `die` says. Each die heals its roll + `checks.con`, at least 1.
+  - Long: all HP and Hit Point Dice back, temporary HP gone, a level of Exhaustion off, concentration ended.
+  - Spell slots and features' uses stay the app's.
 - `damage`: damage with no attack roll and no save (Magic Missile, a fall, a trap), rolled once and dealt to each creature named (twice for two darts), each through its defenses, concentration and death saves. `source: "Magic Missile"` with no `damage` is 1d4+1 Force a dart: 3 darts and one more a `level` above 1, a target named for each.
 - `condition`: conditions put on directly (a hit's Grappled, Stunning Strike's Stunned), until ended or, with `by` and `until`, until the start or end of that creature's next turn. Immunities, Exhaustion as a level (6 kills), and the end of concentration as in `save`.
   - With `by` alone, `by` holds them: Grappled by the Orc gives Disadvantage on attacks at anyone but the Orc, and ends when the Orc can't act or drops (or the grappled creature escapes: `check`'s `ends`, or `end`); Charmed by the Vampire bars attacking it.
@@ -196,7 +202,7 @@ npm run build     # dist/: .js and .d.ts
 
 ## Roadmap
 
-See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice). Done: attacks, masteries, riders, conditions, saves, lasting effects and concentration, the turn's clock, death saves and healing, checks, direct damage and conditions, initiative, reactions, legendary actions, recharge, the Attack action's attacks, the common spells by name, Grapple and Shove. Next: more class features (Metamagic, Wild Shape, Devious Strikes), the rest of the action economy (Nick, Bonus Actions), then adoption by both apps (solo-adventuring's phase 2, om_runner).
+See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice). Done: attacks, masteries, riders, conditions, saves, lasting effects and concentration, the turn's clock, death saves and healing, checks, direct damage and conditions, initiative, reactions, legendary actions, recharge, the Attack action's attacks, the common spells by name, Grapple and Shove, rests, Hide. Next: more class features (Metamagic, Wild Shape, Devious Strikes), the rest of the action economy (Nick, Bonus Actions), then adoption by both apps (solo-adventuring's phase 2, om_runner).
 
 ## Attribution
 
