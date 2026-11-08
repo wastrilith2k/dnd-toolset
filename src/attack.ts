@@ -172,7 +172,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const conc = cast.def?.conc ? concentrate(s, by, cast.def.name).text : ""; // Vampiric Touch, Spiritual Weapon: its first attack casts it
 
-  const ag = againstOf(s, on), melee = !atk.spell && !atk.ranged, reckless = melee ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
+  const ag = againstOf(s, on, by), melee = !atk.spell && !atk.ranged, reckless = melee ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
   if (input.ally && has(by.traits, "pack tactics")) reckless.push("Pack Tactics: Advantage");
   const own = (k: "advantage" | "disadvantage") => bearing(s, by).filter((l) => l.mods?.own === k).map((l) => `${l.name}: ${k === "advantage" ? "Advantage" : "Disadvantage"}`);
   const m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless, ...own("advantage")], dis: [...cond.dis, ...ag.dis, ...own("disadvantage")] });

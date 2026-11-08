@@ -61,12 +61,15 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
   }
   const dying = afterDamage(on, before, lost, o.crit) + (dropped ? release(s, on) : "");
   const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
+  const regen = dropped && on.regenerate?.zero ? ` It regenerates at the start of its turn${on.regenerate.stop?.length ? ` unless it takes ${on.regenerate.stop.join(" or ")} damage first, else it dies then` : ""}.` : "";
   // a smite after its hit is that hit's damage: one damage-triggered save (Hideous Laughter), made on the hit unless it dealt none
   const c = concentrationSave(s, on, h.amount, rng, o.prior), again = h.amount > 0 && on.hp > 0 && !(o.prior && o.prior.dealt > 0) ? damageSaves(s, on, rng) : "";
+  // Regeneration's stop types (a Troll's acid and fire) switch it off on its next turn
+  if (on.regenerate?.stop && parts.some((p) => p.amount > 0 && has(on.regenerate!.stop, p.type.trim().toLowerCase())) && h.amount > 0) on.regenOff = true;
   const hurt = h.amount > 0 ? (s.lasting ?? []).filter((l) => l.on === on.id && l.hurtEnds) : [];
   const broke = hurt.map((l) => ` ${l.name} ends on ${on.name} (damage).`).join("") + endLasting(s, (l) => hurt.includes(l));
   return { amount: h.halved, dealt: h.amount, dropped, ...(c.conc ? { conc: c.conc } : {}),
-    text: `${h.amount} dealt${h.note}.${fort} ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${moves}${c.text}${again}${broke}` };
+    text: `${h.amount} dealt${h.note}.${fort} ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${regen}${moves}${c.text}${again}${broke}` };
 }
 
 /** a fresh turn for actor (an id or name), on s itself: the actor's effects (the masteries' and the lasting ones with a count) that end at its

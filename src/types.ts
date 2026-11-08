@@ -88,6 +88,11 @@ export interface Combatant {
   indomitable?: number;
   /** Relentless Rage's uses since its last rest: each raises the next one's DC by 5 */
   relentless?: number;
+  /** Regeneration: hp at the start of each of its turns; stop: damage types that switch it off on its next turn (a Troll's acid and fire);
+   * zero: it works at 0 HP, and the creature dies only when it starts its turn at 0 HP and doesn't regenerate (else it needs 1 HP) */
+  regenerate?: { hp: number; stop?: string[]; zero?: true };
+  /** Regeneration is off on its next turn (it took a stop type's damage) */
+  regenOff?: true;
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */
@@ -106,6 +111,8 @@ export interface Mods {
   against?: "advantage" | "disadvantage"; advSaves?: Ability[]; advMelee?: true; resist?: string[]; immune?: string[];
   /** check: dice on its ability checks (with skill: that skill's only: Guidance); advChecks: Advantage on those abilities' checks */
   check?: { dice: string; skill?: string }; advChecks?: Ability[];
+  /** against applies only to attackers of these creature types (Protection from Evil and Good) */
+  foes?: string[];
   /** Advantage or Disadvantage on its own attack rolls (Vicious Mockery's) */
   own?: "advantage" | "disadvantage";
   /** a number on its saves by ability (Slow: DEX -2) */

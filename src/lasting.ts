@@ -44,6 +44,8 @@ export const EFFECTS: Record<string, Def> = {
   "dodge": { name: "Dodge", level: 0, mods: { against: "disadvantage", advSaves: ["dex"] }, targets: "self", left: 0, lapse: "moves" },
   "rage": { name: "Rage", level: 0, mods: (l) => ({ resist: ["bludgeoning", "piercing", "slashing"], damage: { dice: `+${l >= 16 ? 4 : l >= 9 ? 3 : 2}`, melee: true }, advSaves: ["str"], advChecks: ["str"] }),
     targets: "self", lapse: "acts", noSpells: true },
+  "protection from evil and good": { name: "Protection from Evil and Good", level: 1, conc: true, targets: 1,
+    mods: { against: "disadvantage", foes: ["aberration", "celestial", "elemental", "fey", "fiend", "undead"] } },
   "slow": { name: "Slow", level: 3, conc: true, save: "wis", mods: { ac: -2, saves: { dex: -2 } }, repeat: true, targets: 6, noReact: true },
   "reckless attack": { name: "Reckless Attack", level: 0, mods: { advMelee: true, against: "advantage" }, targets: "self", left: 0 },
 };
@@ -73,9 +75,10 @@ export function acOf(s: Scene, c: Combatant): { ac: number; note: string } {
   return { ac, note: [...add.map((l) => `${l.name}: AC ${sgn(l.mods!.ac!)}`), ...(ac > raised ? [`${floor!.name}: AC ${ac}`] : [])].join("; ") };
 }
 
-/** the Advantage and Disadvantage c's effects give attack rolls against it (Faerie Fire, Blur, Dodge, Reckless Attack) */
-export function againstOf(s: Scene, c: Combatant): { adv: string[]; dis: string[] } {
-  const fx = bearing(s, c);
+/** the Advantage and Disadvantage c's effects give attack rolls against it (Faerie Fire, Blur, Dodge, Reckless Attack), by attacker (Protection
+ * from Evil and Good: only its foes' types) */
+export function againstOf(s: Scene, c: Combatant, attacker?: Combatant): { adv: string[]; dis: string[] } {
+  const kind = attacker?.type?.trim().toLowerCase(), fx = bearing(s, c).filter((l) => !l.mods?.foes || (!!kind && l.mods.foes.includes(kind)));
   return { adv: fx.filter((l) => l.mods?.against === "advantage").map((l) => `${l.name} target: Advantage`), dis: fx.filter((l) => l.mods?.against === "disadvantage").map((l) => `${l.name} target: Disadvantage`) };
 }
 
@@ -181,7 +184,7 @@ function describe(m: Mods = {}): string[] {
   return [
     m.attack && m.attack === m.save ? `${m.attack} on attack rolls and saves` : "", m.attack !== m.save && m.attack ? `${m.attack} on attack rolls` : "",
     m.attack !== m.save && m.save ? `${m.save} on saves` : "", m.ac ? `AC ${sgn(m.ac)}` : "", m.acMin ? `AC at least ${m.acMin}` : "",
-    m.against ? `attack rolls against it have ${title(m.against)}` : "", m.advSaves ? `Advantage on ${m.advSaves.map((a) => a.toUpperCase()).join(" and ")} saves` : "",
+    m.against ? `attack rolls against it ${m.foes ? `by ${m.foes.join(", ")} ` : ""}have ${title(m.against)}` : "", m.advSaves ? `Advantage on ${m.advSaves.map((a) => a.toUpperCase()).join(" and ")} saves` : "",
     m.advMelee ? "Advantage on its melee attack rolls" : "", m.damage ? `${m.damage.dice.startsWith("+") ? m.damage.dice : `+${m.damage.dice}`}${m.damage.type ? ` ${m.damage.type}` : ""} on ${m.damage.melee ? "melee " : ""}weapon hits` : "",
     m.resist ? `Resistance to ${m.resist.join(", ")} damage` : "", m.immune ? `immune to ${m.immune.map(title).join(", ")}` : "",
     m.check ? `${m.check.dice} on ${m.check.skill ? `${m.check.skill} checks` : "ability checks"}` : "", m.advChecks ? `Advantage on ${m.advChecks.map((a) => a.toUpperCase()).join(" and ")} checks` : "",

@@ -86,7 +86,7 @@ const saveInput = z.object({
 const effectInput = z.object({
   caster: who("Who casts the spell or uses the feature"),
   name: z.string().describe('The effect: "Bless", "Bane", "Shield of Faith", "Faerie Fire", "Haste", "Heroism", "Blur", "Barkskin", "Hold Person", "Hold Monster", ' +
-    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Slow", "Dodge", "Rage", "Reckless Attack"'),
+    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack"'),
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
   level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level"),
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter)"),
@@ -217,7 +217,7 @@ const SAVE =
 
 const EFFECT =
   "A spell or feature that lasts, on creatures: Bless, Bane, Shield of Faith, Faerie Fire, Haste, Heroism, Blur, Barkskin, Hold Person, Hold " +
-  "Monster, Hideous Laughter, Invisibility, Greater Invisibility, Enlarge, Divine Favor, Slow, the Dodge action, Rage, Reckless Attack. The tool " +
+  "Monster, Hideous Laughter, Invisibility, Greater Invisibility, Enlarge, Divine Favor, Protection from Evil and Good, Slow, the Dodge action, Rage, Reckless Attack. The tool " +
   "rolls a save spell's saves, records the effect, and from then on attack and save apply it themselves (Bless's d4, Shield of Faith's AC, " +
   "Faerie Fire's Advantage, Hold Person's Paralyzed). It keeps the caster's concentration: a new concentration spell ends the old one, and " +
   "damage rolls the CON save. Never add these to a roll yourself. Spend the slot yourself. An {error} changed nothing.";

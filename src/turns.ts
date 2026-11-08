@@ -5,6 +5,7 @@
 import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { inPlay } from "./conditions.ts";
+import { kill } from "./death.ts";
 import { checkActs, endLasting } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
@@ -34,10 +35,23 @@ export function endTurn(s: Scene, who: Combatant, rng: Rng): string {
   return text;
 }
 
+/** who's Regeneration at the start of its turn (mutates s): its HP back, unless a stop type's damage switched it off or it needs 1 HP and is
+ * at 0; one that works at 0 HP dies when it starts its turn at 0 and doesn't regenerate */
+function regenerate(s: Scene, who: Combatant): string {
+  const r = who.regenerate, off = !!who.regenOff;
+  delete who.regenOff;
+  if (!r || who.dead) return "";
+  const works = !off && (who.hp > 0 || !!r.zero);
+  if (!works) return who.hp <= 0 && r.zero ? ` ${who.name} doesn't regenerate at 0 HP: it dies.${kill(s, who)}` : off ? ` ${who.name}'s Regeneration doesn't work this turn.` : "";
+  const was = who.hp;
+  who.hp = Math.min(who.maxHp, who.hp + r.hp);
+  return who.hp > was ? ` Regeneration: ${who.name} regains ${who.hp - was} HP: ${who.hp}/${who.maxHp}${was <= 0 ? ", back up" : ""}.` : "";
+}
+
 /** the start of who's turn, after beginTurn (mutates s): its spent Recharge abilities roll their d6, Heroism's temporary HP (kept when it already
  * has more), then each tick's damage and its repeat save made at the start */
 export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
-  let text = "";
+  let text = regenerate(s, who);
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.temp)) {
     if ((who.tempHp ?? 0) >= l.temp!) continue;
     who.tempHp = l.temp!;
