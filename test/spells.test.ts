@@ -265,3 +265,13 @@ test("review: a later Web trigger leaves Invisibility; Scorching Ray keeps its r
   rage.lasting = [{ name: "Rage", by: "pc", on: "pc", noSpells: true }];
   assert.equal(err(resolveAttack(rage, { attacker: "Tomas", attack: "Guiding Bolt", target: "Orc" })), "Tomas is in a Rage: it can't cast spells.");
 });
+
+test("no caster: a table spell still brings its dice and failure, and says what it can't track (an app keeping concentration itself)", () => {
+  const sg = ok(resolveSave(casting(), { targets: ["Goblin"], dc: 13, source: "Spirit Guardians", level: 4 }, faces(...n(4, 1, 8), [2, 20])));
+  assert.match(sg.result.text, /^Spirit Guardians: 4d8 = \[1, 1, 1, 1\] = 4 radiant\. No caster given \(by\): its concentration isn't tracked\./);
+  assert.equal(c(sg.scene, "goblin").hp, 3);
+  const hp = ok(resolveSave(casting(), { targets: ["Goblin"], dc: 13, source: "Hypnotic Pattern" }, faces([2, 20])));
+  assert.deepEqual([c(hp.scene, "goblin").conditions, hp.scene.lasting], [["Charmed", "Incapacitated"], undefined]);
+  assert.match(hp.result.text, /its concentration, how long its failure lasts isn't tracked/);
+  assert.match(ok(resolveSave(casting(), { targets: ["Goblin"], dc: 13, source: "Hellish Rebuke" }, faces([1, 10], [1, 10], [15, 20]))).result.text, /the caster's reaction isn't tracked/);
+});

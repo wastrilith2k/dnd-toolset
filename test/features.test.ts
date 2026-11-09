@@ -36,7 +36,9 @@ test("Stunning Strike: a failure is Stunned to the start of the Monk's next turn
   assert.deepEqual(ok(resolveAttack(win.scene, { attacker: "Goblin", attack: "Scimitar", target: "Orc" }, faces([2, 20], [3, 20]))).result.d20, [2, 3]); // an ally's
   assert.equal(ok(nextTurn(win.scene, "pc", faces())).scene.lasting, undefined);
   assert.equal(err(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Stunning Strike", by: "Tomas", level: 1 })), "Stunning Strike is a feature: it takes no slot.");
-  assert.match(err(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Stunning Strike" })), /needs by/);
+  const bare = ok(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Stunning Strike" }, faces([2, 20]))); // no caster: Stunned, untimed
+  assert.match(bare.result.text, /^Stunning Strike: No caster given \(by\): how long its failure lasts isn't tracked\./);
+  assert.deepEqual([c(bare.scene, "orc").conditions, bare.scene.lasting], [["Stunned"], undefined]);
 });
 
 test("Sleep: Incapacitated, then a failed save at the end of its turn is Unconscious with no more saves; a success wakes it; an elf never sleeps", () => {

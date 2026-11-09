@@ -113,14 +113,17 @@ export function concentrate(s: Scene, by: Combatant, name: string, recast?: bool
 /** what save's input becomes for a table spell (source, by name): its ability, damage at the slot level (given damage wins, unscaled), half,
  * conditions and how long they last, spell: true. by casts it: its Rage refuses it, its Invisibility ends, Hellish Rebuke spends its reaction (on
  * a tracked turn), and a concentration spell's first call starts its concentration (a later call on the same spell continues it). by is needed
- * only where the spell reads it (a cantrip's level, concentration, a duration counted on its turns, its reaction). Mutates s.
+ * only for a cantrip's dice (its level) when no damage is given; without by, what reads a caster (concentration, how long a failure lasts, the
+ * reaction) isn't tracked, and the text says so (an app that keeps those itself, as solo-adventuring's tracker does, needn't name one). Mutates s.
  * def: the spell; text: what casting it did. A source not in the table changes nothing, but then the ability is needed */
 export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { ability: Ability }; def?: SaveSpell; text: string } | { error: string } {
   const def = input.source ? entry(SAVE_SPELLS, input.source) : undefined;
   if (!def) return input.ability ? { input: input as SaveInput & { ability: Ability }, text: "" } : { error: "Give the save's ability (ability), or a spell this tool knows by name as source: " + Object.values(SAVE_SPELLS).map((x) => x.name).join(", ") + "." };
   const by = input.by ? find(s, input.by) : undefined, given = !!input.damage?.length;
-  const needs = def.conc ? "concentration" : def.until || def.rounds ? "turns, which time its failure" : def.reaction ? "reaction" : !def.level && !given ? "level, which sets its dice" : "";
+  const needs = !def.level && !given && def.damage ? "level, which sets its dice" : "";
   if (!by && (input.by || needs)) return { error: input.by ? `No combatant "${input.by}".` : `${def.name} needs by: who casts it (its ${needs}).` };
+  const lasts = !!(def.holds || def.until || def.rounds || def.repeat || def.hurtEnds);
+  const skipped = by ? [] : [def.conc && "its concentration", lasts && "how long its failure lasts", def.reaction && "the caster's reaction"].filter(Boolean);
   const bad = slot(def.name, def.level, input.level, by, def.feature);
   if (bad) return { error: bad };
   const level = input.level ?? def.level, max = def.targets && def.targets + (def.more ? level - def.level : 0);
@@ -142,11 +145,12 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
   const conc = by && def.conc ? concentrate(s, by, def.name, input.cast) : undefined;
   let text = by && !def.feature && (!conc || conc.fresh || !!damage?.length) ? reveal(s, by) : "";
   text += conc?.text ?? "";
+  if (skipped.length) text += ` No caster given (by): ${skipped.join(", ")} isn't tracked.`;
   // the table's failure, whatever the model added: its conditions, how long they last, concentration holding them
   return { def, text, input: {
     ...input, source: def.name, spell: !def.feature, ability: def.ability, ...(damage?.length ? { damage } : {}), half: def.half ?? true,
-    ...(def.noCover ? { cover: undefined } : {}), conditions: def.conditions, concentration: def.holds === "conc" || undefined, repeat: def.repeat, until: def.until,
-    rounds: def.rounds, hurtEnds: def.hurtEnds,
+    ...(def.noCover ? { cover: undefined } : {}), conditions: def.conditions, concentration: (by && def.holds === "conc") || undefined, repeat: by && def.repeat, until: by && def.until,
+    rounds: by && def.rounds, hurtEnds: by && def.hurtEnds,
   } };
 }
 

@@ -74,3 +74,9 @@ The tables match the SRD texts. Fixed:
 - A later Web trigger that deals no damage leaves Invisibility up.
 - Scorching Ray's later rays keep the first ray's count.
 - Vampiric Touch and Spiritual Weapon concentrate. Rage refuses a spell attack.
+
+## Without a caster (2026-11-08)
+
+solo-adventuring's `save` tool has no caster field, and its tracker keeps concentration itself. So `by` is needed only for a cantrip's dice when
+no damage is given. Without `by`, a table spell still brings its dice, its targets and its failure's conditions. Its concentration, the timing of its
+failure and its reaction are left out, and the text says so.
