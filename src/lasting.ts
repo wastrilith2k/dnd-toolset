@@ -17,7 +17,7 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
  * slot level above its lowest; left, lapse, attackEnds, noSpells: as Lasting's; cantrip: a spell with no slot; only: the creature type it can
  * target (a combatant whose type is set and isn't it is refused) */
 interface Def {
-  name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
+  name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string, mod?: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
   targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; noReact?: true;
 }
 
@@ -47,6 +47,8 @@ export const EFFECTS: Record<string, Def> = {
     targets: "self", lapse: "acts", noSpells: true },
   "protection from evil and good": { name: "Protection from Evil and Good", level: 1, conc: true, targets: 1,
     mods: { against: "disadvantage", foes: ["aberration", "celestial", "elemental", "fey", "fiend", "undead"] } },
+  // a Paladin's aura: its CHA modifier (mod, at least +1) on the saves of the creatures within 10 ft (the app names them: no distances here)
+  "aura of protection": { name: "Aura of Protection", level: 0, targets: "area", mods: (_l, _s, mod) => { const n = Math.max(1, mod ?? 0); return { saves: { str: n, dex: n, con: n, int: n, wis: n, cha: n } }; } },
   "slow": { name: "Slow", level: 3, conc: true, save: "wis", mods: { ac: -2, saves: { dex: -2 } }, repeat: true, targets: 6, noReact: true },
   "reckless attack": { name: "Reckless Attack", level: 0, mods: { advMelee: true, against: "advantage" }, targets: "self", left: 0 },
 };
@@ -238,7 +240,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (ons.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };
   if (meta?.has("extended") && def.left !== undefined && def.left < 9) return { error: `Extended Spell doubles a duration of 1 minute or longer: ${def.name} lasts less.` };
   const began = s.turn?.actor !== by.id && !s.turn?.tracked ? beginTurn(s, by.id).trim() : "";
-  const mods = typeof def.mods === "function" ? def.mods(level, input.skill?.trim()) : def.mods, lines: string[] = [], took: Combatant[] = [];
+  const mods = typeof def.mods === "function" ? def.mods(level, input.skill?.trim(), input.mod) : def.mods, lines: string[] = [], took: Combatant[] = [];
   let text = (def.conc || def.noSpells) && by.concentrating ? endConcentration(s, by, ` (${def.name} replaces it)`).trim() : "";
   const old = endLasting(s, (l) => l.by === by.id && l.name === def.name && ons.some((o) => o.id === l.on)); // Barkskin twice: one each
   const shown = def.level || def.cantrip ? reveal(s, by) : ""; // casting a spell ends the caster's Invisibility

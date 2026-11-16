@@ -4,14 +4,16 @@
 // paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
 import type { AttackResult } from "./attack.ts";
+import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
+import { has } from "./conditions.ts";
 import { entry, reveal } from "./lasting.ts";
 import { find, land } from "./scene.ts";
 import { ATTACK_SPELLS, hitRider } from "./spells.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** ac: more AC against it; name: the reaction's (Shield), which keeps the AC on the target until the start of its next turn */
-export type Reacted = { kind: "none" } | { kind: "halve" } | { kind: "ac"; ac: number; name?: string };
+export type Reacted = { kind: "none" } | { kind: "halve" } | { kind: "ac"; ac: number; name?: string } | { kind: "deflect" };
 
 /** scene.pending's hit, landed after the target's reaction (its damage through land: concentration too), and gone from the scene either way */
 export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.random): Outcome<AttackResult> {
@@ -36,6 +38,22 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   }
   if (react.kind === "ac" && !p.crit && p.total < p.ac + plus)
     return { scene: s, result: { ...base, ac: p.ac + plus, hit: false, hp: on.hp, dropped: false, text: `With +${plus} AC: ${p.total} vs AC ${p.ac + plus}, a miss.${shown}` } };
-  const l = land(s, on, p.parts, rng, { halve: react.kind === "halve", crit: p.crit }), rider = hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt); // a spell's (Chill Touch)
-  return { scene: s, result: { ...base, damage: { parts: p.parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${react.kind === "halve" ? "Halved, it lands" : "It lands"}: ${p.dice}. ${l.text}${rider}${shown}` } };
+  // Deflect Attacks (a Monk's reaction): 1d10 + DEX modifier + Monk level off the hit's damage (Bludgeoning, Piercing and Slashing; any type from level 13)
+  let parts = p.parts, deflected = "";
+  if (react.kind === "deflect") {
+    if (!has(on.traits, "deflect attacks")) return { error: `${on.name} has no Deflect Attacks (the trait).` };
+    if (on.level === undefined || on.checks?.dex === undefined) return { error: `Deflect Attacks adds ${on.name}'s Monk level and DEX modifier: it has no ${on.level === undefined ? "level" : "DEX (checks.dex)"} in the scene.` };
+    const d = roll("1d10", rng), cut = d.total + on.checks.dex + on.level, any = on.level >= 13, physical = ["bludgeoning", "piercing", "slashing"];
+    let left = cut;
+    parts = p.parts.map((x) => {
+      if (!any && !physical.includes(x.type.trim().toLowerCase())) return x;
+      const took = Math.min(left, x.amount);
+      left -= took;
+      return { ...x, amount: x.amount - took };
+    });
+    const none = parts.every((x) => x.amount === 0);
+    deflected = `Deflect Attacks: ${d.text} + DEX ${on.checks.dex} + level ${on.level} = ${cut} off${none ? ": no damage gets through (the Monk may spend 1 Focus Point to redirect it at a creature within 5 ft)" : ""}. `;
+  }
+  const l = land(s, on, parts, rng, { halve: react.kind === "halve", crit: p.crit }), rider = hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt); // a spell's (Chill Touch)
+  return { scene: s, result: { ...base, damage: { parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${deflected}${react.kind === "halve" ? "Halved, it lands" : "It lands"}: ${p.dice}. ${l.text}${rider}${shown}` } };
 }
