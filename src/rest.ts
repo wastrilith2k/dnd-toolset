@@ -6,6 +6,7 @@ import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { endConcentration } from "./lasting.ts";
 import { find, names } from "./scene.ts";
+import { restWild } from "./wildshape.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
 /** kind: short or long; who: the creatures resting; spend (a Short Rest): Hit Point Dice a rester spends, count of them, of die's size ("d10"; left
@@ -48,6 +49,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
   for (const c of ons) {
     const was = c.hp;
     delete c.relentless; // Relentless Rage's DC is back to 10
+    const wild = restWild(s, c, input.kind); // a Druid's form ends, a use or all its uses come back (wildshape.ts)
     if (input.kind === "long") {
       c.hp = c.maxHp;
       for (const h of c.hitDice ?? []) h.left = h.max;
@@ -69,6 +71,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
         ? `${c.name} spends ${got.length} Hit Point ${got.length === 1 ? "Die" : "Dice"}: ${rolls.map((x) => `d${x.d} ${x.r}${con < 0 ? con : `+${con}`}${x.r + con < 1 ? " (at least 1)" : ""}`).join(", ")} = ${sum}. ${c.name} ${c.hp}/${c.maxHp} HP (${dice(c)} left).`
         : `${c.name} rests, spending no Hit Point Dice.`);
     }
+    if (wild) lines.push(wild);
     rested.push({ who: c.name, hp: c.hp, healed: c.hp - was, ...(c.hitDice?.length ? { hitDice: dice(c) } : {}) });
   }
   return { scene: s, result: { kind: input.kind, rested, text: `${input.kind === "long" ? "Long" : "Short"} Rest. ${lines.join(" ")}` } };

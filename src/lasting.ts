@@ -100,6 +100,10 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
   for (const l of gone) {
     const on = s.combatants.find((c) => c.id === l.on);
     if (!on) continue;
+    if (l.was) { // Wild Shape: its own statistics are back (a key it didn't have goes)
+      for (const k of ["ac", "size", "attacks", "attacksPerAction", "saves", "checks"] as const) { if (l.was[k] === undefined) delete on[k]; else Object.assign(on, { [k]: l.was[k] }); }
+      text += ` ${on.name} leaves its Beast form: its own AC, attacks and statistics are back.`;
+    }
     const held = (s.lasting ?? []).filter((x) => x.on === l.on).flatMap((x) => x.conditions ?? []).map((k) => k.toLowerCase());
     // a creature at 0 HP stays Unconscious (Sleep ended by the damage that dropped it); one that wakes stays Prone (Unconscious included it)
     const drop = (l.conditions ?? []).filter((k) => !held.includes(k.toLowerCase()) && has(on.conditions, k.toLowerCase()) && !(on.hp <= 0 && k.toLowerCase() === "unconscious"));
@@ -139,10 +143,10 @@ export function endConcentration(s: Scene, c: Combatant, why = ""): string {
   return ` ${c.name}'s concentration on ${spell} ends${why}.${endLasting(s, (l) => l.by === c.id && !!l.conc)}`;
 }
 
-/** c lets go (mutates s): the grapples it holds end (it can't act, or it dropped) */
+/** c lets go (mutates s): the grapples it holds end (it can't act, or it dropped), and so does its Wild Shape */
 export function release(s: Scene, c: Combatant): string {
   const held = (s.lasting ?? []).filter((l) => l.by === c.id && l.on !== c.id && has(l.conditions, "grappled"));
-  return held.map((l) => ` ${c.name} lets go of ${s.combatants.find((x) => x.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => held.includes(l));
+  return held.map((l) => ` ${c.name} lets go of ${s.combatants.find((x) => x.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => held.includes(l) || (l.on === c.id && !!l.was));
 }
 
 /** when c can no longer act (an Incapacitating condition): its concentration ends and its grapples let go */

@@ -17,6 +17,7 @@ import { resolveSmite } from "./smite.ts";
 import { ATTACK_SPELLS, SAVE_SPELLS } from "./spells.ts";
 import { nextTurn } from "./turns.ts";
 import { resolveGrapple } from "./unarmed.ts";
+import { resolveWildShape } from "./wildshape.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** where a tool call's Scene comes from and goes back to: the app's storage for this call (its user, its encounter) */
@@ -196,6 +197,13 @@ const restInput = z.object({
 });
 const hideInput = z.object({ who: who("Who hides"), d20: d20("Stealth check").optional(), mode: mode("Stealth check"), inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails") });
 
+const wildInput = z.object({ who: who("The Druid"), beast: z.string().describe('The Beast form, an SRD Beast of the Druid level\'s CR: "Wolf", "Brown Bear", "Giant Eagle"') });
+const WILD =
+  "Wild Shape (a Druid's Bonus Action): the Druid takes a Beast form. The tool checks the Beast against the Druid level (CR 1/4 at level 2, 1/2 at 4, " +
+  "1 at 8, no Fly Speed before 8) and its uses, gives temporary HP equal to the Druid level, and swaps in the Beast's AC, attacks, STR, DEX and CON: from " +
+  "then on attack uses the Beast's attacks (a Multiattack's count included). No spells in the form (Concentration holds). The form ends by itself when the " +
+  "Druid can't act, drops to 0 HP or dies, at a rest, and with end (what: \"Wild Shape\"); the Druid's own HP carry over. Never swap the statistics yourself. An {error} changed nothing.";
+
 const markInput = z.object({
   caster: who("Who cast it"),
   spell: z.string().describe('"Hex" or "Hunter\'s Mark"'),
@@ -333,6 +341,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     grapple: bind(GRAPPLE, grappleInput, (i, s, rng) => resolveGrapple(s, i, rng)),
     rest: bind(REST, restInput, (i, s, rng) => resolveRest(s, i, rng)),
     hide: bind(HIDE, hideInput, (i, s, rng) => resolveHide(s, i, rng)),
+    wild_shape: bind(WILD, wildInput, (i, s) => resolveWildShape(s, i)),
     shove: bind(SHOVE, shoveInput, (i, s, rng) => resolveGrapple(s, { ...i, shove: i.prone ? "prone" : "push" }, rng)),
   };
 }
