@@ -52,7 +52,8 @@ const attackInput = z.object({
   extraAction: z.boolean().optional().describe("true: this attack opens another Attack action (Action Surge) once the first one's attacks are made"),
   inspired: z.boolean().optional().describe("true: the player uses their Bardic Inspiration die if this roll misses"),
   heroic: z.boolean().optional().describe("true: they reroll this d20 with their Heroic Inspiration if it fails (the new roll stands)"),
-  cunning: z.enum(["poison", "trip", "withdraw"]).optional().describe("A Rogue's Cunning Strike on this hit's Sneak Attack: one Sneak Attack die fewer, the tool rolls the save"),
+  cunning: z.enum(["poison", "trip", "withdraw", "daze", "knockout", "obscure"]).optional()
+    .describe("A Rogue's Cunning Strike on this hit's Sneak Attack, the tool rolling the save: poison, trip, withdraw cost 1 Sneak Attack die; daze 2, obscure 3, knockout 6 (Devious Strikes, Rogue level 14)"),
   ally: z.boolean().optional().describe("true: an ally of the attacker (not Incapacitated) is within 5 ft of the target (Sneak Attack)"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
     .describe("The player's own d20 roll for their character's attack: the die's face before any bonus, both faces with Advantage or Disadvantage. Leave out and the tool rolls"),

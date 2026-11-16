@@ -5,7 +5,7 @@
 import { d20Expr, d20s, doubled, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
-import { acOf, againstOf, armored, bearing, endLasting, reveal, rollDice } from "./lasting.ts";
+import { acOf, againstOf, armored, bearing, checkActs, endLasting, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
@@ -17,26 +17,40 @@ import type { Asked, Combatant, Cover, Outcome, Scene, Turn } from "./types.ts";
 
 /** a Cunning Strike after the hit's damage (asked; done: its Sneak Attack paid the die): DC 8 + DEX (checks.dex) + Proficiency Bonus. Poison: a
  * CON save or Poisoned for 1 minute, the save again at the end of each of its turns; Trip: a DEX save or Prone (Large or smaller); Withdraw: told
- * (no distances here). ponytail: no Devious Strikes (Rogue 14), and the Poisoner's Kit is the app's */
+ * (no distances here). Devious Strikes (Rogue 14: level 14 or more): Daze (2 dice: a CON save or only one of move, action or Bonus Action on its next
+ * turn), Knock Out (6: a CON save or Unconscious for 1 minute), Obscure (3: a DEX save or Blinded until the end of its next turn).
+ * ponytail: Improved Cunning Strike's second effect (level 11) isn't counted, and the Poisoner's Kit is the app's */
 function strike(s: Scene, by: Combatant, on: Combatant, asked: AttackInput["cunning"], done: AttackInput["cunning"], rng: Rng): string {
   if (!asked) return "";
   if (!done) return ` Cunning Strike not applied: it needs this hit's Sneak Attack (with 2d6 or more).`;
   if (done === "withdraw") return ` Cunning Strike (Withdraw): ${by.name} can move up to half its Speed without provoking Opportunity Attacks.`;
   if (on.hp <= 0) return "";
-  const dex = by.checks?.dex;
-  if (dex === undefined || by.prof === undefined) return ` Cunning Strike (${done === "poison" ? "Poison" : "Trip"}) not applied: ${by.name} has no ${dex === undefined ? "DEX (checks.dex)" : "prof"} in the scene.`;
+  const e = CUNNING[done]!, dex = by.checks?.dex;
+  if (dex === undefined || by.prof === undefined) return ` Cunning Strike (${e.name}) not applied: ${by.name} has no ${dex === undefined ? "DEX (checks.dex)" : "prof"} in the scene.`;
   const dc = 8 + dex + by.prof;
   if (done === "trip" && (on.size === "Huge" || on.size === "Gargantuan")) return ` Cunning Strike (Trip): ${on.name} is ${on.size}: too big to trip.`;
-  const k = done === "poison" ? "Poisoned" : "Prone";
-  if (has(on.immune, k.toLowerCase())) return ` Cunning Strike (${done === "poison" ? "Poison" : "Trip"}): ${on.name} can't be ${k} (immune).`;
-  const t = saveThrow(s, on, done === "poison" ? "con" : "dex", dc, rng) as Thrown;
-  let text = ` Cunning Strike (${done === "poison" ? "Poison" : "Trip"}): ${t.text}`;
+  if (has(on.immune, e.k.toLowerCase())) return ` Cunning Strike (${e.name}): ${on.name} can't be ${e.k} (immune).`;
+  const t = saveThrow(s, on, e.save!, dc, rng) as Thrown;
+  let text = ` Cunning Strike (${e.name}): ${t.text}`;
   if (t.saved) return `${text}.`;
-  if (!has(on.conditions, k.toLowerCase())) on.conditions = [...(on.conditions ?? []), k];
-  if (done === "poison") s.lasting = [...(s.lasting ?? []), { name: "Cunning Strike (Poison)", by: by.id, on: on.id, conditions: ["Poisoned"], repeat: { ability: "con", dc }, left: 9 }];
-  text += `, ${k}${done === "poison" ? " for 1 minute (a CON save at the end of each of its turns ends it)" : ""}.`;
+  if (!has(on.conditions, e.k.toLowerCase())) on.conditions = [...(on.conditions ?? []), e.k];
+  const name = `Cunning Strike (${e.name})`;
+  // Poison and Knock Out last 1 minute with a save at the end of each of its turns (Knock Out also ends on damage); Daze and Obscure to the end of its next turn
+  if (done === "poison") s.lasting = [...(s.lasting ?? []), { name, by: by.id, on: on.id, conditions: ["Poisoned"], repeat: { ability: "con", dc }, left: 9 }];
+  if (done === "knockout") s.lasting = [...(s.lasting ?? []), { name, by: by.id, on: on.id, conditions: ["Unconscious"], repeat: { ability: "con", dc }, left: 9, hurtEnds: true }];
+  if (done === "daze" || done === "obscure") s.lasting = [...(s.lasting ?? []), { name, by: on.id, on: on.id, conditions: [e.k], left: 0, endOf: true }];
+  const how = { poison: " for 1 minute (a CON save at the end of each of its turns ends it)", knockout: " for 1 minute (damage ends it; a CON save at the end of each of its turns, or an action to shake it awake)",
+    daze: ": on its next turn it can do only one of move, take an action or take a Bonus Action", obscure: " until the end of its next turn" }[done as string] ?? "";
+  text += `, ${e.k}${how}.${done === "knockout" ? checkActs(s, on) : ""}`;
   return text;
 }
+
+/** a Cunning Strike's option: its Sneak Attack dice cost, its save, the condition a failure gives; devious: Rogue level 14 (Devious Strikes) */
+export const CUNNING: Record<string, { name: string; cost: number; save?: "con" | "dex"; k: string; devious?: true }> = {
+  poison: { name: "Poison", cost: 1, save: "con", k: "Poisoned" }, trip: { name: "Trip", cost: 1, save: "dex", k: "Prone" }, withdraw: { name: "Withdraw", cost: 1, k: "" },
+  daze: { name: "Daze", cost: 2, save: "con", k: "Dazed", devious: true }, knockout: { name: "Knock Out", cost: 6, save: "con", k: "Unconscious", devious: true },
+  obscure: { name: "Obscure", cost: 3, save: "dex", k: "Blinded", devious: true },
+};
 
 /** mode: from everything but Vex and Sap (the tool adds those). cleave: Cleave's extra attack, after a hit with a Cleave weapon this turn.
  * reaction: an opportunity attack or another attack off the attacker's turn, which starts no turn (a turn the app tracks knows it anyway).
@@ -52,7 +66,7 @@ function strike(s: Scene, by: Combatant, on: Combatant, asked: AttackInput["cunn
  * Inspiration first. level: a spell attack's slot (spells.ts: Guiding Bolt
  * at level 2 adds 1d6, Scorching Ray's rays). metamagic: the attacker's Metamagic on a spell attack (metamagic.ts: Empowered, Seeking, Transmuted,
  * with transmute: the new damage type; Seeking's point is spent only on a miss) */
-export interface AttackInput { level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw"; inspired?: boolean; metamagic?: string[]; transmute?: string }
+export interface AttackInput { level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure"; inspired?: boolean; metamagic?: string[]; transmute?: string }
 
 export interface AttackResult {
   attacker: string;
@@ -115,6 +129,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const atk = found.spell ? { ...cast.atk, mastery: undefined } : cast.atk; // a mastery is a weapon's: never Graze on a missed beam
   const rage = atk.spell ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
   if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
+  if (input.cunning && CUNNING[input.cunning]!.devious && (by.level ?? 0) < 14) return { error: `${CUNNING[input.cunning]!.name} is a Devious Strike: Rogue level 14 (${by.name}'s level is ${by.level ?? "not in the scene"}).` };
   if ((input.metamagic?.length || input.transmute) && !atk.spell) return { error: `Metamagic changes a spell: ${atk.name} isn't one.` };
   const meta = atk.spell ? spendMeta(by, input.metamagic, "attack", { level: input.level ?? cast.def?.level, damage: true, transmute: input.transmute, types: atk.damage.map((p) => p.type), late: true }) : undefined;
   if (meta && "error" in meta) return meta;
@@ -229,7 +244,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const fortitude = has(on.traits, "undead fortitude") && !crit && type.trim().toLowerCase() !== "radiant";
   if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && (fortitude || defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0))) {
     // Cunning Strike: one Sneak Attack die fewer, removed before the roll (not on a held hit: its effect would come after a reaction it can't wait for)
-    const n = /^\s*(\d+)d6\s*$/.exec(by.sneak!), sneak = input.cunning && !input.hold && n && Number(n[1]) > 1 ? `${Number(n[1]) - 1}d6` : by.sneak!;
+    const n = /^\s*(\d+)d6\s*$/.exec(by.sneak!), cost = input.cunning ? CUNNING[input.cunning]!.cost : 0, sneak = input.cunning && !input.hold && n && Number(n[1]) > cost ? `${Number(n[1]) - cost}d6` : by.sneak!;
     if (input.cunning && sneak !== by.sneak) cunning = input.cunning;
     parts.push({ dice: sneak, type, label: "Sneak Attack", r: roll(crit ? doubled(sneak) : sneak, rng) });
     used.sneak = [...(used.sneak ?? []), by.id];
