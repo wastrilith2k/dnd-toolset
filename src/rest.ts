@@ -29,6 +29,8 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     if (c.hp < 1) return { error: `${c.name} has 0 HP: a rest needs at least 1 HP to start (heal it, or stabilize it and wait).` };
     ons.push(c);
   }
+  // a Druid's form ends first (its Beast's CON mustn't pay for Hit Point Dice), and a use or all its uses come back (wildshape.ts)
+  const wilds = new Map(ons.map((c) => [c, restWild(s, c, input.kind)] as const));
   if (input.kind === "long" && input.spend?.length) return { error: "A Long Rest brings back every Hit Point Die and all HP: spending them is a Short Rest's." };
   const spent = new Map<Combatant, number[]>(), lines: string[] = [];
   for (const x of input.spend ?? []) {
@@ -49,7 +51,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
   for (const c of ons) {
     const was = c.hp;
     delete c.relentless; // Relentless Rage's DC is back to 10
-    const wild = restWild(s, c, input.kind); // a Druid's form ends, a use or all its uses come back (wildshape.ts)
+    const wild = wilds.get(c);
     if (input.kind === "long") {
       c.hp = c.maxHp;
       for (const h of c.hitDice ?? []) h.left = h.max;

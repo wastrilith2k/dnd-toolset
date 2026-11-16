@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { resolveAttack } from "../src/attack.ts";
 import { BEASTS } from "../src/beasts.ts";
 import { resolveDamage } from "../src/direct.ts";
+import { resolveHeal } from "../src/heal.ts";
 import { resolveEffect, resolveEnd } from "../src/lasting.ts";
 import { resolveRest } from "../src/rest.ts";
 import { dndTools } from "../src/tools.ts";
@@ -125,4 +126,24 @@ test("the wild_shape tool", async () => {
   const r = await dndTools(() => m.session).wild_shape.execute({ who: "Tomas", beast: "Wolf" }, undefined) as { text: string };
   assert.match(r.text, /takes the form of a Wolf/);
   assert.equal(c(m.scene, "pc").ac, BEASTS["Wolf"]!.ac);
+});
+
+test("a Short Rest while shaped spends Hit Point Dice on the Druid's own CON, not the Beast's; a missing CON is an error", () => {
+  const s = druid();
+  Object.assign(c(s, "pc"), { hp: 10, hitDice: [{ die: 8, left: 2, max: 8 }], checks: { str: 0, dex: 1, con: 2 } });
+  const o = ok(resolveWildShape(s, { who: "Tomas", beast: "Wolf" }));
+  const rest = ok(resolveRest(o.scene, { kind: "short", who: ["Tomas"], spend: [{ who: "Tomas", count: 1 }] }, faces([4, 8])));
+  assert.equal(c(rest.scene, "pc").hp, 16, "d8 4 + the Druid's CON 2");
+  const bare = druid();
+  c(bare, "pc").hitDice = [{ die: 8, left: 2, max: 8 }];
+  delete c(bare, "pc").checks;
+  const shaped = ok(resolveWildShape(bare, { who: "Tomas", beast: "Wolf" }));
+  assert.match(err(resolveRest(shaped.scene, { kind: "short", who: ["Tomas"], spend: [{ who: "Tomas", count: 1 }] }, faces([4, 8]))), /no CON modifier/);
+});
+
+test("a healing spell is refused while shaped (heal with by); a potion isn't", () => {
+  const o = ok(resolveWildShape(druid(), { who: "Tomas", beast: "Wolf" }));
+  c(o.scene, "goblin").hp = 3;
+  assert.match(err(resolveHeal(o.scene, { targets: ["Goblin"], spell: "Cure Wounds", by: "Tomas", mod: 3 }, faces())), /can't cast spells/);
+  ok(resolveHeal(o.scene, { targets: ["Goblin"], spell: "Potion of Healing", by: "Tomas" }, faces([1, 4], [1, 4])));
 });

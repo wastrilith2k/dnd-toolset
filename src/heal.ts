@@ -30,7 +30,8 @@ export const HEALS: Record<string, Heal> = {
 
 /** targets healed. One of: spell (HEALS, by name: a spell or a potion; level, its slot; mod, the caster's spellcasting modifier), dice ("1d10+5":
  * Second Wind), amount (a number: Lay on Hands). temp: temporary HP instead (dice or amount; a temp spell is one already). source names it */
-export interface HealInput { targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string }
+/** by: who casts a healing spell (refused while it can't cast: Rage, Wild Shape); leave it out for a potion or a feature */
+export interface HealInput { targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string }
 export interface HealResult { source: string; rolled: number; dice: string; healed: { target: string; amount: number; hp: number; tempHp?: number; up?: true }[]; text: string }
 
 /** the heal, rolled once for all its targets: each regains HP up to its maximum (a dying one wakes), or temporary HP that stay only when higher.
@@ -45,6 +46,10 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   const level = input.level ?? h?.level ?? 0;
   if (h?.level && (!Number.isInteger(level) || level < h.level || level > 9)) return { error: `${h.name} takes a level ${h.level} or higher slot.` };
   if (!input.targets.length) return { error: "Name at least one creature to heal." };
+  const by = input.by ? find(s, input.by) : undefined;
+  if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
+  const mute = by && h?.level ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
+  if (mute) return { error: `${by!.name} is in a ${mute.name}: it can't cast spells.` };
   const ons: Combatant[] = [];
   for (const t of input.targets) {
     const on = find(s, t);

@@ -29,3 +29,12 @@ Source: SRD 5.2.1, Druid, Wild Shape (om_runner `src/play/wildshape.ts` is the r
 ## Tests (`test/wildshape.test.ts`)
 
 The table, the swap and restore, the Beast's attacks in `attack`, CR, Fly, uses and refusals changing nothing, a second form, no spells with Concentration kept, 0 HP and a condition ending it, rests, the tool.
+
+## Review (2026-11-16)
+
+Fixed:
+- A Short Rest while shaped ends the form before Hit Point Dice are validated and rolled (the Beast's CON paid for them, and a missing CON gave NaN or a throw).
+- `heal` takes `by`: a healing spell is refused while its caster is shaped or raging.
+- The tool description's example Beast exists.
+
+Not changed (ponytail): Absorb Elements-style reactions and a `save` with no source and no concentration don't check the Beast form (as with Rage); a save keeps the higher of the Druid's total and the Beast's.
