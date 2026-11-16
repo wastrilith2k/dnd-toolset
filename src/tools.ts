@@ -33,6 +33,9 @@ const mode = (what: string) => z.enum(["normal", "advantage", "disadvantage", "b
   .describe(`Advantage or Disadvantage on the ${what} from circumstances only; both: it has each. Leave out conditions, traits and masteries: the tool adds them`);
 
 const slot = z.number().int().min(1).max(9);
+const meta = (options: string) => z.array(z.string()).optional()
+  .describe(`The caster's Sorcerer Metamagic on this spell (by is the caster): ${options}. The tool checks they know it, spends the Sorcery Points, and applies it. One option per spell; Empowered and Seeking can join another`);
+const transmute = z.string().optional().describe("With the transmuted option: the new damage type (acid, cold, fire, lightning, poison or thunder)");
 const known = (t: Record<string, { name: string }>) => Object.values(t).map((x) => x.name).join(", ");
 
 const attackInput = z.object({
@@ -54,6 +57,8 @@ const attackInput = z.object({
     .describe("The player's own d20 roll for their character's attack: the die's face before any bonus, both faces with Advantage or Disadvantage. Leave out and the tool rolls"),
   cover: cover.optional().describe("The target's cover from the attacker: half (+2 AC) or three-quarters (+5 AC)"),
   level: slot.optional().describe(`A spell attack's slot level, for one cast above its lowest (${known(Object.fromEntries(Object.entries(ATTACK_SPELLS).filter(([, x]) => x.level)))}): the tool adds its dice or rays`),
+  metamagic: meta("Distant, Empowered, Extended, Quickened, Seeking (a miss rerolls the d20), Subtle, Transmuted, Twinned"),
+  transmute,
 });
 
 const saveInput = z.object({
@@ -81,6 +86,9 @@ const saveInput = z.object({
   cast: z.boolean().optional().describe("true: a new casting of a concentration spell by already concentrates on (a second Web): the first one ends. Left out, a call on that spell continues it (Spirit Guardians' next turn)"),
   heroic: z.array(who("A creature using its Heroic Inspiration")).optional().describe("Creatures that reroll a failed save with their Heroic Inspiration"),
   indomitable: z.array(who("A Fighter using Indomitable")).optional().describe("Fighters who reroll a failed save with their level added (Indomitable, while they have a use)"),
+  metamagic: meta("Careful, Distant, Empowered, Extended, Heightened, Quickened, Subtle, Transmuted, Twinned"),
+  careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the creatures that automatically succeed and take no damage (up to the caster's CHA modifier, at least 1)"),
+  transmute,
 });
 
 const effectInput = z.object({
@@ -92,6 +100,7 @@ const effectInput = z.object({
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter)"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn)"),
   skill: z.string().optional().describe("Guidance's skill"),
+  metamagic: meta("Distant, Extended, Quickened, Subtle, Twinned"),
 });
 
 const endInput = z.object({
@@ -197,7 +206,7 @@ const ATTACK =
   "One attack roll: a weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
   "only on a hit, rolls the damage (with the attacker's Hex or Hunter's Mark when it is on the target, and doubled dice on a critical hit), " +
   "applies the target's resistances and changes its HP. Each Eldritch Blast beam and Scorching Ray ray is its own call; the tool counts them. " +
-  "A spell attack above its lowest slot takes level. Spells' riders are the tool's (Guiding Bolt's Advantage, Chill Touch's no healing, Ray of Sickness's Poisoned). The weapon's " +
+  "A spell attack above its lowest slot takes level. A Sorcerer's Metamagic on it (metamagic: Empowered, Seeking, Transmuted) is the tool's: it spends the points. Spells' riders are the tool's (Guiding Bolt's Advantage, Chill Touch's no healing, Ray of Sickness's Poisoned). The weapon's " +
   "mastery is the tool's too (Vex, Sap, Slow, Topple, Graze, Push; Advantage and Disadvantage from Vex and Sap included): narrate what the " +
   "text says. When a hit offers Cleave, call again on the second creature with cleave: true. An opportunity attack takes reaction: true. " +
   "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target; Pack Tactics reads it too). " +
@@ -212,7 +221,8 @@ const SAVE =
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
   "tool's other save spells go through effect). With by and source naming a Recharge ability (Fire Breath), the tool spends it and rolls its " +
-  "recharge at the start of by's turn. Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
+  "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it. " +
+  "Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
   "An {error} changed nothing.";
 
 const EFFECT =

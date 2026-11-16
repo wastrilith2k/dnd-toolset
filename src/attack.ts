@@ -2,11 +2,12 @@
 // (masteries.ts). The model never adds dice, decides a hit or applies damage, so a missed Eldritch Blast beam can't deal damage. Ported from
 // obvious_mimic_runner src/play/resolve.ts' attack path. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { d20Expr, d20s, doubled, playerFaces, roll, rollPart } from "./dice.ts";
+import { d20Expr, d20s, doubled, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
 import { acOf, againstOf, armored, bearing, endLasting, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
+import { rollEmpowered, seek, spendMeta, transmuted } from "./metamagic.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
@@ -49,8 +50,9 @@ function strike(s: Scene, by: Combatant, on: Combatant, asked: AttackInput["cunn
  * attacksPerAction is counted. cunning: a Rogue's Cunning Strike on this hit's Sneak Attack (one d6 fewer): Poison, Trip or Withdraw.
  * inspired: the attacker adds its Bardic Inspiration die if the roll misses (not a natural 1); heroic: it rerolls a miss with its Heroic
  * Inspiration first. level: a spell attack's slot (spells.ts: Guiding Bolt
- * at level 2 adds 1d6, Scorching Ray's rays) */
-export interface AttackInput { level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw"; inspired?: boolean }
+ * at level 2 adds 1d6, Scorching Ray's rays). metamagic: the attacker's Metamagic on a spell attack (metamagic.ts: Empowered, Seeking, Transmuted,
+ * with transmute: the new damage type; Seeking's point is spent only on a miss) */
+export interface AttackInput { level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw"; inspired?: boolean; metamagic?: string[]; transmute?: string }
 
 export interface AttackResult {
   attacker: string;
@@ -113,6 +115,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const atk = found.spell ? { ...cast.atk, mastery: undefined } : cast.atk; // a mastery is a weapon's: never Graze on a missed beam
   const rage = atk.spell ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
   if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
+  if ((input.metamagic?.length || input.transmute) && !atk.spell) return { error: `Metamagic changes a spell: ${atk.name} isn't one.` };
+  const meta = atk.spell ? spendMeta(by, input.metamagic, "attack", { level: input.level ?? cast.def?.level, damage: true, transmute: input.transmute }) : undefined;
+  if (meta && "error" in meta) return meta;
 
   // off-turn (an opportunity attack): with reaction, or during another's turn the app tracks (startTurn, nextTurn). It starts no turn.
   // The economy (reactions, legendary actions, Recharge, the Attack action's count) is kept on tracked turns only: without them the library
@@ -181,14 +186,20 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const faced = input.d20 && playerFaces(input.d20, m.mode, `${by.name}'s attack roll`, m.note, rng); // the player's faces, in the order rolled
   if (faced && "error" in faced) return faced;
   const d0 = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), faced || rng), missed = d0.kept[0] === 1 || (d0.kept[0] !== 20 && d0.total < ac);
-  const h = missed ? heroic(by, input.heroic, d0, rng, (k, t) => k === 20 || (k !== 1 && t >= ac)) : { d: d0, text: "" }, d = h.d;
+  let h = missed ? heroic(by, input.heroic, d0, rng, (k, t) => k === 20 || (k !== 1 && t >= ac)) : { d: d0, text: "" };
+  // Seeking Spell: a spell attack that still misses rerolls its d20 (the new roll stands), paying its point then
+  if (meta?.seeking && (h.d.kept[0] === 1 || (h.d.kept[0] !== 20 && h.d.total < ac))) {
+    const sk = seek(by), again = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), rng);
+    h = { d: again, text: `${h.text}; ${sk}: ${again.text}` };
+  }
+  const d = h.d;
   const nat = d.kept[0]!, bi = nat === 1 || nat === 20 || d.total >= ac ? { total: d.total, text: "" } : inspired(by, input.inspired, d.total, rng);
   const total = bi.total, hit = nat === 20 || (nat !== 1 && total >= ac), crit = nat === 20 || (hit && cond.crit), rolled = d0.text + h.text + bi.text;
   // Invisibility ends right after its bearer's attack roll (the roll had its Advantage)
   // so does what this roll spends: Vicious Mockery's Disadvantage on the attacker, Guiding Bolt's Advantage against the target
   const spentFx = (s.lasting ?? []).filter((l) => (l.next === "attack" && l.on === by.id) || (l.next === "against" && l.on === on.id));
   const seen = reveal(s, by) + endLasting(s, (l) => spentFx.includes(l));
-  const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + conc + began + spent;
+  const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + conc + began + spent + (meta ? ` ${meta.text}` : "");
   const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total, ac, hit, crit, beam };
   if (!hit) {
     const g = graze(atk), miss = `Miss: ${total} vs AC ${ac} (${rolled}${why && `; ${why}`}).`;
@@ -202,8 +213,10 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const lose = (input.cleave || input.offhand) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : "";
   const extra = atk.spell ? [] : bearing(s, by).filter((l) => l.mods?.damage && (melee || !l.mods.damage.melee))
     .map((l) => ({ dice: l.mods!.damage!.dice, type: l.mods!.damage!.type ?? atk.damage[0]!.type, label: l.name })); // Rage, Enlarge, Divine Favor
-  const parts = [...atk.damage.map((p, i) => ({ ...p, dice: i ? p.dice : p.dice + lose, label: atk.name })), ...marks.map((mk) => ({ dice: mk.die, type: mk.type, label: mk.spell })), ...extra]
-    .map((p) => ({ ...p, r: rollPart(crit ? doubled(p.dice) : p.dice, rng) }));
+  const asked = [...atk.damage.map((p, i) => ({ ...p, dice: i ? p.dice : p.dice + lose, label: atk.name })), ...marks.map((mk) => ({ dice: mk.die, type: mk.type, label: mk.spell })), ...extra]
+    .map((p) => ({ ...p, type: meta?.has("transmuted") ? transmuted(p.type, input.transmute) : p.type }));
+  const rolls = rollEmpowered(asked.map((p) => (crit ? doubled(p.dice) : p.dice)), rng, meta?.has("empowered") ? meta.cha : 0);
+  const parts = asked.map((p, i) => ({ ...p, r: rolls[i]! }));
   // Sneak Attack: once per turn (the turn it is made on, an opportunity attack's included), a Finesse or Ranged weapon, Advantage or an ally by
   // the target without Disadvantage; not spent on a blow that drops the target by itself. ponytail: no Cunning Strike
   // with no turn in the scene at all (a reaction before anyone's turn), one with no actor keeps the count until a turn starts

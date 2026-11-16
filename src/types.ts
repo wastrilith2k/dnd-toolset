@@ -93,6 +93,9 @@ export interface Combatant {
   regenerate?: { hp: number; stop?: string[]; zero?: true };
   /** Regeneration is off on its next turn (it took a stop type's damage) */
   regenOff?: true;
+  /** a Sorcerer's Sorcery Points, and the Metamagic options it knows, by name, any case ("Empowered", "Heightened Spell") (metamagic.ts) */
+  sorcery?: { left: number; max: number };
+  metamagic?: string[];
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */

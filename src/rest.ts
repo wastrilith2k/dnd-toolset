@@ -15,7 +15,7 @@ export interface RestResult { kind: "short" | "long"; rested: { who: string; hp:
 
 const dice = (c: Combatant) => (c.hitDice ?? []).map((h) => `${h.left}/${h.max} d${h.die}`).join(", ");
 
-/** the rest, for each creature in who. ponytail: spell slots and features' uses are the app's, as are a reduced HP maximum and effects with a
+/** the rest, for each creature in who. ponytail: spell slots and features' uses are the app's (Sorcery Points aside), as is Sorcerous Restoration's half on a Short Rest, as are a reduced HP maximum and effects with a
  * duration; a Long Rest ends concentration (8 hours outlast nearly every concentration spell), a Short Rest leaves it */
 export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.random): Outcome<RestResult> {
   const s = structuredClone(scene), ons: Combatant[] = [];
@@ -54,6 +54,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
       const parts = [`${c.name} regains all HP: ${c.hp}/${c.maxHp}`];
       if (c.hitDice?.length) parts.push("and all its Hit Point Dice");
       let more = "";
+      if (c.sorcery) { c.sorcery.left = c.sorcery.max; more += ` Sorcery Points ${c.sorcery.max}/${c.sorcery.max}.`; }
       if (c.tempHp) { delete c.tempHp; more += ` Its temporary HP end.`; }
       if (c.exhaustion) { c.exhaustion -= 1; if (!c.exhaustion) delete c.exhaustion; more += ` Exhaustion ${c.exhaustion ?? 0}.`; }
       if (c.deathSaves) c.deathSaves = { success: 0, fail: 0 };

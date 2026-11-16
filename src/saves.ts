@@ -10,6 +10,7 @@ import { kill } from "./death.ts";
 import { armored, bearing, checkActs, endConcentration, rollDice } from "./lasting.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
+import { rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { castSave, failRider, spellThrow, winRider } from "./spells.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
 
@@ -78,6 +79,8 @@ export interface SaveInput {
   until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; inspired?: string[]; indomitable?: string[]; heroic?: string[];
   /** a new casting of a concentration spell by already concentrates on (a second Web): the first one ends */
   cast?: boolean;
+  /** by's Metamagic on this spell (metamagic.ts): Careful's chosen creatures (careful), Transmuted's new damage type (transmute) */
+  metamagic?: string[]; careful?: string[]; transmute?: string;
 }
 /** one target's save: damage: its share before and after its defenses; conditions: the ones a failure gave it (none when immune or already in them) */
 export interface TargetSave {
@@ -93,7 +96,7 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   const s = structuredClone(scene), ons: Combatant[] = [], covers = new Map<string, Cover>(), faces = new Map<string, number[]>();
   const cast = castSave(s, asked);
   if ("error" in cast) return cast;
-  const { input, def } = cast;
+  const { def } = cast, input = { ...cast.input };
   const pick = (t: string, what: string): Combatant | { error: string } => {
     const on = find(s, t);
     return !on ? { error: `No combatant "${t}". In the scene: ${names(s)}.` } : ons.includes(on) ? on : { error: `${on.name} isn't one of the targets: ${what} is a target's.` };
@@ -118,16 +121,28 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   const charge = by && input.source && s.turn?.tracked ? by.recharge?.find((r) => r.name.trim().toLowerCase() === input.source!.trim().toLowerCase()) : undefined; // tracked turns only
   if (charge?.spent) return { error: `${charge.name} hasn't recharged: it comes back on a ${charge.min}+ on the d6 at the start of ${by!.name}'s turn.` };
   if (charge) charge.spent = true;
+  if ((input.metamagic?.length || input.careful?.length) && !by) return { error: "Metamagic needs by: the Sorcerer who casts it." };
+  const meta = by ? spendMeta(by, input.metamagic, "save", { level: input.level ?? def?.level, damage: !!input.damage?.length, transmute: input.transmute }) : undefined;
+  if (meta && "error" in meta) return meta;
+  const careful = new Set<Combatant>();
+  if (input.careful?.length && !meta?.has("careful")) return { error: "careful names Careful Spell's creatures: ask for the careful option in metamagic." };
+  for (const x of input.careful ?? []) { const on = pick(x, "Careful Spell"); if ("error" in on) return on; careful.add(on); }
+  if (careful.size > (meta?.cha ?? 0)) return { error: `Careful Spell protects up to ${meta?.cha} creature${meta?.cha === 1 ? "" : "s"} (its CHA modifier, at least 1).` };
+  if (meta?.has("extended") && input.rounds) input.rounds = Math.min(input.rounds * 2, 14400);
   const wanted = [...new Set((input.conditions ?? []).map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = wanted.includes("exhaustion");
   const wants = wanted.filter((k) => k !== "exhaustion").map(title);
   if (lasts && !wants.length) return { error: `A lasting failure makes its conditions last: name them (conditions).` };
   const rage = by && input.concentration ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
   if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };
   let rolled: { type: string; r: { total: number; text: string } }[];
-  try { rolled = (input.damage ?? []).map((p) => ({ type: p.type.trim().toLowerCase(), r: rollPart(p.dice, rng) })); }
+  try {
+    const types = (input.damage ?? []).map((p) => (meta?.has("transmuted") ? transmuted(p.type, input.transmute) : p.type).trim().toLowerCase());
+    const rolls = rollEmpowered((input.damage ?? []).map((p) => p.dice), rng, meta?.has("empowered") ? meta.cha : 0);
+    rolled = rolls.map((r, i) => ({ type: types[i]!, r }));
+  }
   catch (e) { return { error: `${(e as Error).message}: give dice as "8d6" or "2d10+4".` }; }
   const half = input.half ?? true, parts = rolled.map((p) => ({ type: p.type, amount: p.r.total })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
-  const saves: TargetSave[] = [], lines: string[] = cast.text.trim() ? [cast.text.trim()] : [];
+  const saves: TargetSave[] = [], lines: string[] = [cast.text.trim(), meta && "text" in meta ? meta.text : ""].filter(Boolean);
   // a concentration spell's later call (a creature entering the Web) continues it; another spell replaces it
   if (input.concentration && by!.concentrating && by!.concentrating.trim().toLowerCase() !== input.source!.trim().toLowerCase())
     lines.push(endConcentration(s, by!, ` (${input.source} replaces it)`).trim());
@@ -135,12 +150,13 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   for (const on of ons) {
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
     const evasion = input.ability === "dex" && half && has(on.traits, "evasion") && !cantAct(on);
-    const share = (saved: boolean) => (saved ? (half && !evasion ? "half" : "none") : evasion ? "half" : "all");
+    const care = careful.has(on), share = (saved: boolean) => (saved ? (half && !evasion && !care ? "half" : "none") : evasion ? "half" : "all");
     const hurts = (x: string) => (x === "none" || !parts.length ? 0 : defended(armored(s, on), parts, x === "half").amount);
     const lands = tired || wants.some((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
     const t = saveThrow(s, on, input.ability, input.dc, rng, { spell: input.spell, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !def?.fail && hurts(share(false)) === hurts(share(true)),
       moot: (parts.length > 0 || wants.length > 0 || tired) && !lands && !def?.fail && hurts(share(false)) === hurts(share(true)),
-      inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), heroic: (input.heroic ?? []).some((x) => find(s, x) === on), ...spellThrow(def, on) });
+      inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), heroic: (input.heroic ?? []).some((x) => find(s, x) === on),
+      ...(care ? { succeeds: "Careful Spell" } : {}), ...spellThrow(def, on), ...(meta?.has("heightened") && on === ons[0] ? { dis: ["Heightened Spell: Disadvantage", ...(spellThrow(def, on).dis ?? [])] } : {}) });
     if ("error" in t) return t;
     const out: TargetSave = { target: on.name, ...t, hp: on.hp, dropped: false, text: "" };
     let line = `${t.text}.`;
