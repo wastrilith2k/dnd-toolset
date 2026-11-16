@@ -122,6 +122,8 @@ export interface Mods {
   own?: "advantage" | "disadvantage";
   /** a number on its saves by ability (Slow: DEX -2) */
   saves?: Partial<Record<Ability, number>>;
+  /** a number on all its saving throws, death saves included (Aura of Protection) */
+  saveAll?: number;
 }
 
 /** a spell's or feature's lasting effect: by (its caster or user) put it on on (ids). conc: it ends with by's concentration. conditions: the ones

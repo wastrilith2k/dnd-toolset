@@ -6,7 +6,7 @@ Source: SRD 5.2.1, Monk (Deflect Attacks), Barbarian (Feral Instinct), Paladin (
 
 ## Rules
 
-- Deflect Attacks (Monk reaction): when hit by an attack that deals Bludgeoning, Piercing or Slashing damage, reduce it by 1d10 + DEX modifier + Monk level. At level 13 it takes any type (Deflect Energy). Reduced to 0, 1 Focus Point redirects it.
+- Deflect Attacks (Monk reaction): when hit by an attack whose damage includes Bludgeoning, Piercing or Slashing, reduce its total damage by 1d10 + DEX modifier + Monk level. At level 13 it takes an attack of any damage type (Deflect Energy). Reduced to 0, 1 Focus Point redirects it.
 - Feral Instinct: Advantage on Initiative rolls.
 - Aura of Protection: the Paladin and allies within 10 ft add the Paladin's CHA modifier (at least +1) to saving throws while the Paladin isn't Incapacitated.
 
@@ -24,3 +24,12 @@ Source: SRD 5.2.1, Monk (Deflect Attacks), Barbarian (Feral Instinct), Paladin (
 ## Tests (`test/class-features.test.ts`)
 
 Deflect at level 5 (physical only) and 13 (any type), its refusals, Feral Instinct's Advantage, the aura on a save and its +1 floor.
+
+## Review (2026-11-16)
+
+Fixed (slice 18; slice 17 had no defect):
+- Deflect Attacks cuts the attack's total damage, not only its physical parts, and an attack with no Bludgeoning, Piercing or Slashing part is refused below level 13.
+- A reaction (Deflect, Shield, Uncanny Dodge) is refused for a creature that can't act.
+- Aura of Protection is `Mods.saveAll`: it reaches death saves too.
+
+Not changed (ponytail): two Paladins' auras on one creature use the first listed (effects dedupe by name), not the better.

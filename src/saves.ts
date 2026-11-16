@@ -43,8 +43,8 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
     if (ability === "dex" && !cantAct(on) && has(on.traits, "danger sense")) adv.push("Danger Sense: Advantage");
     for (const l of bearing(s, on)) if (l.mods?.advSaves?.includes(ability)) adv.push(`${l.name}: Advantage`);
     const m = fold(adv, dis, o.mode), fx = rollDice(s, on, "save"), exh = exhaustion(on), cov = ability === "dex" && o.cover ? COVER[o.cover] : 0, bonus = on.saves?.[ability];
-    const flat = bearing(s, on).filter((l) => l.mods?.saves?.[ability]), plus = flat.reduce((n, l) => n + l.mods!.saves![ability]!, 0);
-    const why = [m.note, ...fx.notes, ...flat.map((l) => `${l.name}: ${l.mods!.saves![ability]! < 0 ? "" : "+"}${l.mods!.saves![ability]}`), exh && `Exhaustion ${exh}: -${2 * exh}`,
+    const flat = bearing(s, on).map((l) => ({ name: l.name, n: (l.mods?.saves?.[ability] ?? 0) + (l.mods?.saveAll ?? 0) })).filter((x) => x.n), plus = flat.reduce((n, x) => n + x.n, 0);
+    const why = [m.note, ...fx.notes, ...flat.map((x) => `${x.name}: ${x.n < 0 ? "" : "+"}${x.n}`), exh && `Exhaustion ${exh}: -${2 * exh}`,
       cov && `${o.cover} cover: +${cov}`, bonus === undefined && `no ${a} save in the scene: +0`].filter(Boolean).join("; ");
     const own = o.d20 && playerFaces(o.d20, m.mode, `${on.name}'s ${a} save`, m.note, rng);
     if (own && "error" in own) return own;

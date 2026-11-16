@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveAttack } from "../src/attack.ts";
 import { resolveInitiative } from "../src/checks.ts";
+import { resolveDeathSave } from "../src/death.ts";
 import { resolveEffect } from "../src/lasting.ts";
 import { resolvePending } from "../src/pending.ts";
 import { resolveSave } from "../src/saves.ts";
@@ -22,12 +23,26 @@ const held = (level = 5, traits = ["Deflect Attacks"]): Scene => {
   return ok(resolveAttack(s, { attacker: "orc", attack: "Greataxe", target: "pc", hold: true }, faces([15, 20], [4, 12], [3, 6]))).scene; // 7 slashing, 3 fire
 };
 
-test("Deflect Attacks: 1d10 + DEX + level off the physical damage (7 slashing gone at 14), fire stays below level 13; the reaction is spent", () => {
-  const o = ok(resolvePending(held(), { kind: "deflect" }, faces([6, 10])));
-  assert.deepEqual(o.result.damage!.parts, [{ type: "slashing", amount: 0 }, { type: "fire", amount: 3 }]);
-  assert.equal(c(o.scene, "pc").hp, 27, "the fire landed");
+test("Deflect Attacks: 1d10 + DEX + level off the attack's total damage when it includes a physical part; the reaction is spent", () => {
+  const o = ok(resolvePending(held(), { kind: "deflect" }, faces([2, 10])));
+  assert.deepEqual(o.result.damage!.parts, [{ type: "slashing", amount: 0 }, { type: "fire", amount: 0 }], "10 off 7 slashing + 3 fire = 2+3+5");
+  assert.equal(c(o.scene, "pc").hp, 30);
   assert.equal(c(o.scene, "pc").reacted, true);
-  assert.match(o.result.text, /Deflect Attacks: 1d10 = \[6\] = 6 \+ DEX 3 \+ level 5 = 14 off/);
+  assert.match(o.result.text, /Deflect Attacks: 1d10 = \[2\] = 2 \+ DEX 3 \+ level 5 = 10 off/);
+  const less = ok(resolvePending(held(), { kind: "deflect" }, faces([1, 10]))); // 9 off: 1 fire left
+  assert.equal(c(less.scene, "pc").hp, 29);
+});
+
+test("Deflect Attacks refuses an attack with no physical damage below level 13, and a Monk who can't act", () => {
+  const s = scene();
+  Object.assign(c(s, "pc"), { level: 5, traits: ["Deflect Attacks"], checks: { dex: 3 } });
+  c(s, "orc").attacks = [{ name: "Fire Bolt", toHit: 5, damage: [{ dice: "1d10", type: "fire" }], spell: true, ranged: true }];
+  const fire = ok(resolveAttack(s, { attacker: "orc", attack: "Fire Bolt", target: "pc", hold: true }, faces([15, 20], [4, 10]))).scene;
+  assert.match(err(resolvePending(fire, { kind: "deflect" }, faces())), /Bludgeoning, Piercing or Slashing/);
+  const stunned = held();
+  c(stunned, "pc").conditions = ["Stunned"];
+  assert.match(err(resolvePending(stunned, { kind: "deflect" }, faces())), /can't take a reaction/);
+  assert.equal(ok(resolvePending(stunned, { kind: "none" }, faces())).result.hit, true);
 });
 
 test("Deflect Attacks from level 13 takes any type, and says when nothing gets through", () => {
@@ -60,5 +75,14 @@ test("Aura of Protection: the Paladin's CHA modifier (at least +1) on its creatu
   assert.match(save.result.saves[0]!.text, /Aura of Protection: \+3/);
   assert.equal(save.result.saves[0]!.total, 11);
   const weak = ok(resolveEffect(s, { caster: "pc", name: "Aura of Protection", mod: -1, targets: ["Goblin"] }));
-  assert.equal(weak.scene.lasting![0]!.mods!.saves!.wis, 1, "at least +1");
+  assert.equal(weak.scene.lasting![0]!.mods!.saveAll, 1, "at least +1");
+});
+
+test("Aura of Protection adds to a death save too", () => {
+  const s = scene();
+  Object.assign(c(s, "pc"), { hp: 0, dying: true, deathSaves: { success: 0, fail: 0 }, conditions: ["Unconscious"] });
+  const aura = ok(resolveEffect(s, { caster: "goblin", name: "Aura of Protection", mod: 2, targets: ["Tomas"] }));
+  const r = ok(resolveDeathSave(aura.scene, { who: "Tomas" }, faces([8, 20])));
+  assert.equal(r.result.total, 10, "8 + 2 is a success");
+  assert.match(r.result.text, /Aura of Protection: \+2/);
 });

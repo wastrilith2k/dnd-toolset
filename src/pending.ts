@@ -6,7 +6,7 @@
 import type { AttackResult } from "./attack.ts";
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { has } from "./conditions.ts";
+import { cantAct, has } from "./conditions.ts";
 import { entry, reveal } from "./lasting.ts";
 import { find, land } from "./scene.ts";
 import { ATTACK_SPELLS, hitRider } from "./spells.ts";
@@ -25,6 +25,8 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   const base = { attacker: by.name, attack: p.attack, target: on.name, d20: p.d20, total: p.total, ac: p.ac, hit: true, crit: p.crit };
   const slow = react.kind !== "none" ? (s.lasting ?? []).find((l) => l.on === on.id && l.noReact) : undefined;
   if (slow) return { error: `${on.name} can't take reactions (${slow.name}): the hit lands as it is (kind: none).` };
+  const stuck = react.kind !== "none" ? cantAct(on) : undefined;
+  if (stuck) return { error: `${on.name} is ${stuck[0]!.toUpperCase()}${stuck.slice(1)}: it can't take a reaction (the hit lands as it is: kind: none).` };
   if (react.kind !== "none" && on.reacted) return { error: `${on.name} has used its reaction this round: the hit lands as it is (kind: none).` };
   if (react.kind !== "none") on.reacted = true; // Shield, Uncanny Dodge: its reaction
   // a named reaction (Shield) already up was in the held hit's AC: it adds nothing again
@@ -43,10 +45,11 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   if (react.kind === "deflect") {
     if (!has(on.traits, "deflect attacks")) return { error: `${on.name} has no Deflect Attacks (the trait).` };
     if (on.level === undefined || on.checks?.dex === undefined) return { error: `Deflect Attacks adds ${on.name}'s Monk level and DEX modifier: it has no ${on.level === undefined ? "level" : "DEX (checks.dex)"} in the scene.` };
-    const d = roll("1d10", rng), cut = d.total + on.checks.dex + on.level, any = on.level >= 13, physical = ["bludgeoning", "piercing", "slashing"];
+    // the attack qualifies when its damage includes Bludgeoning, Piercing or Slashing (any type from level 13: Deflect Energy); the cut is off its total
+    if (on.level < 13 && !p.parts.some((x) => ["bludgeoning", "piercing", "slashing"].includes(x.type.trim().toLowerCase()))) return { error: `Deflect Attacks needs an attack whose damage includes Bludgeoning, Piercing or Slashing (any damage from level 13): this one's is ${p.parts.map((x) => x.type).join(", ")}.` };
+    const d = roll("1d10", rng), cut = d.total + on.checks.dex + on.level;
     let left = cut;
     parts = p.parts.map((x) => {
-      if (!any && !physical.includes(x.type.trim().toLowerCase())) return x;
       const took = Math.min(left, x.amount);
       left -= took;
       return { ...x, amount: x.amount - took };
