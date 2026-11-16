@@ -24,7 +24,7 @@ export interface Thrown { saved: boolean; d20: number[]; total?: number; auto?: 
  * Plant); succeeds: it succeeds unrolled, and why (Sleep on an elf); keep: Legendary Resistance isn't spent (failing changes nothing);
  * indomitable: a failure is rerolled with its level added (Indomitable, while it has a use); moot: the save's stated stakes (damage,
  * conditions) are the same either way, so a player's die (Heroic, Bardic, Indomitable) isn't spent on it */
-export interface ThrowOpts { moot?: boolean; heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean }
+export interface ThrowOpts { moot?: boolean; heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean; careful?: boolean }
 
 /** on's save against dc (mutates on: a Legendary Resistance use). Paralyzed, Petrified, Stunned and Unconscious fail STR and DEX saves unrolled;
  * Restrained: Disadvantage on DEX saves; Magic Resistance: Advantage on a spell's; Danger Sense: Advantage on DEX saves unless it can't act;
@@ -32,7 +32,7 @@ export interface ThrowOpts { moot?: boolean; heroic?: boolean; spell?: boolean; 
  * the scene rolls +0, and the text says so. Legendary Resistance, while it has a use, turns a failure into a success. ponytail: it's spent on any
  * failure that changes something (resolveSave's keep); a DM may keep it for a bigger save, add a choice when an app asks */
 export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number, rng: Rng, o: ThrowOpts = {}): Thrown | { error: string } {
-  const a = ability.toUpperCase(), cond = ability === "str" || ability === "dex" ? AUTO_FAIL.find((k) => has(on.conditions, k)) : undefined, auto = cond ? title(cond) : o.fails;
+  const a = ability.toUpperCase(), cond = ability === "str" || ability === "dex" ? AUTO_FAIL.find((k) => has(on.conditions, k)) : undefined, auto = o.careful ? undefined : cond ? title(cond) : o.fails; // Careful Spell beats an automatic failure
   let r: Thrown;
   if (auto) r = { saved: false, d20: [], auto, text: `${on.name} ${a} save vs DC ${dc}: fails automatically (${auto})` };
   else if (o.succeeds) r = { saved: true, d20: [], text: `${on.name} ${a} save vs DC ${dc}: succeeds automatically (${o.succeeds})` };
@@ -122,8 +122,12 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   if (charge?.spent) return { error: `${charge.name} hasn't recharged: it comes back on a ${charge.min}+ on the d6 at the start of ${by!.name}'s turn.` };
   if (charge) charge.spent = true;
   if ((input.metamagic?.length || input.careful?.length) && !by) return { error: "Metamagic needs by: the Sorcerer who casts it." };
-  const meta = by ? spendMeta(by, input.metamagic, "save", { level: input.level ?? def?.level, damage: !!input.damage?.length, transmute: input.transmute }) : undefined;
+  const meta = by ? spendMeta(by, input.metamagic, "save", { level: input.level ?? def?.level, damage: !!input.damage?.length, transmute: input.transmute,
+    types: (input.damage ?? []).map((p) => p.type), single: def ? def.targets === 1 : true }) : undefined;
   if (meta && "error" in meta) return meta;
+  if (meta?.has("careful") && !input.careful?.length) return { error: "Careful Spell protects the creatures you name in careful: name them (up to its caster's CHA modifier)." };
+  if (meta?.has("extended") && input.rounds && input.rounds < 10) return { error: "Extended Spell doubles a duration of 1 minute or longer: rounds is under 10." };
+  const first = ons.find(inPlay); // Heightened Spell: the first target that rolls
   const careful = new Set<Combatant>();
   if (input.careful?.length && !meta?.has("careful")) return { error: "careful names Careful Spell's creatures: ask for the careful option in metamagic." };
   for (const x of input.careful ?? []) { const on = pick(x, "Careful Spell"); if ("error" in on) return on; careful.add(on); }
@@ -142,7 +146,7 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   }
   catch (e) { return { error: `${(e as Error).message}: give dice as "8d6" or "2d10+4".` }; }
   const half = input.half ?? true, parts = rolled.map((p) => ({ type: p.type, amount: p.r.total })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
-  const saves: TargetSave[] = [], lines: string[] = [cast.text.trim(), meta && "text" in meta ? meta.text : ""].filter(Boolean);
+  const saves: TargetSave[] = [], lines: string[] = [cast.text.trim(), meta?.text, meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
   // a concentration spell's later call (a creature entering the Web) continues it; another spell replaces it
   if (input.concentration && by!.concentrating && by!.concentrating.trim().toLowerCase() !== input.source!.trim().toLowerCase())
     lines.push(endConcentration(s, by!, ` (${input.source} replaces it)`).trim());
@@ -156,7 +160,7 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
     const t = saveThrow(s, on, input.ability, input.dc, rng, { spell: input.spell, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !def?.fail && hurts(share(false)) === hurts(share(true)),
       moot: (parts.length > 0 || wants.length > 0 || tired) && !lands && !def?.fail && hurts(share(false)) === hurts(share(true)),
       inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), heroic: (input.heroic ?? []).some((x) => find(s, x) === on),
-      ...(care ? { succeeds: "Careful Spell" } : {}), ...spellThrow(def, on), ...(meta?.has("heightened") && on === ons[0] ? { dis: ["Heightened Spell: Disadvantage", ...(spellThrow(def, on).dis ?? [])] } : {}) });
+      ...(care ? { succeeds: "Careful Spell", careful: true } : {}), ...spellThrow(def, on), ...(meta?.has("heightened") && on === first ? { dis: ["Heightened Spell: Disadvantage", ...(spellThrow(def, on).dis ?? [])] } : {}) });
     if ("error" in t) return t;
     const out: TargetSave = { target: on.name, ...t, hp: on.hp, dropped: false, text: "" };
     let line = `${t.text}.`;

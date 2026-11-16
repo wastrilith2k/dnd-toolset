@@ -231,11 +231,12 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     ons.push(on);
   }
   if (def.targets === "self" && (ons.length !== 1 || ons[0] !== by)) return { error: `${def.name} is on ${by.name} only.` };
-  const max = def.targets === "self" ? 1 : def.targets === "area" ? Infinity : def.targets + (def.more ? level - def.level : 0);
-  if (ons.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };
-
-  const meta = def.level || def.cantrip ? spendMeta(by, input.metamagic, "effect", { level: def.level ? level : 0 }) : input.metamagic?.length ? { error: `Metamagic changes a spell: ${def.name} isn't one.` } : undefined;
+  const meta = def.level || def.cantrip ? spendMeta(by, input.metamagic, "effect", { level: def.level ? level : 0, single: def.targets === 1 }) : input.metamagic?.length ? { error: `Metamagic changes a spell: ${def.name} isn't one.` } : undefined;
   if (meta && "error" in meta) return meta;
+  // Twinned Spell: a single-target spell takes a second creature
+  const max = (def.targets === "self" ? 1 : def.targets === "area" ? Infinity : def.targets + (def.more ? level - def.level : 0)) + (meta?.has("twinned") ? 1 : 0);
+  if (ons.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };
+  if (meta?.has("extended") && def.left !== undefined && def.left < 9) return { error: `Extended Spell doubles a duration of 1 minute or longer: ${def.name} lasts less.` };
   const began = s.turn?.actor !== by.id && !s.turn?.tracked ? beginTurn(s, by.id).trim() : "";
   const mods = typeof def.mods === "function" ? def.mods(level, input.skill?.trim()) : def.mods, lines: string[] = [], took: Combatant[] = [];
   let text = (def.conc || def.noSpells) && by.concentrating ? endConcentration(s, by, ` (${def.name} replaces it)`).trim() : "";
@@ -261,7 +262,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     s.lasting = [...(s.lasting ?? []), {
       name: def.name, by: by.id, on: on.id, ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(held.length ? { conditions: held } : {}),
       ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
-      ...(def.left !== undefined ? { left: def.left } : {}), ...(def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
+      ...(def.left !== undefined ? { left: meta?.has("extended") ? Math.min(2 * def.left + 1, 14399) : def.left } : {}), ...(def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
       ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}), ...(def.noReact ? { noReact: true as const } : {}),
     }];
     if (given.length) on.conditions = [...(on.conditions ?? []), ...given];

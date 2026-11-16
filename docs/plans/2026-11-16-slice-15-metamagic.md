@@ -36,3 +36,14 @@ Source: SRD 5.2.1, Sorcerer, Metamagic (om_runner `src/play/arcane.ts` is the re
 - Heightened Disadvantage on the first target only; Careful auto-success and no damage; Empowered's rerolls on a Fireball; Transmuted's type; Extended's rounds.
 - Seeking's reroll on a miss (SP spent) and nothing spent on a hit.
 - An error changes nothing; Long Rest restores SP; the `save` tool schema carries the new inputs.
+
+## Review (2026-11-16)
+
+Fixed:
+- Careful Spell beats an automatic failure (a Paralyzed creature it protects succeeds).
+- Empowered on an attack is paid on a hit (checked up front), not on a miss; it doesn't reroll a Hex or Hunter's Mark die.
+- No points for nothing: Careful needs creatures named, Transmuted needs a damage type of the six that differs from the new one, Extended needs a duration of 1 minute or more (an effect's `left` is doubled; a save's `rounds` too).
+- Heightened goes on the first target that rolls.
+- Twinned: refused on a spell that doesn't target one creature (a save table spell's `targets`, an effect's); on an effect it adds a second creature.
+
+Not changed (ponytail): a beam spell's calls (Eldritch Blast, Scorching Ray) each pay their Metamagic, so Empowered, Transmuted, Quickened or Twinned on three beams costs three times (the rules charge once a casting); a held hit pays Empowered when its damage is rolled, even if the reaction then turns it into a miss.

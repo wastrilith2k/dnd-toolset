@@ -86,8 +86,60 @@ test("Empowered Spell on a spell attack: the low die rerolled", () => {
 });
 
 test("Twinned Spell costs the spell's level (at least 1); an effect takes it", () => {
-  const o = ok(resolveEffect(sorcerer(), { caster: "pc", name: "Bless", level: 3, targets: ["Orc"], metamagic: ["twinned"] }));
+  const o = ok(resolveEffect(sorcerer(), { caster: "pc", name: "Shield of Faith", level: 3, targets: ["Orc", "Goblin"], metamagic: ["twinned"] }));
   assert.equal(c(o.scene, "pc").sorcery!.left, 2);
+  assert.equal(o.scene.lasting!.length, 2, "its second creature too");
+  assert.match(err(resolveEffect(sorcerer(), { caster: "pc", name: "Shield of Faith", targets: ["Orc", "Goblin"] })), /up to 1 creature/);
+});
+
+test("Twinned Spell is refused on a spell that doesn't target one creature", () => {
+  assert.match(err(resolveEffect(sorcerer(), { caster: "pc", name: "Bless", metamagic: ["twinned"] })), /targets one creature/);
+  assert.match(err(resolveSave(sorcerer(), { ...fireball, metamagic: ["twinned"] }, faces())), /targets one creature/);
+});
+
+test("Careful Spell beats an automatic failure (Paralyzed)", () => {
+  const s = sorcerer();
+  c(s, "goblin").conditions = ["Paralyzed"];
+  const o = ok(resolveSave(s, { ...fireball, metamagic: ["careful"], careful: ["Goblin"] }, faces(...n(8, 4, 6), [10, 20])));
+  assert.equal(o.result.saves[0]!.saved, true);
+  assert.equal(c(o.scene, "goblin").hp, 7);
+});
+
+test("no points are spent for nothing: Careful with no one named, Transmuted with nothing to change, Empowered on a miss", () => {
+  assert.match(err(resolveSave(sorcerer(), { ...fireball, metamagic: ["careful"] }, faces())), /name them/);
+  const s = sorcerer();
+  assert.match(err(resolveSave(s, { ...fireball, metamagic: ["transmuted"], transmute: "fire" }, faces())), /none to change/);
+  assert.match(err(resolveSave(s, { targets: ["Orc"], ability: "dex", dc: 12, by: "pc", damage: [{ dice: "2d6", type: "necrotic" }], metamagic: ["transmuted"], transmute: "fire" }, faces())), /none to change/);
+  const miss = ok(resolveAttack(sorcerer(), { attacker: "pc", attack: "Eldritch Blast", target: "Orc", metamagic: ["empowered"] }, faces([2, 20])));
+  assert.equal(miss.result.hit, false);
+  assert.equal(c(miss.scene, "pc").sorcery!.left, 5, "a miss rolls no damage to empower");
+  assert.doesNotMatch(miss.result.text, /Sorcery Point/);
+});
+
+test("Empowered on an attack needs the point up front, and doesn't reroll a Hex die", () => {
+  const low = sorcerer();
+  c(low, "pc").sorcery!.left = 0;
+  assert.match(err(resolveAttack(low, { attacker: "pc", attack: "Eldritch Blast", target: "Orc", metamagic: ["empowered"] }, faces())), /costs 1 Sorcery Point/);
+  const s = sorcerer();
+  s.marks = [{ spell: "Hex", by: "pc", on: "orc", die: "1d6", type: "necrotic" }];
+  // d20 15; Blast d10 = 1 (rerolled to 8); Hex d6 = 1 stays
+  const o = ok(resolveAttack(s, { attacker: "pc", attack: "Eldritch Blast", target: "Orc", metamagic: ["empowered"] }, faces([15, 20], [1, 10], [1, 6], [8, 10])));
+  assert.deepEqual(o.result.damage!.parts.map((p) => p.amount), [8, 1]);
+  assert.match(o.result.text, /Empowered Spell: 1 Sorcery Point spent, 4 left/);
+});
+
+test("Extended Spell on an effect doubles its duration; a short effect refuses it", () => {
+  const o = ok(resolveEffect(sorcerer(), { caster: "pc", name: "Divine Favor", metamagic: ["extended"] }));
+  assert.equal(o.scene.lasting![0]!.left, 19);
+  assert.match(err(resolveEffect(sorcerer(), { caster: "pc", name: "Dodge", metamagic: ["extended"] })), /isn't one|lasts less|doesn't know/);
+});
+
+test("Heightened Spell goes on the first target that rolls, not a skipped one", () => {
+  const s = sorcerer();
+  c(s, "goblin").hp = 0;
+  const o = ok(resolveSave(s, { ...fireball, metamagic: ["heightened"] }, faces(...n(8, 4, 6), [18, 20], [3, 20])));
+  assert.equal(o.result.saves.length, 1);
+  assert.equal(o.result.saves[0]!.d20.length, 2);
 });
 
 test("refusals change nothing: unknown, unlearned, two options, too few points, a weapon, a wrong place", () => {

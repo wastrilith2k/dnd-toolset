@@ -25,17 +25,19 @@ const title = (k: string) => `${k[0]!.toUpperCase()}${k.slice(1)} Spell`;
 export interface Meta {
   /** the options asked for, lower case */
   names: string[];
-  /** Seeking Spell: its point is spent when the attack misses (seek()), not now */
-  seeking: boolean;
   has: (k: string) => boolean;
+  /** options whose points are paid later, when they take effect (Empowered on a hit, Seeking on a miss): payMeta */
+  late: string[];
   /** Empowered's and Careful's count: CHA modifier, at least 1 */
   cha: number;
   text: string;
 }
 
-/** by's Metamagic on a cast (mutates by: its Sorcery Points spent, Seeking's later). where: the tool it's on; level: the spell's slot level (Twinned's
- * cost; a cantrip 0); damage: the spell deals damage (Empowered and Transmuted need it); transmute: Transmuted's new damage type */
-export function spendMeta(by: Combatant, asked: string[] | undefined, where: MetaWhere, o: { level?: number; damage?: boolean; transmute?: string } = {}): Meta | { error: string } | undefined {
+/** by's Metamagic on a cast (mutates by: its Sorcery Points spent). where: the tool it's on; level: the spell's slot level (Twinned's cost; a
+ * cantrip 0); damage: the spell deals damage (Empowered and Transmuted need it); types: its damage types (Transmuted needs one of the six that
+ * isn't the new type); transmute: Transmuted's new damage type; single: false when the spell doesn't target one creature (Twinned refuses it);
+ * late: Empowered's and Seeking's points are paid when they take effect (an attack: a hit, a miss), but must be there now */
+export function spendMeta(by: Combatant, asked: string[] | undefined, where: MetaWhere, o: { level?: number; damage?: boolean; transmute?: string; types?: string[]; single?: boolean; late?: boolean } = {}): Meta | { error: string } | undefined {
   const names = [...new Set((asked ?? []).map((x) => x.trim().toLowerCase().replace(/\s+spell$/, "")).filter(Boolean))];
   if (!names.length) return o.transmute ? { error: "transmute names Transmuted Spell's new damage type: ask for the transmuted option in metamagic." } : undefined;
   const odd = names.find((k) => !(k in COST));
@@ -51,33 +53,36 @@ export function spendMeta(by: Combatant, asked: string[] | undefined, where: Met
   if (names.includes("transmuted") && !o.damage) return { error: "Transmuted Spell changes a damage type: this spell deals none." };
   if (names.includes("transmuted") && !TRANSMUTE.includes(o.transmute?.trim().toLowerCase() ?? "")) return { error: `Transmuted Spell needs transmute: ${TRANSMUTE.join(", ")}.` };
   if (o.transmute && !names.includes("transmuted")) return { error: "transmute goes with the transmuted option." };
+  const to = o.transmute?.trim().toLowerCase();
+  if (names.includes("transmuted") && o.types && !o.types.some((t) => TRANSMUTE.includes(t.trim().toLowerCase()) && t.trim().toLowerCase() !== to)) return { error: `Transmuted Spell changes one of ${TRANSMUTE.join(", ")} damage to another: this spell has none to change into ${to}.` };
+  if (names.includes("twinned") && o.single === false) return { error: "Twinned Spell is for a spell that targets one creature." };
   const cost = names.reduce((n, k) => n + (COST[k] === "level" ? Math.max(1, o.level ?? 0) : (COST[k] as number)), 0);
   if (by.sorcery.left < cost) return { error: `${names.map(title).join(" and ")} cost${names.length > 1 ? "" : "s"} ${cost} Sorcery Point${cost === 1 ? "" : "s"}: ${by.name} has ${by.sorcery.left} of ${by.sorcery.max} (a Long Rest brings them back).` };
-  const now = names.includes("seeking") ? cost - 1 : cost; // Seeking is paid on a miss
+  const late = o.late ? names.filter((k) => FREE.includes(k)) : [], now = cost - late.length; // each late option costs 1
   by.sorcery.left -= now;
-  const text = `${names.map(title).join(" and ")}${now ? `: ${now} Sorcery Point${now === 1 ? "" : "s"} spent, ${by.sorcery.left} left` : ""}.`;
-  return { names, seeking: names.includes("seeking"), has: (k) => names.includes(k), cha: Math.max(1, by.checks?.cha ?? 0), text };
+  const text = now ? `${names.filter((k) => !late.includes(k)).map(title).join(" and ")}: ${now} Sorcery Point${now === 1 ? "" : "s"} spent, ${by.sorcery.left} left.` : "";
+  return { names, late, has: (k) => names.includes(k), cha: Math.max(1, by.checks?.cha ?? 0), text };
 }
 
-/** Seeking Spell's point, once the attack missed (mutates by): false when there's none left (checked up front: it can't happen) */
-export function seek(by: Combatant): string {
+/** a late option's point (mutates by): Seeking Spell once the attack missed, Empowered Spell once it hit. It was checked up front */
+export function payMeta(by: Combatant, k: "seeking" | "empowered"): string {
   by.sorcery!.left -= 1;
-  return `Seeking Spell: 1 Sorcery Point spent, ${by.sorcery!.left} left`;
+  return `${title(k)}: 1 Sorcery Point spent, ${by.sorcery!.left} left`;
 }
 
 /** a damage type through Transmuted Spell: one of the six becomes to */
 export const transmuted = (type: string, to: string | undefined) => (to && TRANSMUTE.includes(type.trim().toLowerCase()) ? to.trim().toLowerCase() : type);
 
 /** each damage expression rolled, then Empowered Spell's n dice rerolled across all of them (lowest first; only a die under its average, which a
- * reroll that must stand can only improve; positive dice groups only). Without n it's rollPart for each. text: the roll, with the rerolls shown */
-export function rollEmpowered(exprs: string[], rng: Rng, n = 0): { total: number; text: string }[] {
+ * reroll that must stand can only improve; positive dice groups only; only[i] false: part i's dice stay, a Hex's die isn't the spell's). Without n it's rollPart for each. text: the roll, with the rerolls shown */
+export function rollEmpowered(exprs: string[], rng: Rng, n = 0, only?: boolean[]): { total: number; text: string }[] {
   const rolls = exprs.map((e) => {
     const r: { total: number; text: string; dice?: number[] } = rollPart(e, rng), groups = [...e.matchAll(/([+-]?)\s*(\d*)d(\d+)/gi)].flatMap((m) => Array.from({ length: Number(m[2] || 1) }, () => ({ plus: m[1] !== "-", sides: Number(m[3]) })));
     return { r, dice: r.dice ?? [], groups, swapped: [] as string[] };
   });
   if (n > 0) {
     const pool = rolls.flatMap((x, p) => x.dice.map((face, i) => ({ p, i, face, sides: x.groups[i]?.sides ?? 0, plus: x.groups[i]?.plus ?? false })))
-      .filter((d) => d.plus && d.sides > 1 && d.face * 2 < d.sides + 1).sort((a, b) => a.face - b.face).slice(0, n);
+      .filter((d) => only?.[d.p] !== false && d.plus && d.sides > 1 && d.face * 2 < d.sides + 1).sort((a, b) => a.face - b.face).slice(0, n);
     for (const d of pool) {
       const now = Math.floor(rng() * d.sides) + 1, x = rolls[d.p]!;
       x.r = { ...x.r, total: x.r.total + now - d.face };
