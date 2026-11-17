@@ -17,6 +17,7 @@ import { resolveSmite } from "./smite.ts";
 import { ATTACK_SPELLS, SAVE_SPELLS } from "./spells.ts";
 import { nextTurn } from "./turns.ts";
 import { resolveGrapple } from "./unarmed.ts";
+import { resolveWildShape } from "./wildshape.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** where a tool call's Scene comes from and goes back to: the app's storage for this call (its user, its encounter) */
@@ -33,6 +34,9 @@ const mode = (what: string) => z.enum(["normal", "advantage", "disadvantage", "b
   .describe(`Advantage or Disadvantage on the ${what} from circumstances only; both: it has each. Leave out conditions, traits and masteries: the tool adds them`);
 
 const slot = z.number().int().min(1).max(9);
+const meta = (options: string) => z.array(z.string()).optional()
+  .describe(`The caster's Sorcerer Metamagic on this spell (by is the caster): ${options}. The tool checks they know it, spends the Sorcery Points, and applies it. One option per spell; Empowered and Seeking can join another`);
+const transmute = z.string().optional().describe("With the transmuted option: the new damage type (acid, cold, fire, lightning, poison or thunder)");
 const known = (t: Record<string, { name: string }>) => Object.values(t).map((x) => x.name).join(", ");
 
 const attackInput = z.object({
@@ -48,12 +52,15 @@ const attackInput = z.object({
   extraAction: z.boolean().optional().describe("true: this attack opens another Attack action (Action Surge) once the first one's attacks are made"),
   inspired: z.boolean().optional().describe("true: the player uses their Bardic Inspiration die if this roll misses"),
   heroic: z.boolean().optional().describe("true: they reroll this d20 with their Heroic Inspiration if it fails (the new roll stands)"),
-  cunning: z.enum(["poison", "trip", "withdraw"]).optional().describe("A Rogue's Cunning Strike on this hit's Sneak Attack: one Sneak Attack die fewer, the tool rolls the save"),
+  cunning: z.enum(["poison", "trip", "withdraw", "daze", "knockout", "obscure"]).optional()
+    .describe("A Rogue's Cunning Strike on this hit's Sneak Attack, the tool rolling the save: poison, trip, withdraw cost 1 Sneak Attack die; daze 2, obscure 3, knockout 6 (Devious Strikes, Rogue level 14)"),
   ally: z.boolean().optional().describe("true: an ally of the attacker (not Incapacitated) is within 5 ft of the target (Sneak Attack)"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
     .describe("The player's own d20 roll for their character's attack: the die's face before any bonus, both faces with Advantage or Disadvantage. Leave out and the tool rolls"),
   cover: cover.optional().describe("The target's cover from the attacker: half (+2 AC) or three-quarters (+5 AC)"),
   level: slot.optional().describe(`A spell attack's slot level, for one cast above its lowest (${known(Object.fromEntries(Object.entries(ATTACK_SPELLS).filter(([, x]) => x.level)))}): the tool adds its dice or rays`),
+  metamagic: meta("Distant, Empowered, Extended, Quickened, Seeking (a miss rerolls the d20), Subtle, Transmuted, Twinned"),
+  transmute,
 });
 
 const saveInput = z.object({
@@ -81,17 +88,21 @@ const saveInput = z.object({
   cast: z.boolean().optional().describe("true: a new casting of a concentration spell by already concentrates on (a second Web): the first one ends. Left out, a call on that spell continues it (Spirit Guardians' next turn)"),
   heroic: z.array(who("A creature using its Heroic Inspiration")).optional().describe("Creatures that reroll a failed save with their Heroic Inspiration"),
   indomitable: z.array(who("A Fighter using Indomitable")).optional().describe("Fighters who reroll a failed save with their level added (Indomitable, while they have a use)"),
+  metamagic: meta("Careful, Distant, Empowered, Extended, Heightened, Quickened, Subtle, Transmuted, Twinned"),
+  careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the creatures that automatically succeed and take no damage (up to the caster's CHA modifier, at least 1)"),
+  transmute,
 });
 
 const effectInput = z.object({
   caster: who("Who casts the spell or uses the feature"),
   name: z.string().describe('The effect: "Bless", "Bane", "Shield of Faith", "Faerie Fire", "Haste", "Heroism", "Blur", "Barkskin", "Hold Person", "Hold Monster", ' +
-    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack"'),
+    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection"'),
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
   level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level"),
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter)"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn)"),
   skill: z.string().optional().describe("Guidance's skill"),
+  metamagic: meta("Distant, Extended, Quickened, Subtle, Twinned"),
 });
 
 const endInput = z.object({
@@ -156,6 +167,7 @@ const deathInput = z.object({
 
 const healInput = z.object({
   targets: z.array(who("A creature healed")).min(1),
+  by: who("Who casts a healing spell (refused while it can't cast spells: raging, in a Beast form)").optional(),
   spell: z.string().optional().describe('A healing spell or potion: "Cure Wounds", "Healing Word", "Mass Cure Wounds", "Mass Healing Word", "Prayer of Healing", "Heal", "False Life", "Potion of Healing" (Greater, Superior, Supreme)'),
   level: z.number().int().min(1).max(9).optional().describe("The spell slot's level (its lowest when left out)"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier, for a spell that adds it"),
@@ -187,6 +199,13 @@ const restInput = z.object({
 });
 const hideInput = z.object({ who: who("Who hides"), d20: d20("Stealth check").optional(), mode: mode("Stealth check"), inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails") });
 
+const wildInput = z.object({ who: who("The Druid"), beast: z.string().describe('The Beast form, an SRD Beast of the Druid level\'s CR: "Wolf", "Brown Bear", "Giant Hyena"') });
+const WILD =
+  "Wild Shape (a Druid's Bonus Action): the Druid takes a Beast form. The tool checks the Beast against the Druid level (CR 1/4 at level 2, 1/2 at 4, " +
+  "1 at 8, no Fly Speed before 8) and its uses, gives temporary HP equal to the Druid level, and swaps in the Beast's AC, attacks, STR, DEX and CON: from " +
+  "then on attack uses the Beast's attacks (a Multiattack's count included). No spells in the form (Concentration holds). The form ends by itself when the " +
+  "Druid can't act, drops to 0 HP or dies, at a rest, and with end (what: \"Wild Shape\"); the Druid's own HP carry over. Never swap the statistics yourself. An {error} changed nothing.";
+
 const markInput = z.object({
   caster: who("Who cast it"),
   spell: z.string().describe('"Hex" or "Hunter\'s Mark"'),
@@ -197,7 +216,7 @@ const ATTACK =
   "One attack roll: a weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
   "only on a hit, rolls the damage (with the attacker's Hex or Hunter's Mark when it is on the target, and doubled dice on a critical hit), " +
   "applies the target's resistances and changes its HP. Each Eldritch Blast beam and Scorching Ray ray is its own call; the tool counts them. " +
-  "A spell attack above its lowest slot takes level. Spells' riders are the tool's (Guiding Bolt's Advantage, Chill Touch's no healing, Ray of Sickness's Poisoned). The weapon's " +
+  "A spell attack above its lowest slot takes level. A Sorcerer's Metamagic on it (metamagic: Empowered, Seeking, Transmuted) is the tool's: it spends the points. Spells' riders are the tool's (Guiding Bolt's Advantage, Chill Touch's no healing, Ray of Sickness's Poisoned). The weapon's " +
   "mastery is the tool's too (Vex, Sap, Slow, Topple, Graze, Push; Advantage and Disadvantage from Vex and Sap included): narrate what the " +
   "text says. When a hit offers Cleave, call again on the second creature with cleave: true. An opportunity attack takes reaction: true. " +
   "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target; Pack Tactics reads it too). " +
@@ -212,12 +231,14 @@ const SAVE =
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
   "tool's other save spells go through effect). With by and source naming a Recharge ability (Fire Breath), the tool spends it and rolls its " +
-  "recharge at the start of by's turn. Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
+  "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it. " +
+  "Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
   "An {error} changed nothing.";
 
 const EFFECT =
   "A spell or feature that lasts, on creatures: Bless, Bane, Shield of Faith, Faerie Fire, Haste, Heroism, Blur, Barkskin, Hold Person, Hold " +
-  "Monster, Hideous Laughter, Invisibility, Greater Invisibility, Enlarge, Divine Favor, Protection from Evil and Good, Slow, the Dodge action, Rage, Reckless Attack. The tool " +
+  "Monster, Hideous Laughter, Invisibility, Greater Invisibility, Enlarge, Divine Favor, Protection from Evil and Good, Slow, the Dodge action, Rage, Reckless Attack, " +
+  "a Paladin's Aura of Protection (mod: its CHA modifier; targets: the creatures within 10 ft; end it when the Paladin can't act). The tool " +
   "rolls a save spell's saves, records the effect, and from then on attack and save apply it themselves (Bless's d4, Shield of Faith's AC, " +
   "Faerie Fire's Advantage, Hold Person's Paralyzed). It keeps the caster's concentration: a new concentration spell ends the old one, and " +
   "damage rolls the CON save. Never add these to a roll yourself. Spend the slot yourself. An {error} changed nothing.";
@@ -323,6 +344,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     grapple: bind(GRAPPLE, grappleInput, (i, s, rng) => resolveGrapple(s, i, rng)),
     rest: bind(REST, restInput, (i, s, rng) => resolveRest(s, i, rng)),
     hide: bind(HIDE, hideInput, (i, s, rng) => resolveHide(s, i, rng)),
+    wild_shape: bind(WILD, wildInput, (i, s) => resolveWildShape(s, i)),
     shove: bind(SHOVE, shoveInput, (i, s, rng) => resolveGrapple(s, { ...i, shove: i.prone ? "prone" : "push" }, rng)),
   };
 }

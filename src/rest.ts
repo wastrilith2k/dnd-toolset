@@ -6,6 +6,7 @@ import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { endConcentration } from "./lasting.ts";
 import { find, names } from "./scene.ts";
+import { restWild } from "./wildshape.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
 /** kind: short or long; who: the creatures resting; spend (a Short Rest): Hit Point Dice a rester spends, count of them, of die's size ("d10"; left
@@ -15,7 +16,7 @@ export interface RestResult { kind: "short" | "long"; rested: { who: string; hp:
 
 const dice = (c: Combatant) => (c.hitDice ?? []).map((h) => `${h.left}/${h.max} d${h.die}`).join(", ");
 
-/** the rest, for each creature in who. ponytail: spell slots and features' uses are the app's, as are a reduced HP maximum and effects with a
+/** the rest, for each creature in who. ponytail: spell slots and features' uses are the app's (Sorcery Points aside), as is Sorcerous Restoration's half on a Short Rest, as are a reduced HP maximum and effects with a
  * duration; a Long Rest ends concentration (8 hours outlast nearly every concentration spell), a Short Rest leaves it */
 export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.random): Outcome<RestResult> {
   const s = structuredClone(scene), ons: Combatant[] = [];
@@ -28,6 +29,8 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     if (c.hp < 1) return { error: `${c.name} has 0 HP: a rest needs at least 1 HP to start (heal it, or stabilize it and wait).` };
     ons.push(c);
   }
+  // a Druid's form ends first (its Beast's CON mustn't pay for Hit Point Dice), and a use or all its uses come back (wildshape.ts)
+  const wilds = new Map(ons.map((c) => [c, restWild(s, c, input.kind)] as const));
   if (input.kind === "long" && input.spend?.length) return { error: "A Long Rest brings back every Hit Point Die and all HP: spending them is a Short Rest's." };
   const spent = new Map<Combatant, number[]>(), lines: string[] = [];
   for (const x of input.spend ?? []) {
@@ -48,12 +51,14 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
   for (const c of ons) {
     const was = c.hp;
     delete c.relentless; // Relentless Rage's DC is back to 10
+    const wild = wilds.get(c);
     if (input.kind === "long") {
       c.hp = c.maxHp;
       for (const h of c.hitDice ?? []) h.left = h.max;
       const parts = [`${c.name} regains all HP: ${c.hp}/${c.maxHp}`];
       if (c.hitDice?.length) parts.push("and all its Hit Point Dice");
       let more = "";
+      if (c.sorcery) { c.sorcery.left = c.sorcery.max; more += ` Sorcery Points ${c.sorcery.max}/${c.sorcery.max}.`; }
       if (c.tempHp) { delete c.tempHp; more += ` Its temporary HP end.`; }
       if (c.exhaustion) { c.exhaustion -= 1; if (!c.exhaustion) delete c.exhaustion; more += ` Exhaustion ${c.exhaustion ?? 0}.`; }
       if (c.deathSaves) c.deathSaves = { success: 0, fail: 0 };
@@ -68,6 +73,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
         ? `${c.name} spends ${got.length} Hit Point ${got.length === 1 ? "Die" : "Dice"}: ${rolls.map((x) => `d${x.d} ${x.r}${con < 0 ? con : `+${con}`}${x.r + con < 1 ? " (at least 1)" : ""}`).join(", ")} = ${sum}. ${c.name} ${c.hp}/${c.maxHp} HP (${dice(c)} left).`
         : `${c.name} rests, spending no Hit Point Dice.`);
     }
+    if (wild) lines.push(wild);
     rested.push({ who: c.name, hp: c.hp, healed: c.hp - was, ...(c.hitDice?.length ? { hitDice: dice(c) } : {}) });
   }
   return { scene: s, result: { kind: input.kind, rested, text: `${input.kind === "long" ? "Long" : "Short"} Rest. ${lines.join(" ")}` } };

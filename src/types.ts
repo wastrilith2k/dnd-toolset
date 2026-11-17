@@ -93,6 +93,11 @@ export interface Combatant {
   regenerate?: { hp: number; stop?: string[]; zero?: true };
   /** Regeneration is off on its next turn (it took a stop type's damage) */
   regenOff?: true;
+  /** a Sorcerer's Sorcery Points, and the Metamagic options it knows, by name, any case ("Empowered", "Heightened Spell") (metamagic.ts) */
+  sorcery?: { left: number; max: number };
+  metamagic?: string[];
+  /** a Druid's Wild Shape: level, its Druid level; left, its uses left (2, 3 from level 6, 4 from 17; a Short Rest gives one back, a Long Rest all) */
+  wild?: { level: number; left: number };
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */
@@ -117,6 +122,8 @@ export interface Mods {
   own?: "advantage" | "disadvantage";
   /** a number on its saves by ability (Slow: DEX -2) */
   saves?: Partial<Record<Ability, number>>;
+  /** a number on all its saving throws, death saves included (Aura of Protection) */
+  saveAll?: number;
 }
 
 /** a spell's or feature's lasting effect: by (its caster or user) put it on on (ids). conc: it ends with by's concentration. conditions: the ones
@@ -139,6 +146,8 @@ export interface Lasting {
   noReact?: true;
   /** a failed repeat save turns its conditions into these and ends its repeat saves (Sleep: Incapacitated, then Unconscious) */
   then?: string[];
+  /** Wild Shape: what on had before the Beast's statistics replaced them (wildshape.ts); they come back when it ends */
+  was?: Partial<Pick<Combatant, "ac" | "size" | "attacks" | "attacksPerAction" | "saves" | "checks">>;
 }
 
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam

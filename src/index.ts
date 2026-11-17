@@ -18,4 +18,7 @@ export * from "./spells.ts";
 export * from "./unarmed.ts";
 export * from "./rest.ts";
 export * from "./hide.ts";
+export * from "./metamagic.ts";
+export * from "./wildshape.ts";
+export * from "./beasts.ts";
 export * from "./tools.ts";
