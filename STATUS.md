@@ -9,7 +9,7 @@ dev: npm ci && npm test (Node 22.18+); npm run typecheck
 Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the AI SDK shape.
 
 ## Now
-- Slices 15-19 (Metamagic, Wild Shape, Devious Strikes, Deflect Attacks / Feral Instinct / Aura of Protection, Mage Armor) are on main, reviewed and pushed (slice 19 in this commit).
+- Slices 15-18 (Metamagic, Wild Shape, Devious Strikes, Deflect Attacks / Feral Instinct / Aura of Protection) are on main, reviewed and pushed. Slice 19 (Mage Armor) is on branch worktree-mage-armor, tests green, not reviewed or merged.
 
 ## Next
 - Slice 8 remainder: Nick, bonus actions (Hex's move, Healing Word, Wild Shape's Bonus Action), Monk Focus Points (Flurry, Patient Defense, Step of the Wind), spell action vs Attack action.
