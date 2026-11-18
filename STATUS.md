@@ -9,13 +9,13 @@ dev: npm ci && npm test (Node 22.18+); npm run typecheck
 Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the AI SDK shape.
 
 ## Now
-- Slice 5 done on branch worktree-slice-5 (slices 15-18: Metamagic, Wild Shape, Devious Strikes, Deflect Attacks / Feral Instinct / Aura of Protection), reviewed, not merged or pushed.
+- Slices 15-19 (Metamagic, Wild Shape, Devious Strikes, Deflect Attacks / Feral Instinct / Aura of Protection, Mage Armor) are on main, reviewed and pushed (slice 19 in this commit).
 
 ## Next
 - Slice 8 remainder: Nick, bonus actions (Hex's move, Healing Word, Wild Shape's Bonus Action), Monk Focus Points (Flurry, Patient Defense, Step of the Wind), spell action vs Attack action.
-- Slice 4 leftovers to verify: Mage Armor, save spells' repeat saves.
+- Slice 4 leftovers: closed (Mage Armor done in slice 19, repeat saves were already in).
 - om_runner adoption (cheap swaps vs full migration): waiting on the owner's call.
-- solo-adventuring: branch dnd-toolset-attack (pinned 3e8357f) unmerged; moving its pin to the new commit needs the library pushed first.
+- solo-adventuring: branch dnd-toolset-attack unmerged; its pin moved to 4564858 on that branch (see its package.json).
 - Slice 7: automatic playtest (later; library stays headless and seedable).
 
 ## Notes

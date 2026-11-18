@@ -62,8 +62,8 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
    - The turn's clock (4d, done 2026-11-06, plan `docs/plans/2026-11-06-slice-4d-turns.md`): `nextTurn` and the `turn` tool: the ending turn's repeat saves, then the new turn's expiries, Heroism's temporary HP and Searing Smite's burn.
    - Checks, direct damage, conditions, initiative (4e, done 2026-11-06, plan `docs/plans/2026-11-06-slice-4e-checks-damage-conditions.md`): the `check`, `damage`, `condition` and `initiative` tools; `turn` follows the rolled order and counts rounds.
    - Conditions' Advantage and Disadvantage: Prone (Topple's), Blinded, Invisible, Restrained, Poisoned. Paralyzed's and Unconscious's crits. A tool to end a condition (standing up from Prone).
-   - Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor and the rest of om_runner Phase 5.
-   - Save spells' conditions, with repeat saves.
+   - Bless, Bane, Shield of Faith, Faerie Fire, Haste, Mage Armor (slice 19) and the rest of om_runner Phase 5.
+   - Save spells' conditions, with repeat saves: done (Sleep, Sunburst, Hold Person, save's repeat).
 5. **Class features and monster features**, new in both apps:
    - 5a (done 2026-11-06, plan `docs/plans/2026-11-06-slice-5a-reactions-monsters.md`): reactions (one a round), legendary actions, Recharge, Pack Tactics; `save`'s timed failures (`until`, `rounds`, `hurtEnds`: Stunning Strike, Turn Undead). Lay on Hands and Second Wind are `heal`'s amount and dice; Rage, Reckless Attack, Dodge are `effect`'s; Uncanny Dodge is `resolvePending`'s halve.
    - 5b (done 2026-11-06, plan `docs/plans/2026-11-06-slice-5b-grapple-charm-fortitude.md`): conditions held by a creature (`condition`'s `by`: Grappled's Disadvantage and its end, Charmed's bar), Undead Fortitude, Exhaustion 6 from a save, surprise.
@@ -90,3 +90,4 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 16. **Wild Shape** (done 2026-11-16, plan `docs/plans/2026-11-16-slice-16-wild-shape.md`): `Combatant.wild`, `BEASTS`, the `wild_shape` tool; the form is a lasting effect that `release` ends at 0 HP, death or Incapacitated.
 17. **Devious Strikes** (done 2026-11-16, plan docs/plans/2026-11-16-slice-17-devious-strikes.md): attack cunning takes Daze, Obscure and Knock Out at Rogue level 14.
 18. **Deflect Attacks, Feral Instinct, Aura of Protection** (done 2026-11-16, plan docs/plans/2026-11-16-slice-18-class-features.md): resolvePending deflect, a trait on initiative, an effect on saves. Monk Focus Points and Bonus Actions stay with slice 8.
+19. **Mage Armor** (done 2026-11-18, plan docs/plans/2026-11-18-slice-19-mage-armor.md): Mods.base, effect "Mage Armor" (13 + the target's DEX modifier). The slice 4 leftovers are closed.
