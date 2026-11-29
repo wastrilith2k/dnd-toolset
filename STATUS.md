@@ -15,7 +15,7 @@ Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the 
 ## Next
 - Slice 8 leftover: a spell's action against the Attack action.
 - om_runner adoption (cheap swaps vs full migration): waiting on the owner's call.
-- solo-adventuring: branch dnd-toolset-attack unmerged; its pin moved to 4564858 on that branch (see its package.json).
+- solo-adventuring (2026-11-29): long-rest-2024 merged (solo PR #236). dnd-toolset-attack has main merged in and is pushed, pinned to 4564858, not merged: confirm how prod deploys first (it needs an image rebuild with GH_TOKEN; a bare pull would not install the library).
 - Slice 7: automatic playtest (later; library stays headless and seedable).
 
 ## Notes
