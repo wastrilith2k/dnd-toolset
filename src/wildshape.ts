@@ -5,12 +5,13 @@
 // (https://creativecommons.org/licenses/by/4.0/legalcode): "As a Bonus Action, you shape-shift into a Beast form"; "a number of Temporary Hit
 // Points equal to your Druid level"; "You can't cast spells, but shapeshifting doesn't break your Concentration"; max CR 1/4 at Druid level 2,
 // 1/2 at 4, 1 at 8, a Fly Speed from level 8; uses 2, 3 at 6, 4 at 17, a Short Rest giving one back and a Long Rest all.
-// ponytail: the Bonus Action isn't counted (slice 8's economy); its skills, saves' proficiency and on-hit effects (a Wolf's Prone) stay the app's
+// ponytail: leaving the form (end) takes no Bonus Action; its skills, saves' proficiency and on-hit effects (a Wolf's Prone) stay the app's
 // (a save keeps the higher of the Druid's total and the Beast's), a Beast's HP aren't used (the Druid's HP are kept); any rest ends the form
 // (a Short Rest would outlast a 1-hour form), and the hours run as 600 rounds each on its own turn starts.
 import { BEASTS } from "./beasts.ts";
 import type { Beast } from "./beasts.ts";
 import { cantAct, title } from "./conditions.ts";
+import { takeBonus } from "./economy.ts";
 import { endLasting } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Ability, Combatant, Lasting, Outcome, Scene } from "./types.ts";
@@ -46,7 +47,9 @@ export function resolveWildShape(scene: Scene, input: WildShapeInput): Outcome<W
   if (!b) return { error: `"${input.beast.slice(0, 40)}" isn't an SRD Beast this tool knows: ${list}.` };
   if (!fits(b)) return { error: `${name} ${b.cr > max ? `is CR ${frac(b.cr)}, above CR ${frac(max)}` : "has a Fly Speed (Druid level 8)"}: ${list}.` };
   if (c.wild.left < 1) return { error: `${c.name} has no Wild Shape uses left (a Short Rest gives one back, a Long Rest all).` };
-  const left = endLasting(s, (l) => l.on === c.id && !!l.was).trim(); // a new form replaces the old
+  const taken = takeBonus(s, c, "Wild Shape");
+  if (taken) return taken;
+  const left = endLasting(s,(l) => l.on === c.id && !!l.was).trim(); // a new form replaces the old
   c.wild.left -= 1;
   const was: NonNullable<Lasting["was"]> = { ac: c.ac, size: c.size, attacks: c.attacks, attacksPerAction: c.attacksPerAction, saves: c.saves, checks: c.checks };
   Object.assign(c, { ac: b.ac, size: b.size, attacks: structuredClone(b.attacks) });

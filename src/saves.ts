@@ -10,6 +10,8 @@ import { kill } from "./death.ts";
 import { armored, bearing, checkActs, endConcentration, rollDice } from "./lasting.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
+import { takeBonus } from "./economy.ts";
+import { spendFocus } from "./focus.ts";
 import { rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { castSave, failRider, spellThrow, winRider } from "./spells.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
@@ -127,6 +129,18 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   if (meta && "error" in meta) return meta;
   if (meta?.has("careful") && !input.careful?.length) return { error: "Careful Spell protects the creatures you name in careful: name them (up to its caster's CHA modifier)." };
   if (meta?.has("extended") && input.rounds && input.rounds < 10) return { error: "Extended Spell doubles a duration of 1 minute or longer: rounds is under 10." };
+  const taken = by && meta?.has("quickened") ? takeBonus(s, by, "Quickened Spell") : undefined;
+  if (taken) return taken;
+  // Stunning Strike: a Monk with Focus Points in the scene spends one, once a turn
+  let focused = "";
+  if (by?.focus && def?.name === "Stunning Strike") {
+    const own = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined;
+    if (own?.stunned) return { error: "Stunning Strike is once a turn." };
+    const paid = spendFocus(by, def.name);
+    if ("error" in paid) return paid;
+    focused = paid.text;
+    if (own) own.stunned = true;
+  }
   const first = ons.find(inPlay); // Heightened Spell: the first target that rolls
   const careful = new Set<Combatant>();
   if (input.careful?.length && !meta?.has("careful")) return { error: "careful names Careful Spell's creatures: ask for the careful option in metamagic." };
@@ -146,7 +160,7 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   }
   catch (e) { return { error: `${(e as Error).message}: give dice as "8d6" or "2d10+4".` }; }
   const half = input.half ?? true, parts = rolled.map((p) => ({ type: p.type, amount: p.r.total })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
-  const saves: TargetSave[] = [], lines: string[] = [cast.text.trim(), meta?.text, meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
+  const saves: TargetSave[] = [], lines: string[] = [cast.text.trim(), meta?.text, focused,meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
   // a concentration spell's later call (a creature entering the Web) continues it; another spell replaces it
   if (input.concentration && by!.concentrating && by!.concentrating.trim().toLowerCase() !== input.source!.trim().toLowerCase())
     lines.push(endConcentration(s, by!, ` (${input.source} replaces it)`).trim());

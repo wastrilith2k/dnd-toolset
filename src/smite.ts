@@ -4,6 +4,7 @@
 // given (its damage, then a CON save, at the start of each of the target's turns: turns.ts), else it's told. The app checks the caster has the spell and spends the slot. Ported from obvious_mimic_runner
 // src/play/smite.ts. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { takeBonus } from "./economy.ts";
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { endConcentration, entry, reveal } from "./lasting.ts";
@@ -39,6 +40,8 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   if (on.hp <= 0) return { error: `${on.name} is at 0 HP: no smite needed.` };
   const rage = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
   if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
+  const taken = takeBonus(s, by, k.name);
+  if (taken) return taken;
   const fiend = k.name === "Divine Smite" && /^(?:fiend|undead)$/i.test(on.type ?? ""), n = k.n + input.level - k.level;
   const dice = `${(n + (fiend ? 1 : 0)) * (last.crit ? 2 : 1)}d${k.die}`, r = roll(dice, rng), l = land(s, on, [{ amount: r.total, type: k.type }], rng, { prior: last, crit: last.crit }); // one concentration save with the hit
   t.smite = true;

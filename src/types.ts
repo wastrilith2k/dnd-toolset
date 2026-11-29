@@ -10,7 +10,7 @@ export interface Damage { dice: string; type: string }
 
 export type Ability = "str" | "dex" | "con" | "int" | "wis" | "cha";
 export type Size = "Tiny" | "Small" | "Medium" | "Large" | "Huge" | "Gargantuan";
-/** the 2024 weapon masteries (Nick is recorded, not yet applied: the library doesn't count attacks or Bonus Actions) */
+/** the 2024 weapon masteries (Nick: the off-hand attack takes no Bonus Action: attack.ts) */
 export type Mastery = "Cleave" | "Graze" | "Nick" | "Push" | "Sap" | "Slow" | "Topple" | "Vex";
 
 /** a weapon or spell attack a combatant makes. beams: Eldritch Blast's beams at the caster's level (each its own attack call).
@@ -99,6 +99,8 @@ export interface Combatant {
   /** a Sorcerer's Sorcery Points, and the Metamagic options it knows, by name, any case ("Empowered", "Heightened Spell") (metamagic.ts) */
   sorcery?: { left: number; max: number };
   metamagic?: string[];
+  /** a Monk's Focus Points: all back on a Short or Long Rest (focus.ts) */
+  focus?: { left: number; max: number };
   /** a Druid's Wild Shape: level, its Druid level; left, its uses left (2, 3 from level 6, 4 from 17; a Short Rest gives one back, a Long Rest all) */
   wild?: { level: number; left: number };
 }
@@ -167,6 +169,12 @@ export interface Turn {
   beamsOf?: Record<string, number>;
   /** the actor's death save is made this turn */
   deathSave?: true;
+  /** what took the actor's Bonus Action this turn (tracked turns: economy.ts) */
+  bonus?: string;
+  /** Flurry of Blows' Unarmed Strikes still to make this turn (focus.ts) */
+  flurry?: number;
+  /** the actor's Stunning Strike is made this turn */
+  stunned?: true;
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */

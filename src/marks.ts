@@ -2,6 +2,7 @@
 // drops to 0 HP, a cast again moves it. Ported from obvious_mimic_runner src/play/marks.ts. Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { takeBonus } from "./economy.ts";
 import { endConcentration, entry, reveal } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
@@ -11,7 +12,7 @@ export const MARK_SPELLS: Record<string, { name: string; die: string; type: stri
   "hunter's mark": { name: "Hunter's Mark", die: "1d6", type: "force" },
 };
 
-// ponytail: no Bonus Action or slot accounting here yet (the turn economy is a later slice); the app ends marks with endMarks or endConcentration
+// ponytail: no slot accounting (the app's); the app ends marks with endMarks or endConcentration
 /** by's mark spell on target, replacing by's earlier one of that spell once its creature is at 0 HP (moved). It's by's concentration: a new cast
  * ends by's earlier concentration (lasting.ts), a move keeps it */
 export function placeMark(scene: Scene, { by, spell, target }: { by: string; spell: string; target: string }): Outcome<{ text: string; moved: boolean }> {
@@ -24,6 +25,8 @@ export function placeMark(scene: Scene, { by, spell, target }: { by: string; spe
   if (still && still.hp > 0 && still.id !== on.id) return { error: `${sp.name} is still on ${still.name}: it moves only once that creature drops to 0 HP.` };
   const rage = (s.lasting ?? []).find((l) => l.on === caster.id && l.noSpells);
   if (rage) return { error: `${caster.name} is in a ${rage.name}: it can't cast spells.` };
+  const taken = takeBonus(s, caster, sp.name); // casting it, or moving it
+  if (taken) return taken;
   const ended = old && caster.concentrating === sp.name ? "" : endConcentration(s, caster, ` (${sp.name} replaces it)`);
   s.marks = [...(s.marks ?? []).filter((m) => m !== old), { spell: sp.name, by: caster.id, on: on.id, die: sp.die, type: sp.type }];
   caster.concentrating = sp.name;

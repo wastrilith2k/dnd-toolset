@@ -18,6 +18,7 @@ import { ATTACK_SPELLS, SAVE_SPELLS } from "./spells.ts";
 import { nextTurn } from "./turns.ts";
 import { resolveGrapple } from "./unarmed.ts";
 import { resolveWildShape } from "./wildshape.ts";
+import { resolveFocus } from "./focus.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** where a tool call's Scene comes from and goes back to: the app's storage for this call (its user, its encounter) */
@@ -46,7 +47,9 @@ const attackInput = z.object({
   mode: mode("attack roll (the Help action, an unseen attacker)"),
   cleave: z.boolean().optional().describe("true: Cleave's extra attack, when the last hit's result offered it"),
   reaction: z.boolean().optional().describe("true: an opportunity attack or other attack off the attacker's turn"),
-  offhand: z.boolean().optional().describe("true: the Light weapon's extra attack (two-weapon fighting): no positive ability modifier on its damage"),
+  offhand: z.boolean().optional().describe("true: the Light weapon's extra attack (two-weapon fighting): no positive ability modifier on its damage; the Bonus Action unless the weapon has Nick"),
+  flurry: z.boolean().optional().describe("true: one of Flurry of Blows' Unarmed Strikes, after the focus tool's flurry"),
+  martialArts: z.boolean().optional().describe("true: a Monk's Unarmed Strike as its Bonus Action (Martial Arts)"),
   legendaryAction: z.boolean().optional().describe("true: a legendary action's attack, at the end of another creature's turn (it spends legendary actions, not the reaction)"),
   cost: z.number().int().min(1).max(3).optional().describe("A legendary action's cost (1 when left out)"),
   extraAction: z.boolean().optional().describe("true: this attack opens another Attack action (Action Surge) once the first one's attacks are made"),
@@ -206,6 +209,16 @@ const WILD =
   "then on attack uses the Beast's attacks (a Multiattack's count included). No spells in the form (Concentration holds). The form ends by itself when the " +
   "Druid can't act, drops to 0 HP or dies, at a rest, and with end (what: \"Wild Shape\"); the Druid's own HP carry over. Never swap the statistics yourself. An {error} changed nothing.";
 
+const focusInput = z.object({
+  who: who("The Monk"),
+  use: z.enum(["flurry", "patient_defense", "step_of_the_wind"]).describe("Flurry of Blows (1 Focus Point), Patient Defense (Disengage) or Step of the Wind (Dash)"),
+  spend: z.boolean().optional().describe("true: Patient Defense or Step of the Wind with a Focus Point (Disengage and Dodge; Disengage and Dash)"),
+});
+const FOCUS =
+  "A Monk's Bonus Action feature. The tool checks the Bonus Action and the Focus Points and spends them. Flurry of Blows: then call attack with flurry: true for each of its " +
+  "Unarmed Strikes. Patient Defense with a point adds the Dodge action's effect itself. Stunning Strike's point is save's, Martial Arts' strike is attack's martialArts. " +
+  "Never count Focus Points yourself. An {error} changed nothing.";
+
 const markInput = z.object({
   caster: who("Who cast it"),
   spell: z.string().describe('"Hex" or "Hunter\'s Mark"'),
@@ -285,7 +298,7 @@ const DEATH_SAVE =
 
 const HEAL =
   "Healing or temporary HP: a healing spell or potion by name (the tool knows its dice), or dice or an amount (Second Wind, Lay on Hands). " +
-  "Rolled once for every target; HP never pass the maximum; a dying creature wakes; temporary HP don't stack. Never roll healing yourself. " +
+  "Rolled once for every target; HP never pass the maximum; a dying creature wakes; temporary HP don't stack. With by, Healing Word and a potion take its Bonus Action. Never roll healing yourself. " +
   "Spend the slot, the potion or the points yourself. An {error} changed nothing.";
 
 const SMITE =
@@ -345,6 +358,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     rest: bind(REST, restInput, (i, s, rng) => resolveRest(s, i, rng)),
     hide: bind(HIDE, hideInput, (i, s, rng) => resolveHide(s, i, rng)),
     wild_shape: bind(WILD, wildInput, (i, s) => resolveWildShape(s, i)),
+    focus: bind(FOCUS, focusInput, (i, s, rng) => resolveFocus(s, i, rng)),
     shove: bind(SHOVE, shoveInput, (i, s, rng) => resolveGrapple(s, { ...i, shove: i.prone ? "prone" : "push" }, rng)),
   };
 }

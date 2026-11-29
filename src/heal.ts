@@ -6,31 +6,33 @@ import { rollPart, scale } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { has, inPlay } from "./conditions.ts";
 import { revive } from "./death.ts";
+import { takeBonus } from "./economy.ts";
 import { bearing, entry } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
 /** a healing spell or potion: dice (and the caster's spellcasting modifier with mod), level: its lowest slot (0: a potion), per: what each slot
  * level above it adds, targets: how many; temp: temporary HP; ends: the conditions it ends */
-interface Heal { name: string; dice: string; level: number; per?: string; mod?: true; targets: number; temp?: true; ends?: string[] }
+interface Heal { name: string; dice: string; level: number; per?: string; mod?: true; targets: number; temp?: true; ends?: string[]; bonus?: true }
 export const HEALS: Record<string, Heal> = {
   "cure wounds": { name: "Cure Wounds", dice: "2d8", level: 1, per: "2d8", mod: true, targets: 1 },
-  "healing word": { name: "Healing Word", dice: "2d4", level: 1, per: "2d4", mod: true, targets: 1 },
-  "mass healing word": { name: "Mass Healing Word", dice: "2d4", level: 3, per: "1d4", mod: true, targets: 6 },
+  "healing word": { name: "Healing Word", dice: "2d4", level: 1, per: "2d4", mod: true, targets: 1, bonus: true },
+  "mass healing word": { name: "Mass Healing Word", dice: "2d4", level: 3, per: "1d4", mod: true, targets: 6, bonus: true },
   "mass cure wounds": { name: "Mass Cure Wounds", dice: "5d8", level: 5, per: "1d8", mod: true, targets: 6 },
   "prayer of healing": { name: "Prayer of Healing", dice: "2d8", level: 2, per: "1d8", mod: true, targets: 5 },
   "heal": { name: "Heal", dice: "70", level: 6, per: "10", targets: 1, ends: ["Blinded", "Deafened", "Poisoned"] },
   "false life": { name: "False Life", dice: "2d4+4", level: 1, per: "5", targets: 1, temp: true },
-  "potion of healing": { name: "Potion of Healing", dice: "2d4+2", level: 0, targets: 1 },
-  "potion of greater healing": { name: "Potion of Greater Healing", dice: "4d4+4", level: 0, targets: 1 },
-  "potion of superior healing": { name: "Potion of Superior Healing", dice: "8d4+8", level: 0, targets: 1 },
-  "potion of supreme healing": { name: "Potion of Supreme Healing", dice: "10d4+20", level: 0, targets: 1 },
+  "potion of healing": { name: "Potion of Healing", dice: "2d4+2", level: 0, targets: 1, bonus: true },
+  "potion of greater healing": { name: "Potion of Greater Healing", dice: "4d4+4", level: 0, targets: 1, bonus: true },
+  "potion of superior healing": { name: "Potion of Superior Healing", dice: "8d4+8", level: 0, targets: 1, bonus: true },
+  "potion of supreme healing": { name: "Potion of Supreme Healing", dice: "10d4+20", level: 0, targets: 1, bonus: true },
 };
 
 
 /** targets healed. One of: spell (HEALS, by name: a spell or a potion; level, its slot; mod, the caster's spellcasting modifier), dice ("1d10+5":
  * Second Wind), amount (a number: Lay on Hands). temp: temporary HP instead (dice or amount; a temp spell is one already). source names it */
-/** by: who casts a healing spell (refused while it can't cast: Rage, Wild Shape); leave it out for a potion or a feature */
+/** by: who casts a healing spell (refused while it can't cast: Rage, Wild Shape) or uses a potion. With it, Healing Word, Mass Healing Word
+ * and a potion take its Bonus Action; leave it out for a feature */
 export interface HealInput { targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string }
 export interface HealResult { source: string; rolled: number; dice: string; healed: { target: string; amount: number; hp: number; tempHp?: number; up?: true }[]; text: string }
 
@@ -50,6 +52,8 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   const mute = by && h?.level ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
   if (mute) return { error: `${by!.name} is in a ${mute.name}: it can't cast spells.` };
+  const taken = by && h?.bonus ? takeBonus(s, by, h.name) : undefined; // Healing Word, a potion
+  if (taken) return taken;
   const ons: Combatant[] = [];
   for (const t of input.targets) {
     const on = find(s, t);

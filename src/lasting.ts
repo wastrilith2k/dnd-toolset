@@ -7,6 +7,7 @@ import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
+import { takeBonus } from "./economy.ts";
 import { spendMeta } from "./metamagic.ts";
 import { beginTurn, find, names } from "./scene.ts";
 import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.ts";
@@ -18,7 +19,7 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
  * target (a combatant whose type is set and isn't it is refused) */
 interface Def {
   name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string, mod?: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
-  unarmored?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; noReact?: true;
+  unarmored?: true; /** its casting time, or its use, is a Bonus Action */ bonus?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; noReact?: true;
 }
 
 // ponytail: a concentration spell lasts until its concentration ends (its 1 minute or 1 hour isn't counted); Haste's extra action
@@ -28,14 +29,14 @@ interface Def {
 export const EFFECTS: Record<string, Def> = {
   "bless": { name: "Bless", level: 1, conc: true, mods: { attack: "+1d4", save: "+1d4" }, targets: 3, more: true },
   "bane": { name: "Bane", level: 1, conc: true, save: "cha", mods: { attack: "-1d4", save: "-1d4" }, targets: 3, more: true },
-  "shield of faith": { name: "Shield of Faith", level: 1, conc: true, mods: { ac: 2 }, targets: 1 },
+  "shield of faith": { name: "Shield of Faith", level: 1, bonus: true, conc: true, mods: { ac: 2 }, targets: 1 },
   "faerie fire": { name: "Faerie Fire", level: 1, conc: true, save: "dex", mods: { against: "advantage" }, targets: "area" },
   "haste": { name: "Haste", level: 3, conc: true, mods: { ac: 2, advSaves: ["dex"] }, targets: 1 },
   "heroism": { name: "Heroism", level: 1, conc: true, mods: { immune: ["frightened"] }, temp: true, targets: 1, more: true },
   "blur": { name: "Blur", level: 2, conc: true, mods: { against: "disadvantage" }, targets: "self" },
   // ponytail: armor put on later doesn't end Mage Armor (the app ends it), and its 8 hours run as 4800 rounds. mod: the target's DEX, only for one with no checks.dex
   "mage armor": { name: "Mage Armor", level: 1, mods: (_l, _s, dex) => ({ base: 13, ...(dex === undefined ? {} : { baseDex: dex }) }), unarmored: true, targets: 1, left: 4799 },
-  "barkskin": { name: "Barkskin", level: 2, mods: { acMin: 17 }, targets: 1 },
+  "barkskin": { name: "Barkskin", level: 2, bonus: true, mods: { acMin: 17 }, targets: 1 },
   "hold person": { name: "Hold Person", level: 2, conc: true, save: "wis", conditions: ["Paralyzed"], repeat: true, targets: 1, more: true, only: "humanoid" },
   "hold monster": { name: "Hold Monster", level: 5, conc: true, save: "wis", conditions: ["Paralyzed"], repeat: true, targets: 1, more: true },
   "hideous laughter": { name: "Hideous Laughter", level: 1, conc: true, save: "wis", conditions: ["Prone", "Incapacitated"], repeat: true, damageSave: true, targets: 1, more: true },
@@ -43,9 +44,9 @@ export const EFFECTS: Record<string, Def> = {
   "greater invisibility": { name: "Greater Invisibility", level: 4, conc: true, conditions: ["Invisible"], targets: 1 },
   "enlarge": { name: "Enlarge", level: 2, conc: true, mods: { damage: { dice: "1d4" }, advSaves: ["str"], advChecks: ["str"] }, targets: 1 },
   "guidance": { name: "Guidance", level: 0, cantrip: true, conc: true, mods: (_, skill) => ({ check: { dice: "+1d4", ...(skill ? { skill } : {}) } }), targets: 1 },
-  "divine favor": { name: "Divine Favor", level: 1, mods: { damage: { dice: "1d4", type: "radiant" } }, targets: "self", left: 9 },
+  "divine favor": { name: "Divine Favor", level: 1, bonus: true, mods: { damage: { dice: "1d4", type: "radiant" } }, targets: "self", left: 9 },
   "dodge": { name: "Dodge", level: 0, mods: { against: "disadvantage", advSaves: ["dex"] }, targets: "self", left: 0, lapse: "moves" },
-  "rage": { name: "Rage", level: 0, mods: (l) => ({ resist: ["bludgeoning", "piercing", "slashing"], damage: { dice: `+${l >= 16 ? 4 : l >= 9 ? 3 : 2}`, melee: true }, advSaves: ["str"], advChecks: ["str"] }),
+  "rage": { name: "Rage", level: 0, bonus: true, mods: (l) => ({ resist: ["bludgeoning", "piercing", "slashing"], damage: { dice: `+${l >= 16 ? 4 : l >= 9 ? 3 : 2}`, melee: true }, advSaves: ["str"], advChecks: ["str"] }),
     targets: "self", lapse: "acts", noSpells: true },
   "protection from evil and good": { name: "Protection from Evil and Good", level: 1, conc: true, targets: 1,
     mods: { against: "disadvantage", foes: ["aberration", "celestial", "elemental", "fey", "fiend", "undead"] } },
@@ -241,6 +242,10 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (def.targets === "self" && (ons.length !== 1 || ons[0] !== by)) return { error: `${def.name} is on ${by.name} only.` };
   const meta = def.level || def.cantrip ? spendMeta(by, input.metamagic, "effect", { level: def.level ? level : 0, single: def.targets === 1 }) : input.metamagic?.length ? { error: `Metamagic changes a spell: ${def.name} isn't one.` } : undefined;
   if (meta && "error" in meta) return meta;
+  const quick = !!meta?.has("quickened");
+  if (quick && def.bonus) return { error: `${def.name} is already a Bonus Action: Quickened Spell does nothing for it.` };
+  const taken = def.bonus || quick ? takeBonus(s, by, def.bonus ? def.name : "Quickened Spell") : undefined;
+  if (taken) return taken;
   // Twinned Spell: a single-target spell takes a second creature
   const max = (def.targets === "self" ? 1 : def.targets === "area" ? Infinity : def.targets + (def.more ? level - def.level : 0)) + (meta?.has("twinned") ? 1 : 0);
   if (ons.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };

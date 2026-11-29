@@ -52,6 +52,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     const was = c.hp;
     delete c.relentless; // Relentless Rage's DC is back to 10
     const wild = wilds.get(c);
+    if (c.focus && c.focus.left < c.focus.max) { c.focus.left = c.focus.max; lines.push(`${c.name}'s Focus Points: ${c.focus.max}/${c.focus.max}.`); } // either rest
     if (input.kind === "long") {
       c.hp = c.maxHp;
       for (const h of c.hitDice ?? []) h.left = h.max;

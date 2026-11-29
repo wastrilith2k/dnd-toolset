@@ -8,6 +8,7 @@ import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.t
 import { acOf, againstOf, armored, bearing, checkActs, endLasting, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
+import { takeBonus } from "./economy.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
@@ -56,7 +57,8 @@ export const CUNNING: Record<string, { name: string; cost: number; save?: "con" 
  * reaction: an opportunity attack or another attack off the attacker's turn, which starts no turn (a turn the app tracks knows it anyway).
  * d20: the attacker's own d20 faces, when a player rolls for their character (two with Advantage or Disadvantage); else the Rng rolls.
  * offhand: the Light property's extra attack (two-weapon fighting), its damage without a positive ability modifier (the app leaves it off
- * for a character with the Two-Weapon Fighting style). ponytail: no Bonus Action or Light check; the action-economy slice adds them.
+ * for a character with the Two-Weapon Fighting style). On a tracked turn it's the Bonus Action, unless the weapon's mastery is Nick; once a
+ * turn. flurry: one of Flurry of Blows' Unarmed Strikes; martialArts: a Monk's Unarmed Strike as its Bonus Action. ponytail: no Light check.
  * ally: an ally of the attacker (not Incapacitated) is within 5 ft of the target, for Sneak Attack (the app knows the positions, or asks).
  * hold: on a hit, roll the damage but leave it on scene.pending for the target's reaction (Shield, Uncanny Dodge: pending.ts).
  * cover: the target's, +2 or +5 to its AC. legendaryAction: a legendary action's attack, off the attacker's turn, spending cost (1 by default) of
@@ -66,7 +68,7 @@ export const CUNNING: Record<string, { name: string; cost: number; save?: "con" 
  * Inspiration first. level: a spell attack's slot (spells.ts: Guiding Bolt
  * at level 2 adds 1d6, Scorching Ray's rays). metamagic: the attacker's Metamagic on a spell attack (metamagic.ts: Empowered, Seeking, Transmuted,
  * with transmute: the new damage type; Seeking's point is spent only on a miss) */
-export interface AttackInput { level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure"; inspired?: boolean; metamagic?: string[]; transmute?: string }
+export interface AttackInput { level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure"; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -160,15 +162,31 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const turn: Turn = off ? { actor: by.id } : s.turn!;
   // the Attack action's attacks, counted for an attacker with attacksPerAction: weapon attacks on its own turn but Cleave's and the off-hand one
   const slowed = bearing(s, by).some((l) => l.noReact); // Slow: one attack an Attack action
-  const per = tracked ? (slowed ? 1 : by.attacksPerAction) : undefined, counts = !!per && !off && !atk.spell && !input.cleave && !input.offhand;
-  if (per && !off && input.offhand) {
-    if (!turn.attacks) return { error: `The off-hand attack follows an Attack action's attack with a Light weapon: ${by.name} hasn't attacked this turn.` };
+  const per = tracked ? (slowed ? 1 : by.attacksPerAction) : undefined, counts = !!per && !off && !atk.spell && !input.cleave && !input.offhand && !input.flurry && !input.martialArts;
+  if ([input.offhand, input.flurry, input.martialArts].filter(Boolean).length > 1) return { error: "One of offhand, flurry or martialArts: each is its own attack." };
+  const unarmed = /unarmed strike/i.test(atk.name);
+  if ((input.flurry || input.martialArts) && !unarmed) return { error: `${input.flurry ? "Flurry of Blows" : "Martial Arts' Bonus Action strike"} is an Unarmed Strike, not ${atk.name}.` };
+  if (input.flurry) {
+    if (off || !turn.flurry) return { error: `${by.name} has no Flurry of Blows strike to make (the focus tool's flurry, on its turn).` };
+    turn.flurry -= 1;
+  }
+  if (input.martialArts && !has(by.traits, "martial arts")) return { error: `${by.name} has no Martial Arts (the trait).` };
+  // the Bonus Action: Martial Arts' strike, the off-hand attack (not with Nick), Spiritual Weapon's, a Quickened spell
+  const quick = !!meta?.has("quickened"), spirit = cast.def?.name === "Spiritual Weapon";
+  if (quick && spirit) return { error: "Spiritual Weapon is already a Bonus Action: Quickened Spell does nothing for it." };
+  let nick = "";
+  if (!off && input.offhand && tracked) {
+    if (per && !turn.attacks) return { error: `The off-hand attack follows an Attack action's attack with a Light weapon: ${by.name} hasn't attacked this turn.` };
     if (turn.offhand) return { error: `${by.name} has made its off-hand attack this turn (a Bonus Action).` };
     turn.offhand = true;
+    if (atk.mastery === "Nick") nick = " Nick: part of the Attack action, no Bonus Action.";
   }
+  const bonus = off ? "" : input.offhand && !nick ? "the off-hand attack" : input.martialArts ? "Martial Arts" : spirit ? "Spiritual Weapon" : quick ? "Quickened Spell" : "";
+  const taken = bonus ? takeBonus(s, by, bonus) : undefined;
+  if (taken) return taken;
   const counted = counts ? countAttack(turn, by, per!, input.extraAction) : { text: "" };
   if ("error" in counted) return counted;
-  const count = counted.text;
+  const count = counted.text + nick;
   if (legendary && tracked) { by.legendarySpent = (by.legendarySpent ?? 0) + cost; by.legendaryTurn = s.turn!.actor; }
   else if (off && !legendary && tracked) by.reacted = true;
   if (charge) charge.spent = true;
