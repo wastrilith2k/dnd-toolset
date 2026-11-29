@@ -18,7 +18,7 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
  * target (a combatant whose type is set and isn't it is refused) */
 interface Def {
   name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string, mod?: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
-  dexMod?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; noReact?: true;
+  unarmored?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; noReact?: true;
 }
 
 // ponytail: a concentration spell lasts until its concentration ends (its 1 minute or 1 hour isn't counted); Haste's extra action
@@ -33,8 +33,8 @@ export const EFFECTS: Record<string, Def> = {
   "haste": { name: "Haste", level: 3, conc: true, mods: { ac: 2, advSaves: ["dex"] }, targets: 1 },
   "heroism": { name: "Heroism", level: 1, conc: true, mods: { immune: ["frightened"] }, temp: true, targets: 1, more: true },
   "blur": { name: "Blur", level: 2, conc: true, mods: { against: "disadvantage" }, targets: "self" },
-  // ponytail: Mage Armor's "not wearing armor" is the app's (a creature in armor gains nothing: its own AC is higher), and its 8 hours run as 4800 rounds
-  "mage armor": { name: "Mage Armor", level: 1, mods: (_l, _s, dex) => ({ base: 13 + (dex ?? 0) }), dexMod: true, targets: 1, left: 4799 },
+  // ponytail: armor put on later doesn't end Mage Armor (the app ends it), and its 8 hours run as 4800 rounds. mod: the target's DEX, only for one with no checks.dex
+  "mage armor": { name: "Mage Armor", level: 1, mods: (_l, _s, dex) => ({ base: 13, ...(dex === undefined ? {} : { baseDex: dex }) }), unarmored: true, targets: 1, left: 4799 },
   "barkskin": { name: "Barkskin", level: 2, mods: { acMin: 17 }, targets: 1 },
   "hold person": { name: "Hold Person", level: 2, conc: true, save: "wis", conditions: ["Paralyzed"], repeat: true, targets: 1, more: true, only: "humanoid" },
   "hold monster": { name: "Hold Monster", level: 5, conc: true, save: "wis", conditions: ["Paralyzed"], repeat: true, targets: 1, more: true },
@@ -76,8 +76,10 @@ export function rollDice(s: Scene, c: Combatant, kind: "attack" | "save"): { dic
 /** c's AC with its effects: their bonuses, then the highest floor (Barkskin's 17); note names them, "" with none */
 export function acOf(s: Scene, c: Combatant): { ac: number; note: string } {
   const fx = bearing(s, c), add = fx.filter((l) => l.mods?.ac), floor = fx.filter((l) => l.mods?.acMin).sort((a, b) => b.mods!.acMin! - a.mods!.acMin!)[0];
-  // a base AC (Mage Armor's 13 + DEX) replaces its own when higher, and the bonuses (Shield of Faith) add to it
-  const based = fx.filter((l) => l.mods?.base).sort((a, b) => b.mods!.base! - a.mods!.base!)[0], start = Math.max(c.ac, based?.mods!.base ?? 0);
+  // a base AC (Mage Armor's 13 + DEX, read now: a Beast form's DEX counts, and a Shield still adds) replaces its own when higher, and the bonuses
+  // (Shield of Faith) add to it
+  const worth = (l: Lasting) => l.mods!.base! + (c.checks?.dex ?? l.mods!.baseDex ?? 0) + (c.shield ?? 0);
+  const based = fx.filter((l) => l.mods?.base).sort((a, b) => worth(b) - worth(a))[0], start = Math.max(c.ac, based ? worth(based) : 0);
   const raised = start + add.reduce((n, l) => n + l.mods!.ac!, 0), ac = Math.max(raised, floor?.mods!.acMin ?? 0);
   return { ac, note: [...(start > c.ac ? [`${based!.name}: base AC ${start}`] : []), ...add.map((l) => `${l.name}: AC ${sgn(l.mods!.ac!)}`), ...(ac > raised ? [`${floor!.name}: AC ${ac}`] : [])].join("; ") };
 }
@@ -198,7 +200,7 @@ export function damageSaves(s: Scene, on: Combatant, rng: Rng): string {
 function describe(m: Mods = {}): string[] {
   return [
     m.attack && m.attack === m.save ? `${m.attack} on attack rolls and saves` : "", m.attack !== m.save && m.attack ? `${m.attack} on attack rolls` : "",
-    m.attack !== m.save && m.save ? `${m.save} on saves` : "", m.ac ? `AC ${sgn(m.ac)}` : "", m.acMin ? `AC at least ${m.acMin}` : "", m.base ? `base AC ${m.base}` : "",
+    m.attack !== m.save && m.save ? `${m.save} on saves` : "", m.ac ? `AC ${sgn(m.ac)}` : "", m.acMin ? `AC at least ${m.acMin}` : "", m.base ? `base AC ${m.base} + its DEX modifier` : "",
     m.against ? `attack rolls against it ${m.foes ? `by ${m.foes.join(", ")} ` : ""}have ${title(m.against)}` : "", m.advSaves ? `Advantage on ${m.advSaves.map((a) => a.toUpperCase()).join(" and ")} saves` : "",
     m.advMelee ? "Advantage on its melee attack rolls" : "", m.damage ? `${m.damage.dice.startsWith("+") ? m.damage.dice : `+${m.damage.dice}`}${m.damage.type ? ` ${m.damage.type}` : ""} on ${m.damage.melee ? "melee " : ""}weapon hits` : "",
     m.resist ? `Resistance to ${m.resist.join(", ")} damage` : "", m.immune ? `immune to ${m.immune.map(title).join(", ")}` : "",
@@ -244,14 +246,14 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (ons.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };
   if (meta?.has("extended") && def.left !== undefined && def.left < 9) return { error: `Extended Spell doubles a duration of 1 minute or longer: ${def.name} lasts less.` };
   const began = s.turn?.actor !== by.id && !s.turn?.tracked ? beginTurn(s, by.id).trim() : "";
-  const dex = input.mod ?? ons[0]?.checks?.dex; // Mage Armor: 13 + the target's DEX modifier (its checks.dex unless mod says)
-  if (def.dexMod && dex === undefined) return { error: `${def.name} sets the target's AC to 13 + its DEX modifier: ${ons[0]!.name} has no DEX (checks.dex) in the scene; give mod.` };
-  const mods = typeof def.mods === "function" ? def.mods(level, input.skill?.trim(), def.dexMod ? dex : input.mod) : def.mods, lines: string[] = [], took: Combatant[] = [];
+  const mods = typeof def.mods === "function" ? def.mods(level, input.skill?.trim(), input.mod) : def.mods, lines: string[] = [], took: Combatant[] = [];
   let text = (def.conc || def.noSpells) && by.concentrating ? endConcentration(s, by, ` (${def.name} replaces it)`).trim() : "";
   const old = endLasting(s, (l) => l.by === by.id && l.name === def.name && ons.some((o) => o.id === l.on)); // Barkskin twice: one each
   const shown = def.level || def.cantrip ? reveal(s, by) : ""; // casting a spell ends the caster's Invisibility
   for (const on of ons) {
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
+    if (def.unarmored && on.armor) return { error: `${def.name} is for a creature not wearing armor: ${on.name} wears it.` };
+    if (def.unarmored && on.checks?.dex === undefined && input.mod === undefined) return { error: `${def.name} sets the target's AC to 13 + its DEX modifier: ${on.name} has no DEX (checks.dex) in the scene; give mod.` };
     const want = def.conditions ?? [], immune = (k: string) => has(armored(s, on).immune, k.toLowerCase()), none = !mods && want.length > 0 && want.every(immune);
     if (def.save) {
       const t = saveThrow(s, on, def.save, input.dc!, rng, { spell: true, keep: none }) as Thrown; // no player's faces: never an error; keep: failing changes nothing

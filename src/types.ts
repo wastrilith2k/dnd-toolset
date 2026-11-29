@@ -23,6 +23,9 @@ export interface Combatant {
   id: string;
   name: string;
   ac: number;
+  /** it wears armor (Mage Armor refuses it); shield: the bonus of the Shield it holds, already in ac (Mage Armor keeps it) */
+  armor?: true;
+  shield?: number;
   hp: number;
   maxHp: number;
   tempHp?: number;
@@ -108,11 +111,11 @@ export interface Mark { spell: string; by: string; on: string; die: string; type
 export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: string; left: number }
 
 /** a lasting effect's changes to its bearer's rolls and defenses: attack, save: dice on its attack rolls and saves ("+1d4", "-1d4"); damage: on its
- * weapon hits (type: the weapon's when unset; melee: melee weapon attacks only); ac: added to its AC; acMin: its AC at least; base: its base AC while it's higher than its own, the bonuses adding to it (Mage Armor); against: on attack
+ * weapon hits (type: the weapon's when unset; melee: melee weapon attacks only); ac: added to its AC; acMin: its AC at least; base: a base AC before its DEX modifier (checks.dex; baseDex when it has none) and its shield, used while higher than its own, the bonuses adding to it (Mage Armor); against: on attack
  * rolls against it; advSaves: Advantage on those saves; advMelee: Advantage on its melee weapon attack rolls; resist: damage types it resists;
  * immune: conditions it can't have */
 export interface Mods {
-  attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true }; ac?: number; acMin?: number; base?: number;
+  attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true }; ac?: number; acMin?: number; base?: number; baseDex?: number;
   against?: "advantage" | "disadvantage"; advSaves?: Ability[]; advMelee?: true; resist?: string[]; immune?: string[];
   /** check: dice on its ability checks (with skill: that skill's only: Guidance); advChecks: Advantage on those abilities' checks */
   check?: { dice: string; skill?: string }; advChecks?: Ability[];

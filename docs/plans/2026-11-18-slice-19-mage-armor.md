@@ -17,3 +17,11 @@ Source: SRD 5.2.1, Mage Armor: a willing creature not wearing armor has a base A
 ## Tests (`test/mage-armor.test.ts`)
 
 Base AC from the scene's DEX and its note, hit and miss at the boundary; Shield of Faith on top; better armor unchanged; a missing DEX, `mod`, one target; the duration.
+
+## Review (2026-11-29)
+
+Fixed:
+- The base AC is read at each attack from the target's current DEX (`Mods.base` 13, `baseDex` only for a creature with no `checks.dex`), so a Beast form's DEX counts and each Twinned target uses its own; `mod` no longer overrides the sheet.
+- `Combatant.shield` is added on top of the base, and `Combatant.armor` is refused (a creature in leather would have gained AC).
+
+This replaces "What changes" and the first ponytail above: armor put on later doesn't end the spell (the app ends it).
