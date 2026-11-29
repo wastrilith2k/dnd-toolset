@@ -8,7 +8,7 @@ import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.t
 import { acOf, againstOf, armored, bearing, checkActs, endLasting, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
-import { takeBonus } from "./economy.ts";
+import { bonusStrike, eitherOnly, takeBonus } from "./economy.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
@@ -95,7 +95,8 @@ const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 
 /** one of by's Attack-action attacks on its turn (attacksPerAction: per), counted (mutates turn): extraAction opens another Attack action once
  * the first one's attacks are made (Action Surge, once a turn). text: " Attack 2 of 3." */
-export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?: boolean): { text: string } | { error: string } {
+export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?: boolean, one?: string): { text: string } | { error: string } {
+  if (one && turn.bonus) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${turn.bonus}).` };
   const actions = (turn.actions ?? 1) + (extraAction && (turn.actions ?? 1) < 2 && (turn.attacks ?? 0) >= per * (turn.actions ?? 1) ? 1 : 0);
   if ((turn.attacks ?? 0) >= per * actions)
     return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 ? " Only Action Surge (once a turn) gives another: extraAction: true." : ""}` };
@@ -166,12 +167,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if ([input.offhand, input.flurry, input.martialArts].filter(Boolean).length > 1) return { error: "One of offhand, flurry or martialArts: each is its own attack." };
   const unarmed = /unarmed strike/i.test(atk.name);
   if ((input.flurry || input.martialArts) && !unarmed) return { error: `${input.flurry ? "Flurry of Blows" : "Martial Arts' Bonus Action strike"} is an Unarmed Strike, not ${atk.name}.` };
-  if (input.flurry) {
-    if (off || !turn.flurry) return { error: `${by.name} has no Flurry of Blows strike to make (the focus tool's flurry, on its turn).` };
-    turn.flurry -= 1;
-  }
-  if (input.martialArts && !has(by.traits, "martial arts")) return { error: `${by.name} has no Martial Arts (the trait).` };
-  // the Bonus Action: Martial Arts' strike, the off-hand attack (not with Nick), Spiritual Weapon's, a Quickened spell
+  const strikes = bonusStrike(s, by, input, off);
+  if (strikes) return strikes;
+  // the Bonus Action: the off-hand attack (not with Nick), Spiritual Weapon's, a Quickened spell (Martial Arts' strike: bonusStrike)
   const quick = !!meta?.has("quickened"), spirit = cast.def?.name === "Spiritual Weapon";
   if (quick && spirit) return { error: "Spiritual Weapon is already a Bonus Action: Quickened Spell does nothing for it." };
   let nick = "";
@@ -181,10 +179,10 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     turn.offhand = true;
     if (atk.mastery === "Nick") nick = " Nick: part of the Attack action, no Bonus Action.";
   }
-  const bonus = off ? "" : input.offhand && !nick ? "the off-hand attack" : input.martialArts ? "Martial Arts" : spirit ? "Spiritual Weapon" : quick ? "Quickened Spell" : "";
+  const bonus = off ? "" : input.offhand && !nick ? "the off-hand attack" : spirit ? "Spiritual Weapon" : quick ? "Quickened Spell" : "";
   const taken = bonus ? takeBonus(s, by, bonus) : undefined;
   if (taken) return taken;
-  const counted = counts ? countAttack(turn, by, per!, input.extraAction) : { text: "" };
+  const counted = counts ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by)) : { text: "" };
   if ("error" in counted) return counted;
   const count = counted.text + nick;
   if (legendary && tracked) { by.legendarySpent = (by.legendarySpent ?? 0) + cost; by.legendaryTurn = s.turn!.actor; }
@@ -202,7 +200,14 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   let beam: AttackResult["beam"];
   if ((atk.beams ?? 1) > 1) {
-    const used = turn.beams?.[atk.name] ?? 0, of = (input.level === undefined ? turn.beamsOf?.[atk.name] : undefined) ?? atk.beams!;
+    let used = turn.beams?.[atk.name] ?? 0;
+    const of = (input.level === undefined ? turn.beamsOf?.[atk.name] : undefined) ?? atk.beams!;
+    // Quickened Spell allows a second casting the same turn (one with the action, one with the Bonus Action), in either order
+    if (used >= of && !turn.recast?.includes(atk.name) && (quick || turn.quickBeams?.includes(atk.name))) {
+      used = 0;
+      turn.recast = [...(turn.recast ?? []), atk.name];
+    }
+    if (quick) turn.quickBeams = [...(turn.quickBeams ?? []), atk.name];
     if (used >= of) return { error: `No beams left this turn (${atk.name}: ${used} of ${of} used).` };
     turn.beams = { ...turn.beams, [atk.name]: used + 1 };
     turn.beamsOf = { ...turn.beamsOf, [atk.name]: of };

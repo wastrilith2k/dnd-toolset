@@ -187,6 +187,8 @@ const grappleInput = z.object({
   d20: d20("save").optional(),
   mode: mode("target's save"),
   extraAction: z.boolean().optional().describe("true: this opens another Attack action (Action Surge) once the first one's attacks are made"),
+  flurry: z.boolean().optional().describe("true: this is one of Flurry of Blows' Unarmed Strikes"),
+  martialArts: z.boolean().optional().describe("true: this is a Monk's Bonus Action Unarmed Strike (Martial Arts)"),
 });
 const shoveInput = grappleInput.extend({
   attacker: who("Who shoves"),
@@ -280,7 +282,7 @@ const DAMAGE =
   "through save, an attack's through attack. Never apply damage yourself. An {error} changed nothing.";
 
 const CONDITION =
-  "Put conditions on a creature directly: a hit's Grappled or Prone, Stunning Strike's Stunned (by: the Monk, until: start). Immunities " +
+  "Put conditions on a creature directly: a hit's Grappled or Prone (Stunning Strike goes through save, which rolls it and spends its Focus Point). Immunities " +
   "count, and an Incapacitating one ends its concentration. A save's conditions go through save. End them with end or a check's ends. " +
   "An {error} changed nothing.";
 

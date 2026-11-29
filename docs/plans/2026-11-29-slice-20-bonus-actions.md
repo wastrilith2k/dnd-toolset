@@ -32,3 +32,15 @@ Source: SRD 5.2.1: Bonus Actions, the Nick mastery, Monk (Martial Arts, Monk's F
 ## Tests (`test/economy20.test.ts`)
 
 Each consumer taking the Bonus Action and the second one refused (changing nothing); nothing counted untracked; Nick; Flurry's strikes, its cost and its limit; Patient Defense's Dodge; Stunning Strike's point; rests; Quickened; the `focus` tool through the AI SDK shape.
+
+## Review (2026-11-29)
+
+Fixed:
+- Stunning Strike on a creature that is down is refused before the point is spent.
+- `grapple` and `shove` take `flurry` and `martialArts` (`bonusStrike`, shared with `attack`).
+- Martial Arts' strike is refused with `armor` or a `shield`.
+- Slowed or Dazed: counted attacks and a Bonus Action can't share a turn.
+- A beam attack gets a second casting in a turn when one of the two is Quickened.
+- The `condition` tool no longer offers Stunning Strike (it skipped the point).
+
+Not changed (ponytail): Flaming Sphere's later Bonus Action isn't counted by `save`; Slow and Daze see only counted attacks as the action (an attacker with no `attacksPerAction`, or a spell, isn't seen).

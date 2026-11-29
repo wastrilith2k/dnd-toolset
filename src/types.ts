@@ -175,6 +175,9 @@ export interface Turn {
   flurry?: number;
   /** the actor's Stunning Strike is made this turn */
   stunned?: true;
+  /** beam attacks cast with Quickened Spell this turn, and those that have had their second casting */
+  quickBeams?: string[];
+  recast?: string[];
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */

@@ -10,7 +10,7 @@ Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the 
 
 ## Now
 - Slices 15-19 (Metamagic, Wild Shape, Devious Strikes, Deflect Attacks / Feral Instinct / Aura of Protection, Mage Armor) are on main and reviewed.
-- Slice 20 (Bonus Actions, Nick, Monk Focus Points) on branch worktree-slice-20, in review.
+- Slice 20 (Bonus Actions, Nick, Monk Focus Points) on branch worktree-slice-20: reviewed, tests green, not merged.
 
 ## Next
 - Slice 8 leftover: a spell's action against the Attack action.

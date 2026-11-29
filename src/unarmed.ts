@@ -6,6 +6,7 @@ import { countAttack } from "./attack.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { resolveCondition } from "./direct.ts";
+import { bonusStrike, eitherOnly } from "./economy.ts";
 import { armored, bearing } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
 import { beginTurn, find, names } from "./scene.ts";
@@ -15,7 +16,7 @@ const SIZES: Size[] = ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"]
 
 /** attacker grapples or shoves target. shove: "prone" or "push" (left out: a grapple). ability: the target's pick of STR or DEX (a player's);
  * left out, its better save. d20: the target's own d20 (a player's character); mode: on its save, from circumstances only. extraAction: as attack's */
-export interface GrappleInput { attacker: string; target: string; shove?: "prone" | "push"; ability?: "str" | "dex"; d20?: number[]; mode?: Asked; extraAction?: boolean }
+export interface GrappleInput { attacker: string; target: string; shove?: "prone" | "push"; ability?: "str" | "dex"; d20?: number[]; mode?: Asked; extraAction?: boolean; flurry?: boolean; martialArts?: boolean }
 export interface GrappleResult { attacker: string; target: string; dc: number; ability: Ability; saved: boolean; d20: number[]; total?: number; text: string }
 
 /** the grapple or shove: refused when the attacker can't act, has no STR (checks.str) or prof in the scene, or the target is more than one size
@@ -47,7 +48,10 @@ export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Mat
   if (tracked && s.turn!.actor !== by.id) return { error: `It's not ${by.name}'s turn: a ${what} is made on its own turn.` };
   const began = !tracked && s.turn?.actor !== by.id ? beginTurn(s, by.id, rng) : ""; // as attack does: an untracked actor's turn starts
   const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction; // Slow: one attack an Attack action
-  const counted = tracked && per ? countAttack(s.turn!, by, per, input.extraAction) : { text: "" };
+  // Flurry of Blows' or Martial Arts' strike is outside the Attack action's count
+  const struck = bonusStrike(s, by, input);
+  if (struck) return struck;
+  const counted = tracked && per && !input.flurry && !input.martialArts ? countAttack(s.turn!, by, per, input.extraAction, eitherOnly(s, by)) : { text: "" };
   if ("error" in counted) return counted;
   if (s.turn) delete s.turn.lastHit; // a smite follows only the attack just made
 

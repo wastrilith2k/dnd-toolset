@@ -136,6 +136,7 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   if (by?.focus && def?.name === "Stunning Strike") {
     const own = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined;
     if (own?.stunned) return { error: "Stunning Strike is once a turn." };
+    if (!ons.some(inPlay)) return { error: `Stunning Strike needs a creature still up: ${ons.map((o) => o.name).join(", ")} is ${ons[0]!.dead ? "dead" : "at 0 HP"}.` };
     const paid = spendFocus(by, def.name);
     if ("error" in paid) return paid;
     focused = paid.text;

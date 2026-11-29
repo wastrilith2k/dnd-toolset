@@ -12,6 +12,7 @@ import { resolveSave } from "../src/saves.ts";
 import { startTurn } from "../src/scene.ts";
 import { resolveSmite } from "../src/smite.ts";
 import { dndTools } from "../src/tools.ts";
+import { resolveGrapple } from "../src/unarmed.ts";
 import type { Outcome, Scene } from "../src/types.ts";
 import { resolveWildShape } from "../src/wildshape.ts";
 import { faces, memory, scene } from "./helpers.ts";
@@ -142,6 +143,50 @@ test("Stunning Strike spends a Focus Point, once a turn", () => {
 test("a Short Rest brings the Focus Points back", () => {
   const o = ok(resolveRest(hero(), { kind: "short", who: ["Tomas"] }));
   assert.equal(c(o.scene, "pc").focus!.left, 5);
+});
+
+test("review: Stunning Strike on a creature that's down spends nothing", () => {
+  const s = hero();
+  c(s, "orc").hp = 0;
+  assert.match(err(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Stunning Strike", by: "pc" }, faces())), /still up/);
+});
+
+test("review: Flurry and Martial Arts strikes can shove or grapple, outside the Attack action's count; Martial Arts needs no armor or Shield", () => {
+  const s = hero();
+  Object.assign(c(s, "pc"), { attacksPerAction: 1, traits: ["Martial Arts"] });
+  const f = ok(resolveFocus(s, { who: "pc", use: "flurry" })).scene;
+  const one = ok(resolveGrapple(f, { attacker: "pc", target: "orc", shove: "push", flurry: true }, faces([20, 20]))).scene;
+  assert.equal(one.turn!.flurry, 1);
+  assert.equal(one.turn!.attacks, undefined);
+  const ma = ok(resolveGrapple(s, { attacker: "pc", target: "orc", martialArts: true }, faces([20, 20]))).scene;
+  assert.equal(ma.turn!.bonus, "Martial Arts");
+  for (const gear of [{ armor: true as const }, { shield: 2 }]) {
+    const g = structuredClone(s);
+    Object.assign(c(g, "pc"), gear);
+    assert.match(err(miss(g, "Unarmed Strike", { martialArts: true })), /no armor and no Shield/);
+  }
+});
+
+test("review: Slowed or Dazed, an Attack action or a Bonus Action, not both", () => {
+  for (const how of ["Slow", "Dazed"]) {
+    const s = hero();
+    c(s, "pc").attacksPerAction = 2;
+    if (how === "Slow") s.lasting = [{ name: "Slow", by: "orc", on: "pc", noReact: true }];
+    else c(s, "pc").conditions = ["Dazed"];
+    assert.match(err(resolveFocus(ok(miss(s, "Scimitar")).scene, { who: "pc", use: "flurry" })), /not both/);
+    assert.match(err(miss(ok(resolveFocus(s, { who: "pc", use: "flurry" })).scene, "Scimitar")), /not both/);
+  }
+});
+
+test("review: a Quickened beam cantrip and the action's casting both happen, in either order; no third", () => {
+  const s = hero();
+  const beam = (x: Scene, quick = false) => miss(x, "Eldritch Blast", quick ? { metamagic: ["quickened"] } : {});
+  let a = ok(beam(ok(beam(s)).scene)).scene;
+  a = ok(beam(ok(beam(a, true)).scene)).scene;
+  assert.match(err(beam(a)), /No beams left/);
+  let b = ok(beam(ok(beam(s, true)).scene)).scene;
+  b = ok(beam(ok(beam(b)).scene)).scene;
+  assert.match(err(beam(b)), /No beams left/);
 });
 
 test("the focus tool in the AI SDK shape", async () => {
