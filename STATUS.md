@@ -10,12 +10,12 @@ Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the 
 
 ## Now
 - Slices 15-19 (Metamagic, Wild Shape, Devious Strikes, Deflect Attacks / Feral Instinct / Aura of Protection, Mage Armor) are on main and reviewed.
-- Slice 20 (Bonus Actions, Nick, Monk Focus Points) on branch worktree-slice-20: reviewed, tests green, not merged.
+- Slice 20 (Bonus Actions, Nick, Monk Focus Points) is on main: reviewed, tests green.
 
 ## Next
 - Slice 8 leftover: a spell's action against the Attack action.
 - om_runner adoption (cheap swaps vs full migration): waiting on the owner's call.
-- solo-adventuring (2026-11-29): long-rest-2024 merged (solo PR #236). dnd-toolset-attack has main merged in and is pushed, pinned to 4564858, not merged: confirm how prod deploys first (it needs an image rebuild with GH_TOKEN; a bare pull would not install the library).
+- solo-adventuring (2026-11-29): long-rest-2024 merged (solo PR #236). dnd-toolset-attack has main merged in and is pushed, pinned to 4564858, not merged. Its deploy steps are docs/deploy-dnd-toolset.md on that branch (believed manual, unconfirmed).
 - Slice 7: automatic playtest (later; library stays headless and seedable).
 
 ## Notes
