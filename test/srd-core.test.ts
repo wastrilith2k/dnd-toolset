@@ -119,3 +119,23 @@ test("the Help action stabilizes a dying creature on a DC 10 Wisdom (Medicine) c
   assert.match(err(resolveCheck(s(), { ...help, stabilize: "goblin" }, rng())), /0 HP/);
   assert.match(err(resolveCheck(s(), { ...help, skill: "Arcana", ability: "int" }, rng())), /Medicine/);
 });
+
+// from the review
+test("ending the Restrained that a grapple gives is escaping the grapple: its DC, and Athletics or Acrobatics", () => {
+  const held = ok(resolveCondition(fight(), { who: "orc", add: ["Grappled", "Restrained"], by: "goblin", escape: 16, source: "Constrict" })).scene;
+  const turn = startTurn(held, "orc", rng());
+  assert.match(err(resolveCheck(turn, { who: "orc", ability: "int", ends: "Restrained", dc: 2 }, rng())), /Athletics/);
+  const tried = ok(resolveCheck(turn, { who: "orc", ability: "str", ends: "Restrained", dc: 1 }, faces([10, 20]))).result;
+  assert.deepEqual([tried.dc, tried.success], [16, false]);
+});
+
+test("a grapple made by a save keeps its holder and escape DC", () => {
+  const s = ok(resolveSave(fight(), { targets: ["orc"], ability: "str", dc: 30, by: "goblin", source: "Constrict", conditions: ["Grappled", "Restrained"], escape: 16 }, rng())).scene;
+  assert.deepEqual([s.lasting![0]!.by, s.lasting![0]!.escape], ["goblin", 16]);
+  assert.equal(ok(resolveCheck(s, escape, faces([10, 20]))).result.dc, 16);
+  assert.match(err(resolveSave(fight(), { targets: ["orc"], ability: "str", dc: 12, source: "a net", conditions: ["Grappled"], escape: 12 }, rng())), /by/);
+});
+
+test("damage dealt by a creature that isn't in the scene is refused", () => {
+  assert.match(err(resolveDamage(fight(), { targets: ["orc"], by: "nobody", damage: [{ dice: "1", type: "fire" }] }, rng())), /No combatant "nobody"/);
+});

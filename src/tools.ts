@@ -94,6 +94,7 @@ const saveInput = z.object({
   repeat: z.boolean().optional().describe("true: the target repeats the save at the end of each of its turns, a success ending the conditions"),
   until: z.enum(["start", "end"]).optional().describe("The failure's conditions last until the start or end of by's next turn (Stunning Strike: start)"),
   rounds: z.number().int().min(1).max(1000).optional().describe("The failure's conditions last this many rounds (1 minute: 10)"),
+  escape: z.number().int().min(1).max(40).optional().describe("With by, when a failure is Grappled: the grapple's escape DC (a stat block gives it)"),
   hurtEnds: z.boolean().optional().describe("true: taking damage ends the failure's conditions (Turn Undead)"),
   inspired: z.array(who("A creature using its Bardic Inspiration die")).optional().describe("Creatures that add their Bardic Inspiration die if they fail"),
   cast: z.boolean().optional().describe("true: a new casting of a concentration spell by already concentrates on (a second Web): the first one ends. Left out, a call on that spell continues it (Spirit Guardians' next turn)"),
@@ -293,7 +294,7 @@ const EFFECT =
 
 const END =
   "End something early: a creature's concentration (it drops the spell, and its effects end), an effect (Rage, Dodge, Bless), a mark (Hex), " +
-  "or a condition on it (Prone, when it stands up). A condition a spell holds ends with the spell, not here. An {error} changed nothing.";
+  "or a condition on it (Prone, when it stands up; a grappler letting go). A creature escaping a grapple uses check (its action), never this. A condition a spell holds ends with the spell, not here. An {error} changed nothing.";
 
 const TURN =
   "Start the next creature's turn, in initiative order (left out: the next in the order initiative rolled), every turn, one with no attack too. The tool ends the last turn first: its " +

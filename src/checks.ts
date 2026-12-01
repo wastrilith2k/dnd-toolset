@@ -48,12 +48,14 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   if (c.dead) return { error: `${c.name} is dead.` };
   if (ends && !has(c.conditions, ends)) return { error: `${c.name} isn't ${title(ends)}.` };
   if (ends && input.stabilize) return { error: "One of ends or stabilize: each is its own action." };
-  if (ends === "grappled") {
+  // ending what a grapple holds (Grappled, or a Restrained that comes with it) is escaping that grapple
+  const holds = ends ? (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, ends)) : [];
+  if (ends === "grappled" || holds.some((l) => l.escape !== undefined || has(l.conditions, "grappled"))) {
     const with_ = ESCAPE[input.ability];
     if (!with_ || (skill && skill.toLowerCase() !== with_.toLowerCase())) return { error: "Escaping a grapple is a Strength (Athletics) or Dexterity (Acrobatics) check." };
     skill = with_;
-    const held = (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, ends) && l.escape !== undefined).map((l) => l.escape!);
-    if (held.length) dc = Math.max(...held); // the grapple's own DC, whatever the call says
+    const own = holds.filter((l) => l.escape !== undefined).map((l) => l.escape!);
+    if (own.length) dc = Math.max(...own); // the grapple's own DC, whatever the call says
   }
   if (ends && dc === undefined) return { error: "ends takes a dc: the check ends the condition on a success." };
   const patient = input.stabilize === undefined ? undefined : find(s, input.stabilize);

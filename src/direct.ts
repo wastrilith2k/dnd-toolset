@@ -35,7 +35,9 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (!on) return { error: `No combatant "${t}". In the scene: ${names(s)}.` };
     ons.push(on);
   }
-  const dealer = input.by ? find(s, input.by) : undefined, charmer = dealer && ons.find((on) => charmedBy(s, dealer, on));
+  const dealer = input.by ? find(s, input.by) : undefined;
+  if (input.by && !dealer) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
+  const charmer = dealer && ons.find((on) => charmedBy(s, dealer, on));
   if (charmer) return { error: `${dealer!.name} is Charmed by ${charmer.name}: it can't target it with damage.` };
   let slotted = "";
   if (missile && input.by) {

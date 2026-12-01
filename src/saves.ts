@@ -80,7 +80,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
 export interface SaveInput {
   targets: string[]; ability?: Ability; dc: number; level?: number; source?: string; spell?: boolean; /** a magical effect that isn't a spell (Magic Resistance) */ magical?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
   mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
-  until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; inspired?: string[]; indomitable?: string[]; heroic?: string[];
+  until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; /** a Grappled failure's escape DC (checks.ts): by holds it */ escape?: number; inspired?: string[]; indomitable?: string[]; heroic?: string[];
   /** a new casting of a concentration spell by already concentrates on (a second Web): the first one ends */
   cast?: boolean;
   /** by's Metamagic on this spell (metamagic.ts): Careful's chosen creatures (careful), Transmuted's new damage type (transmute) */
@@ -135,12 +135,13 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   for (const x of input.inspired ?? []) { const on = pick(x, "a Bardic Inspiration die"); if ("error" in on) return on; }
   for (const x of input.indomitable ?? []) { const on = pick(x, "Indomitable"); if ("error" in on) return on; }
   for (const x of input.heroic ?? []) { const on = pick(x, "Heroic Inspiration"); if ("error" in on) return on; }
-  const lasts = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds), by = input.by ? find(s, input.by) : undefined;
+  if (input.escape !== undefined && !input.conditions?.some((k) => k.trim().toLowerCase() === "grappled")) return { error: "escape is a grapple's escape DC: Grappled goes among the conditions." };
+  const lasts = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds || input.escape !== undefined), by = input.by ? find(s, input.by) : undefined;
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   if (lasts && (!by || !input.source)) return { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds) needs by (its caster) and source (the spell's name)." };
   // casting a spell, concentrating or using Channel Divinity takes a creature that can act. Another effect with a source may outlast it (a death
   // burst, a lingering aura). ponytail: so a monster's own ability forced while it can't act is the app's to refuse
-  const grabs = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds) && !!input.conditions?.some((k) => k.trim().toLowerCase() === "grappled");
+  const grabs = lasts && !!input.conditions?.some((k) => k.trim().toLowerCase() === "grappled");
   const down = by && (def || input.spell || grabs || input.concentration || input.metamagic?.length || /^(turn undead|divine spark|channel divinity)$/i.test(input.source?.trim() ?? "")) ? cantAct(by) : undefined;
   if (down) return { error: `${by!.name} is ${title(down)}: it can't act.` };
   if (input.until && input.rounds) return { error: "Give until or rounds, not both." };
@@ -277,7 +278,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       if (lasts && holds.length) {
         s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by!.id, on: on.id, ...(input.concentration ? { conc: true as const } : {}), conditions: holds,
           ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc, ...(magic ? { magic: true as const } : {}), ...(pressed ? { dis: true as const } : {}) } } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}),
-          ...(input.rounds ? { left: input.rounds - 1 } : {}), ...(input.hurtEnds ? { hurtEnds: true as const } : {}), ...(def?.then ? { then: def.then } : {}) }];
+          ...(input.rounds ? { left: input.rounds - 1 } : {}), ...(input.hurtEnds ? { hurtEnds: true as const } : {}), ...(input.escape !== undefined ? { escape: input.escape } : {}), ...(def?.then ? { then: def.then } : {}) }];
         held = true;
       }
       out.conditions = given;
