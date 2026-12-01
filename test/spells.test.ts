@@ -77,9 +77,11 @@ test("Spirit Guardians: the caster concentrates from the first call, a later cal
   const one = ok(resolveSave(s, { targets: ["Goblin"], dc: 13, source: "Spirit Guardians", by: "Tomas" }, faces(...n(3, 2, 8), [15, 20])));
   assert.match(one.result.text, /^Spirit Guardians: 3d8 = \[2, 2, 2\] = 6 radiant\. Tomas's concentration on Bless ends \(Spirit Guardians replaces it\)\./);
   assert.equal(c(one.scene, "pc").concentrating, "Spirit Guardians");
-  const two = ok(resolveSave(one.scene, { targets: ["Orc"], dc: 13, source: "Spirit Guardians", by: "Tomas", level: 4 }, faces(...n(4, 2, 8), [2, 20])));
+  // a later call is at the level it was cast with: a higher one would be an upcast nothing paid for (a new casting says cast: true)
+  assert.match(err(resolveSave(one.scene, { targets: ["Orc"], dc: 13, source: "Spirit Guardians", by: "Tomas", level: 4 }, faces())), /cast at level 3/);
+  const two = ok(resolveSave(one.scene, { targets: ["Orc"], dc: 13, source: "Spirit Guardians", by: "Tomas" }, faces(...n(3, 2, 8), [2, 20])));
   assert.doesNotMatch(two.result.text, /concentration/);
-  assert.equal(c(two.scene, "orc").hp, 7);
+  assert.equal(c(two.scene, "orc").hp, 9);
   assert.equal(c(two.scene, "pc").concentrating, "Spirit Guardians");
   const bless = ok(resolveEffect(two.scene, { caster: "Tomas", name: "Bless" }));
   assert.match(bless.result.text, /concentration on Spirit Guardians ends \(Bless replaces it\)/);

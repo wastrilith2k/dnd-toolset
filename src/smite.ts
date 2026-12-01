@@ -26,7 +26,7 @@ export interface SmiteInput { caster: string; spell: string; level: number; targ
 export interface SmiteResult { caster: string; spell: string; level: number; target: string; dice: string; damage: { amount: number; dealt: number }; hp: number; dropped: boolean; text: string }
 
 /** caster's smite on the creature their last attack this turn hit with a melee weapon: one a turn (a Bonus Action). ponytail: no other Bonus
- * Action is counted, and Paladin's Smite's free cast is the app's (it spends no slot then) */
+ * Action is counted, and Paladin's Smite's free cast is `free` */
 export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.random): Outcome<SmiteResult> {
   const s = structuredClone(scene), by = find(s, input.caster);
   if (!by) return { error: `No combatant "${input.caster}". In the scene: ${names(s)}.` };

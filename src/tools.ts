@@ -160,6 +160,9 @@ const damageInput = z.object({
   source: z.string().optional().describe('What deals it: "Magic Missile", "a 30-foot fall"'),
   level: slot.optional().describe("Magic Missile's slot level: 3 darts, one more a level above 1 (name a target for each)"),
   fall: z.number().int().min(1).max(10000).optional().describe("A fall's height in feet, for falling damage (left out damage): 1d6 a 10 ft, at most 20d6, and Prone"),
+  by: who("Magic Missile's caster (give it: the tool spends the slot when the scene has the caster's slots)").optional(),
+  free,
+  extraAction: surge,
 });
 
 const conditionInput = z.object({
@@ -255,6 +258,7 @@ const ATTACK =
   "text says. When a hit offers Cleave, call again on the second creature with cleave: true. An opportunity attack takes reaction: true. " +
   "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target; Pack Tactics reads it too). " +
   "An attack off the attacker's turn spends its reaction (one a round, back on its turn); a Recharge attack waits for its recharge. " +
+  "A spell attack spends the caster's slot when the scene has its slots (free: a feature or item pays). " +
   "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
 
 const SAVE =
@@ -265,7 +269,7 @@ const SAVE =
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
   "tool's other save spells go through effect). With by and source naming a Recharge ability (Fire Breath), the tool spends it and rolls its " +
-  "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it. " +
+  "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it. With by and its slots in the scene a spell spends one (free: a feature or item pays). " +
   "Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
   "An {error} changed nothing.";
 
@@ -345,7 +349,7 @@ const HIDE =
 
 const MARK =
   "Hex or Hunter's Mark: put the caster's mark on a creature, or move it once the marked creature drops to 0 HP. From then on each of the " +
-  "caster's attack hits on that creature adds the mark's die by itself: never roll it. An {error} changed nothing.";
+  "caster's attack hits on that creature adds the mark's die by itself: never roll it. Casting it spends the caster's slot when the scene has its slots. An {error} changed nothing.";
 
 /** the tools, each loading its Scene from getSession(ctx), where ctx is execute's second argument (Mastra's context with requestContext,
  * or the AI SDK's call options: v7's context, v6's experimental_context). An {error} result is never saved. */

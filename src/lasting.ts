@@ -132,6 +132,7 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
     if (!c || !spell || !gone.some((l) => l.by === by && l.name === spell)) continue;
     if ((s.lasting ?? []).some((l) => l.by === by && l.name === spell) || s.marks?.some((m) => m.by === by && m.spell === spell)) continue;
     delete c.concentrating;
+    delete c.concentratingAt;
     text += ` ${c.name}'s concentration on ${spell} ends.`;
   }
   return text;

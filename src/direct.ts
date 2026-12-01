@@ -3,7 +3,9 @@
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { exhaustion, has, inPlay, title } from "./conditions.ts";
+import { cantAct, exhaustion, has, inPlay, title } from "./conditions.ts";
+import { takeMagic } from "./economy.ts";
+import { castSlot } from "./slots.ts";
 import { kill } from "./death.ts";
 import { armored, checkActs } from "./lasting.ts";
 import { find, land, names } from "./scene.ts";
@@ -12,7 +14,8 @@ import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
 
 /** damage rolled once and dealt to each target named (a creature named twice takes it twice: two darts); source names it. Magic Missile by
  * name (source) with no damage: its darts at level (its slot), a target named for each */
-export interface DamageInput { targets: string[]; damage?: Damage[]; source?: string; level?: number; fall?: number }
+/** by: Magic Missile's caster: its casting takes the Magic action and spends the slot (free: an item or a feature pays) */
+export interface DamageInput { targets: string[]; damage?: Damage[]; source?: string; level?: number; fall?: number; by?: string; free?: boolean; extraAction?: boolean }
 export interface DamageResult { source: string; amount: number; dice: string; hits: { target: string; dealt: number; hp: number; dropped: boolean }[]; text: string }
 
 /** the damage on each target through land (its defenses, concentration, death saves). A target at 0 HP that isn't dying, or dead, is skipped */
@@ -32,6 +35,19 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (!on) return { error: `No combatant "${t}". In the scene: ${names(s)}.` };
     ons.push(on);
   }
+  let slotted = "";
+  if (missile && input.by) {
+    const by = find(s, input.by);
+    if (!by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
+    const stuck = cantAct(by), mute = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
+    if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
+    if (mute) return { error: `${by.name} is in a ${mute.name}: it can't cast spells.` };
+    const acted = takeMagic(s, by, "Magic Missile", input.extraAction);
+    if (acted) return acted;
+    const slot = castSlot(s, by, "Magic Missile", input.level ?? 1, input.free);
+    if ("error" in slot) return slot;
+    slotted = slot.text;
+  }
   let rolled: { type: string; r: { total: number; text: string } }[];
   try { rolled = damage.map((p) => ({ type: p.type.trim().toLowerCase(), r: rollPart(p.dice, rng) })); }
   catch (e) { return { error: `${(e as Error).message}: give dice as "1d4+1" or "3d6".` }; }
@@ -46,7 +62,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     lines.push(l.text + (prone ? ` ${on.name} lands Prone.` : ""));
   }
   const source = missile ? "Magic Missile" : input.source ?? (fallen ? `A ${input.fall}-foot fall` : "Damage");
-  return { scene: s, result: { source, amount: parts.reduce((n, p) => n + p.amount, 0), dice, hits, text: `${source}: ${dice}. ${lines.join(" ")}` } };
+  return { scene: s, result: { source, amount: parts.reduce((n, p) => n + p.amount, 0), dice, hits, text: `${source}: ${dice}. ${lines.join(" ")}${slotted}` } };
 }
 
 /** conditions put on who. by and until: they last until the start or the end of by's next turn (Stunning Strike: the Monk's start), as an effect

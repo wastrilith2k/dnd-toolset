@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveAttack } from "../src/attack.ts";
 import type { AttackInput } from "../src/attack.ts";
+import { resolveDamage } from "../src/direct.ts";
 import { resolveHeal } from "../src/heal.ts";
 import { resolveEffect } from "../src/lasting.ts";
 import { placeMark } from "../src/marks.ts";
@@ -31,7 +32,8 @@ const wizard = (): Scene => {
     { name: "Scorching Ray", toHit: 5, damage: [{ dice: "2d6", type: "fire" }], spell: true, ranged: true },
     { name: "Spiritual Weapon", toHit: 5, damage: [{ dice: "1d8+3", type: "force" }], spell: true },
     { name: "Ice Knife", toHit: 5, damage: [{ dice: "1d10", type: "piercing" }], spell: true, ranged: true },
-    { name: "Witch Bolt", toHit: 5, damage: [{ dice: "2d12", type: "lightning" }], spell: true, ranged: true });
+    { name: "Witch Bolt", toHit: 5, damage: [{ dice: "2d12", type: "lightning" }], spell: true, ranged: true },
+    { name: "Vampiric Touch", toHit: 5, damage: [{ dice: "3d6", type: "necrotic" }], spell: true });
   c(s, "orc").hp = c(s, "orc").maxHp = 300;
   c(s, "orc").saves = { dex: 0, wis: 0, con: 0 };
   return s;
@@ -147,6 +149,62 @@ test("Font of Magic: a slot to points, points to a slot as a Bonus Action; creat
   assert.match(err(resolveFontOfMagic(t, { who: "pc", to: "slot", level: 4 })), /Sorcerer level 7/);
   assert.match(err(resolveFontOfMagic(t, { who: "pc", to: "slot", level: 6 })), /levels 1 to 5/);
   assert.equal(left(ok(resolveRest(made.scene, { kind: "long", who: ["Tomas"] })).scene, 3), 1);
+});
+
+test("review: Magic Missile spends its slot when the scene knows who casts it", () => {
+  const missile = (s: Scene, o: object = {}) => resolveDamage(s, { targets: ["Orc", "Orc", "Orc"], source: "Magic Missile", by: "pc", ...o }, faces(...n(3, 1, 4)));
+  const a = ok(missile(wizard()));
+  assert.equal(left(a.scene, 1), 3);
+  assert.match(a.result.text, /Level 1 slot spent/);
+  assert.match(err(resolveDamage(wizard(), { targets: ["Orc", "Orc", "Orc", "Orc", "Orc", "Orc", "Orc", "Orc", "Orc", "Orc", "Orc"], source: "Magic Missile", by: "pc", level: 9 }, faces(...n(11, 1, 4)))), /no level 9 slot/);
+  assert.equal(left(ok(missile(wizard(), { free: true })).scene, 1), 4);
+});
+
+test("review: a beam casting keeps its level: no extra rays by raising it, mid-casting or after", () => {
+  const ray = (s: Scene, o: Partial<AttackInput> = {}) => miss(s, "Scorching Ray", o);
+  let s = ok(ray(wizard(), { level: 2 })).scene;
+  const before = structuredClone(s);
+  assert.match(err(ray(s, { level: 3 })), /cast at level 2/);
+  assert.deepEqual(s, before);
+  s = ok(ray(ok(ray(s)).scene, { level: 2 })).scene;
+  assert.match(err(ray(s)), /No beams left/);
+  assert.match(err(ray(s, { level: 3 })), /No beams left/);
+});
+
+test("review: a running concentration spell is called at the level it was cast with", () => {
+  const beam = (s: Scene, o: object, dice: number) => resolveSave(s, { targets: ["Orc"], dc: 14, source: "Moonbeam", by: "pc", ...o }, faces(...n(dice, 1, 10), [20, 20]));
+  const cast = ok(beam(wizard(), { level: 3 }, 3)).scene;
+  assert.equal(c(cast, "pc").concentratingAt, 3);
+  assert.match(err(beam(cast, { level: 9 }, 9)), /cast at level 3/);
+  const later = ok(beam(cast, {}, 3));
+  assert.match(later.result.text, /3d10/);
+  assert.equal(left(later.scene, 3), 0);
+  const touch = ok(miss(wizard(), "Vampiric Touch", { level: 3 })).scene;
+  assert.match(err(miss(startTurn(touch, "pc"), "Vampiric Touch", { level: 9 })), /cast at level 3/);
+  const hit = ok(resolveAttack(startTurn(touch, "pc"), { attacker: "pc", attack: "Vampiric Touch", target: "orc" }, faces([15, 20], ...n(3, 1, 6))));
+  assert.equal(left(hit.scene, 3), 0);
+});
+
+test("review: a running concentration spell the table doesn't know spends once; cast: true casts it again", () => {
+  const fear = (s: Scene, o: object = {}) => resolveSave(s, { targets: ["Orc"], dc: 14, ability: "wis", source: "Fear", by: "pc", spell: true, level: 3, concentration: true, conditions: ["Frightened"], ...o }, faces([20, 20]));
+  const a = ok(fear(wizard())).scene;
+  assert.equal(c(a, "pc").concentrating, "Fear");
+  assert.equal(left(a, 3), 0);
+  assert.equal(left(ok(fear(a)).scene, 3), 0);
+  assert.match(err(fear(a, { cast: true })), /no level 3 slot/);
+});
+
+test("review: untracked, Ice Knife's burst then its attack is still one slot; Shield can be free; Font of Magic needs a creature that can act", () => {
+  const burst = ok(resolveSave(wizard(), { targets: ["Orc"], dc: 14, source: "Ice Knife", by: "pc" }, faces([1, 6], [1, 6], [20, 20]))).scene;
+  assert.equal(left(ok(miss(burst, "Ice Knife")).scene, 1), 3);
+  const s = wizard();
+  c(s, "orc").attacks = [{ name: "Axe", toHit: 5, damage: [{ dice: "1d12", type: "slashing" }] }];
+  for (const x of c(s, "pc").slots!) x.left = 0;
+  const held = ok(resolveAttack(s, { attacker: "orc", attack: "Axe", target: "pc", hold: true }, faces([12, 20], [4, 12]))).scene;
+  ok(resolvePending(held, { kind: "ac", ac: 5, name: "Shield", free: true }));
+  const stunned = wizard();
+  Object.assign(c(stunned, "pc"), { sorcery: { left: 5, max: 5 }, conditions: ["Stunned"] });
+  assert.match(err(resolveFontOfMagic(stunned, { who: "pc", to: "slot", level: 1 })), /can't/);
 });
 
 test("without slots in the scene nothing is tracked", () => {

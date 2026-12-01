@@ -85,6 +85,8 @@ export interface Combatant {
   legendary?: number;
   /** the spell it concentrates on (lasting.ts): damage calls for a CON save to keep it */
   concentrating?: string;
+  /** the slot level its concentration spell was cast with, when attack or save cast it: its later calls are at that level */
+  concentratingAt?: number;
   /** its character level (a monster: none): a cantrip's dice (spells.ts), Eldritch Blast's beams when its attack leaves them out */
   level?: number;
   /** its Hit Point Dice by size (a multiclass character has several): die, the sides (8: d8); left of max (rest.ts) */
@@ -185,7 +187,7 @@ export interface Turn {
   quickBeams?: string[];
   recast?: string[];
   /** each beam attack's current casting: the Metamagic it carries (Empowered and Seeking once used), Transmuted's damage type */
-  beamMeta?: Record<string, { names: string[]; transmute?: string }>;
+  beamMeta?: Record<string, { names: string[]; transmute?: string; level?: number }>;
   /** the spell that took the actor's Magic action, its Action Surge used, and the spell that spent the turn's one slot (economy.ts) */
   magic?: string;
   surged?: true;

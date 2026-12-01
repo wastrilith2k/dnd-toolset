@@ -13,7 +13,7 @@ export const MARK_SPELLS: Record<string, { name: string; die: string; type: stri
   "hunter's mark": { name: "Hunter's Mark", die: "1d6", type: "force" },
 };
 
-// ponytail: no slot accounting (the app's); the app ends marks with endMarks or endConcentration
+// ponytail: the app ends marks with endMarks or endConcentration
 /** by's mark spell on target, replacing by's earlier one of that spell once its creature is at 0 HP (moved). It's by's concentration: a new cast
  * ends by's earlier concentration (lasting.ts), a move keeps it */
 export function placeMark(scene: Scene, { by, spell, target, level = 1, free }: { by: string; spell: string; target: string; level?: number; free?: boolean }): Outcome<{ text: string; moved: boolean }> {

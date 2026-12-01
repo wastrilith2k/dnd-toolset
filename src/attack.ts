@@ -133,7 +133,10 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (from("charmed").includes(on.id)) return { error: `${by.name} is Charmed by ${on.name}: it can't attack it.` };
   const grappler = from("grappled");
   if (grappler.length && !grappler.includes(on.id)) cond.dis.push("Grappled: Disadvantage (a target other than its grappler)");
-  const cast = castAttack(found, by, input.level); // a spell the table knows: its dice at the slot, its rays, its rider on a hit
+  // a concentration spell already running (Vampiric Touch's next attack) is at the level it was cast with
+  const upkeep = found.spell && by.concentrating?.toLowerCase() === found.name.toLowerCase() ? by.concentratingAt : undefined;
+  if (upkeep !== undefined && input.level !== undefined && input.level !== upkeep) return { error: `${found.name} was cast at level ${upkeep}: its later attacks can't be at level ${input.level}.` };
+  const cast = castAttack(found, by, input.level ?? upkeep); // a spell the table knows: its dice at the slot, its rays, its rider on a hit
   if ("error" in cast) return cast;
   const atk = found.spell ? { ...cast.atk, mastery: undefined } : cast.atk; // a mastery is a weapon's: never Graze on a missed beam
   const rage = atk.spell ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
@@ -148,8 +151,10 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // a beam spell is cast once for all its beams (a call each): the Metamagic chosen on its first beam carries to the later ones, paid once. A
   // later beam may add Empowered or Seeking, each once a casting
   const mine = s.turn?.actor === by.id ? s.turn : undefined, made = mine?.beams?.[atk.name] ?? 0;
-  const running = (atk.beams ?? 1) > 1 && made > 0 && made < ((input.level === undefined ? mine!.beamsOf?.[atk.name] : undefined) ?? atk.beams!);
+  const running = (atk.beams ?? 1) > 1 && made > 0 && made < (mine!.beamsOf?.[atk.name] ?? atk.beams!);
   const carried = running ? mine!.beamMeta?.[atk.name] : undefined;
+  // a casting's later beams are at its level: a higher one would add rays no slot paid for
+  if (running && input.level !== undefined && carried?.level !== undefined && input.level !== carried.level) return { error: `This casting of ${atk.name} was cast at level ${carried.level}: its later beams can't be at level ${input.level}.` };
   const asks = (input.metamagic ?? []).map(metaName).filter(Boolean), fresh = asks.filter((k) => !carried?.names.includes(k));
   if (running) {
     const spentOnce = asks.find((k) => FREE.includes(k) && carried?.names.includes(k));
@@ -248,10 +253,11 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   let beam: AttackResult["beam"];
   if ((atk.beams ?? 1) > 1) {
     let used = turn.beams?.[atk.name] ?? 0;
-    const of = (input.level === undefined ? turn.beamsOf?.[atk.name] : undefined) ?? atk.beams!;
+    let of = (used ? turn.beamsOf?.[atk.name] : undefined) ?? atk.beams!;
     // Quickened Spell allows a second casting the same turn (one with the action, one with the Bonus Action), in either order
     if (used >= of && !turn.recast?.includes(atk.name) && (quick || turn.quickBeams?.includes(atk.name))) {
       used = 0;
+      of = atk.beams!;
       turn.recast = [...(turn.recast ?? []), atk.name];
     }
     if (quick) turn.quickBeams = [...(turn.quickBeams ?? []), atk.name];
@@ -260,10 +266,11 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     turn.beamsOf = { ...turn.beamsOf, [atk.name]: of };
     beam = { n: used + 1, of };
     // what this casting has chosen (Empowered and Seeking join it once paid, below)
-    turn.beamMeta = { ...turn.beamMeta, [atk.name]: { names: [...(carried?.names ?? []), ...(meta?.names.filter((k) => !FREE.includes(k)) ?? [])], ...(transmuteTo ? { transmute: transmuteTo } : {}) } };
+    turn.beamMeta = { ...turn.beamMeta, [atk.name]: { names: [...(carried?.names ?? []), ...(meta?.names.filter((k) => !FREE.includes(k)) ?? [])], ...(transmuteTo ? { transmute: transmuteTo } : {}), level: carried?.level ?? input.level ?? cast.def?.level ?? 0 } };
   }
   const once = (k: string) => { if (beam) turn.beamMeta![atk.name]!.names.push(k); };
-  const conc = cast.def?.conc ? concentrate(s, by, cast.def.name).text : ""; // Vampiric Touch, Spiritual Weapon: its first attack casts it
+  const glow = cast.def?.conc ? concentrate(s, by, cast.def.name) : undefined, conc = glow?.text ?? ""; // Vampiric Touch, Spiritual Weapon: its first attack casts it
+  if (glow?.fresh) by.concentratingAt = input.level ?? cast.def!.level;
 
   const ag = againstOf(s, on, by), melee = !atk.spell && !atk.ranged, reckless = melee ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
   if (input.ally && has(by.traits, "pack tactics")) reckless.push("Pack Tactics: Advantage");

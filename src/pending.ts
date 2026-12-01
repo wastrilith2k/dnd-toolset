@@ -1,6 +1,6 @@
 // A held hit's landing (attack's hold: a foe's hit on a creature who can still react): as it is, halved (Uncanny Dodge), or against more AC
 // (Shield's +5, which turns it into a miss below the new AC, never on a critical hit, and lasts to the start of the target's next turn as an
-// effect: lasting.ts). The app spends the reaction and the slot. Rules
+// effect: lasting.ts). The reaction is spent here, and Shield's slot when the scene has the caster's slots. Rules
 // paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
 import type { AttackResult } from "./attack.ts";
@@ -14,7 +14,7 @@ import { ATTACK_SPELLS, hitRider } from "./spells.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** ac: more AC against it; name: the reaction's (Shield), which keeps the AC on the target until the start of its next turn */
-export type Reacted = { kind: "none" } | { kind: "halve" } | { kind: "ac"; ac: number; name?: string } | { kind: "deflect" };
+export type Reacted = { kind: "none" } | { kind: "halve" } | { kind: "ac"; ac: number; name?: string; free?: boolean } | { kind: "deflect" };
 
 /** scene.pending's hit, landed after the target's reaction (its damage through land: concentration too), and gone from the scene either way */
 export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.random): Outcome<AttackResult> {
@@ -36,7 +36,7 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   if (rage && /^shield$/i.test((react as { name: string }).name.trim())) return { error: `${on.name} is in a ${rage.name}: it can't cast Shield.` };
   // Shield is a level 1 spell: its slot is spent when the scene has the caster's (the lowest it has left)
   let shown = "";
-  if (react.kind === "ac" && /^shield$/i.test(react.name?.trim() ?? "") && !up && on.slots) {
+  if (react.kind === "ac" && /^shield$/i.test(react.name?.trim() ?? "") && !up && !react.free && on.slots) {
     const lowest = on.slots.filter((x) => x.left > 0).sort((a, b) => a.level - b.level)[0];
     if (!lowest) return { error: `${on.name} has no spell slot left for Shield: the hit lands as it is (kind: none).` };
     const slot = castSlot(s, on, "Shield", lowest.level);

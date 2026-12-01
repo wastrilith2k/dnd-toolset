@@ -99,8 +99,14 @@ export interface SaveResult { source?: string; ability: Ability; dc: number; dam
 /** a saving throw effect on its targets. A target at 0 HP that isn't dying is skipped. Evasion (not while it can't act): on a DEX save for half,
  * none on a success and half on a failure. Legendary Resistance is kept when failing would change nothing (the same damage, no condition).
  * source naming a spell the table knows (spells.ts: Fireball, Sacred Flame) fills the rest from it, at level (its slot) */
-export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.random): Outcome<SaveResult> {
+export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.random): Outcome<SaveResult> {
   const s = structuredClone(scene), ons: Combatant[] = [], covers = new Map<string, Cover>(), faces = new Map<string, number[]>();
+  // a concentration spell already running (by concentrates on it, not cast anew) is called at the level it was cast with
+  const holder = request.by ? find(scene, request.by) : undefined;
+  const again = !request.cast && !!holder?.concentrating && holder.concentrating.trim().toLowerCase() === request.source?.trim().toLowerCase();
+  const at = again ? holder!.concentratingAt : undefined;
+  if (at !== undefined && request.level !== undefined && request.level !== at) return { error: `${holder!.concentrating} was cast at level ${at}: its later calls can't be at level ${request.level} (leave level out; a new casting says cast: true).` };
+  const asked: SaveInput = at === undefined ? request : { ...request, level: at };
   const cast = castSave(s, asked);
   if ("error" in cast) return cast;
   const { def } = cast, input = { ...cast.input };
@@ -145,13 +151,14 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   // a spell's casting: the Magic action (a later call of Call Lightning's or Moonbeam's too) and, cast anew above a cantrip, the turn's slot
   // (a reaction spell on its caster's own turn spends the slot, no action)
   // (a spell the table doesn't know spends a slot when it says spell and its level)
-  let slotted = "";
+  let slotted = "", castOwn: number | undefined;
   if (by && !def?.feature) {
     const level = def ? (def.level ? asked.level ?? def.level : 0) : asked.spell ? asked.level ?? 0 : 0;
     const half = def?.burst ? paired(s, by, def.name, "save", level) : false;
     if (typeof half === "object") return half;
     if (!half) {
-      const going = !!def?.conc && !asked.cast && caster?.concentrating === def.name;
+      // a spell the table does not know runs too, when the call says it concentrates
+      const going = again && !!(def ? def.conc : asked.concentration);
       if (going && meta?.has("quickened")) return { error: `Quickened Spell changes a spell as it is cast: ${def!.name} is already running.` };
       const acts = !!def && !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic");
       const refused = acts ? takeMagic(s, by, def!.name, asked.extraAction) : undefined;
@@ -160,6 +167,9 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
       if ("error" in slot) return slot;
       slotted = slot.text.trim();
       if (def?.burst) pair(s, by, def.name, "save", level);
+      if (!going && def?.conc) by.concentratingAt = level;
+      // a spell whose slot was spent here is concentrated on from this casting, even when every target saves
+      else if (!going && !def && input.concentration && slot.text) castOwn = level;
     }
   }
   // Stunning Strike: a Monk with Focus Points in the scene spends one, once a turn
@@ -243,7 +253,11 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
     saves.push(out);
     lines.push(line);
   }
-  if (input.concentration && held) by!.concentrating = input.source!;
+  if (input.concentration && (held || castOwn !== undefined)) {
+    if (castOwn !== undefined && by!.concentrating && by!.concentrating !== input.source) endConcentration(s, by!);
+    by!.concentrating = input.source!;
+    if (castOwn !== undefined) by!.concentratingAt = castOwn;
+  }
   const head = input.source || parts.length ? `${input.source ?? "Damage"}:${parts.length ? ` ${dice}.` : ""} ` : "";
   return { scene: s, result: {
     ...(input.source ? { source: input.source } : {}), ability: input.ability, dc: input.dc,

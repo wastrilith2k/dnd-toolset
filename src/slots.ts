@@ -1,6 +1,7 @@
 // Spell slots (2024): spending one as a spell is cast, and a Sorcerer's Font of Magic. Tracked for a combatant with `slots`; without them the app
 // keeps its own. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { cantAct, title } from "./conditions.ts";
 import { takeBonus, takeSlot } from "./economy.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
@@ -33,6 +34,8 @@ export function resolveFontOfMagic(scene: Scene, input: FontInput): Outcome<Font
   if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
   if (!c.sorcery || !c.slots) return { error: `Font of Magic needs ${c.name}'s Sorcery Points (sorcery) and slots in the scene.` };
   if (c.dead) return { error: `${c.name} is dead.` };
+  const stuck = cantAct(c);
+  if (stuck) return { error: `${c.name} is ${title(stuck)}: it can't use Font of Magic.` };
   let text: string;
   if (input.to === "points") {
     const slot = c.slots.find((x) => x.level === input.level && x.left > 0);

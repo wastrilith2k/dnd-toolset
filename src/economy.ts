@@ -50,7 +50,10 @@ export function paired(s: Scene, by: Combatant, name: string, half: "attack" | "
   delete s.turn!.paired;
   return true;
 }
-export const pair = (s: Scene, by: Combatant, name: string, half: "attack" | "save", level: number) => { if (s.turn?.actor === by.id) s.turn.paired = { name, half, by: by.id, level }; };
+export const pair = (s: Scene, by: Combatant, name: string, half: "attack" | "save", level: number) => {
+  s.turn ??= { actor: by.id }; // untracked, before any turn: still one casting
+  if (s.turn.actor === by.id) s.turn.paired = { name, half, by: by.id, level };
+};
 
 /** this turn's one spell slot spent on what (mutates s) */
 export function takeSlot(s: Scene, by: Combatant, what: string): { error: string } | undefined {

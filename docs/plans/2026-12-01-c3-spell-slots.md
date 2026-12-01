@@ -30,3 +30,14 @@ A combatant with `slots` has them tracked: `[{ level, left, max, pact? }]`. With
 ## Tests (`test/slots.test.ts`)
 
 Each tool spending, refusing with none left (changing nothing), cantrips, running concentration, beams, Ice Knife, `free`, Pact slots, both rests, Arcane Recovery's limits, both Font of Magic directions, an unslotted creature unchanged, the tools in the AI SDK shape.
+
+## Review (2026-12-01)
+
+First pass: CHANGES REQUIRED. Fixed:
+- Magic Missile through `damage` spends its slot when `by` names its caster (`free`, `extraAction`).
+- A beam casting keeps its level: its later beams can't raise it, and a spent casting can't gain rays by naming a higher one.
+- A concentration spell already running is called at the level it was cast with (`Combatant.concentratingAt`); another level is refused. This changed an older test that upcast Spirit Guardians on a later call.
+- A running concentration spell the table doesn't know spends once (`cast: true` casts it again).
+- Minor: untracked, Ice Knife in either order is one slot; Shield takes `free`; Font of Magic needs a creature that can act; tool descriptions and stale comments.
+
+Not changed: with `attacksPerAction`, a second `spell: true` save with a level is refused by the one-slot rule even with no `slots` (it is C2's counted turn). A save with no `by` spends nothing.
