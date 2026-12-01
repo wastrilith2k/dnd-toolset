@@ -85,16 +85,23 @@ test("Empowered Spell on a spell attack: the low die rerolled", () => {
   assert.equal(c(o.scene, "pc").sorcery!.left, 4);
 });
 
-test("Twinned Spell costs the spell's level (at least 1); an effect takes it", () => {
-  const o = ok(resolveEffect(sorcerer(), { caster: "pc", name: "Shield of Faith", level: 3, targets: ["Orc", "Goblin"], metamagic: ["twinned"] }));
-  assert.equal(c(o.scene, "pc").sorcery!.left, 2);
-  assert.equal(o.scene.lasting!.length, 2, "its second creature too");
-  assert.match(err(resolveEffect(sorcerer(), { caster: "pc", name: "Shield of Faith", targets: ["Orc", "Goblin"] })), /up to 1 creature/);
+test("Twinned Spell (SRD 5.2.1) costs 1 point and raises the effective level by 1: one more creature for a spell that gains one a level", () => {
+  const s = sorcerer();
+  s.combatants.push({ ...structuredClone(c(s, "pc")), id: "ally", name: "Ally" });
+  const four = { caster: "pc", name: "Bless", targets: ["pc", "Orc", "Goblin", "Ally"] };
+  assert.match(err(resolveEffect(s, four)), /up to 3 creatures/);
+  const o = ok(resolveEffect(s, { ...four, metamagic: ["twinned"] }));
+  assert.equal(c(o.scene, "pc").sorcery!.left, 4);
+  assert.equal(o.scene.lasting!.length, 4);
+  const up = ok(resolveEffect(sorcerer(), { caster: "pc", name: "Heroism", level: 3, targets: ["pc", "Orc", "Goblin"], metamagic: ["twinned"] }));
+  assert.equal(c(up.scene, "pc").sorcery!.left, 3 + 1, "1 point whatever the level");
 });
 
-test("Twinned Spell is refused on a spell that doesn't target one creature", () => {
-  assert.match(err(resolveEffect(sorcerer(), { caster: "pc", name: "Bless", metamagic: ["twinned"] })), /targets one creature/);
-  assert.match(err(resolveSave(sorcerer(), { ...fireball, metamagic: ["twinned"] }, faces())), /targets one creature/);
+test("Twinned Spell is refused on a spell that gains no creature from a higher slot, and doesn't go on an attack", () => {
+  assert.match(err(resolveEffect(sorcerer(), { caster: "pc", name: "Shield of Faith", targets: ["Orc", "Goblin"], metamagic: ["twinned"] })), /higher-level slot/);
+  assert.match(err(resolveSave(sorcerer(), { ...fireball, metamagic: ["twinned"] }, faces())), /higher-level slot/);
+  assert.match(err(resolveAttack(sorcerer(), { attacker: "pc", attack: "Rapier", target: "Orc", metamagic: ["twinned"] }, faces())), /Metamagic|doesn't go on an attack/);
+  assert.equal(dndTools(() => memory(scene()).session).attack.description.includes("Twinned"), false);
 });
 
 test("Careful Spell beats an automatic failure (Paralyzed)", () => {

@@ -5,6 +5,7 @@
 import { scale } from "./dice.ts";
 import { cantAct, has, inPlay } from "./conditions.ts";
 import { kill } from "./death.ts";
+import { metaName } from "./metamagic.ts";
 import { armored, bearing, endConcentration, entry, reveal } from "./lasting.ts";
 import { find } from "./scene.ts";
 import type { SaveInput } from "./saves.ts";
@@ -137,7 +138,8 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
   const skipped = by ? [] : [def.conc && "its concentration", lasts && "how long its failure lasts", def.reaction && "the caster's reaction"].filter(Boolean);
   const bad = slot(def.name, def.level, input.level, by, def.feature);
   if (bad) return { error: bad };
-  const level = input.level ?? def.level, max = def.targets && def.targets + (def.more ? level - def.level : 0);
+  const twin = (input.metamagic ?? []).some((x) => metaName(x) === "twinned") ? 1 : 0; // Twinned Spell: one effective level higher (spendMeta checks it)
+  const level = input.level ?? def.level, max = def.targets && def.targets + (def.more ? level - def.level + twin : 0);
   if (max && input.targets.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };
   const rage = by && !def.feature && (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
   if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };

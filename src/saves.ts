@@ -147,8 +147,8 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   if (charge?.spent) return { error: `${charge.name} hasn't recharged: it comes back on a ${charge.min}+ on the d6 at the start of ${by!.name}'s turn.` };
   if (charge) charge.spent = true;
   if ((input.metamagic?.length || input.careful?.length) && !by) return { error: "Metamagic needs by: the Sorcerer who casts it." };
-  const meta = by ? spendMeta(by, input.metamagic, "save", { level: input.level ?? def?.level, damage: !!input.damage?.length, transmute: input.transmute,
-    types: (input.damage ?? []).map((p) => p.type), single: def ? def.targets === 1 : true }) : undefined;
+  const meta = by ? spendMeta(by, input.metamagic, "save", { damage: !!input.damage?.length, transmute: input.transmute,
+    types: (input.damage ?? []).map((p) => p.type), grows: def ? !!def.more : true }) : undefined; // ponytail: whether a spell the table doesn't know can be Twinned is the app's to know
   if (meta && "error" in meta) return meta;
   if (meta?.has("careful") && !input.careful?.length) return { error: "Careful Spell protects the creatures you name in careful: name them (up to its caster's CHA modifier)." };
   if (meta?.has("extended") && input.rounds && input.rounds < 10) return { error: "Extended Spell doubles a duration of 1 minute or longer: rounds is under 10." };

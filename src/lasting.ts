@@ -259,7 +259,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     ons.push(on);
   }
   if (def.targets === "self" && (ons.length !== 1 || ons[0] !== by)) return { error: `${def.name} is on ${by.name} only.` };
-  const meta = def.level || def.cantrip ? spendMeta(by, input.metamagic, "effect", { level: def.level ? level : 0, single: def.targets === 1 }) : input.metamagic?.length ? { error: `Metamagic changes a spell: ${def.name} isn't one.` } : undefined;
+  const meta = def.level || def.cantrip ? spendMeta(by, input.metamagic, "effect", { grows: !!def.more }) : input.metamagic?.length ? { error: `Metamagic changes a spell: ${def.name} isn't one.` } : undefined;
   if (meta && "error" in meta) return meta;
   const quick = !!meta?.has("quickened");
   if (quick && def.bonus) return { error: `${def.name} is already a Bonus Action: Quickened Spell does nothing for it.` };
@@ -281,8 +281,8 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     if ("error" in slot) return slot;
     slotted = slot.text.trim();
   }
-  // Twinned Spell: a single-target spell takes a second creature
-  const max = (def.targets === "self" ? 1 : def.targets === "area" ? Infinity : def.targets + (def.more ? level - def.level : 0)) + (meta?.has("twinned") ? 1 : 0);
+  // Twinned Spell: one effective level higher, for a spell that takes one more creature a level
+  const max = def.targets === "self" ? 1 : def.targets === "area" ? Infinity : def.targets + (def.more ? level - def.level + (meta?.has("twinned") ? 1 : 0) : 0);
   if (ons.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };
   if (meta?.has("extended") && def.left !== undefined && def.left < 9) return { error: `Extended Spell doubles a duration of 1 minute or longer: ${def.name} lasts less.` };
   const began = s.turn?.actor !== by.id && !s.turn?.tracked ? beginTurn(s, by.id).trim() : "";

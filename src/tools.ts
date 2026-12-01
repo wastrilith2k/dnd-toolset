@@ -68,7 +68,7 @@ const attackInput = z.object({
     .describe("The player's own d20 roll for their character's attack: the die's face before any bonus, both faces with Advantage or Disadvantage. Leave out and the tool rolls"),
   cover: cover.optional().describe("The target's cover from the attacker: half (+2 AC) or three-quarters (+5 AC)"),
   level: slot.optional().describe(`A spell attack's slot level, for one cast above its lowest (${known(Object.fromEntries(Object.entries(ATTACK_SPELLS).filter(([, x]) => x.level)))}): the tool adds its dice or rays. For a leveled spell not in that list, give its slot level (its lowest too), or no slot is spent`),
-  metamagic: meta("Distant, Empowered, Extended, Quickened, Seeking (a miss rerolls the d20), Subtle, Transmuted, Twinned"),
+  metamagic: meta("Distant, Empowered, Extended, Quickened, Seeking (a miss rerolls the d20), Subtle, Transmuted"),
   transmute,
   free,
 });
@@ -100,7 +100,7 @@ const saveInput = z.object({
   indomitable: z.array(who("A Fighter using Indomitable")).optional().describe("Fighters who reroll a failed save with their level added (Indomitable, while they have a use)"),
   extraAction: surge,
   free,
-  metamagic: meta("Careful, Distant, Empowered, Extended, Heightened, Quickened, Subtle, Transmuted, Twinned"),
+  metamagic: meta("Careful, Distant, Empowered, Extended, Heightened, Quickened, Subtle, Transmuted, Twinned (only a spell that targets one more creature per slot level, as Hold Person, Bless and Chain Lightning do: it takes one more)"),
   careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the creatures that automatically succeed and take no damage (up to the caster's CHA modifier, at least 1)"),
   transmute,
 });
@@ -116,7 +116,7 @@ const effectInput = z.object({
   skill: z.string().optional().describe("Guidance's skill"),
   extraAction: surge,
   free,
-  metamagic: meta("Distant, Extended, Quickened, Subtle, Twinned"),
+  metamagic: meta("Distant, Extended, Quickened, Subtle, Twinned (only a spell that targets one more creature per slot level, as Hold Person, Bless and Chain Lightning do: it takes one more)"),
 });
 
 const endInput = z.object({
@@ -305,7 +305,7 @@ const INITIATIVE =
 const DAMAGE =
   "Damage with no attack roll and no save: Magic Missile's darts (source and level: the tool knows their dice), a fall (fall: its feet), a trap, a hit's extra damage the attack didn't roll. Rolled once " +
   "and dealt to each creature named (twice for two hits), through its resistances, concentration and death saves. A save's damage goes " +
-  "through save, an attack's through attack. Magic Missile cast by a creature takes by: it is the Magic action and spends its slot. Never apply damage yourself. " + TURN_COSTS + "An {error} changed nothing.";
+  "through save, an attack's through attack. Magic Missile cast by a creature takes by, with source and no damage: it is the Magic action and spends its slot. Never apply damage yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const CONDITION =
   "Put conditions on a creature directly: a hit's Grappled or Prone (Stunning Strike goes through save, which rolls it and spends its Focus Point). Immunities " +

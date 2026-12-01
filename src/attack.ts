@@ -169,7 +169,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     const late = fresh.find((k) => !FREE.includes(k));
     if (late) return { error: `Metamagic is chosen when the spell is cast, on its first beam: ${late} can't be added now (Empowered and Seeking can).` };
   }
-  const meta = atk.spell ? spendMeta(by, running ? fresh : input.metamagic, "attack", { level: input.level ?? cast.def?.level, damage: true, transmute: running ? undefined : input.transmute, types: atk.damage.map((p) => p.type), late: true }) : undefined;
+  const meta = atk.spell ? spendMeta(by, running ? fresh : input.metamagic, "attack", { damage: true, transmute: running ? undefined : input.transmute, types: atk.damage.map((p) => p.type), late: true }) : undefined;
   if (meta && "error" in meta) return meta;
   const transmuteTo = carried?.transmute ?? (meta?.has("transmuted") ? input.transmute : undefined);
 

@@ -5,9 +5,9 @@ import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import type { Combatant } from "./types.ts";
 
-/** an option's Sorcery Point cost: "level": the spell's level, at least 1 (Twinned) */
-const COST: Record<string, number | "level"> = {
-  careful: 1, distant: 1, empowered: 1, extended: 1, heightened: 2, quickened: 2, seeking: 1, subtle: 1, transmuted: 1, twinned: "level",
+/** an option's Sorcery Point cost */
+const COST: Record<string, number> = {
+  careful: 1, distant: 1, empowered: 1, extended: 1, heightened: 2, quickened: 2, seeking: 1, subtle: 1, transmuted: 1, twinned: 1,
 };
 export const METAMAGIC = Object.keys(COST);
 /** the options that join another on the same spell */
@@ -17,7 +17,7 @@ export const metaName = (x: string) => x.trim().toLowerCase().replace(/\s+spell$
 export type MetaWhere = "save" | "attack" | "effect";
 const WHERE: Record<MetaWhere, string[]> = {
   save: ["careful", "distant", "empowered", "extended", "heightened", "quickened", "subtle", "transmuted", "twinned"],
-  attack: ["distant", "empowered", "extended", "quickened", "seeking", "subtle", "transmuted", "twinned"],
+  attack: ["distant", "empowered", "extended", "quickened", "seeking", "subtle", "transmuted"], // no attack spell gains a creature from a higher slot: none is Twinned
   effect: ["distant", "extended", "quickened", "subtle", "twinned"],
 };
 /** Transmuted Spell's damage types */
@@ -35,11 +35,10 @@ export interface Meta {
   text: string;
 }
 
-/** by's Metamagic on a cast (mutates by: its Sorcery Points spent). where: the tool it's on; level: the spell's slot level (Twinned's cost; a
- * cantrip 0); damage: the spell deals damage (Empowered and Transmuted need it); types: its damage types (Transmuted needs one of the six that
- * isn't the new type); transmute: Transmuted's new damage type; single: false when the spell doesn't target one creature (Twinned refuses it);
+/** by's Metamagic on a cast (mutates by: its Sorcery Points spent). where: the tool it's on; damage: the spell deals damage (Empowered and Transmuted need it); types: its damage types (Transmuted needs one of the six that
+ * isn't the new type); transmute: Transmuted's new damage type; grows: false when a higher-level slot gives the spell no further creature (Twinned refuses it);
  * late: Empowered's and Seeking's points are paid when they take effect (an attack: a hit, a miss), but must be there now */
-export function spendMeta(by: Combatant, asked: string[] | undefined, where: MetaWhere, o: { level?: number; damage?: boolean; transmute?: string; types?: string[]; single?: boolean; late?: boolean } = {}): Meta | { error: string } | undefined {
+export function spendMeta(by: Combatant, asked: string[] | undefined, where: MetaWhere, o: { damage?: boolean; transmute?: string; types?: string[]; grows?: boolean; late?: boolean } = {}): Meta | { error: string } | undefined {
   const names = [...new Set((asked ?? []).map((x) => x.trim().toLowerCase().replace(/\s+spell$/, "")).filter(Boolean))];
   if (!names.length) return o.transmute ? { error: "transmute names Transmuted Spell's new damage type: ask for the transmuted option in metamagic." } : undefined;
   const odd = names.find((k) => !(k in COST));
@@ -57,8 +56,8 @@ export function spendMeta(by: Combatant, asked: string[] | undefined, where: Met
   if (o.transmute && !names.includes("transmuted")) return { error: "transmute goes with the transmuted option." };
   const to = o.transmute?.trim().toLowerCase();
   if (names.includes("transmuted") && o.types && !o.types.some((t) => TRANSMUTE.includes(t.trim().toLowerCase()) && t.trim().toLowerCase() !== to)) return { error: `Transmuted Spell changes one of ${TRANSMUTE.join(", ")} damage to another: this spell has none to change into ${to}.` };
-  if (names.includes("twinned") && o.single === false) return { error: "Twinned Spell is for a spell that targets one creature." };
-  const cost = names.reduce((n, k) => n + (COST[k] === "level" ? Math.max(1, o.level ?? 0) : (COST[k] as number)), 0);
+  if (names.includes("twinned") && o.grows === false) return { error: "Twinned Spell is for a spell that a higher-level slot lets target one more creature (Hold Person, Bless, Chain Lightning)." };
+  const cost = names.reduce((n, k) => n + COST[k]!, 0);
   if (by.sorcery.left < cost) return { error: `${names.map(title).join(" and ")} cost${names.length > 1 ? "" : "s"} ${cost} Sorcery Point${cost === 1 ? "" : "s"}: ${by.name} has ${by.sorcery.left} of ${by.sorcery.max} (a Long Rest brings them back).` };
   const late = o.late ? names.filter((k) => FREE.includes(k)) : [], now = cost - late.length; // each late option costs 1
   by.sorcery.left -= now;

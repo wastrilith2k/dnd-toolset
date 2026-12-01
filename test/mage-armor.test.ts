@@ -64,21 +64,15 @@ test("the target's own DEX wins over mod; a Shield stays on top; armor is refuse
   assert.match(err(resolveEffect(plated, { caster: "goblin", name: "Mage Armor", targets: ["Tomas"] })), /not wearing armor/);
 });
 
-test("the base follows the target's DEX as it changes (a Beast form), and each Twinned target uses its own", () => {
+test("the base follows the target's DEX as it changes (a Beast form), and a target with no DEX needs mod", () => {
   const o = ok(resolveEffect(mage(), { caster: "goblin", name: "Mage Armor", targets: ["Tomas"] }));
   c(o.scene, "pc").checks = { dex: 1 };
   assert.equal(acAgainst(o.scene), 14);
   c(o.scene, "pc").checks = { dex: 4 };
   assert.equal(acAgainst(o.scene), 17);
-  const two = mage();
-  Object.assign(c(two, "goblin"), { sorcery: { left: 3, max: 3 }, metamagic: ["Twinned"] });
-  Object.assign(c(two, "orc"), { ac: 10, checks: { dex: -1 } });
-  const twinned = ok(resolveEffect(two, { caster: "goblin", name: "Mage Armor", targets: ["Tomas", "Orc"], metamagic: ["twinned"] }));
-  assert.equal(acAgainst(twinned.scene), 16);
-  c(two, "pc").attacks![1]!.toHit = 5;
-  assert.equal(ok(resolveAttack(twinned.scene, { attacker: "pc", attack: "Rapier", target: "orc" }, faces([1, 20]))).result.ac, 12);
-  delete c(two, "orc").checks;
-  assert.match(err(resolveEffect(two, { caster: "goblin", name: "Mage Armor", targets: ["Tomas", "Orc"], metamagic: ["twinned"] })), /Orc has no DEX/);
+  const bare = mage();
+  delete c(bare, "orc").checks;
+  assert.match(err(resolveEffect(bare, { caster: "goblin", name: "Mage Armor", targets: ["Orc"] })), /Orc has no DEX/);
 });
 
 test("Mage Armor lasts 8 hours of the caster's turns (4800 rounds) and no concentration", () => {

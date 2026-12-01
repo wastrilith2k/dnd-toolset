@@ -44,7 +44,7 @@ test("the model is told to give a level for a leveled spell the tools don't know
 });
 
 test("README holds none of the claims that stopped being true", () => {
-  for (const stale of [/app spends the slot/i, /features' uses stay the app's/i, /isn't counted yet/i, /nothing is counted\./i, /spell Bonus Actions or second targets/i, /runs 40 fights/i, /Stunning Strike's Stunned\),/])
+  for (const stale of [/app spends the slot/i, /features' uses stay the app's/i, /isn't counted yet/i, /nothing is counted\./i, /spell Bonus Actions or second targets/i, /runs 40 fights/i, /Stunning Strike's Stunned\),/, /Twinned the spell's level/, /elsewhere the second target is another call/])
     assert.doesNotMatch(readme, stale);
 });
 
