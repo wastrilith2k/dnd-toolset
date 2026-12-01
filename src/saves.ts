@@ -136,8 +136,11 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   const lasts = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds), by = input.by ? find(s, input.by) : undefined;
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   if (lasts && (!by || !input.source)) return { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds) needs by (its caster) and source (the spell's name)." };
-  const down = by ? cantAct(by) : undefined; // who forces a save uses an action, a reaction or a spell: it must be able to
-  if (down) return { error: `${by!.name} is ${title(down)}: it can't act. Leave by out for an effect that goes on without it.` };
+  // casting a spell, concentrating or using Channel Divinity takes a creature that can act. Another effect with a source may outlast it (a death
+  // burst, a lingering aura). ponytail: so a monster's own ability forced while it can't act is the app's to refuse
+  const grabs = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds) && !!input.conditions?.some((k) => k.trim().toLowerCase() === "grappled");
+  const down = by && (def || input.spell || grabs || input.concentration || input.metamagic?.length || /^(turn undead|divine spark|channel divinity)$/i.test(input.source?.trim() ?? "")) ? cantAct(by) : undefined;
+  if (down) return { error: `${by!.name} is ${title(down)}: it can't act.` };
   if (input.until && input.rounds) return { error: "Give until or rounds, not both." };
   if (input.rounds !== undefined && (!Number.isInteger(input.rounds) || input.rounds < 1)) return { error: "rounds is a whole number of rounds, 1 or more (1 minute is 10)." };
   const charge = by && input.source && s.turn?.tracked ? by.recharge?.find((r) => r.name.trim().toLowerCase() === input.source!.trim().toLowerCase()) : undefined; // tracked turns only

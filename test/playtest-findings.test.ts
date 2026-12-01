@@ -70,6 +70,25 @@ test("a caster caught by its own spell and left unable to act doesn't concentrat
   assert.equal(o.scene.lasting, undefined);
 });
 
+test("review: a cure that ends a caster's concentration says so", () => {
+  const s = scene();
+  c(s, "goblin").conditions = ["Blinded"];
+  c(s, "orc").concentrating = "Gloom";
+  s.lasting = [{ name: "Gloom", by: "orc", on: "goblin", conc: true, conditions: ["Blinded"] }];
+  const o = ok(resolveHeal(s, { targets: ["Goblin"], spell: "Heal" }, faces()));
+  assert.equal(c(o.scene, "orc").concentrating, undefined);
+  assert.match(o.result.text, /Goblin is no longer Blinded\. Orc's concentration on Gloom ends\./);
+  assert.equal(o.result.text.match(/no longer Blinded/g)!.length, 1);
+});
+
+test("review: an effect that outlives its source still forces its lasting save, but holds no grapple for it", () => {
+  const s = scene();
+  Object.assign(c(s, "orc"), { hp: 0, dead: true });
+  const burst = { targets: ["Goblin"], ability: "con" as const, dc: 13, source: "Death Burst", by: "orc", conditions: ["Poisoned"], repeat: true };
+  assert.deepEqual(c(ok(resolveSave(s, burst, faces([1, 20]))).scene, "goblin").conditions, ["Poisoned"]);
+  assert.match(err(resolveSave(s, { ...burst, conditions: ["Grappled"] }, faces())), /can't act/);
+});
+
 test("temporary healing of nothing says 0, and Lay on Hands gives none", () => {
   assert.match(ok(resolveHeal(scene(), { targets: ["Goblin"], amount: 0, temp: true }, faces())).result.text, /keeps its 0 temporary HP/);
   assert.match(err(resolveHeal(scene(), { targets: ["Goblin"], amount: 3, temp: true, source: "Lay on Hands", by: "pc" }, faces())), /no temporary HP/);

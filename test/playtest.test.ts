@@ -5,23 +5,26 @@ import assert from "node:assert/strict";
 import { fight } from "../playtest/fight.ts";
 import { broken } from "../playtest/invariants.ts";
 import { table } from "../playtest/party.ts";
+import { PATHS } from "../playtest/paths.ts";
 import { dndTools } from "../src/tools.ts";
 import { memory, scene } from "./helpers.ts";
 
-test("40 seeded fights of 250 calls break no rule, and between them every tool succeeds", async () => {
+test("60 seeded fights of 300 calls break no rule, and between them every tool succeeds and every rule path is played", async () => {
   const done = new Set<string>();
-  for (let seed = 1; seed <= 40; seed++) {
-    const f = await fight(seed, 250);
+  for (let seed = 1; seed <= 60; seed++) {
+    const f = await fight(seed, 300);
     assert.equal(f.failure, undefined, JSON.stringify(f.failure));
-    for (const k of Object.keys(f.succeeded)) done.add(k);
+    for (const k of [...Object.keys(f.succeeded), ...Object.keys(f.paths)]) done.add(k);
   }
   const missed = Object.keys(dndTools(() => memory(scene()).session)).filter((k) => !done.has(k));
   assert.deepEqual(missed, [], "tools no fight managed to use");
-  assert.ok(done.has("app:hold") && done.has("app:react"), "a held hit and its reaction");
+  assert.deepEqual(Object.keys(PATHS).filter((k) => !done.has(k)), [], "rule paths no fight played");
 });
 
-test("a seed replays the same fight", async () => {
-  assert.deepEqual(await fight(7, 150), await fight(7, 150));
+test("a seed replays the same fight, every answer and the last scene", async () => {
+  const a = await fight(7, 300), b = await fight(7, 300);
+  assert.ok(a.log.length > 200);
+  assert.deepEqual(a.log, b.log);
 });
 
 test("the invariants catch what they're for", () => {

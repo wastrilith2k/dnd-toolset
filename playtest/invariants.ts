@@ -7,6 +7,7 @@ import type { Combatant, Scene } from "../src/types.ts";
 import { table } from "./party.ts";
 
 const home = table();
+const BEAST_STATS = new Set(Object.values(BEASTS).map((b) => `${b.ac} ${JSON.stringify(b.attacks)}`));
 const between = (x: number, lo: number, hi: number) => Number.isFinite(x) && x >= lo && x <= hi;
 
 /** the broken rules in s, [] when none */
@@ -35,7 +36,7 @@ export function broken(s: Scene): string[] {
     if (stuck && (s.lasting ?? []).some((l) => l.on === c.id && l.was)) say(c, `${stuck}, still in a Beast form`);
     // Wild Shape: in the form, the Beast's AC; out of it, its own statistics
     const form = (s.lasting ?? []).find((l) => l.on === c.id && l.was), own = home.combatants.find((x) => x.id === c.id)!;
-    if (form && !Object.values(BEASTS).some((b) => b.ac === c.ac && JSON.stringify(b.attacks) === JSON.stringify(c.attacks))) say(c, "in a form without a Beast's statistics");
+    if (form && !BEAST_STATS.has(`${c.ac} ${JSON.stringify(c.attacks)}`)) say(c, "in a form without a Beast's statistics");
     if (!form && (c.ac !== own.ac || JSON.stringify(c.attacks) !== JSON.stringify(own.attacks) || c.attacksPerAction !== own.attacksPerAction || JSON.stringify(c.saves) !== JSON.stringify(own.saves)))
       say(c, "out of a form, its own statistics didn't come back");
   }

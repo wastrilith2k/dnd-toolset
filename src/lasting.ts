@@ -147,10 +147,10 @@ export function cureConditions(s: Scene, on: Combatant, conditions: string[]): s
   const gone = (k: string) => cured.some((x) => x.toLowerCase() === k.trim().toLowerCase());
   const over = (s.lasting ?? []).filter((l) => l.on === on.id && !l.mods && !!l.conditions?.length && l.conditions.every(gone));
   for (const l of s.lasting ?? []) if (l.on === on.id && !over.includes(l) && l.conditions?.some(gone)) l.conditions = l.conditions.filter((k) => !gone(k));
-  endLasting(s, (l) => over.includes(l));
+  // the conditions come off first, so ending those effects says only what else went with them (a caster's concentration)
   on.conditions = (on.conditions ?? []).filter((k) => !gone(k));
   if (!on.conditions.length) delete on.conditions;
-  return ` ${on.name} is no longer ${cured.join(" or ")}.`;
+  return ` ${on.name} is no longer ${cured.join(" or ")}.${endLasting(s, (l) => over.includes(l))}`;
 }
 
 /** c's effects that end once it attacks, casts a spell or deals damage (Invisibility) ended (mutates s): text. ponytail: the tools end it on c's

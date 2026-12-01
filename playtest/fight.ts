@@ -12,37 +12,53 @@ import type { Outcome, Scene } from "../src/types.ts";
 import { broken, slotsLeft } from "./invariants.ts";
 import { mover } from "./moves.ts";
 import type { Move } from "./moves.ts";
+import { pathsOf } from "./paths.ts";
 import { table } from "./party.ts";
 
 export interface Failure { seed: number; step: number; move: Move; problems: string[] }
-export interface Fight { failure?: Failure; succeeded: Record<string, number>; refused: number }
+/** succeeded: each tool's successes; paths: each rule path's (paths.ts); log: every call's answer and then the last scene, what a replay repeats */
+export interface Fight { failure?: Failure; succeeded: Record<string, number>; paths: Record<string, number>; refused: number; log: string[] }
 
 const must = <R>(o: Outcome<R>) => { if ("error" in o) throw new Error(o.error); return o; };
 
 export async function fight(seed: number, steps: number): Promise<Fight> {
+  // every die must come from the fight's seeded Rng: one rolled by Math.random would make a seed unrepeatable
+  const real = Math.random;
+  Math.random = () => { throw new Error("a die was rolled with Math.random, not the fight's Rng"); };
+  try { return await play(seed, steps); }
+  finally { Math.random = real; }
+}
+
+async function play(seed: number, steps: number): Promise<Fight> {
   const dice = seeded(seed * 7919 + 1), next = mover(seeded(seed));
   let kept = JSON.stringify(must(nextTurn(must(resolveInitiative(table(), {}, dice)).scene, undefined, dice)).scene), saves = 0;
-  const load = (): Scene => JSON.parse(kept) as Scene;
-  const tools = dndTools(() => ({ load, save: (s: Scene) => { kept = JSON.stringify(s); saves++; }, rng: dice }));
-  const succeeded: Record<string, number> = {};
+  const read = (): Scene => JSON.parse(kept) as Scene;
+  // every scene handed to a tool is held on to, to see that its handler changed none of them
+  let handed: Scene[] = [];
+  const tools = dndTools(() => ({ load: () => { const s = read(); handed.push(s); return s; }, save: (s: Scene) => { kept = JSON.stringify(s); saves++; }, rng: dice }));
+  const succeeded: Record<string, number> = {}, paths: Record<string, number> = {}, log: string[] = [];
   let refused = 0;
-  // one slot a turn: what each counted creature had when this turn began
-  let turnOf = "", had = new Map<string, number>(), spent = new Map<string, number>();
+  // one slot a turn: what each counted creature has spent in the turn being played
+  let turnOf = "", spent = new Map<string, number>();
   for (let step = 0; step < steps; step++) {
-    const scene = load(), move = next(scene), before = kept, was = saves, name = "tool" in move ? move.tool : `app:${move.app}`;
-    const fail = (...problems: string[]): Fight => ({ failure: { seed, step, move, problems }, succeeded, refused });
+    handed = [];
+    const scene = read(), move = next(scene), before = kept, was = saves, name = "tool" in move ? move.tool : `app:${move.app}`;
+    const fail = (...problems: string[]): Fight => ({ failure: { seed, step, move, problems }, succeeded, paths, refused, log });
     const key = `${scene.round}:${scene.turn?.actor}`;
     if (key !== turnOf) { turnOf = key; spent = new Map(); }
-    had = new Map(scene.combatants.map((c) => [c.id, slotsLeft(c)]));
+    const had = new Map(scene.combatants.map((c) => [c.id, slotsLeft(c)]));
     let error: string | undefined, text: unknown;
     try {
       if ("tool" in move) {
         const tool = tools[move.tool as keyof typeof tools] as { inputSchema: { safeParse(x: unknown): { success: boolean; data?: unknown; error?: unknown } }; execute(i: unknown, c: unknown): Promise<{ error?: string; text?: unknown }> };
         const parsed = tool.inputSchema.safeParse(move.input);
         if (!parsed.success) return fail(`the player's input doesn't fit the schema: ${String(parsed.error)}`);
+        const dropped = Object.keys(move.input).filter((k) => !(k in (parsed.data as object)));
+        if (dropped.length) return fail(`the schema silently dropped ${dropped.join(", ")}: that input was never played`);
         const out = await tool.execute(parsed.data, {});
         error = out.error;
         text = out.text;
+        if (handed.some((s) => JSON.stringify(s) !== before)) return fail("the handler changed the scene it was given");
       } else {
         const input = structuredClone(scene);
         const out = move.app === "hold" ? resolveAttack(input, move.input as unknown as AttackInput, dice) : resolvePending(input, move.input as unknown as Reacted, dice);
@@ -53,6 +69,7 @@ export async function fight(seed: number, steps: number): Promise<Fight> {
     } catch (e) {
       return fail(`threw: ${(e as Error).stack}`);
     }
+    log.push(`${step} ${name} ${error ?? String(text)}`);
     if (error !== undefined) {
       refused++;
       if (saves !== was || kept !== before) return fail(`refused ("${error}") but the scene changed`);
@@ -60,7 +77,8 @@ export async function fight(seed: number, steps: number): Promise<Fight> {
     }
     succeeded[name] = (succeeded[name] ?? 0) + 1;
     if (typeof text !== "string" || !text.trim() || /undefined|NaN|\[object/.test(text)) return fail(`bad text: ${String(text)}`);
-    const after = load(), problems = broken(after);
+    for (const k of pathsOf(move, text)) paths[k] = (paths[k] ?? 0) + 1;
+    const after = read(), problems = broken(after);
     // one slot a turn for the actor of a counted tracked turn (Font of Magic and rests move slots without casting)
     const actor = scene.turn?.tracked ? after.combatants.find((c) => c.id === scene.turn!.actor) : undefined;
     if (actor?.attacksPerAction !== undefined && !["font_of_magic", "rest", "turn", "initiative"].includes(name)) {
@@ -70,5 +88,6 @@ export async function fight(seed: number, steps: number): Promise<Fight> {
     }
     if (problems.length) return fail(...problems);
   }
-  return { succeeded, refused };
+  log.push(kept);
+  return { succeeded, paths, refused, log };
 }
