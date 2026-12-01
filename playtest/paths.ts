@@ -1,46 +1,56 @@
-// The rule paths the gate insists were played, not only offered: each is seen in a call that succeeded, by its input or by what its text says
-// happened. A tool succeeding says little; a Cleave, a Deflect or a Seeking reroll that never landed was never checked.
+// The rule paths the gate insists were played, not only offered. Each is seen by what happened in a call that succeeded: what its text reports,
+// or what changed between the scene before and after. Never by the input alone: asking for a Surge, a Cleave or an ending proves nothing.
+import { slotsLeft } from "./invariants.ts";
 import type { Move } from "./moves.ts";
+import type { Combatant, Scene, Turn } from "../src/types.ts";
 
-type Seen = (tool: string, input: Record<string, unknown>, text: string) => boolean;
-const flag = (tools: string[], key: string): Seen => (t, i) => tools.includes(t) && !!i[key];
-const says = (re: RegExp): Seen => (_t, _i, text) => re.test(text);
-const strikes = ["attack", "grapple", "shove"];
+interface Call { tool: string; input: Record<string, unknown>; text: string; before: Scene; after: Scene }
+type Seen = (c: Call) => boolean;
+
+const says = (re: RegExp): Seen => (c) => re.test(c.text);
+/** the turn's flag or count changed in this call */
+const turned = (of: (t: Turn | undefined) => unknown, to: (was: unknown, now: unknown) => boolean): Seen => (c) => to(of(c.before.turn), of(c.after.turn));
+const set = (of: (t: Turn | undefined) => unknown): Seen => turned(of, (was, now) => !was && !!now);
+const named = (s: Scene, who: unknown): Combatant | undefined => s.combatants.find((x) => x.id === who || x.name === who);
+const spentSorcery: Seen = (c) => c.after.combatants.some((x) => (x.sorcery?.left ?? 0) < (named(c.before, x.id)?.sorcery?.left ?? 0));
+const metamagic = (tool: string): Seen => (c) => c.tool === tool && !!c.input.metamagic && spentSorcery(c);
+const poisoned = (x: Combatant | undefined) => !!x?.conditions?.includes("Poisoned");
 
 export const PATHS: Record<string, Seen> = {
-  "off-hand attack": flag(["attack"], "offhand"),
+  "off-hand attack": set((t) => t?.offhand),
   "Nick": says(/Nick: part of the Attack action/),
-  "Cleave's second attack": flag(["attack"], "cleave"),
-  "Flurry strike": flag(strikes, "flurry"),
-  "Martial Arts strike": flag(strikes, "martialArts"),
+  "Cleave's second attack": turned((t) => t?.cleave, (was, now) => was !== "used" && now === "used"),
+  "Flurry strike": turned((t) => t?.flurry, (was, now) => Number(now) < Number(was)),
+  "Martial Arts strike": turned((t) => t?.bonus, (was, now) => !was && now === "Martial Arts"),
   "legendary action": says(/Legendary action: \d/),
-  "Action Surge": flag(["attack", "save", "effect", "heal", "grapple", "shove", "hide"], "extraAction"),
+  "Action Surge": set((t) => t?.surged),
   "beam": says(/Beam [2-9] of/),
   "Sneak Attack": says(/Sneak Attack \d/),
-  "Cunning Strike": says(/Cunning Strike \(/),
-  "Metamagic on an attack": (t, i) => t === "attack" && !!i.metamagic,
-  "Metamagic on a save": (t, i) => t === "save" && !!i.metamagic,
-  "Metamagic on an effect": (t, i) => t === "effect" && !!i.metamagic,
-  "free casting": flag(["attack", "save", "effect", "heal", "mark", "smite", "damage"], "free"),
+  "Cunning Strike": says(/Cunning Strike \((Poison|Trip|Daze|Knock Out|Obscure)\): [^.]*save|Cunning Strike \(Withdraw\)/),
+  "Metamagic on an attack": metamagic("attack"),
+  "Metamagic on a save": metamagic("save"),
+  "Metamagic on an effect": metamagic("effect"),
+  // a smite is always a slot's casting: free, by a caster with slots, spends none
+  "free casting": (c) => { const by = named(c.before, c.input.caster); return c.tool === "smite" && !!c.input.free && !!by?.slots && slotsLeft(named(c.after, by.id)!) === slotsLeft(by); },
   "slot spent": says(/Level \d slot spent/),
   "uses spent": says(/: \d+ of \d+ left\./),
-  "Lay on Hands' cure": flag(["heal"], "cure"),
+  "Lay on Hands' cure": (c) => c.tool === "heal" && !!c.input.cure && c.before.combatants.some((x) => poisoned(x) && !poisoned(named(c.after, x.id))),
   "Arcane Recovery": says(/Arcane Recovery:/),
-  "held hit": (t) => t === "app:hold",
+  "held hit": (c) => c.tool === "app:hold" && /waits for/.test(c.text),
   "Deflect Attacks": says(/Deflect Attacks:/),
-  "Shield": (t, i) => t === "app:react" && i.name === "Shield",
+  "Shield": (c) => c.tool === "app:react" && (c.after.lasting ?? []).some((l) => l.name === "Shield" && !(c.before.lasting ?? []).some((x) => x.name === "Shield" && x.on === l.on)),
   "recharge roll": says(/recharge \d?d6/),
   "Regeneration": says(/Regeneration: /),
   "concentration broken or replaced": says(/concentration on [^.]+ ends/),
   "dying": says(/is Unconscious and dying/),
   "Stable": says(/is Stable \(/),
   "death": says(/ dies\./),
-  "a check ending a condition": flag(["check"], "ends"),
+  "a check ending a condition": (c) => c.tool === "check" && !!c.input.ends && / is no longer | ends on /.test(c.text),
   "Undead Fortitude": says(/Undead Fortitude:/),
   "Relentless Rage": says(/Relentless Rage:/),
 };
 
-export const pathsOf = (move: Move, text: string): string[] => {
-  const tool = "tool" in move ? move.tool : `app:${move.app}`;
-  return Object.keys(PATHS).filter((k) => PATHS[k]!(tool, move.input, text));
+export const pathsOf = (move: Move, text: string, before: Scene, after: Scene): string[] => {
+  const call: Call = { tool: "tool" in move ? move.tool : `app:${move.app}`, input: move.input, text, before, after };
+  return Object.keys(PATHS).filter((k) => PATHS[k]!(call));
 };

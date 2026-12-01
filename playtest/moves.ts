@@ -44,6 +44,8 @@ export function mover(random: () => number) {
       : { tool: "shove", input: { attacker: turn.name, target: other(turn).name, prone: true, flurry: true } };
     if (turn?.id === "fighter" && s.turn!.light && !s.turn!.offhand && chance(0.5)) return { tool: "attack", input: { attacker: turn.name, attack: "Dagger", target: other(turn).name, offhand: true } };
     if (turn?.id === "fighter" && !s.turn!.attacks && chance(0.25)) return { tool: "attack", input: { attacker: turn.name, attack: "Shortsword", target: other(turn).name } };
+    if (turn?.slots && s.turn!.lastHit?.by === turn.id && !s.turn!.bonus && chance(0.4)) return { tool: "smite", input: { caster: turn.name, spell: "Divine Smite", level: 1, ...flag(0.4, "free") } };
+    if (turn?.id === "paladin" && !s.turn!.attacks && chance(0.3)) return { tool: "attack", input: { attacker: turn.name, attack: "Warhammer", target: other(turn).name, mode: "advantage" } };
     if (turn?.sneak && chance(0.15)) return { tool: "attack", input: { attacker: turn.name, attack: "Rapier", target: other(turn).name, ally: true, cunning: pick(Object.keys(CUNNING)) } };
     const rager = all.find((c) => c.id === "paladin")!, raging = (s.lasting ?? []).some((l) => l.on === rager.id && l.name === "Rage");
     if (turn === rager && !raging && chance(0.25)) return { tool: "effect", input: { caster: rager.name, name: "Rage", level: 7 } };
