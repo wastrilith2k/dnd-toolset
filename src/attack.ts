@@ -21,9 +21,7 @@ import type { Asked, Combatant, Cover, Outcome, Scene, Turn } from "./types.ts";
  * (no distances here). Devious Strikes (Rogue 14: level 14 or more): Daze (2 dice: a CON save or only one of move, action or Bonus Action on its next
  * turn), Knock Out (6: a CON save or Unconscious for 1 minute), Obscure (3: a DEX save or Blinded until the end of its next turn).
  * Improved Cunning Strike (Rogue 11): cunningAlso, a second option. ponytail: the Poisoner's Kit is the app's */
-function strike(s: Scene, by: Combatant, on: Combatant, asked: AttackInput["cunning"], done: AttackInput["cunning"], rng: Rng): string {
-  if (!asked) return "";
-  if (!done) return ` Cunning Strike not applied: it needs this hit's Sneak Attack (with 2d6 or more).`;
+function strike(s: Scene, by: Combatant, on: Combatant, done: Cunning, rng: Rng): string {
   if (done === "withdraw") return ` Cunning Strike (Withdraw): ${by.name} can move up to half its Speed without provoking Opportunity Attacks.`;
   if (on.hp <= 0) return "";
   const e = CUNNING[done]!, dex = by.checks?.dex;
@@ -58,7 +56,8 @@ export const CUNNING: Record<string, { name: string; cost: number; save?: "con" 
  * d20: the attacker's own d20 faces, when a player rolls for their character (two with Advantage or Disadvantage); else the Rng rolls.
  * offhand: the Light property's extra attack (two-weapon fighting), its damage without a positive ability modifier (the app leaves it off
  * for a character with the Two-Weapon Fighting style). On a tracked turn it's the Bonus Action, unless the weapon's mastery is Nick; once a
- * turn. flurry: one of Flurry of Blows' Unarmed Strikes; martialArts: a Monk's Unarmed Strike as its Bonus Action. ponytail: no Light check.
+ * turn. flurry: one of Flurry of Blows' Unarmed Strikes; martialArts: a Monk's Unarmed Strike as its Bonus Action. ponytail: Light is checked only
+ * on weapons whose light is set, and not that the off-hand weapon is a different one.
  * ally: an ally of the attacker (not Incapacitated) is within 5 ft of the target, for Sneak Attack (the app knows the positions, or asks).
  * hold: on a hit, roll the damage but leave it on scene.pending for the target's reaction (Shield, Uncanny Dodge: pending.ts).
  * cover: the target's, +2 or +5 to its AC. legendaryAction: a legendary action's attack, off the attacker's turn, spending cost (1 by default) of
@@ -149,6 +148,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (running) {
     const spentOnce = asks.find((k) => FREE.includes(k) && carried?.names.includes(k));
     if (spentOnce) return { error: `${spentOnce} Spell is once a casting: an earlier beam used it.` };
+    const typed = input.transmute?.trim().toLowerCase();
+    if (typed && typed !== carried?.transmute?.trim().toLowerCase()) return { error: `Transmuted Spell's damage type is chosen when the spell is cast, on its first beam: this casting's is ${carried?.transmute ?? "not changed"}.` };
     const late = fresh.find((k) => !FREE.includes(k));
     if (late) return { error: `Metamagic is chosen when the spell is cast, on its first beam: ${late} can't be added now (Empowered and Seeking can).` };
   }
@@ -286,18 +287,21 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const rolls = rollEmpowered(asked.map((p) => (crit ? doubled(p.dice) : p.dice)), rng, meta?.has("empowered") ? meta.cha : 0, asked.map((_, i) => i < atk.damage.length));
   const parts = asked.map((p, i) => ({ ...p, r: rolls[i]! }));
   // Sneak Attack: once per turn (the turn it is made on, an opportunity attack's included), a Finesse or Ranged weapon, Advantage or an ally by
-  // the target without Disadvantage; not spent on a blow that drops the target by itself. ponytail: no Cunning Strike
+  // the target without Disadvantage; not spent on a blow that drops the target by itself
   // with no turn in the scene at all (a reaction before anyone's turn), one with no actor keeps the count until a turn starts
   let cunning = false; // its Sneak Attack paid the Cunning Strike dice
+  const price = wants.reduce((t, k) => t + CUNNING[k]!.cost, 0);
   const qualifies = !!by.sneak && !atk.spell && (atk.finesse || atk.ranged) && (m.mode === "advantage" || (input.ally === true && m.mode !== "disadvantage"));
   const used = s.turn ?? (s.turn = { actor: "" }), type = atk.damage[0]!.type, dfn = armored(s, on), lands = defended(dfn, [{ amount: 1, type }]).amount > 0; // not on an immunity
   // against Undead Fortitude a blow that drops it may not keep it down: Sneak Attack raises the save's DC, so it isn't held back
   const fortitude = has(on.traits, "undead fortitude") && !crit && type.trim().toLowerCase() !== "radiant";
   if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && (fortitude || defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0))) {
-    // Cunning Strike: one Sneak Attack die fewer, removed before the roll (not on a held hit: its effect would come after a reaction it can't wait for)
-    const n = /^\s*(\d+)d6\s*$/.exec(by.sneak!), cost = wants.reduce((t, k) => t + CUNNING[k]!.cost, 0), sneak = wants.length && !input.hold && n && Number(n[1]) > cost ? `${Number(n[1]) - cost}d6` : by.sneak!;
-    if (wants.length && sneak !== by.sneak) cunning = true;
-    parts.push({ dice: sneak, type, label: "Sneak Attack", r: roll(crit ? doubled(sneak) : sneak, rng) });
+    // Cunning Strike: its dice come off before the roll (all of them, when there are just enough). Not on a held hit: its effect would come after a
+    // reaction it can't wait for
+    const n = /^\s*(\d+)d6\s*$/.exec(by.sneak!);
+    cunning = !!wants.length && !input.hold && !!n && Number(n[1]) >= price;
+    const sneak = cunning ? `${Number(n![1]) - price}d6` : by.sneak!;
+    if (!sneak.startsWith("0d")) parts.push({ dice: sneak, type, label: "Sneak Attack", r: roll(crit ? doubled(sneak) : sneak, rng) });
     used.sneak = [...(used.sneak ?? []), by.id];
   }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
@@ -308,7 +312,10 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit });
   if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}) }; // a smite can follow it (smite.ts)
-  let mastery = (input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng)) + (cunning ? wants.map((k) => strike(s, by, on, k, k, rng)).join("") : strike(s, by, on, input.cunning, undefined, rng)) + hitRider(s, cast.def, by, on, l.dealt);
+  // Knock Out is rolled last: an Unconscious target would fail a Trip's save unrolled
+  const struck = cunning ? [...wants].sort((a, b) => Number(a === "knockout") - Number(b === "knockout")).map((k) => strike(s, by, on, k, rng)).join("")
+    : wants.length ? ` Cunning Strike not applied: it needs this hit's Sneak Attack, with at least the ${price}d6 it costs.` : "";
+  let mastery = (input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng)) + struck + hitRider(s, cast.def, by, on, l.dealt);
   if (atk.mastery === "Cleave" && !input.cleave && !off && turn.cleave !== "used") {
     if (atk.mod === undefined) mastery = ` Cleave not applied: ${atk.name} has no mod in the scene.`;
     else {

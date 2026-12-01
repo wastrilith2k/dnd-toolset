@@ -15,3 +15,12 @@
 ## Tests (`test/rules-gaps.test.ts`)
 
 Each change, including the refusals, with errors changing nothing.
+
+## Review (2026-12-01)
+
+First pass: CHANGES REQUIRED. Fixed:
+- Passed places count for anyone out of play, not only the `dead`: a monster killed by damage is just at 0 HP (the common case; the first test set `dead` by hand).
+- A skipped creature's "until the end of its next turn" effects end as its place passes.
+- Minor: a later beam can't change or add Transmuted's type; two Cunning Strikes may take every Sneak Attack die, a failed one says what it costs, Knock Out is rolled last; an untracked repeat of the current actor counts no round.
+
+Not changed (ponytail): Flaming Sphere's save made on its caster's own turn also counts as the Bonus Action; Light doesn't require a different weapon.

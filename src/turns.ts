@@ -83,9 +83,16 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): 
   if (actor !== undefined && was >= 0 && now >= 0 && now <= was) s.round = (s.round ?? 1) + 1;
   const prev = s.turn?.actor ? s.combatants.find((c) => c.id === s.turn!.actor) : undefined;
   let text = prev ? endTurn(s, prev, rng) : "";
-  // the dead whose places in the order are passed take no turn, but what lasts to their turns still runs out
+  // those out of play (dead, or at 0 HP with no death saves: upNext skips them) take no turn when their places in the order pass, but what lasts
+  // to their turns still runs out, what lasts to a turn's end too. The same actor again is a round only on a tracked turn
   const order = s.order ?? [], from = prev ? order.indexOf(prev.id) : -1, to = order.indexOf(who.id);
-  if (from >= 0 && to >= 0) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) if (find(s, order[i]!)?.dead) text += countDown(s, order[i]!);
+  if (from >= 0 && to >= 0 && (from !== to || s.turn?.tracked)) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) {
+    const gone = find(s, order[i]!);
+    if (!gone || inPlay(gone)) continue;
+    text += countDown(s, gone.id);
+    const over = (s.lasting ?? []).filter((l) => l.by === gone.id && l.endOf && (l.left ?? 0) < 0);
+    text += over.map((l) => ` ${l.name} ends on ${find(s, l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => over.includes(l));
+  }
   text += beginTurn(s, who.id, rng);
   s.turn!.tracked = true;
   text += startOfTurn(s, who, rng);

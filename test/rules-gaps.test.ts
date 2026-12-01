@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveAttack } from "../src/attack.ts";
 import type { AttackInput } from "../src/attack.ts";
+import { resolveDamage } from "../src/direct.ts";
 import { resolveFocus } from "../src/focus.ts";
 import { resolveEffect } from "../src/lasting.ts";
 import { resolveSave } from "../src/saves.ts";
@@ -155,6 +156,48 @@ test("a dead creature's counted effects still run out when its place in the orde
   assert.equal(t.turn!.actor, "orc");
   assert.equal(c(t, "orc").conditions, undefined);
   assert.deepEqual(t.effects, []);
+});
+
+test("review: a monster killed by damage (0 HP, never marked dead) counts too, and what lasts to the end of its turn ends as its place passes", () => {
+  const s = scene();
+  s.order = ["pc", "goblin", "orc"];
+  let t = ok(nextTurn(s, "pc", faces())).scene;
+  t.lasting = [{ name: "Stunning Strike", by: "goblin", on: "orc", conditions: ["Stunned"], left: 0 }, { name: "Obscure", by: "goblin", on: "pc", conditions: ["Blinded"], left: 0, endOf: true }];
+  c(t, "orc").conditions = ["Stunned"];
+  c(t, "pc").conditions = ["Blinded"];
+  t = ok(resolveDamage(t, { targets: ["Goblin"], damage: [{ dice: "50", type: "slashing" }] }, faces())).scene;
+  assert.equal(c(t, "goblin").dead, undefined, "the common death: just 0 HP");
+  t = ok(nextTurn(t, undefined, faces())).scene;
+  assert.equal(c(t, "orc").conditions, undefined);
+  assert.equal(c(t, "pc").conditions, undefined);
+});
+
+test("review: naming the current actor on an untracked turn doesn't count a round of skipped places", () => {
+  const s = scene();
+  s.order = ["pc", "goblin", "orc"];
+  s.turn = { actor: "pc" };
+  c(s, "goblin").hp = 0;
+  s.lasting = [{ name: "Long", by: "goblin", on: "orc", left: 5 }];
+  assert.equal(ok(nextTurn(s, "pc", faces())).scene.lasting![0]!.left, 5);
+});
+
+test("review: two Cunning Strikes may take every Sneak Attack die; too many say what they cost; Knock Out is rolled last", () => {
+  const s = rogue(14);
+  c(s, "vesh").sneak = "7d6";
+  const all = ok(resolveAttack(s, stab({ cunning: "knockout", cunningAlso: "trip" }), faces([15, 20], [3, 20], [1, 8], [2, 20], [2, 20])));
+  assert.doesNotMatch(all.result.text, /Sneak Attack \d/);
+  assert.match(all.result.text, /Cunning Strike \(Trip\).*Cunning Strike \(Knock Out\)/);
+  assert.deepEqual(all.scene.turn!.sneak, ["vesh"]);
+  const over = ok(resolveAttack(s, stab({ cunning: "knockout", cunningAlso: "daze" }), faces([15, 20], [3, 20], [1, 8], ...n(7, 1, 6))));
+  assert.match(over.result.text, /Cunning Strike not applied: it needs this hit's Sneak Attack, with at least the 8d6 it costs\./);
+});
+
+test("review: a later beam can't change Transmuted's type or bring a stray one", () => {
+  const s = blaster();
+  c(s, "pc").attacks!.push({ name: "Scorching Ray", toHit: 5, damage: [{ dice: "2d6", type: "fire" }], spell: true, ranged: true });
+  const one = ok(beam(s, { attack: "Scorching Ray", level: 2, metamagic: ["transmuted"], transmute: "cold" }, [15, 20], [3, 6], [3, 6])).scene;
+  assert.match(err(beam(one, { attack: "Scorching Ray", metamagic: ["transmuted"], transmute: "acid" })), /chosen when the spell is cast/);
+  assert.match(err(beam(one, { attack: "Scorching Ray", transmute: "acid" })), /chosen when the spell is cast/);
 });
 
 test("a dead caster's untimed spell is left alone", () => {
