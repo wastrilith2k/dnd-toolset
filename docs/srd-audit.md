@@ -66,3 +66,4 @@ All fixed in C7 (`docs/plans/2026-12-01-c7-srd-features.md`; `test/srd-features.
 | S17 | Shining Smite ends earlier concentration even when its damage drops the target |
 | S18 | Two CR ≤1 Beasts are missing: Mule, Octopus |
 | S19 | Wild Shape stops casting, but a concentration spell already running can still be called (C7's review) |
+| S20 | A later Vampiric Touch (or Spiritual Weapon) attack still takes Extended and spends its point for nothing (C7's re-check) |
