@@ -4,12 +4,12 @@
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { rollPart, scale } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { has, inPlay } from "./conditions.ts";
+import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { revive } from "./death.ts";
 import { takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { bearing, endLasting, entry } from "./lasting.ts";
-import { spendUse } from "./uses.ts";
+import { spendAbility, spendUse, usesOf } from "./uses.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
@@ -58,7 +58,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   if (taken) return taken;
   const acted = by && h?.level && !h.bonus ? takeMagic(s, by, h.name, input.extraAction) : undefined; // a healing spell
   if (acted) return acted;
-  const slot = by && h?.level ? castSlot(s, by, h.name, level, input.free) : { text: "" };
+  const slot = by && h?.level ? castSlot(s, by, h.name, level, input.free, h.level) : { text: "" };
   if ("error" in slot) return slot;
   const ons: Combatant[] = [];
   for (const t of input.targets) {
@@ -74,6 +74,15 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   // other with its own uses
   const feature = by && !spell ? input.source?.trim().toLowerCase() : undefined, hands = feature === "lay on hands";
   let used = "";
+  // a listed feature's healing names who uses it, or its pool and uses would go uncounted
+  const named = input.source?.trim().toLowerCase();
+  if (!by && (named === "lay on hands" || named === "second wind") && s.combatants.some((x) => usesOf(x, named))) return { error: `${input.source!.trim()} spends its user's uses: give by.` };
+  if (feature === "lay on hands" || feature === "second wind" || feature === "divine spark") {
+    const stuck = cantAct(by!);
+    if (stuck) return { error: `${by!.name} is ${title(stuck)}: it can't act.` };
+    if (ons.length !== 1) return { error: `${input.source!.trim()} heals one creature at a time.` };
+    if (feature === "second wind" && ons[0] !== by) return { error: `Second Wind heals only ${by!.name}, who uses it.` };
+  }
   if (input.cure) {
     if (!hands) return { error: 'cure is Lay on Hands\' (source "Lay on Hands", by the Paladin).' };
     if (ons.length !== 1) return { error: "Lay on Hands cures one creature at a time." };
@@ -83,7 +92,8 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     if (hands && input.amount === undefined) return { error: "Lay on Hands restores a number of points from its pool: give amount." };
     const turn = hands || feature === "second wind" ? takeBonus(s, by!, input.source!.trim()) : feature === "divine spark" ? takeMagic(s, by!, input.source!.trim(), input.extraAction) : undefined;
     if (turn) return turn;
-    const paid = input.free ? { text: "" } : spendUse(by!, feature === "divine spark" ? "Channel Divinity" : feature, hands ? input.amount! + (input.cure ? 5 : 0) : 1);
+    const paid = input.free ? { text: "" } : hands || feature === "second wind" ? spendUse(by!, feature, hands ? input.amount! + (input.cure ? 5 : 0) : 1)
+      : feature === "divine spark" ? spendUse(by!, "Channel Divinity") : spendAbility(by!, feature);
     if ("error" in paid) return paid;
     used = paid.text;
   }
@@ -91,6 +101,8 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   if (input.cure) {
     const on = ons[0]!, only = (k: string) => k.trim().toLowerCase() === "poisoned";
     endLasting(s, (l) => l.on === on.id && !!l.conditions?.length && l.conditions.every(only));
+    // an effect with other conditions keeps those, and no longer holds Poisoned
+    for (const l of s.lasting ?? []) if (l.on === on.id && l.conditions?.some(only)) l.conditions = l.conditions.filter((k) => !only(k));
     on.conditions = (on.conditions ?? []).filter((k) => !only(k));
     if (!on.conditions.length) delete on.conditions;
     cured = ` ${on.name} is no longer Poisoned.`;

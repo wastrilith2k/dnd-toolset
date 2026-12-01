@@ -36,8 +36,8 @@ const mode = (what: string) => z.enum(["normal", "advantage", "disadvantage", "b
   .describe(`Advantage or Disadvantage on the ${what} from circumstances only; both: it has each. Leave out conditions, traits and masteries: the tool adds them`);
 
 const slot = z.number().int().min(1).max(9);
-const surge = z.boolean().optional().describe("true: Action Surge pays for this spell's action, after the turn's Attack action (once a turn)");
-const free = z.boolean().optional().describe("true: a feature or an item casts it (Paladin's Smite, Favored Enemy, Armor of Shadows, a wand, a ritual): no spell slot is spent");
+const surge = z.boolean().optional().describe("true: Action Surge pays for this action, after the turn's Attack action or another (once a turn)");
+const free = z.boolean().optional().describe("true: nothing pays here (a wand or other item the scene doesn't track, a ritual, a trait that casts at will like Armor of Shadows): no slot and no listed use is spent. For Paladin's Smite, Favored Enemy or a monster's X/Day listed in uses, leave free out: the tool spends the use");
 const meta = (options: string) => z.array(z.string()).optional()
   .describe(`The caster's Sorcerer Metamagic on this spell (by is the caster): ${options}. The tool checks they know it, spends the Sorcery Points, and applies it. One option per spell; Empowered and Seeking can join another`);
 const transmute = z.string().optional().describe("With the transmuted option: the new damage type (acid, cold, fire, lightning, poison or thunder)");
@@ -193,7 +193,7 @@ const healInput = z.object({
   dice: z.string().optional().describe('Dice for any other healing: "1d10+5" (Second Wind)'),
   amount: z.number().int().min(0).optional().describe("A fixed amount: Lay on Hands' points spent"),
   temp: z.boolean().optional().describe("true: temporary HP instead of healing (they don't stack: the higher stays)"),
-  source: z.string().optional().describe('What heals, for the text: "Lay on Hands", "Second Wind"'),
+  source: z.string().optional().describe('What heals: "Lay on Hands", "Second Wind", "Divine Spark" or an ability of its own name. With by, the tool spends its listed uses (Lay on Hands: amount from the pool)'),
 });
 
 const grappleInput = z.object({
@@ -259,7 +259,7 @@ const ATTACK =
   "text says. When a hit offers Cleave, call again on the second creature with cleave: true. An opportunity attack takes reaction: true. " +
   "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target; Pack Tactics reads it too). " +
   "An attack off the attacker's turn spends its reaction (one a round, back on its turn); a Recharge attack waits for its recharge. " +
-  "A spell attack spends the caster's slot when the scene has its slots (free: a feature or item pays). " +
+  "A spell attack spends the caster's slot or its listed uses of the spell, whichever the scene has. " +
   "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
 
 const SAVE =
@@ -270,7 +270,7 @@ const SAVE =
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
   "tool's other save spells go through effect). With by and source naming a Recharge ability (Fire Breath), the tool spends it and rolls its " +
-  "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it. With by and its slots in the scene a spell spends one (free: a feature or item pays). " +
+  "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it. With by, a spell spends the caster's slot or listed uses, and an ability listed in uses (a monster's X/Day, Turn Undead's Channel Divinity) spends one. " +
   "Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
   "An {error} changed nothing.";
 
@@ -280,7 +280,7 @@ const EFFECT =
   "a Paladin's Aura of Protection (mod: its CHA modifier; targets: the creatures within 10 ft; end it when the Paladin can't act). The tool " +
   "rolls a save spell's saves, records the effect, and from then on attack and save apply it themselves (Bless's d4, Shield of Faith's AC, " +
   "Faerie Fire's Advantage, Hold Person's Paralyzed). It keeps the caster's concentration: a new concentration spell ends the old one, and " +
-  "damage rolls the CON save. Never add these to a roll yourself. With the caster's slots in the scene the tool spends one (else spend it yourself). An {error} changed nothing.";
+  "damage rolls the CON save. Never add these to a roll yourself. The tool spends the caster's slot or listed uses when the scene has them (a Rage use for Rage; else spend it yourself). An {error} changed nothing.";
 
 const END =
   "End something early: a creature's concentration (it drops the spell, and its effects end), an effect (Rage, Dodge, Bless), a mark (Hex), " +
@@ -329,7 +329,7 @@ const HEAL =
 
 const SMITE =
   "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +
-  "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn. With the caster's slots in the scene the tool spends one (else spend it yourself). Never roll it by hand. An {error} changed nothing.";
+  "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn. The tool spends the caster's slot or listed uses when the scene has them (a Rage use for Rage; else spend it yourself). Never roll it by hand. An {error} changed nothing.";
 
 const GRAPPLE =
   "Grapple a creature (an Unarmed Strike's option, one of the Attack action's attacks): it makes a STR or DEX save (its better one) against " +
@@ -350,7 +350,7 @@ const HIDE =
 
 const MARK =
   "Hex or Hunter's Mark: put the caster's mark on a creature, or move it once the marked creature drops to 0 HP. From then on each of the " +
-  "caster's attack hits on that creature adds the mark's die by itself: never roll it. Casting it spends the caster's slot when the scene has its slots. An {error} changed nothing.";
+  "caster's attack hits on that creature adds the mark's die by itself: never roll it. Casting it spends the caster's slot or listed uses of it when the scene has them. An {error} changed nothing.";
 
 /** the tools, each loading its Scene from getSession(ctx), where ctx is execute's second argument (Mastra's context with requestContext,
  * or the AI SDK's call options: v7's context, v6's experimental_context). An {error} result is never saved. */

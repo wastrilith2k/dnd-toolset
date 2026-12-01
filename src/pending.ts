@@ -10,6 +10,7 @@ import { cantAct, has } from "./conditions.ts";
 import { entry, reveal } from "./lasting.ts";
 import { find, land } from "./scene.ts";
 import { castSlot } from "./slots.ts";
+import { usesOf } from "./uses.ts";
 import { ATTACK_SPELLS, hitRider } from "./spells.ts";
 import type { Outcome, Scene } from "./types.ts";
 
@@ -36,10 +37,11 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   if (rage && /^shield$/i.test((react as { name: string }).name.trim())) return { error: `${on.name} is in a ${rage.name}: it can't cast Shield.` };
   // Shield is a level 1 spell: its slot is spent when the scene has the caster's (the lowest it has left)
   let shown = "";
-  if (react.kind === "ac" && /^shield$/i.test(react.name?.trim() ?? "") && !up && !react.free && on.slots) {
-    const lowest = on.slots.filter((x) => x.left > 0).sort((a, b) => a.level - b.level)[0];
-    if (!lowest) return { error: `${on.name} has no spell slot left for Shield: the hit lands as it is (kind: none).` };
-    const slot = castSlot(s, on, "Shield", lowest.level);
+  if (react.kind === "ac" && /^shield$/i.test(react.name?.trim() ?? "") && !up && !react.free && (on.slots || usesOf(on, "Shield"))) {
+    // its own uses (an innate or item's Shield listed in uses), else the lowest slot it has left
+    const own = usesOf(on, "Shield"), lowest = own && (own.left > 0 || !on.slots) ? own.level ?? 1 : on.slots?.filter((x) => x.left > 0).sort((a, b) => a.level - b.level)[0]?.level;
+    if (lowest === undefined) return { error: `${on.name} has no spell slot left for Shield: the hit lands as it is (kind: none).` };
+    const slot = castSlot(s, on, "Shield", lowest, false, 1);
     if ("error" in slot) return slot;
     shown = slot.text;
   }

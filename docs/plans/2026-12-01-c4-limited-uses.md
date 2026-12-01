@@ -35,3 +35,16 @@
 ## Tests (`test/uses.test.ts`)
 
 Each row spending and refusing (changing nothing), unlisted features untouched, rests by `back`, Sorcerous Restoration, Hide and Dodge as actions, Cunning Action, the tools in the AI SDK shape.
+
+## Review (2026-12-01)
+
+First pass: CHANGES REQUIRED. Fixed:
+- Lay on Hands and Divine Spark heal one creature, Second Wind its user; all three need a user who can act.
+- A use casts a spell at one level only (the entry's `level`, else the spell's lowest): a higher casting takes a slot or is refused.
+- Shield spends its own listed uses.
+- Lay on Hands' cure takes Poisoned out of every effect on the creature.
+- An off-table concentration ability paid from uses stays concentrated on when all save, so it isn't paid again.
+- An ability that is an attack and a save (a Gore and its knockdown) spends one use (`Turn.paired`, as Ice Knife).
+- `free`'s description no longer tells the model to skip a listed use; free-text names never spend a feature that has its own tool; `inspire` needs a Bard who can act; Rage while raging spends no second use; Lay on Hands and Second Wind without `by` are refused when someone lists them; descriptions.
+
+Not changed (ponytail): Sorcerous Restoration applies by itself on a Short Rest whenever points are missing (the rule makes it a choice).

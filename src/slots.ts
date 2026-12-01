@@ -11,11 +11,15 @@ const list = (c: Combatant) => (c.slots ?? []).map((x) => `${x.left}/${x.max} le
 
 /** a spell of level cast by by (mutates s): this turn's one slot (economy.ts), then, when the scene has its slots, one of that level, Pact Magic's
  * first (a Short Rest brings it back). Nothing for a cantrip (level 0) or a free casting (a feature or an item pays). text: " Level 3 slot spent (0 left)." */
-export function castSlot(s: Scene, by: Combatant, what: string, level: number, free?: boolean): { error: string } | { text: string } {
+export function castSlot(s: Scene, by: Combatant, what: string, level: number, free?: boolean, lowest?: number): { error: string } | { text: string } {
   if (free || level < 1) return { text: "" };
-  // the spell's own uses (a monster's X/Day, Paladin's Smite listed as "Divine Smite") pay before a slot; with none left, a slot if it has them
-  const own = usesOf(by, what);
-  if (own && (own.left > 0 || !by.slots)) return spendUse(by, what);
+  // the spell's own uses (a monster's X/Day, Paladin's Smite listed as "Divine Smite") pay before a slot, at their level only (the entry's, else
+  // the spell's lowest: no upcast comes free); otherwise, or with none left, a slot if it has them. ponytail: a spell the table doesn't know
+  // has no lowest, so only an entry's level holds it
+  const own = usesOf(by, what), at = own?.level ?? lowest;
+  const fits = at === undefined || level === at;
+  if (own && fits && (own.left > 0 || !by.slots)) return spendUse(by, what);
+  if (own && !fits && !by.slots) return { error: `${by.name} has no level ${level} slot for ${what}: its uses cast it at level ${at}.` };
   const turn = takeSlot(s, by, what);
   if (turn) return turn;
   if (!by.slots) return { text: "" };

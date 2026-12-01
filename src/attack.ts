@@ -10,7 +10,7 @@ import { graze, onHit, rollMode } from "./masteries.ts";
 import { FREE, metaName, payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { bonusStrike, eitherOnly, pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
-import { spendUse } from "./uses.ts";
+import { spendAbility, spendUse, usesOf } from "./uses.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
@@ -233,7 +233,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     if (!half) {
       const refused = !off && !spirit && !quick ? takeMagic(s, by, atk.name, input.extraAction) : undefined;
       if (refused) return refused;
-      const slot = castSlot(s, by, atk.name, going ? 0 : level, input.free);
+      const slot = castSlot(s, by, atk.name, going ? 0 : level, input.free, cast.def?.level);
       if ("error" in slot) return slot;
       slotted = slot.text;
       if (!off && cast.def?.burst) pair(s, by, cast.def.name, "attack", level);
@@ -241,9 +241,14 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   // an ability with its own uses (a monster's X/Day attack, a cantrip so listed): a spell of level 1 or higher paid above (castSlot)
   if (!running && !input.free && !(atk.spell && (input.level ?? cast.def?.level ?? 0) > 0)) {
-    const own = spendUse(by, atk.name);
-    if ("error" in own) return own;
-    slotted += own.text;
+    // (an ability whose save paid already, the other half, spends nothing)
+    const rider = usesOf(by, atk.name) ? paired(s, by, atk.name, "attack") : false;
+    if (rider !== true) {
+      const own = spendAbility(by, atk.name);
+      if ("error" in own) return own;
+      slotted += own.text;
+      if (own.text && !off) pair(s, by, atk.name, "attack", 0, rng);
+    }
   }
   const counted = counts ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by)) : { text: "" };
   if ("error" in counted) return counted;

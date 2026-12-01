@@ -7,6 +7,7 @@ import { takeBonus } from "./economy.ts";
 import { spendUse } from "./uses.ts";
 import { d20s, roll } from "./dice.ts";
 import type { RollResult, Rng } from "./dice.ts";
+import { cantAct, title } from "./conditions.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
@@ -58,6 +59,8 @@ export function resolveInspire(scene: Scene, input: { bard?: string; target: str
   if (input.level === undefined) return { error: "level is the Bard's level, 1 to 20." };
   if (by === on) return { error: "Bardic Inspiration goes to another creature, not the Bard." };
   if (!Number.isInteger(input.level) || input.level < 1 || input.level > 20) return { error: "level is the Bard's level, 1 to 20." };
+  const stuck = cantAct(by);
+  if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
   const taken = takeBonus(s, by, "Bardic Inspiration");
   if (taken) return taken;
   const paid = spendUse(by, "Bardic Inspiration");

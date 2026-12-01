@@ -30,7 +30,7 @@ export function placeMark(scene: Scene, { by, spell, target, level = 1, free }: 
   if (taken) return taken;
   const moving = !!old && caster.concentrating === sp.name;
   if (!Number.isInteger(level) || level < 1 || level > 9) return { error: `${sp.name} takes a level 1 or higher slot.` };
-  const slot = moving ? { text: "" } : castSlot(s, caster, sp.name, level, free); // casting it spends a slot (a move doesn't)
+  const slot = moving ? { text: "" } : castSlot(s, caster, sp.name, level, free, 1); // casting it spends a slot (a move doesn't)
   if ("error" in slot) return slot;
   const ended = moving ? "" : endConcentration(s, caster, ` (${sp.name} replaces it)`);
   s.marks = [...(s.marks ?? []).filter((m) => m !== old), { spell: sp.name, by: caster.id, on: on.id, die: sp.die, type: sp.type }];

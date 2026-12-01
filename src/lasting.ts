@@ -255,14 +255,15 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (!def.level && !def.cantrip) { // a feature or an action: its own uses (Rage), and Dodge takes the action
     const acted = def.name === "Dodge" && !input.noAction ? takeAction(s, by, def.name, input.extraAction) : undefined;
     if (acted) return acted;
-    const own = input.free ? { text: "" } : spendUse(by, def.name);
+    const running = (s.lasting ?? []).some((l) => l.by === by.id && l.on === by.id && l.name === def.name); // Rage while raging: no second use
+    const own = input.free || running ? { text: "" } : spendUse(by, def.name);
     if ("error" in own) return own;
     slotted = own.text.trim();
   }
   if (def.level || def.cantrip) { // a spell: the Magic action unless it's a Bonus Action, and a slot unless a cantrip
     const refused = !def.bonus && !quick ? takeMagic(s, by, def.name, input.extraAction) : undefined;
     if (refused) return refused;
-    const slot = castSlot(s, by, def.name, def.level ? level : 0, input.free);
+    const slot = castSlot(s, by, def.name, def.level ? level : 0, input.free, def.level);
     if ("error" in slot) return slot;
     slotted = slot.text.trim();
   }

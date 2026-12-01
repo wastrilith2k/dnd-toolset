@@ -8,6 +8,13 @@ const key = (x: string) => x.trim().toLowerCase();
 /** c's tracked uses of name, any case */
 export const usesOf = (c: Combatant, name: string) => c.uses?.find((u) => key(u.name) === key(name));
 
+/** the features spent by their own tool only: a free-text source or an attack of the same name never spends them */
+const OWN_TOOL = ["rage", "action surge", "second wind", "lay on hands", "channel divinity", "bardic inspiration", "sorcerous restoration"];
+
+/** a monster's or item's ability named by free text (a save's or heal's source, an attack's name): its uses spent, if c lists it and it isn't one
+ * of the features with their own tool */
+export const spendAbility = (c: Combatant, name: string): { error: string } | { text: string } => (OWN_TOOL.includes(key(name)) ? { text: "" } : spendUse(c, name));
+
 /** n uses of name spent (mutates c). Nothing ("") when c doesn't list it. text: " Rage: 1 of 2 left." */
 export function spendUse(c: Combatant, name: string, n = 1): { error: string } | { text: string } {
   const u = usesOf(c, name);

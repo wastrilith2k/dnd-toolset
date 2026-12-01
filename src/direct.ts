@@ -44,7 +44,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (mute) return { error: `${by.name} is in a ${mute.name}: it can't cast spells.` };
     const acted = takeMagic(s, by, "Magic Missile", input.extraAction);
     if (acted) return acted;
-    const slot = castSlot(s, by, "Magic Missile", input.level ?? 1, input.free);
+    const slot = castSlot(s, by, "Magic Missile", input.level ?? 1, input.free, 1);
     if ("error" in slot) return slot;
     slotted = slot.text + reveal(s, by); // casting it ends the caster's Invisibility
   }

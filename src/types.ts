@@ -107,7 +107,7 @@ export interface Combatant {
   /** a Monk's Focus Points: all back on a Short or Long Rest (focus.ts) */
   focus?: { left: number; max: number };
   /** limited uses by feature, ability or spell name (a pool's left is its points); back: when they return (uses.ts). Only those listed are tracked */
-  uses?: { name: string; left: number; max: number; back?: "short" | "long" | "short-one" }[];
+  uses?: { name: string; left: number; max: number; back?: "short" | "long" | "short-one"; /** a spell's uses: the level they cast it at (its lowest when unset) */ level?: number }[];
   /** its spell slots by level (pact: Pact Magic's, back on a Short Rest): when set, casting spends them (slots.ts) */
   slots?: { level: number; left: number; max: number; pact?: true }[];
   /** a Wizard's Arcane Recovery: its Wizard level; used, until its next Long Rest (rest.ts) */

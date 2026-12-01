@@ -9,6 +9,8 @@ import { resolveHide } from "../src/hide.ts";
 import { resolveInspire } from "../src/inspiration.ts";
 import { resolveEffect } from "../src/lasting.ts";
 import { placeMark } from "../src/marks.ts";
+import { resolvePending } from "../src/pending.ts";
+import { resolveSmite } from "../src/smite.ts";
 import { resolveRest } from "../src/rest.ts";
 import { resolveSave } from "../src/saves.ts";
 import { startTurn } from "../src/scene.ts";
@@ -139,6 +141,78 @@ test("Hide and Dodge take the action; Cunning Action hides as a Bonus Action; Pa
   const monk = ok(miss(hero())).scene;
   c(monk, "pc").focus = { left: 2, max: 5 };
   ok(resolveFocus(monk, { who: "pc", use: "patient_defense", spend: true }, faces()));
+});
+
+test("review: a feature's healing has its own targets: one for Lay on Hands and Divine Spark, the user for Second Wind", () => {
+  const heal = (source: string, targets: string[], o: object = {}) => resolveHeal(hero(), { targets, source, by: "pc", ...o }, faces());
+  assert.match(err(heal("Lay on Hands", ["Tomas", "Goblin"], { amount: 5 })), /one creature/);
+  assert.match(err(heal("Divine Spark", ["Tomas", "Goblin"], { dice: "1d8" })), /one creature/);
+  assert.match(err(heal("Second Wind", ["Goblin"], { dice: "1d10" })), /heals only Tomas/);
+});
+
+test("review: a use casts a spell at one level only; a higher one takes a slot, or is refused", () => {
+  const s = hero();
+  c(s, "pc").uses!.push(use("Divine Smite", 1), use("Hunter's Mark", 1));
+  c(s, "pc").slots = [{ level: 1, left: 1, max: 1 }];
+  const hit = ok(resolveAttack(s, { attacker: "pc", attack: "Rapier", target: "orc" }, faces([15, 20], [3, 8]))).scene;
+  assert.match(err(resolveSmite(hit, { caster: "pc", spell: "Divine Smite", level: 5 }, faces())), /no level 5 slot/);
+  assert.equal(uses(ok(resolveSmite(hit, { caster: "pc", spell: "Divine Smite", level: 1 }, faces([1, 8], [1, 8]))).scene, "Divine Smite"), 0);
+  const marked = ok(placeMark(s, { by: "pc", spell: "Hunter's Mark", target: "orc", level: 1 })).scene;
+  assert.equal(c(marked, "pc").slots![0]!.left, 1);
+  assert.match(err(placeMark(s, { by: "pc", spell: "Hunter's Mark", target: "orc", level: 3 })), /no level 3 slot/);
+  const monster = hero();
+  c(monster, "pc").uses!.push({ ...use("Fireball", 1), level: 5 });
+  ok(resolveSave(monster, { targets: ["Orc"], dc: 13, source: "Fireball", by: "pc", level: 5 }, faces(...Array.from({ length: 10 }, () => [1, 6] as [number, number]), [20, 20])));
+});
+
+test("review: Shield's own use pays for it, and runs out", () => {
+  const s = hero();
+  c(s, "orc").attacks = [{ name: "Axe", toHit: 5, damage: [{ dice: "1d12", type: "slashing" }] }];
+  c(s, "pc").uses!.push(use("Shield", 1));
+  const held = () => { const x = structuredClone(s); delete x.turn; return ok(resolveAttack(x, { attacker: "orc", attack: "Axe", target: "pc", hold: true }, faces([12, 20], [4, 12]))).scene; };
+  assert.equal(uses(ok(resolvePending(held(), { kind: "ac", ac: 5, name: "Shield" })).scene, "Shield"), 0);
+  const dry = held();
+  c(dry, "pc").uses!.find((u) => u.name === "Shield")!.left = 0;
+  assert.match(err(resolvePending(dry, { kind: "ac", ac: 5, name: "Shield" })), /left/);
+});
+
+test("review: Lay on Hands' cure takes Poisoned out of every effect on the creature", () => {
+  const s = hero();
+  c(s, "goblin").conditions = ["Poisoned", "Paralyzed"];
+  s.lasting = [{ name: "Venom", by: "orc", on: "goblin", conditions: ["Poisoned", "Paralyzed"] }];
+  const o = ok(resolveHeal(s, { targets: ["Goblin"], source: "Lay on Hands", amount: 0, cure: "Poisoned", by: "pc" }, faces()));
+  assert.deepEqual(o.scene.lasting![0]!.conditions, ["Paralyzed"]);
+  assert.deepEqual(c(o.scene, "goblin").conditions, ["Paralyzed"]);
+});
+
+test("review: an ability the table doesn't know spends once while it concentrates", () => {
+  const s = hero();
+  c(s, "pc").uses!.push(use("Dread Aura", 1));
+  const aura = { targets: ["Orc"], ability: "wis" as const, dc: 13, source: "Dread Aura", by: "pc", concentration: true, conditions: ["Frightened"] };
+  const first = ok(resolveSave(s, aura, faces([20, 20]))).scene;
+  assert.equal(c(first, "pc").concentrating, "Dread Aura");
+  ok(resolveSave(first, aura, faces([20, 20])));
+});
+
+test("review: an ability that is an attack and its save spends one use", () => {
+  const s = hero();
+  c(s, "pc").uses!.push(use("Rapier", 1));
+  const gore = ok(miss(s)).scene;
+  const rider = ok(resolveSave(gore, { targets: ["Orc"], ability: "str", dc: 13, source: "Rapier", by: "pc" }, faces([20, 20]))).scene;
+  assert.equal(uses(rider, "Rapier"), 0);
+  assert.match(err(resolveSave(rider, { targets: ["Orc"], ability: "str", dc: 13, source: "Rapier", by: "pc" }, faces())), /left/);
+});
+
+test("review: a feature needs its user able to act and named; an unrelated source spends nothing; Rage while raging spends no second use", () => {
+  const stunned = hero();
+  c(stunned, "pc").conditions = ["Stunned"];
+  assert.match(err(resolveHeal(stunned, { targets: ["Tomas"], source: "Second Wind", dice: "1d10", by: "pc" }, faces())), /can't act/);
+  assert.match(err(resolveInspire(stunned, { bard: "pc", target: "goblin", level: 5 })), /can't act/);
+  assert.match(err(resolveHeal(hero(), { targets: ["Goblin"], source: "Lay on Hands", amount: 5 }, faces())), /give by/);
+  const odd = ok(resolveHeal(hero(), { targets: ["Tomas"], source: "Rage", dice: "1d4", by: "pc" }, faces([1, 4]))).scene;
+  assert.equal(uses(odd, "Rage"), 2);
+  const raging = ok(resolveEffect(hero(), { caster: "pc", name: "Rage" })).scene;
+  assert.equal(uses(ok(resolveEffect(startTurn(raging, "pc"), { caster: "pc", name: "Rage" })).scene, "Rage"), 1);
 });
 
 test("the tools pass cure, cunning and extraAction through the AI SDK shape", async () => {

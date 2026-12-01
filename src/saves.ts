@@ -12,7 +12,7 @@ import { heroic, inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
 import { pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
-import { spendUse } from "./uses.ts";
+import { spendAbility, spendUse, usesOf } from "./uses.ts";
 import { spendFocus } from "./focus.ts";
 import { rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { castAt, castSave, failRider, spellThrow, winRider } from "./spells.ts";
@@ -164,7 +164,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       const acts = !!def && !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic");
       const refused = acts ? takeMagic(s, by, def!.name, asked.extraAction) : undefined;
       if (refused) return refused;
-      const slot = castSlot(s, by, def?.name ?? asked.source ?? "the spell", going ? 0 : level, asked.free);
+      const slot = castSlot(s, by, def?.name ?? asked.source ?? "the spell", going ? 0 : level, asked.free, def?.level);
       if ("error" in slot) return slot;
       slotted = slot.text.trim();
       if (def?.burst) turnStart = pair(s, by, def.name, "save", level, rng);
@@ -175,9 +175,15 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
         if (magic) return magic;
       }
       if (!going && !level && !asked.free && ability) {
-        const own = spendUse(by, divine ? "Channel Divinity" : ability);
-        if ("error" in own) return own;
-        slotted += own.text.trim();
+        // the save of an ability whose attack paid already (a Gore and its knockdown) spends nothing
+        const rider = !def && usesOf(by, ability) ? paired(s, by, ability, "save") : false;
+        if (rider !== true) {
+          const own = divine ? spendUse(by, "Channel Divinity") : spendAbility(by, ability);
+          if ("error" in own) return own;
+          slotted += own.text.trim();
+          if (own.text && !divine && !def) turnStart += pair(s, by, ability, "save", 0, rng);
+          if (own.text && !def && input.concentration) castOwn ??= 0; // paid and concentrated on, even when every target saves
+        }
       }
       if (!going && def?.conc) by.concentratingAt = { spell: def.name, level };
       // a spell whose slot was spent here is concentrated on from this casting, even when every target saves
@@ -268,7 +274,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   if (input.concentration && (held || castOwn !== undefined)) {
     if (castOwn !== undefined && by!.concentrating && by!.concentrating !== input.source) endConcentration(s, by!);
     by!.concentrating = input.source!;
-    if (castOwn !== undefined) by!.concentratingAt = { spell: input.source!, level: castOwn };
+    if (castOwn) by!.concentratingAt = { spell: input.source!, level: castOwn };
   }
   const head = input.source || parts.length ? `${input.source ?? "Damage"}:${parts.length ? ` ${dice}.` : ""} ` : "";
   return { scene: s, result: {

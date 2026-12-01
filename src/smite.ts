@@ -26,7 +26,7 @@ export interface SmiteInput { caster: string; spell: string; level: number; targ
 export interface SmiteResult { caster: string; spell: string; level: number; target: string; dice: string; damage: { amount: number; dealt: number }; hp: number; dropped: boolean; text: string }
 
 /** caster's smite on the creature their last attack this turn hit with a melee weapon: one a turn (a Bonus Action). ponytail: no other Bonus
- * Action is counted, and Paladin's Smite's free cast is `free` */
+ * Action is counted, and Paladin's Smite is a "Divine Smite" entry in uses (uses.ts) */
 export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.random): Outcome<SmiteResult> {
   const s = structuredClone(scene), by = find(s, input.caster);
   if (!by) return { error: `No combatant "${input.caster}". In the scene: ${names(s)}.` };
@@ -43,7 +43,7 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
   const taken = takeBonus(s, by, k.name);
   if (taken) return taken;
-  const slot = castSlot(s, by, k.name, input.level, input.free);
+  const slot = castSlot(s, by, k.name, input.level, input.free, k.level);
   if ("error" in slot) return slot;
   const fiend = k.name === "Divine Smite" && /^(?:fiend|undead)$/i.test(on.type ?? ""), n = k.n + input.level - k.level;
   const dice = `${(n + (fiend ? 1 : 0)) * (last.crit ? 2 : 1)}d${k.die}`, r = roll(dice, rng), l = land(s, on, [{ amount: r.total, type: k.type }], rng, { prior: last, crit: last.crit }); // one concentration save with the hit
