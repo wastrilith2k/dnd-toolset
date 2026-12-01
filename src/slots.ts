@@ -2,7 +2,7 @@
 // keeps its own. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { cantAct, title } from "./conditions.ts";
-import { takeBonus, takeSlot } from "./economy.ts";
+import { spellRule, takeBonus, takeSlot } from "./economy.ts";
 import { find, names } from "./scene.ts";
 import { spendUse, usesOf } from "./uses.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
@@ -11,7 +11,9 @@ const list = (c: Combatant) => (c.slots ?? []).map((x) => `${x.left}/${x.max} le
 
 /** a spell of level cast by by (mutates s): this turn's one slot (economy.ts), then, when the scene has its slots, one of that level, Pact Magic's
  * first (a Short Rest brings it back). Nothing for a cantrip (level 0) or a free casting (a feature or an item pays). text: " Level 3 slot spent (0 left)." */
-export function castSlot(s: Scene, by: Combatant, what: string, level: number, free?: boolean, lowest?: number): { error: string } | { text: string } {
+export function castSlot(s: Scene, by: Combatant, what: string, level: number, free?: boolean, lowest?: number, quick?: boolean): { error: string } | { text: string } {
+  const rule = spellRule(s, by, what, level, quick); // a free casting is still a casting
+  if (rule) return rule;
   if (free || level < 1) return { text: "" };
   // the spell's own uses (a monster's X/Day, Paladin's Smite listed as "Divine Smite") pay before a slot, at their level only (the entry's, else
   // the spell's lowest: no upcast comes free); otherwise, or with none left, a slot if it has them. ponytail: a spell the table doesn't know

@@ -53,7 +53,8 @@ test("one Bonus Action a turn: Hex, then Wild Shape, a Healing Word, a Bonus Act
 test("an action's spell and heal take no Bonus Action; Quickened Spell does", () => {
   const s = ok(resolveHeal(hero(), { targets: ["Tomas"], spell: "Cure Wounds", by: "pc", mod: 3 }, faces([1, 8], [1, 8]))).scene;
   assert.equal(s.turn!.bonus, undefined);
-  const q = ok(resolveEffect(s, { caster: "pc", name: "Bless", metamagic: ["quickened"] })).scene;
+  assert.match(err(resolveEffect(s, { caster: "pc", name: "Bless", metamagic: ["quickened"] })), /level 1\+ spell/);
+  const q = ok(resolveEffect(hero(), { caster: "pc", name: "Bless", metamagic: ["quickened"] })).scene;
   assert.equal(q.turn!.bonus, "Quickened Spell");
   assert.match(err(resolveEffect(hero(), { caster: "pc", name: "Shield of Faith", metamagic: ["quickened"] })), /already a Bonus Action/);
 });

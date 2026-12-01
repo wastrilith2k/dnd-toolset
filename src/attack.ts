@@ -40,7 +40,7 @@ function strike(s: Scene, by: Combatant, on: Combatant, done: Cunning, rng: Rng)
   if (done === "poison") s.lasting = [...(s.lasting ?? []), { name, by: by.id, on: on.id, conditions: ["Poisoned"], repeat: { ability: "con", dc }, left: 9 }];
   if (done === "knockout") s.lasting = [...(s.lasting ?? []), { name, by: by.id, on: on.id, conditions: ["Unconscious"], repeat: { ability: "con", dc }, left: 9, hurtEnds: true }];
   if (done === "daze" || done === "obscure") s.lasting = [...(s.lasting ?? []), { name, by: on.id, on: on.id, conditions: [e.k], left: 0, endOf: true }];
-  const how = { poison: " for 1 minute (a CON save at the end of each of its turns ends it)", knockout: " for 1 minute (damage ends it; a CON save at the end of each of its turns, or an action to shake it awake)",
+  const how = { poison: " for 1 minute (a CON save at the end of each of its turns ends it)", knockout: " for 1 minute (damage ends it; a CON save at the end of each of its turns)",
     daze: ": on its next turn it can do only one of move, take an action or take a Bonus Action", obscure: " until the end of its next turn" }[done as string] ?? "";
   text += `, ${e.k}${how}.${done === "knockout" ? checkActs(s, on) : ""}`;
   return text;
@@ -150,6 +150,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (input.cunningAlso && !input.cunning) return { error: "cunningAlso goes with cunning: it is the second Cunning Strike." };
   if (input.cunningAlso && input.cunningAlso === input.cunning) return { error: "Improved Cunning Strike takes two different options." };
   if (input.cunningAlso && (by.level ?? 0) < 11) return { error: `A second Cunning Strike is Improved Cunning Strike: Rogue level 11 (${by.name}'s level is ${by.level ?? "not in the scene"}).` };
+  if (wants.length && by.level !== undefined && by.level < 5) return { error: `Cunning Strike needs Rogue level 5: ${by.name} is level ${by.level}.` };
   const devious = wants.find((k) => CUNNING[k]!.devious);
   if (devious && (by.level ?? 0) < 14) return { error: `${CUNNING[devious]!.name} is a Devious Strike: Rogue level 14 (${by.name}'s level is ${by.level ?? "not in the scene"}).` };
   if ((input.metamagic?.length || input.transmute) && !atk.spell) return { error: `Metamagic changes a spell: ${atk.name} isn't one.` };
@@ -176,7 +177,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // off-turn (an opportunity attack): with reaction, or during another's turn the app tracks (startTurn, nextTurn). It starts no turn.
   // The economy (reactions, legendary actions, Recharge, the Attack action's count) is kept on tracked turns only: without them the library
   // never sees a turn with no attack in it, so it couldn't give a reaction or a recharge back
-  const tracked = !!s.turn?.tracked, legendary = !!input.legendaryAction, cost = input.cost ?? 1;
+  const tracked = !!s.turn?.tracked, legendary = !!input.legendaryAction;
   // on a tracked turn the tracker says who acts (reaction on the attacker's own turn is that turn's attack: its beams still count); without one,
   // the model's reaction does (the last turn may be the attacker's from a fallback start)
   const off = legendary || (tracked ? s.turn!.actor !== by.id : !!input.reaction);
@@ -185,7 +186,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     const left = by.legendaryActions! - (by.legendarySpent ?? 0);
     if (s.turn!.actor === by.id) return { error: `A legendary action comes at the end of another creature's turn, not ${by.name}'s own.` };
     if (by.legendaryTurn === s.turn!.actor) return { error: `${by.name} has taken a legendary action after this turn already: one after each other creature's turn.` };
-    if (!Number.isInteger(cost) || cost < 1 || cost > left) return { error: `${by.name} has ${left} legendary action${left === 1 ? "" : "s"} left this round, not ${cost}.` };
+    if (left < 1) return { error: `${by.name} has no legendary action left this round: they come back at the start of its turn.` };
   }
   if (off && !legendary && tracked && by.reacted) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
   const noOA = off && !legendary ? bearing(s, by).find((l) => l.noOA || l.noReact) : undefined; // ponytail: every reaction attack counts as an opportunity attack
@@ -233,7 +234,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     if (!half) {
       const refused = !off && !spirit && !quick ? takeMagic(s, by, atk.name, input.extraAction) : undefined;
       if (refused) return refused;
-      const slot = castSlot(s, by, atk.name, going ? 0 : level, input.free, cast.def?.level);
+      const slot = castSlot(s, by, atk.name, going ? 0 : level, input.free, cast.def?.level, quick);
       if ("error" in slot) return slot;
       slotted = slot.text;
       if (!off && cast.def?.burst) pair(s, by, cast.def.name, "attack", level);
@@ -249,7 +250,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const counted = counts ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by)) : { text: "" };
   if ("error" in counted) return counted;
   const count = counted.text + nick + slotted;
-  if (legendary && tracked) { by.legendarySpent = (by.legendarySpent ?? 0) + cost; by.legendaryTurn = s.turn!.actor; }
+  if (legendary && tracked) { by.legendarySpent = (by.legendarySpent ?? 0) + 1; by.legendaryTurn = s.turn!.actor; }
   else if (off && !legendary && tracked) by.reacted = true;
   if (charge) charge.spent = true;
   const spent = legendary && tracked ? ` Legendary action: ${by.legendarySpent} of ${by.legendaryActions} spent this round.` : off && !legendary && tracked ? ` ${by.name}'s reaction is spent.` : "";
@@ -281,8 +282,13 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     turn.beamMeta = { ...turn.beamMeta, [atk.name]: { names: [...(carried?.names ?? []), ...(meta?.names.filter((k) => !FREE.includes(k)) ?? [])], ...(transmuteTo ? { transmute: transmuteTo } : {}), level: carried?.level ?? input.level ?? cast.def?.level ?? 0 } };
   }
   const once = (k: string) => { if (beam) turn.beamMeta![atk.name]!.names.push(k); };
+  if (meta?.has("extended") && cast.def && !cast.def.conc) return { error: `Extended Spell is for a spell with a duration of 1 minute or longer: ${cast.def.name} has none.` };
   const glow = cast.def?.conc ? concentrate(s, by, cast.def.name) : undefined, conc = glow?.text ?? ""; // Vampiric Touch, Spiritual Weapon: its first attack casts it
-  if (glow?.fresh) by.concentratingAt = { spell: cast.def!.name, level: input.level ?? cast.def!.level };
+  if (glow?.fresh) {
+    by.concentratingAt = { spell: cast.def!.name, level: input.level ?? cast.def!.level };
+    if (meta?.has("extended")) by.concMeta = { spell: cast.def!.name, extended: true };
+    else delete by.concMeta;
+  }
 
   const ag = againstOf(s, on, by), melee = !atk.spell && !atk.ranged, reckless = melee ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
   if (input.ally && has(by.traits, "pack tactics")) reckless.push("Pack Tactics: Advantage");

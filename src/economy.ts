@@ -81,6 +81,18 @@ export const pair = (s: Scene, by: Combatant, name: string, half: "attack" | "sa
   return began;
 };
 
+/** Quickened Spell's rule: it can't follow a level 1+ spell on the same turn, and none can follow it. Kept on any tracked turn, for its own
+ * creature (mutates s). level: this casting's (0: a cantrip, or a spell already running) */
+export function spellRule(s: Scene, by: Combatant, what: string, level: number, quick?: boolean): { error: string } | undefined {
+  const t = s.turn;
+  if (!t?.tracked || t.actor !== by.id) return undefined;
+  if (quick && t.leveled) return { error: `${by.name} has cast a level 1+ spell this turn (${t.leveled}): Quickened Spell can't be used after it.` };
+  if (level >= 1 && t.quickened) return { error: `${by.name} used Quickened Spell this turn (${t.quickened}): no level 1+ spell after it, so ${what} can't be cast.` };
+  if (quick) t.quickened = what;
+  if (level >= 1) t.leveled = what;
+  return undefined;
+}
+
 /** this turn's one spell slot spent on what (mutates s) */
 export function takeSlot(s: Scene, by: Combatant, what: string): { error: string } | undefined {
   if (!counted(s, by)) return undefined;

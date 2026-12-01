@@ -90,7 +90,7 @@ test("Haste: +2 AC and Advantage on DEX saves", () => {
 test("Hold Person: Paralyzed on a failure; damage to the caster calls a CON save, and its failure frees the target", () => {
   const h = ok(resolveEffect(party(), { caster: "Tomas", name: "Hold Person", targets: ["Orc"], dc: 14 }, faces([5, 20])));
   assert.deepEqual(c(h.scene, "orc").conditions, ["Paralyzed"]);
-  assert.deepEqual(h.scene.lasting?.[0], { name: "Hold Person", by: "pc", on: "orc", conc: true, conditions: ["Paralyzed"], repeat: { ability: "wis", dc: 14 } });
+  assert.deepEqual(h.scene.lasting?.[0], { name: "Hold Person", by: "pc", on: "orc", conc: true, conditions: ["Paralyzed"], repeat: { ability: "wis", dc: 14, magic: true } });
   assert.match(h.result.text, /Hold Person on Orc: Paralyzed; a WIS save at the end of each of its turns ends it; concentration\.$/);
   const a = ok(resolveAttack(h.scene, scim, faces([15, 20], [6, 6], [5, 20])));
   assert.match(a.result.text, /Tomas 22\/30 HP\. Concentration \(Hold Person\): Tomas CON save 1d20\+1 = \[5\] \+ 1 = 6 vs DC 10: fail\. Tomas's concentration on Hold Person ends\. Orc is no longer Paralyzed\.$/);

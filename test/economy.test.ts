@@ -49,7 +49,8 @@ test("legendary actions: an attack off the Dragon's turn spends them, not its re
   assert.deepEqual([c(one.scene, "dragon").legendarySpent, c(one.scene, "dragon").reacted], [1, undefined]);
   assert.match(one.result.text, /Legendary action: 1 of 2 spent this round\.$/);
   assert.deepEqual(resolveAttack(one.scene, claw, faces()), { error: "Dragon has taken a legendary action after this turn already: one after each other creature's turn." });
-  assert.deepEqual(resolveAttack(startTurn(one.scene, "goblin"), { ...claw, cost: 2 }, faces()), { error: "Dragon has 1 legendary action left this round, not 2." });
+  const two = ok(resolveAttack(startTurn(one.scene, "goblin"), claw, faces([2, 20])));
+  assert.deepEqual(resolveAttack(startTurn(two.scene, "pc"), claw, faces()), { error: "Dragon has no legendary action left this round: they come back at the start of its turn." });
   assert.deepEqual(resolveAttack(startTurn(lair(), "dragon"), claw, faces()), { error: "A legendary action comes at the end of another creature's turn, not Dragon's own." });
   assert.deepEqual(resolveAttack(s, { ...oa, legendaryAction: true }, faces()), { error: "Goblin has no legendary actions." });
   assert.equal(c(startTurn(one.scene, "dragon"), "dragon").legendarySpent, undefined);

@@ -83,6 +83,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     const stuck = cantAct(by!);
     if (stuck) return { error: `${by!.name} is ${title(stuck)}: it can't act.` };
     if (ons.length !== 1) return { error: `${input.source!.trim()} heals one creature at a time.` };
+    if (feature === "divine spark" && ons[0] === by) return { error: "Divine Spark is pointed at another creature, never its user." };
     if (feature === "second wind" && ons[0] !== by) return { error: `Second Wind heals only ${by!.name}, who uses it.` };
   }
   if (input.cure) {

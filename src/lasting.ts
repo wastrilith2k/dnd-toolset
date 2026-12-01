@@ -8,7 +8,7 @@ import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
 import { takeAction, takeBonus, takeMagic } from "./economy.ts";
-import { spendUse } from "./uses.ts";
+import { spendCounter, spendUse } from "./uses.ts";
 import { castSlot } from "./slots.ts";
 import { spendMeta } from "./metamagic.ts";
 import { beginTurn, find, names } from "./scene.ts";
@@ -64,10 +64,16 @@ export const entry = <T>(t: Record<string, T>, name: string): T | undefined => {
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 const lapsed = (c: Combatant, l: Lasting) => !!l.lapse && (!!cantAct(c) || (l.lapse === "moves" && (has(c.conditions, "grappled") || has(c.conditions, "restrained"))));
 
+/** an Aura of Protection is inactive while its Paladin can't act, or is out */
+const dormant = (s: Scene, l: Lasting) => {
+  const by = l.name === "Aura of Protection" ? s.combatants.find((c) => c.id === l.by) : undefined;
+  return !!by && (!inPlay(by) || !!cantAct(by));
+};
+
 /** the effects c bears that apply now: each name once (the same spell twice doesn't stack), none that lapses while it can't act or move */
 export function bearing(s: Scene, c: Combatant): Lasting[] {
   const seen = new Set<string>();
-  const mine = (s.lasting ?? []).filter((l) => l.on === c.id && !lapsed(c, l)).sort((a, b) => (b.mods?.saveAll ?? 0) - (a.mods?.saveAll ?? 0)); // two Paladins' auras: the better
+  const mine = (s.lasting ?? []).filter((l) => l.on === c.id && !lapsed(c, l) && !dormant(s, l)).sort((a, b) => (b.mods?.saveAll ?? 0) - (a.mods?.saveAll ?? 0)); // two Paladins' auras: the better
   return mine.filter((l) => !seen.has(l.name) && !!seen.add(l.name));
 }
 
@@ -134,6 +140,7 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
     if ((s.lasting ?? []).some((l) => l.by === by && l.name === spell) || s.marks?.some((m) => m.by === by && m.spell === spell)) continue;
     delete c.concentrating;
     delete c.concentratingAt;
+    delete c.concMeta;
     text += ` ${c.name}'s concentration on ${spell} ends.`;
   }
   return text;
@@ -167,17 +174,20 @@ export function endConcentration(s: Scene, c: Combatant, why = ""): string {
   if (!spell) return "";
   delete c.concentrating;
   delete c.concentratingAt;
+  delete c.concMeta;
   if (s.marks?.some((m) => m.by === c.id && m.spell === spell)) s.marks = s.marks.filter((m) => m.by !== c.id || m.spell !== spell);
   return ` ${c.name}'s concentration on ${spell} ends${why}.${endLasting(s, (l) => l.by === c.id && !!l.conc)}`;
 }
 
-/** c lets go (mutates s): the grapples it holds end (it can't act, or it dropped), and so does its Wild Shape */
+/** c lets go (mutates s), once it can't act or has dropped: the grapples it holds, its Wild Shape, its Rage and the Undead it turned */
 export function release(s: Scene, c: Combatant): string {
   const held = (s.lasting ?? []).filter((l) => l.by === c.id && l.on !== c.id && has(l.conditions, "grappled"));
-  return held.map((l) => ` ${c.name} lets go of ${s.combatants.find((x) => x.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => held.includes(l) || (l.on === c.id && !!l.was));
+  return held.map((l) => ` ${c.name} lets go of ${s.combatants.find((x) => x.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => held.includes(l) || (l.on === c.id && (!!l.was || l.name === "Rage")) || (l.by === c.id && norm(l.name) === "turn undead"));
 }
 
-/** when c can no longer act (an Incapacitating condition): its concentration ends and its grapples let go */
+/** when c can no longer act (an Incapacitating condition): its concentration ends and it lets go (release).
+ * ponytail: no Indomitable on the saves the library rolls by itself (a failure's repeat saves, concentration): the choice is the player's and there's
+ * no asking mid-call; add it when an app can answer */
 export const checkActs = (s: Scene, c: Combatant): string => {
   const k = cantAct(c);
   return k ? (c.concentrating ? endConcentration(s, c, ` (${title(k)})`) : "") + release(s, c) : "";
@@ -197,11 +207,12 @@ export function concentrationSave(s: Scene, c: Combatant, dealt: number, rng: Rn
   if (prior?.conc) {
     const kept = prior.conc.total === undefined || prior.conc.total >= dc, raised = ` Concentration (${spell}): the hit's ${sum} damage raises the DC to ${dc}, above the save's ${prior.conc.total}`;
     if (kept) return { conc: prior.conc, text: "" };
-    if ((c.legendary ?? 0) > 0) { c.legendary! -= 1; return { conc: {}, text: `${raised}; Legendary Resistance: success instead (${c.legendary} left).` }; }
+    if ((c.legendary ?? 0) > 0) { spendCounter(c, "legendary"); return { conc: {}, text: `${raised}; Legendary Resistance: success instead (${c.legendary} left).` }; }
     return { text: `${raised}.${endConcentration(s, c)}` };
   }
   if (dealt <= 0) return { text: "" };
-  const t = saveThrow(s, c, "con", dc, rng, { adv: has(c.traits, "war caster") ? ["War Caster: Advantage"] : [] }) as Thrown;
+  const extended = c.concMeta?.extended && c.concMeta.spell === spell;
+  const t = saveThrow(s, c, "con", dc, rng, { adv: [...(has(c.traits, "war caster") ? ["War Caster: Advantage"] : []), ...(extended ? ["Extended Spell: Advantage"] : [])] }) as Thrown;
   const text = ` Concentration (${spell}): ${t.text}.`;
   return t.saved ? { conc: t.legendary ? {} : { total: t.total! }, text } : { text: text + endConcentration(s, c) };
 }
@@ -210,7 +221,7 @@ export function concentrationSave(s: Scene, c: Combatant, dealt: number, rng: Rn
 export function damageSaves(s: Scene, on: Combatant, rng: Rng): string {
   let text = "";
   for (const l of (s.lasting ?? []).filter((x) => x.on === on.id && x.repeat?.damage)) {
-    const t = saveThrow(s, on, l.repeat!.ability, l.repeat!.dc, rng, { spell: true, adv: ["taking damage: Advantage"] }) as Thrown;
+    const t = saveThrow(s, on, l.repeat!.ability, l.repeat!.dc, rng, { spell: !!l.repeat!.magic, adv: ["taking damage: Advantage"], dis: l.repeat!.dis ? ["Heightened Spell: Disadvantage"] : [] }) as Thrown;
     text += ` ${l.name}: ${t.text}.${t.saved ? ` ${l.name} ends on ${on.name}.${endLasting(s, (x) => x === l)}` : ""}`;
   }
   return text;
@@ -232,7 +243,7 @@ function describe(m: Mods = {}): string[] {
 /** caster's curated effect (EFFECTS, by name) on targets (the caster when none). level: the slot level (its lowest by default), or Rage's
  * Barbarian level; dc: a save spell's DC; mod: the caster's spellcasting ability modifier (Heroism's temp HP each turn); skill: Guidance's */
 /** metamagic: the caster's Metamagic on a spell (metamagic.ts: Distant and Subtle are spent and said, with no distances here) */
-export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; extraAction?: boolean; free?: boolean; /** Patient Defense's Dodge: its Bonus Action paid, no action (not a tool input) */ noAction?: boolean }
+export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; /** Careful Spell's creatures */ careful?: string[]; extraAction?: boolean; free?: boolean; /** Patient Defense's Dodge: its Bonus Action paid, no action (not a tool input) */ noAction?: boolean }
 export interface EffectResult { name: string; caster: string; on: string[]; text: string }
 
 /** caster's effect, applied: a save spell's targets save (saveThrow) and a failure takes it; a concentration spell (or Rage) ends the caster's
@@ -261,6 +272,18 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (def.targets === "self" && (ons.length !== 1 || ons[0] !== by)) return { error: `${def.name} is on ${by.name} only.` };
   const meta = def.level || def.cantrip ? spendMeta(by, input.metamagic, "effect", { grows: !!def.more }) : input.metamagic?.length ? { error: `Metamagic changes a spell: ${def.name} isn't one.` } : undefined;
   if (meta && "error" in meta) return meta;
+  const forced = ["careful", "heightened"].find((k) => meta?.has(k));
+  if (forced && !def.save) return { error: `${title(forced)} Spell is for a spell that forces a saving throw: ${def.name} doesn't.` };
+  if (input.careful?.length && !meta?.has("careful")) return { error: "careful names Careful Spell's creatures: ask for the careful option in metamagic." };
+  if (meta?.has("careful") && !input.careful?.length) return { error: "Careful Spell protects the creatures you name in careful: name them (up to its caster's CHA modifier)." };
+  const spared = new Set<Combatant>();
+  for (const x of input.careful ?? []) {
+    const on = find(s, x);
+    if (!on || !ons.includes(on)) return { error: `Careful Spell protects the spell's targets: ${x} isn't one.` };
+    spared.add(on);
+  }
+  if (spared.size > (meta?.cha ?? 0) && meta?.has("careful")) return { error: `Careful Spell protects up to ${meta.cha} creature${meta.cha === 1 ? "" : "s"} (its CHA modifier, at least 1).` };
+  const heightened = meta?.has("heightened") ? ons.find((on) => inPlay(on) && !spared.has(on)) : undefined;
   const quick = !!meta?.has("quickened");
   if (quick && def.bonus) return { error: `${def.name} is already a Bonus Action: Quickened Spell does nothing for it.` };
   const taken = def.bonus || quick ? takeBonus(s, by, def.bonus ? def.name : "Quickened Spell") : undefined;
@@ -277,7 +300,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (def.level || def.cantrip) { // a spell: the Magic action unless it's a Bonus Action, and a slot unless a cantrip
     const refused = !def.bonus && !quick ? takeMagic(s, by, def.name, input.extraAction) : undefined;
     if (refused) return refused;
-    const slot = castSlot(s, by, def.name, def.level ? level : 0, input.free, def.level);
+    const slot = castSlot(s, by, def.name, def.level ? level : 0, input.free, def.level, quick);
     if ("error" in slot) return slot;
     slotted = slot.text.trim();
   }
@@ -296,7 +319,8 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     if (def.unarmored && on.checks?.dex === undefined && input.mod === undefined) return { error: `${def.name} sets the target's AC to 13 + its DEX modifier: ${on.name} has no DEX (checks.dex) in the scene; give mod.` };
     const want = def.conditions ?? [], immune = (k: string) => has(armored(s, on).immune, k.toLowerCase()), none = !mods && want.length > 0 && want.every(immune);
     if (def.save) {
-      const t = saveThrow(s, on, def.save, input.dc!, rng, { spell: true, keep: none }) as Thrown; // no player's faces: never an error; keep: failing changes nothing
+      const t = saveThrow(s, on, def.save, input.dc!, rng, { spell: true, keep: none, // no player's faces: never an error; keep: failing changes nothing
+        ...(spared.has(on) ? { succeeds: "Careful Spell", careful: true } : {}), ...(on === heightened ? { dis: ["Heightened Spell: Disadvantage"] } : {}) }) as Thrown;
       lines.push(`${t.text}.`);
       if (t.saved) continue;
     }
@@ -308,14 +332,18 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     if (lifted) lines.push(lifted.trim());
     s.lasting = [...(s.lasting ?? []), {
       name: def.name, by: by.id, on: on.id, ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(held.length ? { conditions: held } : {}),
-      ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
+      ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, magic: true as const, ...(on === heightened ? { dis: true as const } : {}), ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
       ...(def.left !== undefined ? { left: meta?.has("extended") ? Math.min(2 * def.left + 1, 14399) : def.left } : {}), ...(def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
       ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}), ...(def.noReact ? { noReact: true as const } : {}),
     }];
     if (given.length) on.conditions = [...(on.conditions ?? []), ...given];
     took.push(on);
   }
-  if (def.conc && took.length) by.concentrating = def.name;
+  if (def.conc && took.length) {
+    by.concentrating = def.name;
+    if (meta?.has("extended")) by.concMeta = { spell: def.name, extended: true };
+    else delete by.concMeta;
+  }
   const what = [...describe(mods), ...(def.temp ? [(input.mod ?? 0) > 0 ? `${input.mod} temporary HP at the start of each of its turns` : "no temporary HP (no mod given)"] : []), ...(def.conditions ? [def.conditions.join(" and ")] : []), ...(def.repeat && def.save ? [`a ${def.save.toUpperCase()} save at the end of each of its turns ends it`] : []),
     ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed"] : []), ...(def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
   lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}: ${what.join("; ")}.` : `${def.name} takes hold on no one.`);

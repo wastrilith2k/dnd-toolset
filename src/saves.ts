@@ -12,7 +12,7 @@ import { heroic, inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
 import { pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
-import { spendAbility, spendHalf, spendUse } from "./uses.ts";
+import { spendAbility, spendCounter, spendHalf, spendUse } from "./uses.ts";
 import { spendFocus } from "./focus.ts";
 import { rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { castAt, castSave, failRider, spellThrow, winRider } from "./spells.ts";
@@ -23,7 +23,7 @@ const AUTO_FAIL = ["paralyzed", "petrified", "stunned", "unconscious"];
 /** one creature's save: saved; the d20s rolled (none on an automatic failure, auto naming its condition); legendary: Legendary Resistance turned a
  * failure into it */
 export interface Thrown { saved: boolean; d20: number[]; total?: number; auto?: string; legendary?: true; text: string }
-/** spell: a spell's save (Magic Resistance); mode: from circumstances only; cover: its (DEX saves); d20: the player's own faces; adv, dis: more named
+/** spell: a spell's save, or another magical effect's (Magic Resistance); mode: from circumstances only; cover: its (DEX saves); d20: the player's own faces; adv, dis: more named
  * Advantage (War Caster, a damage-triggered repeat save) and Disadvantage (Shatter on a Construct); fails: it fails unrolled, and why (Blight on a
  * Plant); succeeds: it succeeds unrolled, and why (Sleep on an elf); keep: Legendary Resistance isn't spent (failing changes nothing);
  * indomitable: a failure is rerolled with its level added (Indomitable, while it has a use); moot: the save's stated stakes (damage,
@@ -59,13 +59,13 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
     // Indomitable: the failed save rerolled with its Fighter level added, and the new roll stands
     // ponytail: the tool rolls the new d20, even for a player who rolled their own
     if (!saved && o.indomitable && !o.moot && (on.indomitable ?? 0) > 0 && on.level) {
-      on.indomitable! -= 1;
+      spendCounter(on, "indomitable");
       const again = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus + on.level, m.mode, fx.dice), rng), ok = again.total >= dc;
       r = { saved: ok, d20: d20s(again), total: again.total, text: `${r.text}; Indomitable (+${on.level}, ${on.indomitable} left): ${again.text}, ${ok ? "success" : "fail"}` };
     }
   }
   if (!r.saved && !o.keep && (on.legendary ?? 0) > 0) {
-    on.legendary! -= 1;
+    spendCounter(on, "legendary");
     r = { ...r, saved: true, legendary: true, text: `${r.text}; Legendary Resistance: success instead (${on.legendary} left)` };
   }
   return r;
@@ -150,6 +150,10 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   const meta = by ? spendMeta(by, input.metamagic, "save", { damage: !!input.damage?.length, transmute: input.transmute,
     types: (input.damage ?? []).map((p) => p.type), grows: def ? !!def.more : true }) : undefined; // ponytail: whether a spell the table doesn't know can be Twinned is the app's to know
   if (meta && "error" in meta) return meta;
+  if (meta?.has("quickened") && def?.reaction) return { error: `Quickened Spell changes a casting time of an action: ${def.name} is a reaction.` };
+  if (meta?.has("extended") && def && !def.conc && !input.rounds) return { error: `Extended Spell is for a spell with a duration of 1 minute or longer: ${def.name} has none.` };
+  const divine = /^(turn undead|divine spark|channel divinity)$/i.test(input.source?.trim() ?? ""), magic = !!input.spell || divine;
+  if (/^divine spark$/i.test(input.source?.trim() ?? "") && by && ons.includes(by)) return { error: "Divine Spark is pointed at another creature, never its user." };
   if (meta?.has("careful") && !input.careful?.length) return { error: "Careful Spell protects the creatures you name in careful: name them (up to its caster's CHA modifier)." };
   if (meta?.has("extended") && input.rounds && input.rounds < 10) return { error: "Extended Spell doubles a duration of 1 minute or longer: rounds is under 10." };
   const taken = by && meta?.has("quickened") ? takeBonus(s, by, "Quickened Spell") : undefined;
@@ -169,12 +173,12 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       const acts = !!def && !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic");
       const refused = acts ? takeMagic(s, by, def!.name, asked.extraAction) : undefined;
       if (refused) return refused;
-      const slot = castSlot(s, by, def?.name ?? asked.source ?? "the spell", going ? 0 : level, asked.free, def?.level);
+      const slot = castSlot(s, by, def?.name ?? asked.source ?? "the spell", going ? 0 : level, asked.free, def?.level, !!meta?.has("quickened"));
       if ("error" in slot) return slot;
       slotted = slot.text.trim();
       if (def?.burst) turnStart = pair(s, by, def.name, "save", level, rng);
       // an ability with its own uses (a monster's X/Day), and Channel Divinity's two saves (the Magic action). A spell of level 1 or higher paid above
-      const ability = def?.name ?? asked.source?.trim() ?? "", divine = !def && /^(turn undead|divine spark|channel divinity)$/i.test(ability);
+      const ability = def?.name ?? asked.source?.trim() ?? "";
       if (!def && /^divine spark$/i.test(ability) && asked.targets.length > 1) return { error: "Divine Spark takes one creature." };
       if (divine) {
         const magic = takeMagic(s, by, ability, asked.extraAction);
@@ -212,7 +216,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   const wanted = [...new Set((input.conditions ?? []).map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = wanted.includes("exhaustion");
   const wants = wanted.filter((k) => k !== "exhaustion").map(title);
   if (lasts && !wants.length) return { error: `A lasting failure makes its conditions last: name them (conditions).` };
-  const rage = by && input.concentration ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
+  const rage = by && (input.concentration || input.spell) ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
   if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };
   let rolled: { type: string; r: { total: number; text: string } }[];
   try {
@@ -226,17 +230,25 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   // a concentration spell's later call (a creature entering the Web) continues it; another spell replaces it
   if (input.concentration && by!.concentrating && by!.concentrating.trim().toLowerCase() !== input.source!.trim().toLowerCase())
     lines.push(endConcentration(s, by!, ` (${input.source} replaces it)`).trim());
+  // Heightened's target keeps its Disadvantage on this spell's later saves; a new concentration casting says what lasts with it
+  const marked = again && by!.concMeta?.spell === by!.concentrating ? by!.concMeta?.heightened : undefined;
+  if (input.concentration && by && !again) {
+    const keep = { ...(meta?.has("extended") ? { extended: true as const } : {}), ...(meta?.has("heightened") && first ? { heightened: first.id } : {}) };
+    if (Object.keys(keep).length) by.concMeta = { spell: input.source!, ...keep };
+    else delete by.concMeta;
+  }
   let held = false;
   for (const on of ons) {
+    const pressed = (meta?.has("heightened") && on === first) || marked === on.id;
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
     const evasion = input.ability === "dex" && half && has(on.traits, "evasion") && !cantAct(on);
     const care = careful.has(on), share = (saved: boolean) => (saved ? (half && !evasion && !care ? "half" : "none") : evasion ? "half" : "all");
     const hurts = (x: string) => (x === "none" || !parts.length ? 0 : defended(armored(s, on), parts, x === "half").amount);
     const lands = tired || wants.some((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
-    const t = saveThrow(s, on, input.ability, input.dc, rng, { spell: input.spell, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !def?.fail && hurts(share(false)) === hurts(share(true)),
+    const t = saveThrow(s, on, input.ability, input.dc, rng, { spell: magic, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !def?.fail && hurts(share(false)) === hurts(share(true)),
       moot: (parts.length > 0 || wants.length > 0 || tired) && !lands && !def?.fail && hurts(share(false)) === hurts(share(true)),
       inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), heroic: (input.heroic ?? []).some((x) => find(s, x) === on),
-      ...(care ? { succeeds: "Careful Spell", careful: true } : {}), ...spellThrow(def, on), ...(meta?.has("heightened") && on === first ? { dis: ["Heightened Spell: Disadvantage", ...(spellThrow(def, on).dis ?? [])] } : {}) });
+      ...(care ? { succeeds: "Careful Spell", careful: true } : {}), ...spellThrow(def, on), ...(pressed ? { dis: ["Heightened Spell: Disadvantage", ...(spellThrow(def, on).dis ?? [])] } : {}) });
     if ("error" in t) return t;
     const out: TargetSave = { target: on.name, ...t, hp: on.hp, dropped: false, text: "" };
     let line = `${t.text}.`;
@@ -261,7 +273,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       const holds = wants.filter((k) => !has(armored(s, on).immune, k.toLowerCase())); // it holds them even where another effect gave them first
       if (lasts && holds.length) {
         s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by!.id, on: on.id, ...(input.concentration ? { conc: true as const } : {}), conditions: holds,
-          ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc } } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}),
+          ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc, ...(magic ? { magic: true as const } : {}), ...(pressed ? { dis: true as const } : {}) } } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}),
           ...(input.rounds ? { left: input.rounds - 1 } : {}), ...(input.hurtEnds ? { hurtEnds: true as const } : {}), ...(def?.then ? { then: def.then } : {}) }];
         held = true;
       }

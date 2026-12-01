@@ -187,7 +187,7 @@ test("Hypnotic Pattern: Charmed and Incapacitated on the caster's concentration,
   assert.equal(c(hurt.scene, "pc").concentrating, undefined); // gone from its last creature
   const sb = ok(resolveSave(casting(), { targets: ["Orc"], dc: 13, source: "Sunburst", by: "Tomas" }, faces(...n(12, 1, 6), [2, 20])));
   assert.deepEqual(c(sb.scene, "orc").conditions, ["Blinded"]);
-  assert.deepEqual(sb.scene.lasting![0]!.repeat, { ability: "con", dc: 13 });
+  assert.deepEqual(sb.scene.lasting![0]!.repeat, { ability: "con", dc: 13, magic: true });
   assert.equal(sb.scene.lasting![0]!.left, 9);
 });
 

@@ -6,6 +6,7 @@ import { d20Expr, d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { exhaustion, fold, has } from "./conditions.ts";
 import { heroic, inspired } from "./inspiration.ts";
+import { spendCounter } from "./uses.ts";
 import { bearing, endConcentration, release, rollDice } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Asked, Combatant, Outcome, Scene } from "./types.ts";
@@ -63,7 +64,7 @@ export function afterDamage(c: Combatant, before: number, lost: number, crit = f
 }
 
 /** who's death save; d20: the player's own face (two with Advantage or Disadvantage); mode: from circumstances only */
-export interface DeathSaveInput { who: string; d20?: number[]; mode?: Asked; inspired?: boolean; heroic?: boolean }
+export interface DeathSaveInput { who: string; d20?: number[]; mode?: Asked; inspired?: boolean; heroic?: boolean; /** reroll a failure with the Fighter level added */ indomitable?: boolean }
 export interface DeathSaveResult { who: string; d20: number[]; total: number; deathSaves: { success: number; fail: number }; stable?: true; dead?: true; up?: true; text: string }
 
 /** who's death save: at 0 HP, dying, neither Stable nor dead. A natural 20 regains 1 HP (it wakes); a natural 1 is two failures; else 10 or
@@ -83,7 +84,8 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   const aura = bearing(s, c).filter((l) => l.mods?.saveAll).map((l) => ({ name: l.name, n: l.mods!.saveAll! })), plus = aura.reduce((n, x) => n + x.n, 0);
   fx.notes.push(...aura.map((x) => `${x.name}: +${x.n}`));
   const d0 = roll(d20Expr(plus - 2 * exh, m.mode, fx.dice), own || rng), failed = d0.kept[0] !== 20 && (d0.kept[0] === 1 || d0.total < 10);
-  const h = failed ? heroic(c, input.heroic, d0, rng, (k, t) => k === 20 || (k !== 1 && t >= 10)) : { d: d0, text: "" }, d = h.d, nat = d.kept[0]!;
+  const h = failed ? heroic(c, input.heroic, d0, rng, (k, t) => k === 20 || (k !== 1 && t >= 10)) : { d: d0, text: "" };
+  let d = h.d, nat = d.kept[0]!;
   const why = [...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`].filter(Boolean).join("; ");
   let head = `${c.name}'s death save: ${d0.text}${h.text}${why && ` (${why})`}`;
   c.dying = true;
@@ -95,9 +97,23 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
     revive(c);
     return { scene: s, result: { ...base, deathSaves: c.deathSaves!, up: true, text: `${head}, a natural 20: ${c.name} regains 1 HP and wakes.` } };
   }
-  const bi = nat === 1 || d.total >= 10 ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng), was = c.deathSaves, ok = nat !== 1 && bi.total >= 10;
-  c.deathSaves = ok ? { ...was, success: was.success + 1 } : { ...was, fail: Math.min(3, was.fail + (nat === 1 ? 2 : 1)) };
+  const bi = nat === 1 || d.total >= 10 ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng), was = c.deathSaves;
+  let ok = nat !== 1 && bi.total >= 10;
   head += bi.text;
+  // Indomitable: the failed save rerolled with the Fighter level added, and the new roll stands
+  if (!ok && input.indomitable && (c.indomitable ?? 0) > 0 && c.level) {
+    spendCounter(c, "indomitable");
+    d = roll(d20Expr(plus - 2 * exh + c.level, m.mode, fx.dice), rng);
+    nat = d.kept[0]!;
+    ok = nat !== 1 && d.total >= 10;
+    head += `; Indomitable (+${c.level}, ${c.indomitable} left): ${d.text}`;
+    if (nat === 20 && !block) {
+      c.hp = 1;
+      revive(c);
+      return { scene: s, result: { ...base, d20: d20s(d), total: d.total, deathSaves: c.deathSaves!, up: true, text: `${head}, a natural 20: ${c.name} regains 1 HP and wakes.` } };
+    }
+  }
+  c.deathSaves = ok ? { ...was, success: was.success + 1 } : { ...was, fail: Math.min(3, was.fail + (nat === 1 ? 2 : 1)) };
   const what = ok ? "a success" : nat === 1 ? "a natural 1: two failures" : "a failure";
   if (c.deathSaves.success >= 3) {
     c.deathSaves = { ...NONE };

@@ -88,6 +88,12 @@ export interface Combatant {
   /** the slot level a concentration spell was cast with, when attack or save cast it: its later calls are at that level. It counts only while
    * concentrating names that spell (castAt, spells.ts), so a stale one means nothing */
   concentratingAt?: { spell: string; level: number };
+  /** the Metamagic that lasts as long as that concentration does: Extended (Advantage on the saves to keep it), Heightened's target (an id:
+   * Disadvantage on the running spell's later saves). Read only while it concentrates on spell */
+  concMeta?: { spell: string; extended?: true; heightened?: string };
+  /** Legendary Resistance's and Indomitable's counts before their first use (the library records them): a Long Rest restores them */
+  legendaryMax?: number;
+  indomitableMax?: number;
   /** its character level (a monster: none): a cantrip's dice (spells.ts), Eldritch Blast's beams when its attack leaves them out */
   level?: number;
   /** its Hit Point Dice by size (a multiclass character has several): die, the sides (8: d8); left of max (rest.ts) */
@@ -152,7 +158,7 @@ export interface Mods {
  * tick: damage it takes at the start of each of its turns (Searing Smite), before a repeat save made then (repeat.start). endOf: it ends at the end of
  * by's turn once left is below 0 (until the end of by's next turn), not at a turn's start */
 export interface Lasting {
-  name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true };
+  name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true; /** a spell's or another magical effect's save (Magic Resistance); Heightened Spell's target: Disadvantage */ magic?: true; dis?: true };
   left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string }; endOf?: true;
   /** it ends when on takes damage (Turn Undead) */
   hurtEnds?: true;
@@ -188,6 +194,9 @@ export interface Turn {
   flurry?: number;
   /** the actor's Stunning Strike is made this turn */
   stunned?: true;
+  /** the level 1+ spell the actor has cast this turn, and the spell it cast with Quickened Spell (economy.ts: they never share a turn) */
+  leveled?: string;
+  quickened?: string;
   /** beam attacks cast with Quickened Spell this turn, and those that have had their second casting */
   quickBeams?: string[];
   recast?: string[];

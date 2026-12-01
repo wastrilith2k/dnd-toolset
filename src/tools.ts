@@ -41,7 +41,7 @@ const slot = z.number().int().min(1).max(9);
 const surge = z.boolean().optional().describe("true: Action Surge pays for this action, after the turn's Attack action or another (once a turn)");
 const free = z.boolean().optional().describe("true: nothing pays here (a wand or other item the scene doesn't track, a ritual, a trait that casts at will like Armor of Shadows): no slot and no listed use is spent. For Paladin's Smite, Favored Enemy or a monster's X/Day listed in uses, leave free out: the tool spends the use");
 const meta = (options: string) => z.array(z.string()).optional()
-  .describe(`The caster's Sorcerer Metamagic on this spell (by is the caster): ${options}. The tool checks they know it, spends the Sorcery Points, and applies it. One option per spell; Empowered and Seeking can join another`);
+  .describe(`The caster's Sorcerer Metamagic on this spell (by is the caster): ${options}. The tool checks they know it, spends the Sorcery Points, and applies it. One option per spell; Empowered and Seeking can join another. Extended: only a spell lasting 1 minute or longer. Quickened: only a casting time of an action, and no other level 1+ spell that turn`);
 const transmute = z.string().optional().describe("With the transmuted option: the new damage type (acid, cold, fire, lightning, poison or thunder)");
 const known = (t: Record<string, { name: string }>) => Object.values(t).map((x) => x.name).join(", ");
 
@@ -55,8 +55,7 @@ const attackInput = z.object({
   offhand: z.boolean().optional().describe("true: the Light weapon's extra attack (two-weapon fighting): no positive ability modifier on its damage; the Bonus Action unless the weapon has Nick"),
   flurry: z.boolean().optional().describe("true: one of Flurry of Blows' Unarmed Strikes, after the focus tool's flurry"),
   martialArts: z.boolean().optional().describe("true: a Monk's Unarmed Strike as its Bonus Action (Martial Arts)"),
-  legendaryAction: z.boolean().optional().describe("true: a legendary action's attack, at the end of another creature's turn (it spends legendary actions, not the reaction)"),
-  cost: z.number().int().min(1).max(3).optional().describe("A legendary action's cost (1 when left out)"),
+  legendaryAction: z.boolean().optional().describe("true: a legendary action's attack, at the end of another creature's turn (it spends one legendary action, not the reaction)"),
   extraAction: z.boolean().optional().describe("true: Action Surge (once a turn) pays for this attack's action: another Attack action once the first one's attacks are made, the Attack action after a spell, or a spell attack after the Attack action"),
   inspired: z.boolean().optional().describe("true: the player uses their Bardic Inspiration die if this roll misses"),
   heroic: z.boolean().optional().describe("true: they reroll this d20 with their Heroic Inspiration if it fails (the new roll stands)"),
@@ -79,7 +78,7 @@ const saveInput = z.object({
   dc: z.number().int().min(1).max(40).describe("The save's DC (a spell's: its caster's spell save DC)"),
   source: z.string().optional().describe(`What forces the save: "Fireball", "the pit trap". A spell the tool knows by name brings its ability, dice, targets and failure (give by and level): ${known(SAVE_SPELLS)}`),
   level: slot.optional().describe("The spell's slot level. Left out: a spell the tool knows by name is cast at its lowest; any other leveled spell must give it (with spell: true) or no slot is spent. A cantrip takes none: its dice grow with by's level"),
-  spell: z.boolean().optional().describe("true: a spell's save (Magic Resistance gives Advantage on it)"),
+  spell: z.boolean().optional().describe("true: a spell's save, or another magical effect's (Magic Resistance gives Advantage on it, on a failure's later saves too)"),
   damage: z.array(z.object({ dice: z.string().describe('"8d6", "2d10+4"'), type: z.string().describe('"fire"') })).optional()
     .describe("The effect's damage, rolled once for every target"),
   half: z.boolean().optional().describe("With damage: true (the default) halves it on a success; false: a success takes none (most cantrips)"),
@@ -107,6 +106,7 @@ const saveInput = z.object({
 
 const effectInput = z.object({
   caster: who("Who casts the spell or uses the feature"),
+  careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the targets that automatically succeed (up to the caster's CHA modifier, at least 1)"),
   name: z.string().describe('The effect: "Bless", "Bane", "Shield of Faith", "Faerie Fire", "Haste", "Heroism", "Blur", "Mage Armor", "Barkskin", "Hold Person", "Hold Monster", ' +
     '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection"'),
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
@@ -116,7 +116,7 @@ const effectInput = z.object({
   skill: z.string().optional().describe("Guidance's skill"),
   extraAction: surge,
   free,
-  metamagic: meta("Distant, Extended, Quickened, Subtle, Twinned (only a spell that targets one more creature per slot level, as Hold Person, Bless and Chain Lightning do: it takes one more)"),
+  metamagic: meta("Careful and Heightened (a save spell; careful names Careful's creatures), Distant, Extended, Quickened, Subtle, Twinned (only a spell that targets one more creature per slot level, as Hold Person, Bless and Chain Lightning do: it takes one more)"),
 });
 
 const endInput = z.object({
@@ -176,6 +176,7 @@ const conditionInput = z.object({
 });
 
 const deathInput = z.object({
+  indomitable: z.boolean().optional().describe("true: a Fighter rerolls a failed death save with their level added (Indomitable, while they have a use)"),
   who: who("The dying creature"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional().describe("The player's own d20 for their character's death save. Leave out and the tool rolls"),
   inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the death save fails"),

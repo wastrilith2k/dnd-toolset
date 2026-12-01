@@ -18,7 +18,7 @@ export type MetaWhere = "save" | "attack" | "effect";
 const WHERE: Record<MetaWhere, string[]> = {
   save: ["careful", "distant", "empowered", "extended", "heightened", "quickened", "subtle", "transmuted", "twinned"],
   attack: ["distant", "empowered", "extended", "quickened", "seeking", "subtle", "transmuted"], // no attack spell gains a creature from a higher slot: none is Twinned
-  effect: ["distant", "extended", "quickened", "subtle", "twinned"],
+  effect: ["careful", "distant", "extended", "heightened", "quickened", "subtle", "twinned"], // careful and heightened: a save spells only (lasting.ts)
 };
 /** Transmuted Spell's damage types */
 export const TRANSMUTE = ["acid", "cold", "fire", "lightning", "poison", "thunder"];

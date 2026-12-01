@@ -14,7 +14,7 @@ import type { Combatant, Lasting, Outcome, Scene } from "./types.ts";
 /** l's repeat save on on (mutates s): a success ends l on on; a failure of one with then turns its conditions into those (Sleep's Unconscious),
  * with no more saves. text, " Hold Person: Orc WIS save ...: success. Hold Person ends on Orc. ..." */
 function repeatSave(s: Scene, on: Combatant, l: Lasting, rng: Rng): string {
-  const t = saveThrow(s, on, l.repeat!.ability, l.repeat!.dc, rng, { spell: true }) as Thrown; // no player's faces: never an error
+  const t = saveThrow(s, on, l.repeat!.ability, l.repeat!.dc, rng, { spell: !!l.repeat!.magic, dis: l.repeat!.dis ? ["Heightened Spell: Disadvantage"] : [] }) as Thrown; // no player's faces: never an error
   if (t.saved) return ` ${l.name}: ${t.text}. ${l.name} ends on ${on.name}.${endLasting(s, (x) => x === l)}`;
   if (!l.then) return ` ${l.name}: ${t.text}.`;
   const next = l.then, held = (s.lasting ?? []).filter((x) => x !== l && x.on === on.id).flatMap((x) => x.conditions ?? []).map((k) => k.toLowerCase());

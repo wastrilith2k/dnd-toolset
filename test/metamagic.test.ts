@@ -156,7 +156,7 @@ test("refusals change nothing: unknown, unlearned, two options, too few points, 
   assert.match(err(resolveSave(s, { ...fireball, metamagic: ["heightened", "careful"] }, faces())), /One Metamagic option per spell/);
   assert.match(err(resolveAttack(s, { attacker: "pc", attack: "Rapier", target: "Orc", metamagic: ["empowered"] }, faces())), /isn't one/);
   assert.match(err(resolveAttack(s, { attacker: "pc", attack: "Eldritch Blast", target: "Orc", metamagic: ["heightened"] }, faces())), /doesn't go on an attack/);
-  assert.match(err(resolveEffect(s, { caster: "pc", name: "Bless", metamagic: ["careful"] })), /doesn't go on an effect/);
+  assert.match(err(resolveEffect(s, { caster: "pc", name: "Bless", metamagic: ["careful"] })), /forces a saving throw/);
   const low = sorcerer();
   c(low, "pc").sorcery!.left = 1;
   assert.match(err(resolveSave(low, { ...fireball, metamagic: ["heightened"] }, faces())), /costs 2 Sorcery Points: Tomas has 1 of 5/);

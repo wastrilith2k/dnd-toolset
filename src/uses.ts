@@ -58,3 +58,9 @@ export function restUses(c: Combatant, kind: "short" | "long"): string {
   }
   return text;
 }
+
+/** one of c's Legendary Resistance or Indomitable uses spent (mutates c), its count before the first one kept for a Long Rest (rest.ts) */
+export function spendCounter(c: Combatant, k: "legendary" | "indomitable"): number {
+  c[`${k}Max`] ??= c[k]!;
+  return (c[k] = c[k]! - 1);
+}

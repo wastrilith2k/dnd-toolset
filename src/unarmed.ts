@@ -55,7 +55,7 @@ export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Mat
   if ("error" in counted) return counted;
   if (s.turn) delete s.turn.lastHit; // a smite follows only the attack just made
 
-  const monk = has(by.traits, "martial arts") && dex !== undefined && dex > str, dc = 8 + (monk ? dex! : str) + by.prof;
+  const monk = has(by.traits, "martial arts") && !by.armor && !by.shield && dex !== undefined && dex > str, dc = 8 + (monk ? dex! : str) + by.prof;
   const pick: "str" | "dex" = input.ability ?? ((on.saves?.dex ?? -99) > (on.saves?.str ?? -99) ? "dex" : "str");
   const t = saveThrow(s, on, pick, dc, rng, { d20: input.d20, mode: input.mode });
   if ("error" in t) return t;

@@ -72,6 +72,9 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
   for (const c of ons) {
     const was = c.hp;
     delete c.relentless; // Relentless Rage's DC is back to 10
+    for (const r of c.recharge ?? []) delete r.spent; // a Recharge part comes back on either rest
+    // Legendary Resistance and Indomitable: their counts back on a Long Rest
+    if (input.kind === "long") for (const k of ["legendary", "indomitable"] as const) if (c[`${k}Max`] !== undefined) c[k] = c[`${k}Max`]!;
     const wild = wilds.get(c);
     // spell slots: every one on a Long Rest (a created one goes), Pact Magic's on a Short Rest too
     const back = (c.slots ?? []).filter((x) => (input.kind === "long" || x.pact) && x.left !== x.max);
