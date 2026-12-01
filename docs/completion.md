@@ -16,7 +16,7 @@
 | C6 | **Audit**: tool descriptions, README, design.md and STATUS.md against what the code does | merged 2026-12-01 (approved on the third pass); it also corrected Twinned Spell |
 | C7 | **SRD check, features**: three reviewers compared the built rules with the SRD 5.2.1 PDF (`docs/srd-audit.md`); class features, traits and Metamagic fixed | merged 2026-12-01 (approved on the second pass) |
 | C8 | **SRD check, core combat**: conditions, grapple escape, 0 HP with temporary HP, Vex, Charmed | merged 2026-12-01 (approved on the second pass) |
-| C9 | **SRD check, spells and stat blocks** | in review |
+| C9 | **SRD check, spells and stat blocks** | merged 2026-12-01 (approved on the second pass) |
 
 **Not on the list** (see Q3): distances and positions, magic items and potion effects beyond healing, class features that are narration or judgement, and moving any app onto the library.
 
@@ -40,7 +40,7 @@
 | Q14 | Twinned Spell was built to the 2014 rule (cost: the spell's level; a second creature for any one-target spell). SRD 5.2.1 says 1 point, one effective level higher, only for spells that gain a target from a higher slot. Which one? | **The SRD 5.2.1 text**, the library's stated source. Shield of Faith, Mage Armor and attack spells can no longer be Twinned | Say if your table plays the 2014 version |
 | Q15 | That error means "tests pass" didn't show the rules are right: the tests said the same wrong thing. Add an item to check the rules against the source text? | **Yes, as C7.** It is within "complete" (Q2), and the official PDF can be read locally | Say to drop it or narrow it |
 | Q16 | To check the rules I fetched the official SRD 5.2.1 PDF from dndbeyond and read it as text. Keep a copy in the repo? | **No.** The PDF and its text stay in the job's temporary folder; `docs/srd-audit.md` records each finding | Ask for the PDF or a link in `docs/` |
-| Q17 | The SRD check found about 40 differences. One change or several? | **Three** (C7 features, C8 core combat, C9 spells), each with its own plan, tests and review | Nothing to change |
+| Q17 | The SRD check listed 49 findings. One change or several? | **Three** (C7 features, C8 core combat, C9 spells), each with its own plan, tests and review | Nothing to change |
 | Q18 | Some fixes change what a call accepts: `attack` lost `cost` (2024 legendary actions use one each); a check that ends a condition now takes the creature's action on its own turn and uses the grapple's DC; Cunning Strike needs level 5 when the level is known; Divine Spark and False Life refuse the wrong target; a magical non-spell save uses `magical`, not `spell`. Acceptable, with no app on these yet? | **Yes:** the SRD wins over the old inputs. No app is on a commit that has them | Say which to loosen |
 | Q19 | When a call doesn't say how far the attacker is, what counts as within 5 ft? | **Melee weapons and the touch spells the tool knows.** Ranged attacks and other spells don't; `within5` says otherwise | Ask for `within5` to be required |
 | Q20 | Prayer of Healing takes 10 minutes. Refuse it during a fight? | **No, say it:** a tracked turn outlasts its fight, so the library can't tell when one is over | Ask for a call that ends turn tracking; then it can be refused |

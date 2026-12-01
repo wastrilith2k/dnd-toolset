@@ -201,7 +201,7 @@ export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | 
       return ` ${on.name} uses its reaction to move as far from ${from} as it can.`;
     case "push":
       return on.hp > 0 ? ` ${on.name} is pushed 10 ft away from ${from}.` : "";
-    case "revert": // Moonbeam: a shape-shifted creature reverts
+    case "revert": // Moonbeam: a shape-shifted creature reverts. ponytail: it may shape-shift again at once (no positions to say it left the beam)
       return endLasting(s, (l) => l.on === on.id && !!l.was);
     case "dust":
       return dropped ? ` ${on.name} is disintegrated into dust.${on.dead ? "" : kill(s, on)}` : "";
