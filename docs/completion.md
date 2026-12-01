@@ -9,8 +9,8 @@
 | # | Item | State |
 |---|---|---|
 | C1 | **Close known rules gaps** in what's built: Metamagic charged once a casting on a beam spell; the better of two Paladins' auras; Improved Cunning Strike (two effects, Rogue 11); Patient Defense's temporary HP (Monk 10); Flaming Sphere's later call is a Bonus Action; the off-hand attack needs Light weapons when the scene says which are; a dead creature's lasting effects don't linger | merged 2026-12-01 (approved on the second pass) |
-| C2 | **A spell's action against the Attack action** (the last of roadmap slice 8), and one spell slot a turn | in progress |
-| C3 | **Spell slots**, opt-in: casting spends one, rests restore them, Arcane Recovery, Sorcery Points to and from slots | |
+| C2 | **A spell's action against the Attack action** (the last of roadmap slice 8), and one spell slot a turn | merged 2026-12-01 (approved on the second pass) |
+| C3 | **Spell slots**, opt-in: casting spends one, rests restore them, Arcane Recovery, Sorcery Points to and from slots | in progress |
 | C4 | **Limited-use features**, opt-in: Rage, Action Surge, Second Wind, Lay on Hands, Channel Divinity, Bardic Inspiration, a monster's X/Day; Cunning Action | |
 | C5 | **Seeded headless playtest** (roadmap slice 7, minimal): random fights through the tools, with invariants checked after every call, as an eval gate | |
 | C6 | **Audit**: tool descriptions, README, design.md and STATUS.md against what the code does | |
@@ -27,3 +27,4 @@
 | Q4 | Does "merge it in if the subagent approves" include pushing? | **Yes**, push `main` after each approved merge (you asked for everything merged in) | Say to keep merges local |
 | Q5 | Must a re-check after fixes also be a fresh subagent? | **No.** The first review of each item is a fresh subagent; the same one re-checks its own findings | Ask for a fresh one each pass |
 | Q6 | Which worktrees were "stale orphaned"? | The library's three merged ones with their local and remote branches, and solo's merged `long-rest` one. **Left:** solo's attack worktree (unmerged work) and an om_runner entry pointing at a deleted `/tmp` folder (another project's; `git worktree prune` there clears it) | Say to prune om_runner's |
+| Q7 | Counting actions and the one-slot rule could break an app that doesn't expect it. Always on, or opt-in? | **Opt-in:** only on a tracked turn, for a creature with `attacksPerAction` (the switch that already turned on attack counting). A caster with no Extra Attack sets 1 | Make it always on for tracked turns |
