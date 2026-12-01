@@ -12,8 +12,8 @@
 | C2 | **A spell's action against the Attack action** (the last of roadmap slice 8), and one spell slot a turn | merged 2026-12-01 (approved on the second pass) |
 | C3 | **Spell slots**, opt-in: casting spends one, rests restore them, Arcane Recovery, Sorcery Points to and from slots | merged 2026-12-01 (approved on the fourth pass) |
 | C4 | **Limited-use features**, opt-in: Rage, Action Surge, Second Wind, Lay on Hands, Channel Divinity, Bardic Inspiration, a monster's X/Day; Cunning Action | merged 2026-12-01 (approved on the third pass) |
-| C5 | **Seeded headless playtest** (roadmap slice 7, minimal): random fights through the tools, with invariants checked after every call, as an eval gate | in progress |
-| C6 | **Audit**: tool descriptions, README, design.md and STATUS.md against what the code does | |
+| C5 | **Seeded headless playtest** (roadmap slice 7, minimal): random fights through the tools, with invariants checked after every call, as an eval gate | merged 2026-12-01 (approved on the third pass) |
+| C6 | **Audit**: tool descriptions, README, design.md and STATUS.md against what the code does | in progress |
 
 **Not on the list** (see Q3): distances and positions, magic items and potion effects beyond healing, class features that are narration or judgement, and moving any app onto the library.
 
@@ -32,3 +32,5 @@
 | Q9 | An older test let a later Spirit Guardians call upcast (cast at 3, called at 4) at no cost. Keep that? | **No:** a running spell is called at the level it was cast with; a new casting says `cast: true`. I changed that test | Say if your tables allow it |
 | Q10 | Sorcerous Restoration is a choice in the rules. Apply it automatically? | **Yes:** a Short Rest applies it whenever points are missing and it is listed with a use | Ask for a flag on `rest` |
 | Q11 | The new rules checks apply to apps that opt into nothing: `inspire` takes the Bard's Bonus Action on a tracked turn, and Hide on a counted turn takes the action. Acceptable? | **Yes:** both are the rules, and only tracked turns are affected | Ask for them to be gated on listed uses |
+| Q12 | May a creature that can't act (or is dead) still force a save? | **Only for effects that outlive it** (a death burst, a lingering aura). Spells, concentration, Channel Divinity, table features and grapples need a creature that can act. A monster's own ability while it is Stunned is the app's to refuse | Ask for a flag that marks lingering effects, refusing the rest |
+| Q13 | The playtest gate adds about 12 s to `npm test`. Keep it there? | **Yes:** tests and eval gates are mandatory in your instructions; 60 fights is the fewest that plays every rule path | Move it to its own script |
