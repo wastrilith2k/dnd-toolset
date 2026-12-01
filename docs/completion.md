@@ -8,8 +8,8 @@
 
 | # | Item | State |
 |---|---|---|
-| C1 | **Close known rules gaps** in what's built: Metamagic charged once a casting on a beam spell; the better of two Paladins' auras; Improved Cunning Strike (two effects, Rogue 11); Patient Defense's temporary HP (Monk 10); Flaming Sphere's later call is a Bonus Action; the off-hand attack needs Light weapons when the scene says which are; a dead creature's lasting effects don't linger | in progress |
-| C2 | **A spell's action against the Attack action** (the last of roadmap slice 8), and one spell slot a turn | |
+| C1 | **Close known rules gaps** in what's built: Metamagic charged once a casting on a beam spell; the better of two Paladins' auras; Improved Cunning Strike (two effects, Rogue 11); Patient Defense's temporary HP (Monk 10); Flaming Sphere's later call is a Bonus Action; the off-hand attack needs Light weapons when the scene says which are; a dead creature's lasting effects don't linger | merged 2026-12-01 (approved on the second pass) |
+| C2 | **A spell's action against the Attack action** (the last of roadmap slice 8), and one spell slot a turn | in progress |
 | C3 | **Spell slots**, opt-in: casting spends one, rests restore them, Arcane Recovery, Sorcery Points to and from slots | |
 | C4 | **Limited-use features**, opt-in: Rage, Action Surge, Second Wind, Lay on Hands, Channel Divinity, Bardic Inspiration, a monster's X/Day; Cunning Action | |
 | C5 | **Seeded headless playtest** (roadmap slice 7, minimal): random fights through the tools, with invariants checked after every call, as an eval gate | |
