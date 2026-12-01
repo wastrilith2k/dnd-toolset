@@ -95,6 +95,7 @@ const saveInput = z.object({
   until: z.enum(["start", "end"]).optional().describe("The failure's conditions last until the start or end of by's next turn (Stunning Strike: start)"),
   rounds: z.number().int().min(1).max(1000).optional().describe("The failure's conditions last this many rounds (1 minute: 10)"),
   escape: z.number().int().min(1).max(40).optional().describe("With by, when a failure is Grappled: the grapple's escape DC (a stat block gives it)"),
+  damageType: z.enum(["radiant", "necrotic"]).optional().describe("Spirit Guardians' type: necrotic for an evil caster (left out: radiant; later calls keep it)"),
   hurtEnds: z.boolean().optional().describe("true: taking damage ends the failure's conditions (Turn Undead)"),
   inspired: z.array(who("A creature using its Bardic Inspiration die")).optional().describe("Creatures that add their Bardic Inspiration die if they fail"),
   cast: z.boolean().optional().describe("true: a new casting of a concentration spell by already concentrates on (a second Web): the first one ends. Left out, a call on that spell continues it (Spirit Guardians' next turn)"),
@@ -167,6 +168,7 @@ const damageInput = z.object({
   source: z.string().optional().describe('What deals it: "Magic Missile", "a 30-foot fall"'),
   level: slot.optional().describe("Magic Missile's slot level: 3 darts, one more a level above 1 (name a target for each)"),
   fall: z.number().int().min(1).max(10000).optional().describe("A fall's height in feet, for falling damage (left out damage): 1d6 a 10 ft, at most 20d6, and Prone"),
+  shield: z.array(who("A target casting Shield against the missiles")).optional().describe("Magic Missile only: targets who answer with Shield (their reaction and a slot): they take none"),
   by: who("Who deals it: Magic Missile's caster (give it: the tool spends the slot when the scene has the caster's slots), or any creature, so a Charmed one can't hurt its charmer").optional(),
   free,
   extraAction: surge,
@@ -250,6 +252,7 @@ const FOCUS =
 
 const markInput = z.object({
   caster: who("Who cast it"),
+  ability: ability.optional().describe("Hex: the ability whose checks its creature makes with Disadvantage, chosen as it is cast"),
   spell: z.string().describe('"Hex" or "Hunter\'s Mark"'),
   target: who("The creature it marks"),
   level: slot.optional().describe("The slot level it's cast with (1 when left out); moving it spends none"),
@@ -359,7 +362,8 @@ const HIDE =
   "WIS (Perception) check against its Stealth total, then end its \"Hidden\". It takes the turn's action (with cunning: the Bonus Action). Never roll it yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const MARK =
-  "Hex or Hunter's Mark: put the caster's mark on a creature, or move it once the marked creature drops to 0 HP. From then on each of the " +
+  "Hex or Hunter's Mark: put the caster's mark on a creature. Once that creature drops to 0 HP, calling it again moves the mark and spends no slot (Hex: only on a later turn); " +
+  "called while the creature is still up, it is a new casting. Hex takes ability: its creature's checks with that ability have Disadvantage. From then on each of the " +
   "caster's attack hits on that creature adds the mark's die by itself: never roll it. Casting or moving it is a Bonus Action. Casting it spends the caster's slot or listed uses of it when the scene has them. " + TURN_COSTS + "An {error} changed nothing.";
 
 /** the tools, each loading its Scene from getSession(ctx), where ctx is execute's second argument (Mastra's context with requestContext,

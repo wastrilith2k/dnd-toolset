@@ -47,6 +47,8 @@ All fixed in C8 (`docs/plans/2026-12-01-c8-srd-core.md`; `test/srd-core.test.ts`
 
 ## C9: spells and stat blocks
 
+Fixed in C9 (`docs/plans/2026-12-01-c9-srd-spells.md`; `test/srd-spells.test.ts`), except: S2 was fixed with F6; S12 can't happen (Vampiric Touch and the marks are all concentration, so no extra damage joins its hit); S15 is said to the model and left to the app (the tools don't know components).
+
 | # | Finding |
 |---|---|
 | S1 | Escaping the last Web or Entangle Restrained ends concentration, so the next save casts anew |

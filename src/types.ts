@@ -87,7 +87,9 @@ export interface Combatant {
   concentrating?: string;
   /** the slot level a concentration spell was cast with, when attack or save cast it: its later calls are at that level. It counts only while
    * concentrating names that spell (castAt, spells.ts), so a stale one means nothing */
-  concentratingAt?: { spell: string; level: number };
+  concentratingAt?: { spell: string; level: number; /** the damage type its caster chose (Spirit Guardians) */ type?: string };
+  /** healed by Prayer of Healing since its last Long Rest (heal.ts) */
+  prayed?: true;
   /** the Metamagic that lasts as long as that concentration does: Extended (Advantage on the saves to keep it), Heightened's target (an id:
    * Disadvantage on the running spell's later saves). Read only while it concentrates on spell */
   concMeta?: { spell: string; extended?: true; heightened?: string };
@@ -125,7 +127,7 @@ export interface Combatant {
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */
-export interface Mark { spell: string; by: string; on: string; die: string; type: string }
+export interface Mark { spell: string; by: string; on: string; die: string; type: string; /** Hex: the ability whose checks on makes with Disadvantage */ ability?: Ability }
 
 /** a mastery's lasting effect: by put it on on (ids). left: how many of by's turn starts it outlasts (Vex 1: to the end of by's next turn;
  * Sap and Slow 0: to its start) */
@@ -136,7 +138,7 @@ export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: strin
  * rolls against it; advSaves: Advantage on those saves; advMelee: Advantage on its melee weapon attack rolls; resist: damage types it resists;
  * immune: conditions it can't have */
 export interface Mods {
-  attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true }; ac?: number; acMin?: number; base?: number; baseDex?: number;
+  attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true; /** weapons only: not an Unarmed Strike or a Beast form's attacks */ weapon?: true }; ac?: number; acMin?: number; base?: number; baseDex?: number;
   against?: "advantage" | "disadvantage"; advSaves?: Ability[]; advMelee?: true; resist?: string[]; immune?: string[];
   /** check: dice on its ability checks (with skill: that skill's only: Guidance); advChecks: Advantage on those abilities' checks */
   check?: { dice: string; skill?: string }; advChecks?: Ability[];
@@ -173,7 +175,9 @@ export interface Lasting {
   /** a failed repeat save turns its conditions into these and ends its repeat saves (Sleep: Incapacitated, then Unconscious) */
   then?: string[];
   /** Wild Shape: what on had before the Beast's statistics replaced them (wildshape.ts); they come back when it ends */
-  was?: Partial<Pick<Combatant, "ac" | "size" | "attacks" | "attacksPerAction" | "saves" | "checks">>;
+  was?: Partial<Pick<Combatant, "ac" | "size" | "attacks" | "attacksPerAction" | "saves" | "checks" | "recharge">>;
+  /** a spell's area holds it (Web, Entangle): the caster keeps concentrating with no one in it */
+  area?: true;
 }
 
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam
@@ -196,6 +200,8 @@ export interface Turn {
   flurry?: number;
   /** the actor's Stunning Strike is made this turn */
   stunned?: true;
+  /** the creatures dropped to 0 HP on this turn (Hex moves from one only on a later turn) */
+  felled?: string[];
   /** the level 1+ spell the actor has cast this turn, and the spell it cast with Quickened Spell (economy.ts: they never share a turn) */
   leveled?: string;
   quickened?: string;

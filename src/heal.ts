@@ -15,15 +15,15 @@ import type { Combatant, Outcome, Scene } from "./types.ts";
 
 /** a healing spell or potion: dice (and the caster's spellcasting modifier with mod), level: its lowest slot (0: a potion), per: what each slot
  * level above it adds, targets: how many; temp: temporary HP; ends: the conditions it ends */
-interface Heal { name: string; dice: string; level: number; per?: string; mod?: true; targets: number; temp?: true; ends?: string[]; bonus?: true }
+interface Heal { name: string; dice: string; level: number; per?: string; mod?: true; targets: number; temp?: true; ends?: string[]; bonus?: true; /** its caster's only */ self?: true; /** 10 minutes to cast; once a Long Rest for each creature; a Short Rest's benefits */ slow?: true }
 export const HEALS: Record<string, Heal> = {
   "cure wounds": { name: "Cure Wounds", dice: "2d8", level: 1, per: "2d8", mod: true, targets: 1 },
   "healing word": { name: "Healing Word", dice: "2d4", level: 1, per: "2d4", mod: true, targets: 1, bonus: true },
   "mass healing word": { name: "Mass Healing Word", dice: "2d4", level: 3, per: "1d4", mod: true, targets: 6, bonus: true },
   "mass cure wounds": { name: "Mass Cure Wounds", dice: "5d8", level: 5, per: "1d8", mod: true, targets: 6 },
-  "prayer of healing": { name: "Prayer of Healing", dice: "2d8", level: 2, per: "1d8", mod: true, targets: 5 },
+  "prayer of healing": { name: "Prayer of Healing", dice: "2d8", level: 2, per: "1d8", targets: 5, slow: true },
   "heal": { name: "Heal", dice: "70", level: 6, per: "10", targets: 1, ends: ["Blinded", "Deafened", "Poisoned"] },
-  "false life": { name: "False Life", dice: "2d4+4", level: 1, per: "5", targets: 1, temp: true },
+  "false life": { name: "False Life", dice: "2d4+4", level: 1, per: "5", targets: 1, temp: true, self: true },
   "potion of healing": { name: "Potion of Healing", dice: "2d4+2", level: 0, targets: 1, bonus: true },
   "potion of greater healing": { name: "Potion of Greater Healing", dice: "4d4+4", level: 0, targets: 1, bonus: true },
   "potion of superior healing": { name: "Potion of Superior Healing", dice: "8d4+8", level: 0, targets: 1, bonus: true },
@@ -56,6 +56,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   if (mute) return { error: `${by!.name} is in a ${mute.name}: it can't cast spells.` };
   const down = by && spell ? cantAct(by) : undefined; // casting, or drinking
   if (down) return { error: `${by!.name} is ${title(down)}: it can't act.` };
+  if (h?.slow && s.turn?.tracked) return { error: `${h.name} takes 10 minutes to cast: not during a fight's turns.` };
   const taken = by && h?.bonus ? takeBonus(s, by, h.name) : undefined; // Healing Word, a potion
   if (taken) return taken;
   const acted = by && h?.level && !h.bonus ? takeMagic(s, by, h.name, input.extraAction) : undefined; // a healing spell
@@ -72,6 +73,10 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     if (!inPlay(on)) return { error: `${on.name} is at 0 HP and makes no death saves: it's out.` };
     ons.push(on);
   }
+  if (h?.self && by && ons.some((on) => on !== by)) return { error: `${h.name} is for ${by.name} only, its caster.` };
+  const again = h?.slow ? ons.find((on) => on.prayed) : undefined;
+  if (again) return { error: `${again.name} has had ${h!.name} since its last Long Rest.` };
+  if (h?.slow) for (const on of ons) on.prayed = true;
   if (h && ons.length > h.targets) return { error: `${h.name} heals up to ${h.targets} creature${h.targets === 1 ? "" : "s"}.` };
   // a feature's healing, named by source: Second Wind and Lay on Hands (Bonus Actions), Divine Spark (the Magic action, Channel Divinity), and any
   // other with its own uses
@@ -132,5 +137,5 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     lines.push(`${on.name} regains ${on.hp - was} HP: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended}`);
   }
   const shown = h && mod === 0 && h.mod && input.mod === undefined ? " (no mod given: +0)" : "";
-  return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}${hidden}` } };
+  return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}${hidden}${h?.slow ? " Each also gains a Short Rest's benefits: call rest (short) for them." : ""}` } };
 }

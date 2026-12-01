@@ -6,7 +6,7 @@ import { scale } from "./dice.ts";
 import { cantAct, has, inPlay } from "./conditions.ts";
 import { kill } from "./death.ts";
 import { metaName } from "./metamagic.ts";
-import { armored, bearing, endConcentration, entry, reveal } from "./lasting.ts";
+import { armored, bearing, endConcentration, endLasting, entry, reveal } from "./lasting.ts";
 import { find } from "./scene.ts";
 import type { SaveInput } from "./saves.ts";
 import type { Ability, Attack, Combatant, Damage, Lasting, Scene } from "./types.ts";
@@ -28,7 +28,9 @@ interface SaveSpell {
   // burst: the save half of a spell that also makes an attack (Ice Knife): one casting
   burst?: true;
   until?: "start"; rounds?: number; repeat?: true; hurtEnds?: true; conc?: true; noCover?: true; dis?: string; fails?: string; reaction?: true;
-  fail?: "mock" | "flee" | "push" | "dust"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
+  fail?: "mock" | "flee" | "push" | "dust" | "revert"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
+  // area: the spell stays with no one held in it; types: the damage types its caster chooses between (the first by default)
+  area?: true; types?: string[];
 }
 
 const d = (dice: string, type: string, per?: string): Part => ({ dice, type, ...(per ? { per } : {}) });
@@ -41,23 +43,23 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
   "vicious mockery": { name: "Vicious Mockery", level: 0, ability: "wis", damage: [d("1d6", "psychic")], half: false, targets: 1, fail: "mock" },
   "burning hands": { name: "Burning Hands", level: 1, ability: "dex", damage: [d("3d6", "fire", "1d6")] },
   "dissonant whispers": { name: "Dissonant Whispers", level: 1, ability: "wis", damage: [d("3d6", "psychic", "1d6")], targets: 1, fail: "flee" },
-  "entangle": { name: "Entangle", level: 1, ability: "str", conditions: ["Restrained"], holds: "conc", conc: true },
+  "entangle": { name: "Entangle", level: 1, ability: "str", conditions: ["Restrained"], holds: "conc", conc: true, area: true },
   "hellish rebuke": { name: "Hellish Rebuke", level: 1, ability: "dex", damage: [d("2d10", "fire", "1d10")], targets: 1, reaction: true },
   "ice knife": { name: "Ice Knife", level: 1, ability: "dex", damage: [d("2d6", "cold", "1d6")], half: false, burst: true },
   "inflict wounds": { name: "Inflict Wounds", level: 1, ability: "con", damage: [d("2d10", "necrotic", "1d10")], targets: 1 },
   "thunderwave": { name: "Thunderwave", level: 1, ability: "con", damage: [d("2d8", "thunder", "1d8")], fail: "push" },
   "flaming sphere": { name: "Flaming Sphere", level: 2, ability: "dex", damage: [d("2d6", "fire", "1d6")], conc: true, later: "bonus" },
   "mind spike": { name: "Mind Spike", level: 2, ability: "wis", damage: [d("3d8", "psychic", "1d8")], targets: 1, conc: true },
-  "moonbeam": { name: "Moonbeam", level: 2, ability: "con", damage: [d("2d10", "radiant", "1d10")], conc: true, later: "magic" },
+  "moonbeam": { name: "Moonbeam", level: 2, ability: "con", damage: [d("2d10", "radiant", "1d10")], conc: true, later: "magic", fail: "revert" },
   "sleep": { name: "Sleep", level: 1, ability: "wis", conditions: ["Incapacitated"], holds: "conc", conc: true, repeat: true, then: ["Unconscious"], hurtEnds: true, sleeps: true },
   "stunning strike": { name: "Stunning Strike", level: 0, feature: true, ability: "con", targets: 1, conditions: ["Stunned"], until: "start", win: "stun" },
   "shatter": { name: "Shatter", level: 2, ability: "con", damage: [d("3d8", "thunder", "1d8")], dis: "construct" },
-  "web": { name: "Web", level: 2, ability: "dex", conditions: ["Restrained"], holds: "conc", conc: true },
+  "web": { name: "Web", level: 2, ability: "dex", conditions: ["Restrained"], holds: "conc", conc: true, area: true },
   "call lightning": { name: "Call Lightning", level: 3, ability: "dex", damage: [d("3d10", "lightning", "1d10")], conc: true, later: "magic" },
   "fireball": { name: "Fireball", level: 3, ability: "dex", damage: [d("8d6", "fire", "1d6")] },
   "hypnotic pattern": { name: "Hypnotic Pattern", level: 3, ability: "wis", conditions: ["Charmed", "Incapacitated"], holds: "conc", conc: true, hurtEnds: true },
   "lightning bolt": { name: "Lightning Bolt", level: 3, ability: "dex", damage: [d("8d6", "lightning", "1d6")] },
-  "spirit guardians": { name: "Spirit Guardians", level: 3, ability: "wis", damage: [d("3d8", "radiant", "1d8")], conc: true },
+  "spirit guardians": { name: "Spirit Guardians", level: 3, ability: "wis", damage: [d("3d8", "radiant", "1d8")], conc: true, types: ["radiant", "necrotic"] },
   "blight": { name: "Blight", level: 4, ability: "con", damage: [d("8d8", "necrotic", "1d8")], targets: 1, fails: "plant" },
   "ice storm": { name: "Ice Storm", level: 4, ability: "dex", damage: [d("2d10", "bludgeoning", "1d10"), d("4d6", "cold")] },
   "vitriolic sphere": { name: "Vitriolic Sphere", level: 4, ability: "dex", damage: [d("10d4", "acid", "2d4")] },
@@ -130,6 +132,7 @@ export function concentrate(s: Scene, by: Combatant, name: string, recast?: bool
  * def: the spell; text: what casting it did. A source not in the table changes nothing, but then the ability is needed */
 export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { ability: Ability }; def?: SaveSpell; text: string } | { error: string } {
   const def = input.source ? entry(SAVE_SPELLS, input.source) : undefined;
+  if (input.damageType && !def?.types) return { error: "damageType is for a spell whose caster chooses it (Spirit Guardians: radiant or necrotic); for any other, damage says its type." };
   if (!def) return input.ability ? { input: input as SaveInput & { ability: Ability }, text: "" } : { error: "Give the save's ability (ability), or a spell this tool knows by name as source: " + Object.values(SAVE_SPELLS).map((x) => x.name).join(", ") + "." };
   const by = input.by ? find(s, input.by) : undefined, given = !!input.damage?.length;
   const needs = !def.level && !given && def.damage ? "level, which sets its dice" : "";
@@ -141,7 +144,9 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
   const twin = (input.metamagic ?? []).some((x) => metaName(x) === "twinned") ? 1 : 0; // Twinned Spell: one effective level higher (spendMeta checks it)
   const level = input.level ?? def.level, max = def.targets && def.targets + (def.more ? level - def.level + twin : 0);
   if (max && input.targets.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };
-  const rage = by && !def.feature && (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
+  // in Wild Shape a spell already running can still be called: shape-shifting doesn't break concentration
+  const running = !!by && !!def.conc && !input.cast && by.concentrating === def.name;
+  const rage = by && !def.feature && (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells && !(running && l.was));
   if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };
   if (by && def.reaction && (s.lasting ?? []).some((l) => l.on === by.id && l.noReact)) return { error: `${by.name} can't take reactions (Slow).` };
   if (by && def.reaction && s.turn?.tracked) {
@@ -152,7 +157,9 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
   if (!given && def.damage) {
     if (!def.level && by!.level === undefined) return { error: `${def.name}'s dice grow with its caster's level, and ${by!.name} has no level in the scene: give damage (at level 5, 2 of its dice).` };
     const n = def.level ? level - def.level : tier(by!.level!) - 1;
-    damage = def.damage.map((p): Damage => ({ dice: scale(p.dice, def.level ? p.per : p.dice, n), type: p.type }));
+    const chosen = input.damageType?.trim().toLowerCase() ?? (running && by!.concentratingAt?.spell === def.name ? by!.concentratingAt.type : undefined);
+    if (chosen && !def.types?.includes(chosen)) return { error: `${def.name}'s damageType is ${def.types!.join(" or ")}.` };
+    damage = def.damage.map((p): Damage => ({ dice: scale(p.dice, def.level ? p.per : p.dice, n), type: chosen ?? p.type }));
   }
   // a casting, or a later call that deals damage, ends the caster's Invisibility; a creature entering the Web doesn't
   const conc = by && def.conc ? concentrate(s, by, def.name, input.cast) : undefined;
@@ -194,6 +201,8 @@ export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | 
       return ` ${on.name} uses its reaction to move as far from ${from} as it can.`;
     case "push":
       return on.hp > 0 ? ` ${on.name} is pushed 10 ft away from ${from}.` : "";
+    case "revert": // Moonbeam: a shape-shifted creature reverts
+      return endLasting(s, (l) => l.on === on.id && !!l.was);
     case "dust":
       return dropped ? ` ${on.name} is disintegrated into dust.${on.dead ? "" : kill(s, on)}` : "";
     default:

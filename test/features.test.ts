@@ -62,7 +62,7 @@ test("Slow: AC -2, DEX saves -2, no reactions, one attack an Attack action, a WI
   const s = fight();
   c(s, "orc").attacksPerAction = 2;
   const slow = ok(resolveEffect(s, { caster: "Tomas", name: "Slow", targets: ["Orc"], dc: 15 }, faces([3, 20])));
-  assert.match(slow.result.text, /Slow on Orc: AC -2; -2 on DEX saves; .*no reactions; one attack an Attack action; half Speed; concentration\./);
+  assert.match(slow.result.text, /Slow on Orc: AC -2; -2 on DEX saves; .*no reactions; one attack an Attack action; half Speed; a spell it casts with a Somatic component fails 25% of the time [^;]*; concentration\./);
   assert.equal(ok(resolveAttack(slow.scene, { attacker: "Tomas", attack: "Rapier", target: "Orc" }, faces([5, 20]))).result.ac, 11);
   assert.match(ok(resolveSave(slow.scene, { targets: ["Orc"], ability: "dex", dc: 10 }, faces([10, 20]))).result.text, /Orc DEX save 1d20-1 = \[10\] - 1 = 9 vs DC 10 \(Slow: -2\): fail/);
   const pcTurn = startTurn(slow.scene, "pc");

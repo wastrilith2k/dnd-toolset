@@ -6,12 +6,12 @@ import { scene } from "./helpers.ts";
 
 const ok = <R>(o: Outcome<R>) => { if ("error" in o) throw new Error(o.error); return o; };
 
-test("Hex placed, then refused to move while its creature lives", () => {
+test("Hex placed; cast again on another creature while the first is up, it is a new casting, not a move", () => {
   const a = ok(placeMark(scene(), { by: "pc", spell: "hex", target: "Goblin" }));
   assert.deepEqual(a.scene.marks, [{ spell: "Hex", by: "pc", on: "goblin", die: "1d6", type: "necrotic" }]);
   assert.equal(a.result.moved, false);
-  assert.deepEqual(placeMark(a.scene, { by: "pc", spell: "Hex", target: "Orc" }),
-    { error: "Hex is still on Goblin: it moves only once that creature drops to 0 HP." });
+  const again = ok(placeMark(a.scene, { by: "pc", spell: "Hex", target: "Orc" }));
+  assert.deepEqual([again.result.moved, again.scene.marks!.map((m) => m.on)], [false, ["orc"]]);
 });
 
 test("moves once its creature drops", () => {

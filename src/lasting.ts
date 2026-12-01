@@ -21,7 +21,7 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
  * target (a combatant whose type is set and isn't it is refused) */
 interface Def {
   name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string, mod?: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
-  unarmored?: true; /** its casting time, or its use, is a Bonus Action */ bonus?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; noReact?: true;
+  unarmored?: true; /** its casting time, or its use, is a Bonus Action */ bonus?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; /** an unwilling creature's save, rolled when dc is given */ unwilling?: Ability; noReact?: true;
 }
 
 // ponytail: a concentration spell lasts until its concentration ends (its 1 minute or 1 hour isn't counted); Haste's extra action
@@ -44,9 +44,9 @@ export const EFFECTS: Record<string, Def> = {
   "hideous laughter": { name: "Hideous Laughter", level: 1, conc: true, save: "wis", conditions: ["Prone", "Incapacitated"], repeat: true, damageSave: true, targets: 1, more: true },
   "invisibility": { name: "Invisibility", level: 2, conc: true, conditions: ["Invisible"], attackEnds: true, targets: 1, more: true },
   "greater invisibility": { name: "Greater Invisibility", level: 4, conc: true, conditions: ["Invisible"], targets: 1 },
-  "enlarge": { name: "Enlarge", level: 2, conc: true, mods: { damage: { dice: "1d4" }, advSaves: ["str"], advChecks: ["str"] }, targets: 1 },
+  "enlarge": { name: "Enlarge", level: 2, conc: true, unwilling: "con", mods: { damage: { dice: "1d4" }, advSaves: ["str"], advChecks: ["str"] }, targets: 1 },
   "guidance": { name: "Guidance", level: 0, cantrip: true, conc: true, mods: (_, skill) => ({ check: { dice: "+1d4", ...(skill ? { skill } : {}) } }), targets: 1 },
-  "divine favor": { name: "Divine Favor", level: 1, bonus: true, mods: { damage: { dice: "1d4", type: "radiant" } }, targets: "self", left: 9 },
+  "divine favor": { name: "Divine Favor", level: 1, bonus: true, mods: { damage: { dice: "1d4", type: "radiant", weapon: true } }, targets: "self", left: 9 },
   "dodge": { name: "Dodge", level: 0, mods: { against: "disadvantage", advSaves: ["dex"] }, targets: "self", left: 0, lapse: "moves" },
   "rage": { name: "Rage", level: 0, bonus: true, mods: (l) => ({ resist: ["bludgeoning", "piercing", "slashing"], damage: { dice: `+${l >= 16 ? 4 : l >= 9 ? 3 : 2}`, melee: true }, advSaves: ["str"], advChecks: ["str"] }),
     targets: "self", lapse: "acts", noSpells: true },
@@ -101,9 +101,12 @@ export function againstOf(s: Scene, c: Combatant, attacker?: Combatant): { adv: 
   return { adv: fx.filter((l) => l.mods?.against === "advantage").map((l) => `${l.name} target: Advantage`), dis: fx.filter((l) => l.mods?.against === "disadvantage").map((l) => `${l.name} target: Disadvantage`) };
 }
 
-/** c's defenses with its effects' resistances and condition immunities (Rage, Heroism) */
-export function armored(s: Scene, c: Combatant): Combatant {
-  const fx = bearing(s, c), resist = fx.flatMap((l) => l.mods?.resist ?? []), immune = [...fx.flatMap((l) => l.mods?.immune ?? []), ...(has(c.conditions, "petrified") ? ["poisoned"] : [])];
+/** c's defenses with its effects' resistances and condition immunities (Rage, Heroism). from: who is giving it a condition (Protection from Evil
+ * and Good: no Charmed or Frightened from its creature types) */
+export function armored(s: Scene, c: Combatant, from?: Combatant): Combatant {
+  const fx = bearing(s, c), kind = from?.type?.trim().toLowerCase();
+  const warded = !!kind && fx.some((l) => l.name === "Protection from Evil and Good" && l.mods?.foes?.includes(kind));
+  const resist = fx.flatMap((l) => l.mods?.resist ?? []), immune = [...fx.flatMap((l) => l.mods?.immune ?? []), ...(has(c.conditions, "petrified") ? ["poisoned"] : []), ...(warded ? ["charmed", "frightened"] : [])];
   return resist.length || immune.length ? { ...c, resist: [...(c.resist ?? []), ...resist], immune: [...(c.immune ?? []), ...immune] } : c;
 }
 
@@ -119,7 +122,7 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
     const on = s.combatants.find((c) => c.id === l.on);
     if (!on) continue;
     if (l.was) { // Wild Shape: its own statistics are back (a key it didn't have goes)
-      for (const k of ["ac", "size", "attacks", "attacksPerAction", "saves", "checks"] as const) { if (l.was[k] === undefined) delete on[k]; else Object.assign(on, { [k]: l.was[k] }); }
+      for (const k of ["ac", "size", "attacks", "attacksPerAction", "saves", "checks", "recharge"] as const) { if (l.was[k] === undefined) delete on[k]; else Object.assign(on, { [k]: l.was[k] }); }
       text += ` ${on.name} leaves its Beast form: its own AC, attacks and statistics are back.`;
     }
     const held = (s.lasting ?? []).filter((x) => x.on === l.on).flatMap((x) => x.conditions ?? []).map((k) => k.toLowerCase());
@@ -137,7 +140,7 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
   for (const by of new Set(gone.filter((l) => l.conc).map((l) => l.by))) {
     const c = s.combatants.find((x) => x.id === by), spell = c?.concentrating;
     if (!c || !spell || !gone.some((l) => l.by === by && l.name === spell)) continue;
-    if ((s.lasting ?? []).some((l) => l.by === by && l.name === spell) || s.marks?.some((m) => m.by === by && m.spell === spell)) continue;
+    if ((s.lasting ?? []).some((l) => l.by === by && l.name === spell) || s.marks?.some((m) => m.by === by && m.spell === spell) || gone.some((l) => l.by === by && l.name === spell && l.area)) continue;
     delete c.concentrating;
     delete c.concentratingAt;
     delete c.concMeta;
@@ -321,6 +324,11 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     if (def.unarmored && on.armor) return { error: `${def.name} is for a creature not wearing armor: ${on.name} wears it.` };
     if (def.unarmored && on.checks?.dex === undefined && input.mod === undefined) return { error: `${def.name} sets the target's AC to 13 + its DEX modifier: ${on.name} has no DEX (checks.dex) in the scene; give mod.` };
     const want = def.conditions ?? [], immune = (k: string) => has(armored(s, on).immune, k.toLowerCase()), none = !mods && want.length > 0 && want.every(immune);
+    if (def.unwilling && input.dc !== undefined && on !== by) { // a dc says the creature is unwilling
+      const t = saveThrow(s, on, def.unwilling, input.dc, rng, { spell: true }) as Thrown;
+      lines.push(`${t.text}.`);
+      if (t.saved) continue;
+    }
     if (def.save) {
       const t = saveThrow(s, on, def.save, input.dc!, rng, { spell: true, keep: none, // no player's faces: never an error; keep: failing changes nothing
         ...(spared.has(on) ? { succeeds: "Careful Spell", careful: true } : {}), ...(on === heightened ? { dis: ["Heightened Spell: Disadvantage"] } : {}) }) as Thrown;
@@ -348,7 +356,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     else delete by.concMeta;
   }
   const what = [...describe(mods), ...(def.temp ? [(input.mod ?? 0) > 0 ? `${input.mod} temporary HP at the start of each of its turns` : "no temporary HP (no mod given)"] : []), ...(def.conditions ? [def.conditions.join(" and ")] : []), ...(def.repeat && def.save ? [`a ${def.save.toUpperCase()} save at the end of each of its turns ends it`] : []),
-    ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed"] : []), ...(def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
+    ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed; a spell it casts with a Somatic component fails 25% of the time (roll that yourself: the tools don't know components)"] : []), ...(def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
   lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}: ${what.join("; ")}.` : `${def.name} takes hold on no one.`);
   for (const on of took) { const t = checkActs(s, on); if (t) lines.push(t.trim()); }
   text = [began, slotted, meta?.text, text, old.trim(), shown.trim(), ...lines].filter(Boolean).join(" ");

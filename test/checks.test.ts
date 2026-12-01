@@ -86,7 +86,8 @@ test("check with ends: escaping a grapple, or an effect's Restrained (the effect
   assert.deepEqual(c(ok(resolveCheck(s, { who: "Tomas", ability: "str", skill: "Athletics", dc: 15, ends: "Grappled" }, faces([10, 20]))).scene, "pc").conditions, ["Grappled"]);
   const vines = ok(resolveSave(party(), { targets: ["Orc"], ability: "str", dc: 13, source: "Entangle", by: "Tomas", concentration: true, conditions: ["Restrained"] }, faces([2, 20]))).scene;
   const free = ok(resolveCheck(vines, { who: "Orc", ability: "str", skill: "Athletics", dc: 13, ends: "Restrained" }, faces([12, 20])));
-  assert.match(free.result.text, /: success\. Entangle ends on Orc\. Orc is no longer Restrained\. Tomas's concentration on Entangle ends\.$/);
+  assert.match(free.result.text, /: success\. Entangle ends on Orc\. Orc is no longer Restrained\.$/);
+  assert.equal(c(free.scene, "pc").concentrating, "Entangle", "the vines are still there");
   assert.deepEqual(resolveCheck(party(), { who: "Tomas", ability: "str", dc: 10, ends: "Grappled" }, faces()), { error: "Tomas isn't Grappled." });
 });
 

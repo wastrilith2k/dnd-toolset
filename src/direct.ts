@@ -7,7 +7,8 @@ import { cantAct, exhaustion, has, inPlay, title } from "./conditions.ts";
 import { takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { kill } from "./death.ts";
-import { armored, charmedBy, checkActs, reveal } from "./lasting.ts";
+import { armored, bearing, charmedBy, checkActs, reveal } from "./lasting.ts";
+import { usesOf } from "./uses.ts";
 import { find, land, names } from "./scene.ts";
 import { darts } from "./spells.ts";
 import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
@@ -15,7 +16,7 @@ import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
 /** damage rolled once and dealt to each target named (a creature named twice takes it twice: two darts); source names it. Magic Missile by
  * name (source) with no damage: its darts at level (its slot), a target named for each */
 /** by: Magic Missile's caster: its casting takes the Magic action and spends the slot (free: an item or a feature pays) */
-export interface DamageInput { targets: string[]; damage?: Damage[]; source?: string; level?: number; fall?: number; by?: string; free?: boolean; extraAction?: boolean }
+export interface DamageInput { /** who casts Shield against Magic Missile */ shield?: string[]; targets: string[]; damage?: Damage[]; source?: string; level?: number; fall?: number; by?: string; free?: boolean; extraAction?: boolean }
 export interface DamageResult { source: string; amount: number; dice: string; hits: { target: string; dealt: number; hp: number; dropped: boolean }[]; text: string }
 
 /** the damage on each target through land (its defenses, concentration, death saves). A target at 0 HP that isn't dying, or dead, is skipped */
@@ -39,7 +40,24 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   if (input.by && !dealer) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   const charmer = dealer && ons.find((on) => charmedBy(s, dealer, on));
   if (charmer) return { error: `${dealer!.name} is Charmed by ${charmer.name}: it can't target it with damage.` };
-  let slotted = "";
+  let slotted = "", shields = "";
+  if (input.shield?.length && !missile) return { error: "shield names who casts Shield against Magic Missile: against an attack it answers a held hit." };
+  for (const name of input.shield ?? []) {
+    const on = find(s, name);
+    if (!on || !ons.includes(on)) return { error: `Shield answers the missiles aimed at its caster: ${name} isn't a target.` };
+    const stuck = cantAct(on), mute = (s.lasting ?? []).find((l) => l.on === on.id && (l.noSpells || l.noReact));
+    if (stuck) return { error: `${on.name} is ${title(stuck)}: it can't cast Shield.` };
+    if (mute) return { error: `${on.name} can't cast Shield (${mute.name}).` };
+    if (on.reacted) return { error: `${on.name} has used its reaction: it comes back at the start of its turn.` };
+    // its own uses (an innate or item's Shield), else the lowest slot left; with neither in the scene, the slot is the app's
+    const own = usesOf(on, "Shield"), lowest = own && (own.left > 0 || !on.slots) ? own.level ?? 1 : on.slots?.filter((x) => x.left > 0).sort((a, b) => a.level - b.level)[0]?.level;
+    if (lowest === undefined && (on.slots || own)) return { error: `${on.name} has no spell slot left for Shield.` };
+    const paid = castSlot(s, on, "Shield", lowest ?? 1, false, 1);
+    if ("error" in paid) return paid;
+    on.reacted = true;
+    s.lasting = [...(s.lasting ?? []), { name: "Shield", by: on.id, on: on.id, mods: { ac: 5 }, left: 0 }];
+    shields += ` ${on.name} casts Shield (+5 AC to the start of its turn).${paid.text}${reveal(s, on)}`;
+  }
   if (missile && input.by) {
     const by = find(s, input.by);
     if (!by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
@@ -59,6 +77,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   const hits: DamageResult["hits"] = [], lines: string[] = [];
   for (const on of ons) {
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
+    if (missile && bearing(s, on).some((l) => l.name.trim().toLowerCase() === "shield")) { lines.push(`${on.name}'s Shield: no damage from Magic Missile.`); continue; }
     const l = land(s, on, parts, rng);
     hits.push({ target: on.name, dealt: l.dealt, hp: on.hp, dropped: l.dropped });
     const prone = fallen && l.dealt > 0 && !on.dead && !has(armored(s, on).immune, "prone") && !has(on.conditions, "prone");
@@ -66,7 +85,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     lines.push(l.text + (prone ? ` ${on.name} lands Prone.` : ""));
   }
   const source = missile ? "Magic Missile" : input.source ?? (fallen ? `A ${input.fall}-foot fall` : "Damage");
-  return { scene: s, result: { source, amount: parts.reduce((n, p) => n + p.amount, 0), dice, hits, text: `${source}: ${dice}. ${lines.join(" ")}${slotted}` } };
+  return { scene: s, result: { source, amount: parts.reduce((n, p) => n + p.amount, 0), dice, hits, text: `${source}: ${dice}.${shields} ${lines.join(" ")}${slotted}` } };
 }
 
 /** conditions put on who. by and until: they last until the start or the end of by's next turn (Stunning Strike: the Monk's start), as an effect
@@ -86,7 +105,7 @@ export function resolveCondition(scene: Scene, input: ConditionInput): Outcome<{
   if (limp) return { error: `${by!.name} is ${title(limp)}: it can't hold a grapple.` };
   const want = [...new Set(input.add.map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = want.includes("exhaustion"), ks = want.filter((k) => k !== "exhaustion").map(title);
   if (!want.length) return { error: "Name the conditions to add." };
-  const immune = armored(s, on).immune, given = ks.filter((k) => !has(immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase())), lines: string[] = [];
+  const immune = armored(s, on, by).immune, given = ks.filter((k) => !has(immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase())), lines: string[] = [];
   if (given.length) {
     on.conditions = [...(on.conditions ?? []), ...given];
     const until = input.until && by ? ` until the ${input.until} of ${by.name}'s next turn` : "";

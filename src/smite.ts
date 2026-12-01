@@ -54,9 +54,9 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   last.dealt += l.dealt;
   if (l.conc) last.conc = l.conc;
   // Shining Smite: concentration on its glow (a new concentration ends the caster's earlier one)
-  const glow = k.name === "Shining Smite" && on.hp > 0 ? `${endConcentration(s, by, " (Shining Smite replaces it)")}` : "";
+  const glow = k.name === "Shining Smite" ? `${endConcentration(s, by, " (Shining Smite replaces it)")}` : "";
   const burn = k.name === "Searing Smite" && on.hp > 0 && input.dc !== undefined;
-  if (burn) s.lasting = [...(s.lasting ?? []), { name: k.name, by: by.id, on: on.id, tick: { dice: `${n}d${k.die}`, type: k.type }, repeat: { ability: "con", dc: input.dc!, start: true, magic: true } }];
+  if (burn) s.lasting = [...(s.lasting ?? []), { name: k.name, by: by.id, on: on.id, tick: { dice: `${n}d${k.die}`, type: k.type }, repeat: { ability: "con", dc: input.dc!, start: true, magic: true }, left: 9 }]; // 1 minute
   if (k.name === "Shining Smite" && on.hp > 0) {
     s.lasting = [...(s.lasting ?? []), { name: k.name, by: by.id, on: on.id, conc: true, mods: { against: "advantage" } }];
     by.concentrating = k.name;

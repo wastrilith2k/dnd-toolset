@@ -60,6 +60,7 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
     if (t.saved) { on.hp = Math.min(on.maxHp, 2 * on.level); dropped = false; }
   }
   // at 0 HP all of it is damage taken, temporary HP's share too
+  if (dropped && s.turn) s.turn.felled = [...(s.turn.felled ?? []), on.id];
   const dying = afterDamage(on, before, before > 0 ? lost : h.amount, o.crit) + (dropped ? release(s, on) : "");
   const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
   // Regeneration's stop types (a Troll's acid and fire) switch it off on its next turn

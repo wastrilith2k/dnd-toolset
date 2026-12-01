@@ -6,11 +6,11 @@ import type { Ability, Attack, Size } from "./types.ts";
 
 export interface Beast {
   cr: number; size: Size; ac: number; speed: Partial<Record<"walk" | "fly" | "swim" | "climb" | "burrow", number>>;
-  str: number; dex: number; con: number; saves?: Partial<Record<Ability, number>>; multi?: number; attacks: Attack[];
+  str: number; dex: number; con: number; saves?: Partial<Record<Ability, number>>; multi?: number; attacks: Attack[]; recharge?: { name: string; min: number }[];
 }
 
 export const BEASTS: Record<string, Beast> = {
-  "Ape": { cr: 0.5, size: "Medium", ac: 12, speed: { walk: 30, climb: 30 }, str: 3, dex: 2, con: 2, multi: 2,
+  "Ape": { cr: 0.5, size: "Medium", ac: 12, speed: { walk: 30, climb: 30 }, str: 3, dex: 2, con: 2, multi: 2, recharge: [{ name: "Rock", min: 6 }], // ponytail: the Rock isn't kept out of the Multiattack
     attacks: [{ name: "Fist", toHit: 5, damage: [{ dice: "1d4+3", type: "bludgeoning" }] }, { name: "Rock", toHit: 5, damage: [{ dice: "2d6+3", type: "bludgeoning" }], ranged: true }] },
   "Baboon": { cr: 0, size: "Small", ac: 12, speed: { walk: 30, climb: 30 }, str: -1, dex: 2, con: 0,
     attacks: [{ name: "Bite", toHit: 1, damage: [{ dice: "1d4-1", type: "piercing" }] }] },
@@ -98,6 +98,10 @@ export const BEASTS: Record<string, Beast> = {
     attacks: [{ name: "Bite", toHit: 2, damage: [{ dice: "1", type: "piercing" }] }] },
   "Mastiff": { cr: 0.125, size: "Medium", ac: 12, speed: { walk: 40 }, str: 1, dex: 2, con: 1, saves: { wis: 3 },
     attacks: [{ name: "Bite", toHit: 3, damage: [{ dice: "1d6+1", type: "piercing" }] }] },
+  "Mule": { cr: 0.125, size: "Medium", ac: 10, speed: { walk: 40 }, str: 2, dex: 0, con: 1, saves: { str: 4 },
+    attacks: [{ name: "Hooves", toHit: 4, damage: [{ dice: "1d4+2", type: "bludgeoning" }] }] },
+  "Octopus": { cr: 0, size: "Small", ac: 12, speed: { walk: 5, swim: 30 }, str: -3, dex: 2, con: 0,
+    attacks: [{ name: "Tentacles", toHit: 4, damage: [{ dice: "1", type: "bludgeoning" }] }] },
   "Owl": { cr: 0, size: "Tiny", ac: 11, speed: { walk: 5, fly: 60 }, str: -4, dex: 1, con: -1,
     attacks: [{ name: "Talons", toHit: 3, damage: [{ dice: "1", type: "slashing" }] }] },
   "Panther": { cr: 0.25, size: "Medium", ac: 13, speed: { walk: 50, climb: 40 }, str: 2, dex: 3, con: 0,

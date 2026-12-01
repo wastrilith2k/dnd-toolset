@@ -286,6 +286,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const once = (k: string) => { if (beam) turn.beamMeta![atk.name]!.names.push(k); };
   if (meta?.has("extended") && cast.def && !cast.def.conc) return { error: `Extended Spell is for a spell with a duration of 1 minute or longer: ${cast.def.name} has none.` };
+  const late = cast.def?.conc && by.concentrating === cast.def.name ? ["extended", "quickened"].find((k) => meta?.has(k)) : undefined;
+  if (late) return { error: `${late[0]!.toUpperCase()}${late.slice(1)} Spell changes a spell as it is cast: ${cast.def!.name} is already running.` };
   const glow = cast.def?.conc ? concentrate(s, by, cast.def.name) : undefined, conc = glow?.text ?? ""; // Vampiric Touch, Spiritual Weapon: its first attack casts it
   if (glow?.fresh) {
     by.concentratingAt = { spell: cast.def!.name, level: input.level ?? cast.def!.level };
@@ -328,7 +330,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const marks = (s.marks ?? []).filter((mk) => mk.by === by.id && mk.on === on.id);
   // Cleave's attack and the off-hand attack add no ability modifier unless it is negative: the first part's dice carry it, so take it back off
   const lose = (input.cleave || input.offhand) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : "";
-  const extra = atk.spell ? [] : bearing(s, by).filter((l) => l.mods?.damage && (melee || !l.mods.damage.melee))
+  const bare = /unarmed strike/i.test(atk.name) || (s.lasting ?? []).some((l) => l.on === by.id && l.was); // no weapon: not Divine Favor's. ponytail: a monster's natural attacks still count
+  const extra = atk.spell ? [] : bearing(s, by).filter((l) => l.mods?.damage && (melee || !l.mods.damage.melee) && !(l.mods.damage.weapon && bare))
     .map((l) => ({ dice: l.mods!.damage!.dice, type: l.mods!.damage!.type ?? atk.damage[0]!.type, label: l.name })); // Rage, Enlarge, Divine Favor
   const asked = [...atk.damage.map((p, i) => ({ ...p, dice: i ? p.dice : p.dice + lose, label: atk.name })), ...marks.map((mk) => ({ dice: mk.die, type: mk.type, label: mk.spell })), ...extra]
     .map((p) => ({ ...p, type: transmuteTo ? transmuted(p.type, transmuteTo) : p.type }));
@@ -343,7 +346,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   let cunning = false; // its Sneak Attack paid the Cunning Strike dice
   const price = wants.reduce((t, k) => t + CUNNING[k]!.cost, 0);
   const qualifies = !!by.sneak && !atk.spell && (atk.finesse || atk.ranged) && (m.mode === "advantage" || (input.ally === true && m.mode !== "disadvantage"));
-  const used = s.turn ?? (s.turn = { actor: "" }), type = atk.damage[0]!.type, dfn = armored(s, on), lands = defended(dfn, [{ amount: 1, type }]).amount > 0; // not on an immunity
+  const used = s.turn ?? (s.turn = { actor: "" }), type = atk.damage[0]!.type, dfn = armored(s, on), lands = defended(dfn, [{ amount: 100, type }]).amount > 0; // not on an immunity (a probe Resistance can't halve to nothing)
   // against Undead Fortitude a blow that drops it may not keep it down: Sneak Attack raises the save's DC, so it isn't held back
   const fortitude = has(on.traits, "undead fortitude") && !crit && type.trim().toLowerCase() !== "radiant";
   if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && (fortitude || defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0))) {

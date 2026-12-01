@@ -28,6 +28,7 @@ function checkRoll(s: Scene, c: Combatant, ability: Ability, skill: string | und
   for (const k of ["poisoned", "frightened"]) if (has(c.conditions, k)) dis.push(`${title(k)}: Disadvantage`);
   const fx = bearing(s, c);
   for (const l of fx) if (l.mods?.advChecks?.includes(ability)) adv.push(`${l.name}: Advantage`);
+  if (s.marks?.some((m) => m.on === c.id && m.ability === ability)) dis.push("Hex: Disadvantage");
   const dice = fx.filter((l) => l.mods?.check && (!l.mods.check.skill || (!!skill && l.mods.check.skill.toLowerCase() === skill.trim().toLowerCase())));
   const m = fold(adv, dis, mode), exh = exhaustion(c), reliable = !!key && has(c.traits, "reliable talent");
   const note = [m.note, ...dice.map((l) => `${l.name} ${l.mods!.check!.dice}`), exh && `Exhaustion ${exh}: -${2 * exh}`, reliable && "Reliable Talent: at least 10",

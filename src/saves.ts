@@ -80,7 +80,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
 export interface SaveInput {
   targets: string[]; ability?: Ability; dc: number; level?: number; source?: string; spell?: boolean; /** a magical effect that isn't a spell (Magic Resistance) */ magical?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
   mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
-  until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; /** a Grappled failure's escape DC (checks.ts): by holds it */ escape?: number; inspired?: string[]; indomitable?: string[]; heroic?: string[];
+  until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; /** a Grappled failure's escape DC (checks.ts): by holds it */ escape?: number; /** the damage type of a spell whose caster chooses it */ damageType?: string; inspired?: string[]; indomitable?: string[]; heroic?: string[];
   /** a new casting of a concentration spell by already concentrates on (a second Web): the first one ends */
   cast?: boolean;
   /** by's Metamagic on this spell (metamagic.ts): Careful's chosen creatures (careful), Transmuted's new damage type (transmute) */
@@ -138,7 +138,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   if (input.escape !== undefined && !input.conditions?.some((k) => k.trim().toLowerCase() === "grappled")) return { error: "escape is a grapple's escape DC: Grappled goes among the conditions." };
   const lasts = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds || input.escape !== undefined), by = input.by ? find(s, input.by) : undefined;
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
-  if (lasts && (!by || !input.source)) return { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds) needs by (its caster) and source (the spell's name)." };
+  if (lasts && (!by || !input.source)) return { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds, escape) needs by (its caster) and source (the spell's name)." };
   // casting a spell, concentrating or using Channel Divinity takes a creature that can act. Another effect with a source may outlast it (a death
   // burst, a lingering aura). ponytail: so a monster's own ability forced while it can't act is the app's to refuse
   const grabs = lasts && !!input.conditions?.some((k) => k.trim().toLowerCase() === "grappled");
@@ -195,7 +195,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
         slotted += own.text.trim();
         if ((own.text || own.paid) && !def && input.concentration) castOwn ??= 0; // paid and concentrated on, even when every target saves
       }
-      if (!going && def?.conc) by.concentratingAt = { spell: def.name, level };
+      if (!going && def?.conc) by.concentratingAt = { spell: def.name, level, ...(request.damageType ? { type: request.damageType.trim().toLowerCase() } : {}) };
       // a spell whose slot was spent here is concentrated on from this casting, even when every target saves
       else if (!going && !def && input.concentration && slot.text) castOwn = level;
     }
@@ -220,7 +220,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   const wanted = [...new Set((input.conditions ?? []).map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = wanted.includes("exhaustion");
   const wants = wanted.filter((k) => k !== "exhaustion").map(title);
   if (lasts && !wants.length) return { error: `A lasting failure makes its conditions last: name them (conditions).` };
-  const rage = by && (input.concentration || input.spell) ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
+  const rage = by && (input.concentration || input.spell) ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells && !(again && l.was)) : undefined;
   if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };
   let rolled: { type: string; r: { total: number; text: string } }[];
   try {
@@ -248,7 +248,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     const evasion = input.ability === "dex" && half && has(on.traits, "evasion") && !cantAct(on);
     const care = careful.has(on), share = (saved: boolean) => (saved ? (half && !evasion && !care ? "half" : "none") : evasion ? "half" : "all");
     const hurts = (x: string) => (x === "none" || !parts.length ? 0 : defended(armored(s, on), parts, x === "half").amount);
-    const lands = tired || wants.some((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
+    const lands = tired || wants.some((k) => !has(armored(s, on, by).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
     const t = saveThrow(s, on, input.ability, input.dc, rng, { spell: magic, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !def?.fail && hurts(share(false)) === hurts(share(true)),
       moot: (parts.length > 0 || wants.length > 0 || tired) && !lands && !def?.fail && hurts(share(false)) === hurts(share(true)),
       inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), heroic: (input.heroic ?? []).some((x) => find(s, x) === on),
@@ -264,21 +264,21 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       line += ` ${evasion ? "Evasion: half. " : x === "half" ? "Half: " : ""}${l.text}`;
     }
     if (!t.saved && (wants.length || tired) && inPlay(on)) {
-      const given = wants.filter((k) => !has(armored(s, on).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
+      const given = wants.filter((k) => !has(armored(s, on, by).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
       const note = lasts ? ` (${[input.repeat && `a ${input.ability.toUpperCase()} save at the end of each of its turns ends it`, input.concentration && `${by!.name}'s concentration`,
-        input.until && `until the ${input.until} of ${by!.name}'s next turn`, input.rounds && `for ${input.rounds} round${input.rounds === 1 ? "" : "s"}`, input.hurtEnds && "taking damage ends it"].filter(Boolean).join("; ")})` : "";
+        input.until && `until the ${input.until} of ${by!.name}'s next turn`, input.rounds && `for ${input.rounds} round${input.rounds === 1 ? "" : "s"}`, input.hurtEnds && "taking damage ends it", input.escape !== undefined && `escape DC ${input.escape}`].filter(Boolean).join("; ")})` : "";
       if (given.length) { on.conditions = [...(on.conditions ?? []), ...given]; line += ` ${on.name} is ${given.join(" and ")}${note}.`; }
-      for (const k of wants.filter((k) => !given.includes(k))) line += has(armored(s, on).immune, k.toLowerCase()) ? ` ${on.name} can't be ${k} (immune).` : ` ${on.name} is already ${k}.`;
+      for (const k of wants.filter((k) => !given.includes(k))) line += has(armored(s, on, by).immune, k.toLowerCase()) ? ` ${on.name} can't be ${k} (immune).` : ` ${on.name} is already ${k}.`;
       if (tired) {
         on.exhaustion = Math.min(6, exhaustion(on) + 1);
         line += ` ${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).`;
         if (on.exhaustion >= 6) line += kill(s, on);
       }
-      const holds = wants.filter((k) => !has(armored(s, on).immune, k.toLowerCase())); // it holds them even where another effect gave them first
+      const holds = wants.filter((k) => !has(armored(s, on, by).immune, k.toLowerCase())); // it holds them even where another effect gave them first
       if (lasts && holds.length) {
         s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by!.id, on: on.id, ...(input.concentration ? { conc: true as const } : {}), conditions: holds,
           ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc, ...(magic ? { magic: true as const } : {}), ...(pressed ? { dis: true as const } : {}) } } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}),
-          ...(input.rounds ? { left: input.rounds - 1 } : {}), ...(input.hurtEnds ? { hurtEnds: true as const } : {}), ...(input.escape !== undefined ? { escape: input.escape } : {}), ...(def?.then ? { then: def.then } : {}) }];
+          ...(input.rounds ? { left: input.rounds - 1 } : {}), ...(input.hurtEnds ? { hurtEnds: true as const } : {}), ...(input.escape !== undefined ? { escape: input.escape } : {}), ...(def?.then ? { then: def.then } : {}), ...(def?.area ? { area: true as const } : {}) }];
         held = true;
       }
       out.conditions = given;

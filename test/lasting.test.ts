@@ -222,7 +222,7 @@ test("a save spell not in the table lasts through save: by and concentration (En
   const e = ok(resolveEnd(r.scene, { who: "Tomas" }));
   assert.equal(e.result.text, "Tomas's concentration on Entangle ends. Goblin is no longer Restrained.");
   assert.deepEqual(resolveSave(party(), { targets: ["Goblin"], ability: "str", dc: 13, concentration: true, conditions: ["Restrained"] }, faces()),
-    { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds) needs by (its caster) and source (the spell's name)." });
+    { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds, escape) needs by (its caster) and source (the spell's name)." });
 });
 
 test("end: an effect by name, a condition (Prone), not one a spell holds, and nothing it doesn't have", () => {

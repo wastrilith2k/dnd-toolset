@@ -72,6 +72,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
   for (const c of ons) {
     const was = c.hp;
     delete c.relentless; // Relentless Rage's DC is back to 10
+    if (input.kind === "long") delete c.prayed; // Prayer of Healing can reach it again
     for (const r of c.recharge ?? []) delete r.spent; // a Recharge part comes back on either rest
     // Legendary Resistance and Indomitable: their counts back on a Long Rest
     if (input.kind === "long") for (const k of ["legendary", "indomitable"] as const) if (c[`${k}Max`] !== undefined) c[k] = c[`${k}Max`]!;
