@@ -35,6 +35,8 @@ const cover = z.enum(["half", "three-quarters"]);
 const mode = (what: string) => z.enum(["normal", "advantage", "disadvantage", "both"]).optional()
   .describe(`Advantage or Disadvantage on the ${what} from circumstances only; both: it has each. Leave out conditions, traits and masteries: the tool adds them`);
 
+/** said by every tool that can spend part of a turn: what it counts, so a refusal isn't worked around */
+const TURN_COSTS = "On a tracked turn the tool counts the turn's Bonus Action, and for a creature with counted attacks its action, Magic action and one spell slot. When it refuses for one of these, the turn has none left: don't work around it (free: true is only for what a feature or item really pays for, never a way past a refusal). ";
 const slot = z.number().int().min(1).max(9);
 const surge = z.boolean().optional().describe("true: Action Surge pays for this action, after the turn's Attack action or another (once a turn)");
 const free = z.boolean().optional().describe("true: nothing pays here (a wand or other item the scene doesn't track, a ritual, a trait that casts at will like Armor of Shadows): no slot and no listed use is spent. For Paladin's Smite, Favored Enemy or a monster's X/Day listed in uses, leave free out: the tool spends the use");
@@ -65,7 +67,7 @@ const attackInput = z.object({
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
     .describe("The player's own d20 roll for their character's attack: the die's face before any bonus, both faces with Advantage or Disadvantage. Leave out and the tool rolls"),
   cover: cover.optional().describe("The target's cover from the attacker: half (+2 AC) or three-quarters (+5 AC)"),
-  level: slot.optional().describe(`A spell attack's slot level, for one cast above its lowest (${known(Object.fromEntries(Object.entries(ATTACK_SPELLS).filter(([, x]) => x.level)))}): the tool adds its dice or rays`),
+  level: slot.optional().describe(`A spell attack's slot level, for one cast above its lowest (${known(Object.fromEntries(Object.entries(ATTACK_SPELLS).filter(([, x]) => x.level)))}): the tool adds its dice or rays. For a leveled spell not in that list, give its slot level (its lowest too), or no slot is spent`),
   metamagic: meta("Distant, Empowered, Extended, Quickened, Seeking (a miss rerolls the d20), Subtle, Transmuted, Twinned"),
   transmute,
   free,
@@ -76,7 +78,7 @@ const saveInput = z.object({
   ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]).optional().describe("The saving throw's ability (a spell the tool knows by name has its own)"),
   dc: z.number().int().min(1).max(40).describe("The save's DC (a spell's: its caster's spell save DC)"),
   source: z.string().optional().describe(`What forces the save: "Fireball", "the pit trap". A spell the tool knows by name brings its ability, dice, targets and failure (give by and level): ${known(SAVE_SPELLS)}`),
-  level: slot.optional().describe("The spell's slot level (its lowest when left out); a cantrip takes none: its dice grow with by's level"),
+  level: slot.optional().describe("The spell's slot level. Left out: a spell the tool knows by name is cast at its lowest; any other leveled spell must give it (with spell: true) or no slot is spent. A cantrip takes none: its dice grow with by's level"),
   spell: z.boolean().optional().describe("true: a spell's save (Magic Resistance gives Advantage on it)"),
   damage: z.array(z.object({ dice: z.string().describe('"8d6", "2d10+4"'), type: z.string().describe('"fire"') })).optional()
     .describe("The effect's damage, rolled once for every target"),
@@ -186,7 +188,7 @@ const healInput = z.object({
   cure: z.enum(["Poisoned"]).optional().describe('With source "Lay on Hands" (by the Paladin): 5 more points from the pool end the Poisoned condition (amount may be 0)'),
   extraAction: surge,
   free,
-  by: who("Who casts a healing spell (refused while it can't cast spells: raging, in a Beast form)").optional(),
+  by: who("Who casts the healing spell, uses the feature (Second Wind, Lay on Hands, Divine Spark) or gives the potion: give it, or nothing of theirs is spent").optional(),
   spell: z.string().optional().describe('A healing spell or potion: "Cure Wounds", "Healing Word", "Mass Cure Wounds", "Mass Healing Word", "Prayer of Healing", "Heal", "False Life", "Potion of Healing" (Greater, Superior, Supreme)'),
   level: z.number().int().min(1).max(9).optional().describe("The spell slot's level (its lowest when left out)"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier, for a spell that adds it"),
@@ -226,7 +228,7 @@ const WILD =
   "Wild Shape (a Druid's Bonus Action): the Druid takes a Beast form. The tool checks the Beast against the Druid level (CR 1/4 at level 2, 1/2 at 4, " +
   "1 at 8, no Fly Speed before 8) and its uses, gives temporary HP equal to the Druid level, and swaps in the Beast's AC, attacks, STR, DEX and CON: from " +
   "then on attack uses the Beast's attacks (a Multiattack's count included). No spells in the form (Concentration holds). The form ends by itself when the " +
-  "Druid can't act, drops to 0 HP or dies, at a rest, and with end (what: \"Wild Shape\"); the Druid's own HP carry over. Never swap the statistics yourself. An {error} changed nothing.";
+  "Druid can't act, drops to 0 HP or dies, at a rest, and with end (what: \"Wild Shape\"); the Druid's own HP carry over. It is a Bonus Action. Never swap the statistics yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const focusInput = z.object({
   who: who("The Monk"),
@@ -236,7 +238,7 @@ const focusInput = z.object({
 const FOCUS =
   "A Monk's Bonus Action feature. The tool checks the Bonus Action and the Focus Points and spends them. Flurry of Blows: then call attack with flurry: true for each of its " +
   "Unarmed Strikes. Patient Defense with a point adds the Dodge action's effect itself. Stunning Strike's point is save's, Martial Arts' strike is attack's martialArts. " +
-  "Never count Focus Points yourself. An {error} changed nothing.";
+  "Never count Focus Points yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const markInput = z.object({
   caster: who("Who cast it"),
@@ -248,10 +250,7 @@ const markInput = z.object({
 const fontInput = z.object({ who: who("The Sorcerer"), to: z.enum(["points", "slot"]).describe("points: a slot becomes Sorcery Points; slot: Sorcery Points become a slot (a Bonus Action)"), level: slot.describe("The slot's level") });
 const FONT =
   "A Sorcerer's Font of Magic: a spell slot into Sorcery Points equal to its level, or Sorcery Points into a slot of level 1 to 5 (2, 3, 5, 6 or 7 points, a " +
-  "Bonus Action; the slot goes at a Long Rest). The tool checks the points, the slots and the Sorcerer level. Never move them yourself. An {error} changed nothing.";
-
-/** said by every tool that spends part of a turn: what it counts, so a refusal isn't worked around */
-const TURN_COSTS = "On a tracked turn the tool counts the turn's Bonus Action, and for a creature with counted attacks its action, Magic action and one spell slot: a refusal means the turn has none left, so don't work around it. ";
+  "Bonus Action; the slot goes at a Long Rest). The tool checks the points, the slots and the Sorcerer level. Never move them yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const ATTACK =
   "One attack roll: a weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
@@ -262,7 +261,7 @@ const ATTACK =
   "text says. When a hit offers Cleave, call again on the second creature with cleave: true. An opportunity attack takes reaction: true. " +
   "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target; Pack Tactics reads it too). " +
   "An attack off the attacker's turn spends its reaction (one a round, back on its turn); a Recharge attack waits for its recharge. " +
-  "A spell attack spends the caster's slot or its listed uses of the spell, whichever the scene has. " +
+  "A spell attack spends the caster's slot or its listed uses of the spell, whichever the scene has; for a leveled spell the tool doesn't know by name give level, even its lowest, or no slot is spent. " +
   TURN_COSTS + "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
 
 const SAVE =
@@ -273,7 +272,7 @@ const SAVE =
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
   "tool's other save spells go through effect). With by and source naming a Recharge ability (Fire Breath), the tool spends it and rolls its " +
-  "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it. With by, a spell spends the caster's slot or listed uses, and an ability listed in uses (a monster's X/Day, Turn Undead's Channel Divinity) spends one. " +
+  "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it. With by, a spell spends the caster's slot or listed uses, and an ability listed in uses (a monster's X/Day, Turn Undead's Channel Divinity) spends one. For a leveled spell the tool doesn't know by name, give spell: true and its level, or no slot is spent. " +
   TURN_COSTS + "Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
   "An {error} changed nothing.";
 
@@ -306,7 +305,7 @@ const INITIATIVE =
 const DAMAGE =
   "Damage with no attack roll and no save: Magic Missile's darts (source and level: the tool knows their dice), a fall (fall: its feet), a trap, a hit's extra damage the attack didn't roll. Rolled once " +
   "and dealt to each creature named (twice for two hits), through its resistances, concentration and death saves. A save's damage goes " +
-  "through save, an attack's through attack. Never apply damage yourself. An {error} changed nothing.";
+  "through save, an attack's through attack. Magic Missile cast by a creature takes by: it is the Magic action and spends its slot. Never apply damage yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const CONDITION =
   "Put conditions on a creature directly: a hit's Grappled or Prone (Stunning Strike goes through save, which rolls it and spends its Focus Point). Immunities " +
@@ -318,7 +317,7 @@ const inspireInput = z.object({ bard: who("The Bard").optional(), target: who("W
 const INSPIRE =
   "Bardic Inspiration: give a creature its die (by the Bard's level). Later, a roll's inspired asks to add it if that roll fails: the tool " +
   "rolls it and spends it then. heroic: true gives Heroic Inspiration instead; a roll's heroic rerolls a failed d20 with it. Never roll either " +
-  "yourself. With the Bard's uses in the scene the tool spends one (else spend it yourself). An {error} changed nothing.";
+  "yourself. Giving a die is the Bard's Bonus Action. With the Bard's uses in the scene the tool spends one (else spend it yourself). " + TURN_COSTS + "An {error} changed nothing.";
 
 const DEATH_SAVE =
   "A dying creature's death save, at the start of its turn (the turn tool says when one is due). 10 or higher succeeds, a natural 1 is two " +
@@ -332,15 +331,15 @@ const HEAL =
 
 const SMITE =
   "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +
-  "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn. The tool spends the caster's slot or listed uses when the scene has them (else spend it yourself). Never roll it by hand. An {error} changed nothing.";
+  "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn, as a Bonus Action. The tool spends the caster's slot or listed uses when the scene has them (else spend it yourself). Never roll it by hand. " + TURN_COSTS + "An {error} changed nothing.";
 
 const GRAPPLE =
   "Grapple a creature (an Unarmed Strike's option, one of the Attack action's attacks): it makes a STR or DEX save (its better one) against " +
   "8 + the attacker's STR + Proficiency Bonus, and a failure is Grappled by the attacker (Disadvantage on its attacks on anyone else; it ends " +
-  "when the attacker can't act, or the creature escapes: check with ends: \"Grappled\" against the same DC). Never roll it yourself. An {error} changed nothing.";
+  "when the attacker can't act, or the creature escapes: check with ends: \"Grappled\" against the same DC). Never roll it yourself. " + TURN_COSTS + "An {error} changed nothing.";
 const SHOVE =
   "Shove a creature (an Unarmed Strike's option, one of the Attack action's attacks): its STR or DEX save against 8 + the attacker's STR + " +
-  "Proficiency Bonus, and a failure knocks it Prone (prone: true) or pushes it 5 ft. Never roll it yourself. An {error} changed nothing.";
+  "Proficiency Bonus, and a failure knocks it Prone (prone: true) or pushes it 5 ft. Never roll it yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const REST =
   "A Short or Long Rest for the creatures named (each needs at least 1 HP). A Short Rest spends the Hit Point Dice you list: each die rolled + " +
@@ -349,11 +348,11 @@ const REST =
 const HIDE =
   "The Hide action: a DC 15 DEX (Stealth) check, when the creature is out of sight (Heavily Obscured, or behind three-quarters or total cover). A " +
   "success makes it Invisible (Advantage on its attacks, Disadvantage on attacks at it) until its next attack roll or spell, or until it's found: a " +
-  "WIS (Perception) check against its Stealth total, then end its \"Hidden\". Never roll it yourself. An {error} changed nothing.";
+  "WIS (Perception) check against its Stealth total, then end its \"Hidden\". It takes the turn's action (with cunning: the Bonus Action). Never roll it yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const MARK =
   "Hex or Hunter's Mark: put the caster's mark on a creature, or move it once the marked creature drops to 0 HP. From then on each of the " +
-  "caster's attack hits on that creature adds the mark's die by itself: never roll it. Casting it spends the caster's slot or listed uses of it when the scene has them. An {error} changed nothing.";
+  "caster's attack hits on that creature adds the mark's die by itself: never roll it. Casting or moving it is a Bonus Action. Casting it spends the caster's slot or listed uses of it when the scene has them. " + TURN_COSTS + "An {error} changed nothing.";
 
 /** the tools, each loading its Scene from getSession(ctx), where ctx is execute's second argument (Mastra's context with requestContext,
  * or the AI SDK's call options: v7's context, v6's experimental_context). An {error} result is never saved. */
