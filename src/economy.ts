@@ -2,6 +2,7 @@
 // Martial Arts'). Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { has } from "./conditions.ts";
+import type { Rng } from "./dice.ts";
 import { bearing } from "./lasting.ts";
 import { beginTurn } from "./scene.ts";
 import type { Combatant, Scene } from "./types.ts";
@@ -51,9 +52,10 @@ export function paired(s: Scene, by: Combatant, name: string, half: "attack" | "
   delete s.turn!.paired;
   return true;
 }
-export const pair = (s: Scene, by: Combatant, name: string, half: "attack" | "save", level: number) => {
-  if (!s.turn) beginTurn(s, by.id); // untracked, before any turn: the caster's turn starts, as its attack would start it
+export const pair = (s: Scene, by: Combatant, name: string, half: "attack" | "save", level: number, rng?: Rng): string => {
+  const began = s.turn ? "" : beginTurn(s, by.id, rng); // untracked, before any turn: the caster's turn starts, as its attack would start it
   if (s.turn!.actor === by.id) s.turn!.paired = { name, half, by: by.id, level };
+  return began;
 };
 
 /** this turn's one spell slot spent on what (mutates s) */

@@ -237,6 +237,23 @@ test("review: Ice Knife's burst before any turn starts the caster's turn, as its
   assert.equal(burst.lasting![0]!.left, 2);
 });
 
+test("review: Quickened on a running spell the table doesn't know is an error, not a crash", () => {
+  const s = wizard();
+  Object.assign(c(s, "pc"), { sorcery: { left: 4, max: 5 }, metamagic: ["Quickened"] });
+  const fear = { targets: ["Orc"], dc: 14, ability: "wis" as const, source: "Fear", by: "pc", spell: true, level: 3, concentration: true, conditions: ["Frightened"] };
+  const first = ok(resolveSave(s, fear, faces([20, 20]))).scene;
+  assert.match(err(resolveSave(first, { ...fear, metamagic: ["quickened"] }, faces())), /Fear is already running/);
+  assert.match(err(resolveSave(first, { ...fear, concentration: undefined, metamagic: ["quickened"] }, faces())), /Fear is already running/);
+});
+
+test("review: the turn Ice Knife's burst starts rolls its recharges and says what happened", () => {
+  const s = wizard();
+  c(s, "pc").recharge = [{ name: "Breath", min: 5, spent: true }];
+  const burst = ok(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Ice Knife", by: "pc" }, faces([6, 6], [1, 6], [1, 6], [20, 20])));
+  assert.match(burst.result.text, /Breath: recharge/);
+  assert.equal(c(burst.scene, "pc").recharge![0]!.spent, undefined);
+});
+
 test("without slots in the scene nothing is tracked", () => {
   const s = wizard();
   delete c(s, "pc").slots;
