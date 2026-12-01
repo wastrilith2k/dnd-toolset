@@ -50,7 +50,7 @@ export function resolveFocus(scene: Scene, input: FocusInput, rng: Rng = Math.ra
   } else if (input.use === "patient_defense") {
     text = `${name}: ${c.name} takes the Disengage action${pays ? " and the Dodge action" : ""}.`;
     if (pays) {
-      const dodge = resolveEffect(s, { caster: c.id, name: "Dodge" }, rng);
+      const dodge = resolveEffect(s, { caster: c.id, name: "Dodge", noAction: true }, rng);
       if ("error" in dodge) return dodge;
       s = dodge.scene;
       c = find(s, c.id)!;

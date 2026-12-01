@@ -106,6 +106,8 @@ export interface Combatant {
   metamagic?: string[];
   /** a Monk's Focus Points: all back on a Short or Long Rest (focus.ts) */
   focus?: { left: number; max: number };
+  /** limited uses by feature, ability or spell name (a pool's left is its points); back: when they return (uses.ts). Only those listed are tracked */
+  uses?: { name: string; left: number; max: number; back?: "short" | "long" | "short-one" }[];
   /** its spell slots by level (pact: Pact Magic's, back on a Short Rest): when set, casting spends them (slots.ts) */
   slots?: { level: number; left: number; max: number; pact?: true }[];
   /** a Wizard's Arcane Recovery: its Wizard level; used, until its next Long Rest (rest.ts) */
@@ -191,6 +193,8 @@ export interface Turn {
   beamMeta?: Record<string, { names: string[]; transmute?: string; level?: number }>;
   /** the spell that took the actor's Magic action, its Action Surge used, and the spell that spent the turn's one slot (economy.ts) */
   magic?: string;
+  /** another action taken (Hide, Dodge): it shares the turn's one action with the Attack and Magic actions */
+  acted?: string;
   surged?: true;
   slot?: string;
   /** half of a spell made as an attack and a save (Ice Knife), waiting for its other half */

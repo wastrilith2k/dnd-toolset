@@ -1,0 +1,38 @@
+// Limited-use features (2024): a class feature's uses, a pool (Lay on Hands), a monster's X/Day. Tracked for the entries a combatant lists in
+// `uses`; any other feature is the app's. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
+// (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import type { Combatant } from "./types.ts";
+
+const key = (x: string) => x.trim().toLowerCase();
+
+/** c's tracked uses of name, any case */
+export const usesOf = (c: Combatant, name: string) => c.uses?.find((u) => key(u.name) === key(name));
+
+/** n uses of name spent (mutates c). Nothing ("") when c doesn't list it. text: " Rage: 1 of 2 left." */
+export function spendUse(c: Combatant, name: string, n = 1): { error: string } | { text: string } {
+  const u = usesOf(c, name);
+  if (!u) return { text: "" };
+  if (u.left < n) return { error: `${c.name} has ${u.left} of ${u.max} ${u.name} left${n > 1 ? `, not ${n}` : ""} (a rest brings it back).` };
+  u.left -= n;
+  return { text: ` ${u.name}: ${u.left} of ${u.max} left.` };
+}
+
+/** c's uses back for a rest (mutates c), by each entry's back: "long" (unset): all on a Long Rest; "short": all on either; "short-one": one on a
+ * Short Rest, all on a Long Rest. Then Sorcerous Restoration on a Short Rest, when listed with a use: Sorcery Points back, up to half the maximum.
+ * text: what came back, "" for nothing */
+export function restUses(c: Combatant, kind: "short" | "long"): string {
+  const back: string[] = [];
+  for (const u of c.uses ?? []) {
+    const now = kind === "long" || u.back === "short" ? u.max : u.back === "short-one" ? Math.min(u.max, u.left + 1) : u.left;
+    if (now > u.left) { u.left = now; back.push(`${u.name} ${u.left}/${u.max}`); }
+  }
+  let text = back.length ? `${c.name}'s uses: ${back.join(", ")}.` : "";
+  const restore = usesOf(c, "Sorcerous Restoration"), s = c.sorcery;
+  if (kind === "short" && restore && restore.left > 0 && s && s.left < s.max) {
+    const got = Math.min(Math.floor(s.max / 2), s.max - s.left);
+    s.left += got;
+    restore.left -= 1;
+    text += `${text ? " " : ""}Sorcerous Restoration: ${c.name} regains ${got} Sorcery Points (${s.left}/${s.max}).`;
+  }
+  return text;
+}

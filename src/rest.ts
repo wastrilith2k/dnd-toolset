@@ -7,6 +7,7 @@ import type { Rng } from "./dice.ts";
 import { endConcentration } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import { restWild } from "./wildshape.ts";
+import { restUses } from "./uses.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
 /** kind: short or long; who: the creatures resting; spend (a Short Rest): Hit Point Dice a rester spends, count of them, of die's size ("d10"; left
@@ -16,7 +17,7 @@ export interface RestResult { kind: "short" | "long"; rested: { who: string; hp:
 
 const dice = (c: Combatant) => (c.hitDice ?? []).map((h) => `${h.left}/${h.max} d${h.die}`).join(", ");
 
-/** the rest, for each creature in who. ponytail: features' uses are the app's (Sorcery Points, Focus Points and Wild Shape aside), as is Sorcerous Restoration's half on a Short Rest, as are a reduced HP maximum and effects with a
+/** the rest, for each creature in who. ponytail: features not listed in uses are the app's, as are a reduced HP maximum and effects with a
  * duration; a Long Rest ends concentration (8 hours outlast nearly every concentration spell), a Short Rest leaves it */
 export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.random): Outcome<RestResult> {
   const s = structuredClone(scene), ons: Combatant[] = [];
@@ -78,6 +79,8 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     if (back.length) lines.push(`${c.name}'s ${input.kind === "long" ? "spell" : "Pact Magic"} slots are back.`);
     if (input.kind === "long" && c.arcane) delete c.arcane.used;
     if (recovered.has(c)) lines.push(recovered.get(c)!);
+    const again = restUses(c, input.kind); // limited uses by their kind, and Sorcerous Restoration (uses.ts)
+    if (again) lines.push(again);
     if (c.focus && c.focus.left < c.focus.max) { c.focus.left = c.focus.max; lines.push(`${c.name}'s Focus Points: ${c.focus.max}/${c.focus.max}.`); } // either rest
     if (input.kind === "long") {
       c.hp = c.maxHp;

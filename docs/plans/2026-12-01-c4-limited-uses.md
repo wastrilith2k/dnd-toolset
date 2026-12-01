@@ -1,0 +1,37 @@
+# C4: limited-use features
+
+**Why:** "spend the use yourself" is the same gap as spell slots: a model can Rage with no Rages left, or heal from an empty Lay on Hands pool. Hide and Dodge as actions, and Cunning Action, were left from C2.
+
+## Opt-in
+
+`Combatant.uses: [{ name, left, max, back? }]`. A feature is tracked only when an entry has its name (any case). `back`: `"long"` (default: all on a Long Rest), `"short"` (all on either rest), `"short-one"` (one on a Short Rest, all on a Long Rest). The app sets it from the class (Rage, Second Wind, Channel Divinity: `short-one`; Action Surge: `short`; Bardic Inspiration: `long`, `short` from Bard level 5).
+
+## What spends
+
+| Entry | Spent by |
+|---|---|
+| `Rage` | `effect` "Rage" (any `effect` that isn't a spell spends the entry of its name) |
+| `Action Surge` | whatever uses `extraAction` to take the second action |
+| `Second Wind` | `heal` with `by` and `source: "Second Wind"` (a Bonus Action) |
+| `Lay on Hands` (a pool: `left` is hit points) | `heal` with `by`, `source: "Lay on Hands"`, `amount`; `cure: "Poisoned"` costs 5 more (a Bonus Action) |
+| `Channel Divinity` | `save` or `heal` with `source` "Turn Undead" or "Divine Spark" (the Magic action) |
+| `Bardic Inspiration` | `inspire` with a `bard` (a Bonus Action) |
+| a spell's name | its casting, before a slot (a monster's X/Day; Paladin's Smite as `Divine Smite`, Favored Enemy as `Hunter's Mark`). With none left, a slot if the scene has slots |
+| any other ability's name | `save` (`source`), `attack` (the attack's name) or `heal` (`source`, with `by`): a monster's X/Day |
+| `Sorcerous Restoration` | a Short Rest, by itself: Sorcery Points up to half the maximum, rounded down |
+
+`rest` brings uses back by `back`.
+
+## Actions
+
+`Turn.acted` is any other action taken (Hide, Dodge). The Attack action, the Magic action and these share the turn's one action; Action Surge adds one. `hide` takes `cunning` (Cunning Action, the trait: a Bonus Action) and `extraAction`. Patient Defense's Dodge takes no action.
+
+## Ponytails
+
+- Second Wind's and Lay on Hands' amounts are the caller's `dice` and `amount` (the pool caps the second).
+- Cunning Action's Dash and Disengage have no tool.
+- A use isn't given back when an app undoes a call.
+
+## Tests (`test/uses.test.ts`)
+
+Each row spending and refusing (changing nothing), unlisted features untouched, rests by `back`, Sorcerous Restoration, Hide and Dodge as actions, Cunning Action, the tools in the AI SDK shape.

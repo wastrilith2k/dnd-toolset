@@ -183,6 +183,7 @@ const deathInput = z.object({
 
 const healInput = z.object({
   targets: z.array(who("A creature healed")).min(1),
+  cure: z.enum(["Poisoned"]).optional().describe('With source "Lay on Hands" (by the Paladin): 5 more points from the pool end the Poisoned condition (amount may be 0)'),
   extraAction: surge,
   free,
   by: who("Who casts a healing spell (refused while it can't cast spells: raging, in a Beast form)").optional(),
@@ -218,7 +219,7 @@ const restInput = z.object({
     die: z.string().optional().describe('Which size, "d10" (left out: its biggest first)') })).optional().describe("A Short Rest's Hit Point Dice, spent by each creature that wants HP"),
   recover: z.array(z.object({ who: who("A resting Wizard"), levels: z.array(z.number().int().min(1).max(9)).min(1).describe("The spent slots it brings back, one level each: [2, 1]") })).optional().describe("Arcane Recovery, on a Short Rest"),
 });
-const hideInput = z.object({ who: who("Who hides"), d20: d20("Stealth check").optional(), mode: mode("Stealth check"), inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails") });
+const hideInput = z.object({ who: who("Who hides"), cunning: z.boolean().optional().describe("true: a Rogue's Cunning Action (a Bonus Action)"), extraAction: surge,d20: d20("Stealth check").optional(), mode: mode("Stealth check"), inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails") });
 
 const wildInput = z.object({ who: who("The Druid"), beast: z.string().describe('The Beast form, an SRD Beast of the Druid level\'s CR: "Wolf", "Brown Bear", "Giant Hyena"') });
 const WILD =
@@ -314,7 +315,7 @@ const inspireInput = z.object({ bard: who("The Bard").optional(), target: who("W
 const INSPIRE =
   "Bardic Inspiration: give a creature its die (by the Bard's level). Later, a roll's inspired asks to add it if that roll fails: the tool " +
   "rolls it and spends it then. heroic: true gives Heroic Inspiration instead; a roll's heroic rerolls a failed d20 with it. Never roll either " +
-  "yourself. Spend the Bard's use yourself. An {error} changed nothing.";
+  "yourself. With the Bard's uses in the scene the tool spends one (else spend it yourself). An {error} changed nothing.";
 
 const DEATH_SAVE =
   "A dying creature's death save, at the start of its turn (the turn tool says when one is due). 10 or higher succeeds, a natural 1 is two " +
@@ -324,7 +325,7 @@ const DEATH_SAVE =
 const HEAL =
   "Healing or temporary HP: a healing spell or potion by name (the tool knows its dice), or dice or an amount (Second Wind, Lay on Hands). " +
   "Rolled once for every target; HP never pass the maximum; a dying creature wakes; temporary HP don't stack. With by, Healing Word and a potion take its Bonus Action. Never roll healing yourself. " +
-  "With by and slots in the scene the tool spends the slot; spend the potion or the points (and a slot it doesn't track) yourself. An {error} changed nothing.";
+  "With by, the tool spends the slot, and a listed feature's uses or Lay on Hands' pool (source names the feature); spend the potion, and anything it doesn't track, yourself. An {error} changed nothing.";
 
 const SMITE =
   "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +
@@ -341,7 +342,7 @@ const SHOVE =
 const REST =
   "A Short or Long Rest for the creatures named (each needs at least 1 HP). A Short Rest spends the Hit Point Dice you list: each die rolled + " +
   "the CON modifier, at least 1 HP a die. A Long Rest brings back all HP and all Hit Point Dice, ends temporary HP and concentration, and takes a " +
-  "level of Exhaustion off. Spell slots in the scene come back (all on a Long Rest, Pact Magic's on a Short Rest too; recover is Arcane Recovery); other features' uses stay yours to restore. Never roll Hit Point Dice yourself. An {error} changed nothing.";
+  "level of Exhaustion off. Spell slots in the scene come back (all on a Long Rest, Pact Magic's on a Short Rest too; recover is Arcane Recovery); features listed in uses come back by their kind; others stay yours to restore. Never roll Hit Point Dice yourself. An {error} changed nothing.";
 const HIDE =
   "The Hide action: a DC 15 DEX (Stealth) check, when the creature is out of sight (Heavily Obscured, or behind three-quarters or total cover). A " +
   "success makes it Invisible (Advantage on its attacks, Disadvantage on attacks at it) until its next attack roll or spell, or until it's found: a " +

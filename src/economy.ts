@@ -5,6 +5,7 @@ import { has } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { bearing } from "./lasting.ts";
 import { beginTurn } from "./scene.ts";
+import { spendUse } from "./uses.ts";
 import type { Combatant, Scene } from "./types.ts";
 
 /** what lets by take an action or a Bonus Action on a turn, not both ("Slow", "Dazed"), if anything does */
@@ -18,8 +19,8 @@ export function takeBonus(s: Scene, by: Combatant, what: string): { error: strin
   const t = s.turn;
   if (!t?.tracked || t.actor !== by.id) return undefined;
   if (t.bonus) return { error: `${by.name} has used its Bonus Action this turn (${t.bonus}): ${what} takes one too.` };
-  const one = t.attacks || t.magic ? eitherOnly(s, by) : undefined;
-  if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: it has ${t.magic ? "taken the Magic action" : "attacked"}.` };
+  const one = t.attacks || t.magic || t.acted ? eitherOnly(s, by) : undefined;
+  if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: it has ${t.magic ? "taken the Magic action" : t.acted ? `taken its action (${t.acted})` : "attacked"}.` };
   t.bonus = what;
   return undefined;
 }
@@ -35,11 +36,34 @@ export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean
   if (t.magic) return { error: `${by.name} has taken its Magic action this turn (${t.magic}): Action Surge's extra action can't be the Magic action.` };
   const one = t.bonus ? eitherOnly(s, by) : undefined;
   if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${t.bonus}).` };
-  if (t.attacks) {
-    if (!extra || t.surged) return { error: `${by.name} has attacked this turn: ${what} takes the Magic action too.${t.surged ? " Action Surge is used." : " Only Action Surge (once a turn) gives another action: extraAction: true."}` };
-    t.surged = true;
+  if (t.attacks || t.acted) {
+    if (!extra || t.surged) return { error: `${by.name} ${t.attacks ? "has attacked" : `has taken its action (${t.acted})`} this turn: ${what} takes the Magic action too.${t.surged ? " Action Surge is used." : " Only Action Surge (once a turn) gives another action: extraAction: true."}` };
+    const paid = surge(s, by);
+    if (paid) return paid;
   }
   t.magic = what;
+  return undefined;
+}
+
+/** Action Surge used for this turn (mutates s): its use, when by lists it (uses.ts) */
+function surge(s: Scene, by: Combatant): { error: string } | undefined {
+  const paid = spendUse(by, "Action Surge");
+  if ("error" in paid) return paid;
+  s.turn!.surged = true;
+  return undefined;
+}
+
+/** any other action (Hide, Dodge) taken for what (mutates s): the turn's one action, or after another, Action Surge's (extra) */
+export function takeAction(s: Scene, by: Combatant, what: string, extra?: boolean): { error: string } | undefined {
+  if (!counted(s, by)) return undefined;
+  const t = s.turn!, one = t.bonus ? eitherOnly(s, by) : undefined, had = t.magic ?? t.acted ?? (t.attacks ? "an attack" : undefined);
+  if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${t.bonus}).` };
+  if (had) {
+    if (!extra || t.surged) return { error: `${by.name} has taken its action this turn (${had}): ${what} needs another.${t.surged ? " Action Surge is used." : " Only Action Surge (once a turn) gives one: extraAction: true."}` };
+    const paid = surge(s, by);
+    if (paid) return paid;
+  }
+  t.acted = what; // ponytail: a third action can't happen (one Surge a turn), so one name is enough
   return undefined;
 }
 

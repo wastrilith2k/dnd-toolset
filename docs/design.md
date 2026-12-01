@@ -95,3 +95,4 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 
 The completion run (2026-12-01) is tracked in `docs/completion.md`.
 Spell slots (opt-in), Arcane Recovery and Font of Magic: done 2026-12-01 (plan `docs/plans/2026-12-01-c3-spell-slots.md`).
+Limited-use features (opt-in), Cunning Action, Hide and Dodge as actions: done 2026-12-01 (plan `docs/plans/2026-12-01-c4-limited-uses.md`).

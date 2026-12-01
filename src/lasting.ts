@@ -7,7 +7,8 @@ import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
-import { takeBonus, takeMagic } from "./economy.ts";
+import { takeAction, takeBonus, takeMagic } from "./economy.ts";
+import { spendUse } from "./uses.ts";
 import { castSlot } from "./slots.ts";
 import { spendMeta } from "./metamagic.ts";
 import { beginTurn, find, names } from "./scene.ts";
@@ -217,7 +218,7 @@ function describe(m: Mods = {}): string[] {
 /** caster's curated effect (EFFECTS, by name) on targets (the caster when none). level: the slot level (its lowest by default), or Rage's
  * Barbarian level; dc: a save spell's DC; mod: the caster's spellcasting ability modifier (Heroism's temp HP each turn); skill: Guidance's */
 /** metamagic: the caster's Metamagic on a spell (metamagic.ts: Extended, Distant, Quickened, Subtle, Twinned: spent and said; the tool adds no distances or targets) */
-export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; extraAction?: boolean; free?: boolean }
+export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; extraAction?: boolean; free?: boolean; /** Patient Defense's Dodge: its Bonus Action paid, no action (not a tool input) */ noAction?: boolean }
 export interface EffectResult { name: string; caster: string; on: string[]; text: string }
 
 /** caster's effect, applied: a save spell's targets save (saveThrow) and a failure takes it; a concentration spell (or Rage) ends the caster's
@@ -251,6 +252,13 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   const taken = def.bonus || quick ? takeBonus(s, by, def.bonus ? def.name : "Quickened Spell") : undefined;
   if (taken) return taken;
   let slotted = "";
+  if (!def.level && !def.cantrip) { // a feature or an action: its own uses (Rage), and Dodge takes the action
+    const acted = def.name === "Dodge" && !input.noAction ? takeAction(s, by, def.name, input.extraAction) : undefined;
+    if (acted) return acted;
+    const own = input.free ? { text: "" } : spendUse(by, def.name);
+    if ("error" in own) return own;
+    slotted = own.text.trim();
+  }
   if (def.level || def.cantrip) { // a spell: the Magic action unless it's a Bonus Action, and a slot unless a cantrip
     const refused = !def.bonus && !quick ? takeMagic(s, by, def.name, input.extraAction) : undefined;
     if (refused) return refused;

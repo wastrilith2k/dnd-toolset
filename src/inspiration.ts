@@ -3,6 +3,8 @@
 // (inspired: "use it if this fails") and spend the die only on a failure it could still turn around. Heroic Inspiration (2024): spent to
 // reroll a die right after rolling it, the new roll standing; the tools reroll a failed d20 when asked (heroic). Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { takeBonus } from "./economy.ts";
+import { spendUse } from "./uses.ts";
 import { d20s, roll } from "./dice.ts";
 import type { RollResult, Rng } from "./dice.ts";
 import { find, names } from "./scene.ts";
@@ -56,7 +58,11 @@ export function resolveInspire(scene: Scene, input: { bard?: string; target: str
   if (input.level === undefined) return { error: "level is the Bard's level, 1 to 20." };
   if (by === on) return { error: "Bardic Inspiration goes to another creature, not the Bard." };
   if (!Number.isInteger(input.level) || input.level < 1 || input.level > 20) return { error: "level is the Bard's level, 1 to 20." };
+  const taken = takeBonus(s, by, "Bardic Inspiration");
+  if (taken) return taken;
+  const paid = spendUse(by, "Bardic Inspiration");
+  if ("error" in paid) return paid;
   const die = inspirationDie(input.level);
   on.inspiration = die;
-  return { scene: s, result: { die, text: `${on.name} has a Bardic Inspiration die (${die}): once, when it fails a D20 Test, it can add it.` } };
+  return { scene: s, result: { die, text: `${on.name} has a Bardic Inspiration die (${die}): once, when it fails a D20 Test, it can add it.${paid.text}` } };
 }

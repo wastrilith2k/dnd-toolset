@@ -10,6 +10,7 @@ import { graze, onHit, rollMode } from "./masteries.ts";
 import { FREE, metaName, payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { bonusStrike, eitherOnly, pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
+import { spendUse } from "./uses.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
@@ -99,13 +100,17 @@ const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?: boolean, one?: string): { text: string } | { error: string } {
   if (one && turn.bonus) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${turn.bonus}).` };
   // after the Magic action, the Attack action itself is Action Surge's
-  const surging = !turn.attacks && !!turn.magic;
-  if (surging && (!extraAction || turn.surged)) return { error: `${by.name} has taken its Magic action this turn (${turn.magic}): ${turn.surged ? "Action Surge is used" : "only Action Surge (once a turn) gives another action: extraAction: true"}.` };
+  const surging = !turn.attacks && !!(turn.magic || turn.acted);
+  if (surging && (!extraAction || turn.surged)) return { error: `${by.name} has taken ${turn.magic ? "its Magic action" : "its action"} this turn (${turn.magic ?? turn.acted}): ${turn.surged ? "Action Surge is used" : "only Action Surge (once a turn) gives another action: extraAction: true"}.` };
   const more = !surging && !!extraAction && !turn.surged && (turn.actions ?? 1) < 2 && (turn.attacks ?? 0) >= per * (turn.actions ?? 1);
   const actions = (turn.actions ?? 1) + (more ? 1 : 0);
   if ((turn.attacks ?? 0) >= per * actions)
     return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 && !turn.surged ? " Only Action Surge (once a turn) gives another: extraAction: true." : turn.surged && actions < 2 ? " Action Surge is used." : ""}` };
-  if (surging || more) turn.surged = true;
+  if (surging || more) {
+    const paid = spendUse(by, "Action Surge");
+    if ("error" in paid) return paid;
+    turn.surged = true;
+  }
   turn.actions = actions;
   turn.attacks = (turn.attacks ?? 0) + 1;
   return { text: ` Attack ${turn.attacks} of ${per * actions}.` };
@@ -233,6 +238,12 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
       slotted = slot.text;
       if (!off && cast.def?.burst) pair(s, by, cast.def.name, "attack", level);
     }
+  }
+  // an ability with its own uses (a monster's X/Day attack, a cantrip so listed): a spell of level 1 or higher paid above (castSlot)
+  if (!running && !input.free && !(atk.spell && (input.level ?? cast.def?.level ?? 0) > 0)) {
+    const own = spendUse(by, atk.name);
+    if ("error" in own) return own;
+    slotted += own.text;
   }
   const counted = counts ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by)) : { text: "" };
   if ("error" in counted) return counted;

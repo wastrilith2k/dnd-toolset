@@ -12,6 +12,7 @@ import { heroic, inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
 import { pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
+import { spendUse } from "./uses.ts";
 import { spendFocus } from "./focus.ts";
 import { rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { castAt, castSave, failRider, spellThrow, winRider } from "./spells.ts";
@@ -167,6 +168,17 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       if ("error" in slot) return slot;
       slotted = slot.text.trim();
       if (def?.burst) turnStart = pair(s, by, def.name, "save", level, rng);
+      // an ability with its own uses (a monster's X/Day), and Channel Divinity's two saves (the Magic action). A spell of level 1 or higher paid above
+      const ability = def?.name ?? asked.source?.trim() ?? "", divine = !def && /^(turn undead|divine spark)$/i.test(ability);
+      if (divine) {
+        const magic = takeMagic(s, by, ability, asked.extraAction);
+        if (magic) return magic;
+      }
+      if (!going && !level && !asked.free && ability) {
+        const own = spendUse(by, divine ? "Channel Divinity" : ability);
+        if ("error" in own) return own;
+        slotted += own.text.trim();
+      }
       if (!going && def?.conc) by.concentratingAt = { spell: def.name, level };
       // a spell whose slot was spent here is concentrated on from this casting, even when every target saves
       else if (!going && !def && input.concentration && slot.text) castOwn = level;

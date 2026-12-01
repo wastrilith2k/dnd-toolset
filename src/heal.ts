@@ -8,7 +8,8 @@ import { has, inPlay } from "./conditions.ts";
 import { revive } from "./death.ts";
 import { takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
-import { bearing, entry } from "./lasting.ts";
+import { bearing, endLasting, entry } from "./lasting.ts";
+import { spendUse } from "./uses.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
@@ -34,7 +35,7 @@ export const HEALS: Record<string, Heal> = {
  * Second Wind), amount (a number: Lay on Hands). temp: temporary HP instead (dice or amount; a temp spell is one already). source names it */
 /** by: who casts a healing spell (refused while it can't cast: Rage, Wild Shape) or uses a potion. With it, Healing Word, Mass Healing Word
  * and a potion take its Bonus Action; leave it out for a feature */
-export interface HealInput { targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string; extraAction?: boolean; free?: boolean }
+export interface HealInput { targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string; extraAction?: boolean; free?: boolean; cure?: "Poisoned" }
 export interface HealResult { source: string; rolled: number; dice: string; healed: { target: string; amount: number; hp: number; tempHp?: number; up?: true }[]; text: string }
 
 /** the heal, rolled once for all its targets: each regains HP up to its maximum (a dying one wakes), or temporary HP that stay only when higher.
@@ -69,6 +70,31 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     ons.push(on);
   }
   if (h && ons.length > h.targets) return { error: `${h.name} heals up to ${h.targets} creature${h.targets === 1 ? "" : "s"}.` };
+  // a feature's healing, named by source: Second Wind and Lay on Hands (Bonus Actions), Divine Spark (the Magic action, Channel Divinity), and any
+  // other with its own uses
+  const feature = by && !spell ? input.source?.trim().toLowerCase() : undefined, hands = feature === "lay on hands";
+  let used = "";
+  if (input.cure) {
+    if (!hands) return { error: 'cure is Lay on Hands\' (source "Lay on Hands", by the Paladin).' };
+    if (ons.length !== 1) return { error: "Lay on Hands cures one creature at a time." };
+    if (!has(ons[0]!.conditions, "poisoned")) return { error: `${ons[0]!.name} isn't Poisoned.` };
+  }
+  if (feature) {
+    if (hands && input.amount === undefined) return { error: "Lay on Hands restores a number of points from its pool: give amount." };
+    const turn = hands || feature === "second wind" ? takeBonus(s, by!, input.source!.trim()) : feature === "divine spark" ? takeMagic(s, by!, input.source!.trim(), input.extraAction) : undefined;
+    if (turn) return turn;
+    const paid = input.free ? { text: "" } : spendUse(by!, feature === "divine spark" ? "Channel Divinity" : feature, hands ? input.amount! + (input.cure ? 5 : 0) : 1);
+    if ("error" in paid) return paid;
+    used = paid.text;
+  }
+  let cured = "";
+  if (input.cure) {
+    const on = ons[0]!, only = (k: string) => k.trim().toLowerCase() === "poisoned";
+    endLasting(s, (l) => l.on === on.id && !!l.conditions?.length && l.conditions.every(only));
+    on.conditions = (on.conditions ?? []).filter((k) => !only(k));
+    if (!on.conditions.length) delete on.conditions;
+    cured = ` ${on.name} is no longer Poisoned.`;
+  }
   const mod = h?.mod ? (input.mod ?? 0) : 0;
   const expr = h ? `${scale(h.dice, h.per, level - h.level)}${mod ? (mod < 0 ? mod : `+${mod}`) : ""}` : dice ?? `${input.amount}`;
   let r: { total: number; text: string };
@@ -99,5 +125,5 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     lines.push(`${on.name} regains ${on.hp - was} HP: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended.length ? ` ${on.name} is no longer ${ended.join(" or ")}.` : ""}`);
   }
   const shown = h && mod === 0 && h.mod && input.mod === undefined ? " (no mod given: +0)" : "";
-  return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}${slot.text}` } };
+  return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}` } };
 }
