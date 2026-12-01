@@ -7,6 +7,7 @@ import { d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { heroic, inspired } from "./inspiration.ts";
+import { takeAction } from "./economy.ts";
 import { bearing, endLasting } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Ability, Asked, Combatant, Outcome, Scene } from "./types.ts";
@@ -16,7 +17,8 @@ const suffix = (mode: string) => (mode === "advantage" ? " adv" : mode === "disa
 
 /** who's check: ability, with a skill ("Athletics"); dc: the DC it's against; ends: a condition a success ends on who (escaping Grappled, an
  * effect's Restrained: the effect ends on it); mode: from circumstances only; d20: the player's own faces */
-export interface CheckInput { who: string; ability: Ability; skill?: string; dc?: number; ends?: string; mode?: Asked; d20?: number[]; inspired?: boolean; heroic?: boolean }
+export interface CheckInput { who: string; ability: Ability; skill?: string; dc?: number; ends?: string; mode?: Asked; d20?: number[]; inspired?: boolean; heroic?: boolean;
+  /** the Help action to stabilize this dying creature: DC 10 Wisdom (Medicine) */ stabilize?: string; /** Action Surge pays for the action ends or stabilize takes */ extraAction?: boolean }
 export interface CheckResult { who: string; ability: Ability; skill?: string; d20: number[]; total: number; dc?: number; success?: boolean; text: string }
 
 /** c's d20 for an ability check (mutates nothing): the expression, its note and the proficient skill's name, if any */
@@ -33,27 +35,62 @@ function checkRoll(s: Scene, c: Combatant, ability: Ability, skill: string | und
   return { m, note, expr: `1d20${reliable ? "min10" : ""}${sgn((bonus ?? 0) - 2 * exh)}${dice.map((l) => l.mods!.check!.dice).join("")}${suffix(m.mode)}` };
 }
 
-/** who's ability check: against dc a success or not, and a success ends ends on who (the condition, and any effect on who that holds it) */
+/** the skill each ability escapes a grapple with */
+const ESCAPE: Partial<Record<Ability, string>> = { str: "Athletics", dex: "Acrobatics" };
+
+/** who's ability check: against dc a success or not, and a success ends ends on who (the condition, and any effect on who that holds it). Ending a
+ * condition, and stabilizing a creature (stabilize), is an action: who must be able to act, on its own tracked turn. ponytail: two grapplers' holds
+ * end on one check, against the higher DC; a Stable creature's 1 HP after 1d4 hours is the app's clock */
 export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.random): Outcome<CheckResult> {
-  const s = structuredClone(scene), c = find(s, input.who), ends = input.ends?.trim().toLowerCase() || undefined, skill = input.skill?.trim() || undefined;
+  const s = structuredClone(scene), c = find(s, input.who), ends = input.ends?.trim().toLowerCase() || undefined;
+  let skill = input.skill?.trim() || undefined, dc = input.dc;
   if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
   if (c.dead) return { error: `${c.name} is dead.` };
-  if (ends && input.dc === undefined) return { error: "ends takes a dc: the check ends the condition on a success." };
   if (ends && !has(c.conditions, ends)) return { error: `${c.name} isn't ${title(ends)}.` };
+  if (ends && input.stabilize) return { error: "One of ends or stabilize: each is its own action." };
+  if (ends === "grappled") {
+    const with_ = ESCAPE[input.ability];
+    if (!with_ || (skill && skill.toLowerCase() !== with_.toLowerCase())) return { error: "Escaping a grapple is a Strength (Athletics) or Dexterity (Acrobatics) check." };
+    skill = with_;
+    const held = (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, ends) && l.escape !== undefined).map((l) => l.escape!);
+    if (held.length) dc = Math.max(...held); // the grapple's own DC, whatever the call says
+  }
+  if (ends && dc === undefined) return { error: "ends takes a dc: the check ends the condition on a success." };
+  const patient = input.stabilize === undefined ? undefined : find(s, input.stabilize);
+  if (input.stabilize !== undefined) {
+    if (!patient) return { error: `No combatant "${input.stabilize}". In the scene: ${names(s)}.` };
+    if (input.ability !== "wis" || (skill && skill.toLowerCase() !== "medicine")) return { error: "Stabilizing a creature is a Wisdom (Medicine) check." };
+    if (patient.dead || patient.hp > 0 || (!patient.dying && !patient.deathSaves)) return { error: `${patient.name} ${patient.dead ? "is dead" : "isn't a creature at 0 HP making death saves"}: nothing to stabilize.` };
+    if (patient.stable) return { error: `${patient.name} is Stable already.` };
+    skill = "Medicine";
+    dc = 10;
+  }
   if (ends === "unconscious" && c.hp <= 0) return { error: `${c.name} is at 0 HP: no check ends its Unconscious (heal does).` };
+  if (ends || patient) {
+    const doing = patient ? "stabilize a creature" : `end its ${title(ends!)} condition`, stuck = cantAct(c);
+    if (stuck) return { error: `${c.name} is ${title(stuck)}: it can't take the action to ${doing}.` };
+    if (s.turn?.tracked && s.turn.actor !== c.id) return { error: `The action to ${doing} is taken on ${c.name}'s own turn.` };
+    const acted = takeAction(s, c, patient ? "Help (stabilize)" : `ending ${title(ends!)}`, input.extraAction);
+    if (acted) return acted;
+  }
   const r = checkRoll(s, c, input.ability, skill, input.mode), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
   const own = input.d20 && playerFaces(input.d20, r.m.mode, what, r.m.note, rng);
   if (own && "error" in own) return own;
-  const d0 = roll(r.expr, own || rng), h = input.dc !== undefined && d0.total < input.dc ? heroic(c, input.heroic, d0, rng, (_, t) => t >= input.dc!) : { d: d0, text: "" }, d = h.d;
-  const bi = input.dc === undefined || d.total >= input.dc ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng);
-  const success = input.dc === undefined ? undefined : bi.total >= input.dc;
-  let text = `${what}: ${d0.text}${h.text}${bi.text}${input.dc !== undefined ? ` vs DC ${input.dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
+  const d0 = roll(r.expr, own || rng), h = dc !== undefined && d0.total < dc ? heroic(c, input.heroic, d0, rng, (_, t) => t >= dc!) : { d: d0, text: "" }, d = h.d;
+  const bi = dc === undefined || d.total >= dc ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng);
+  const success = dc === undefined ? undefined : bi.total >= dc;
+  let text = `${what}: ${d0.text}${h.text}${bi.text}${dc !== undefined ? ` vs DC ${dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
   if (success && ends) {
     const held = (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, ends));
     text += held.map((l) => ` ${l.name} ends on ${c.name}.`).join("") + endLasting(s, (l) => held.includes(l));
     if (has(c.conditions, ends)) { c.conditions = c.conditions!.filter((k) => k.trim().toLowerCase() !== ends); if (!c.conditions.length) delete c.conditions; text += ` ${c.name} is no longer ${title(ends)}.`; }
   }
-  return { scene: s, result: { who: c.name, ability: input.ability, ...(skill ? { skill } : {}), d20: d20s(d), total: bi.total, ...(input.dc !== undefined ? { dc: input.dc, success } : {}), text } };
+  if (success && patient) {
+    patient.stable = true;
+    patient.deathSaves &&= { success: 0, fail: 0 };
+    text += ` ${patient.name} is Stable (still at 0 HP and Unconscious).`;
+  }
+  return { scene: s, result: { who: c.name, ability: input.ability, ...(skill ? { skill } : {}), d20: d20s(d), total: bi.total, ...(dc !== undefined ? { dc, success } : {}), text } };
 }
 
 /** who: the creatures rolling (everyone not dead or out, by default); rolls: a player's own faces, by creature; surprised: Disadvantage on theirs */

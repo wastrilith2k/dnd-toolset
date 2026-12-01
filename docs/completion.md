@@ -15,7 +15,7 @@
 | C5 | **Seeded headless playtest** (roadmap slice 7, minimal): random fights through the tools, with invariants checked after every call, as an eval gate | merged 2026-12-01 (approved on the third pass) |
 | C6 | **Audit**: tool descriptions, README, design.md and STATUS.md against what the code does | merged 2026-12-01 (approved on the third pass); it also corrected Twinned Spell |
 | C7 | **SRD check, features**: three reviewers compared the built rules with the SRD 5.2.1 PDF (`docs/srd-audit.md`); class features, traits and Metamagic fixed | merged 2026-12-01 (approved on the second pass) |
-| C8 | **SRD check, core combat**: conditions, grapple escape, 0 HP with temporary HP, Vex, Charmed | next |
+| C8 | **SRD check, core combat**: conditions, grapple escape, 0 HP with temporary HP, Vex, Charmed | in review |
 | C9 | **SRD check, spells and stat blocks** | next |
 
 **Not on the list** (see Q3): distances and positions, magic items and potion effects beyond healing, class features that are narration or judgement, and moving any app onto the library.

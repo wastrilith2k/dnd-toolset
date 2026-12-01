@@ -63,7 +63,7 @@ export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Mat
   if (!t.saved) {
     if (input.shove === "push") text += ` ${on.name} is pushed 5 ft away from ${by.name}.`;
     else {
-      const r = resolveCondition(s, input.shove ? { who: on.id, add: ["Prone"] } : { who: on.id, add: ["Grappled"], by: by.id, source: `Grappled by ${by.name}` });
+      const r = resolveCondition(s, input.shove ? { who: on.id, add: ["Prone"] } : { who: on.id, add: ["Grappled"], by: by.id, source: `Grappled by ${by.name}`, escape: dc });
       if ("error" in r) return r;
       s = r.scene;
       text += ` ${r.result.text}${input.shove ? "" : ` Escape DC ${dc}: a STR (Athletics) or DEX (Acrobatics) check as an action (check with ends: "Grappled").`}`;

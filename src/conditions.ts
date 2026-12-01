@@ -30,13 +30,13 @@ export function fold(advs: string[], diss: string[], asked: Asked = "normal"): {
   return { mode: adv === dis ? "normal" : adv ? "advantage" : "disadvantage", note };
 }
 
-/** by's attack roll on on from their conditions (ranged: not within 5 ft): the named Advantage and Disadvantage sources; crit: a hit is a
- * Critical Hit; refuse: by can't attack. ponytail: a melee attack is within 5 ft (a reach weapon's 10 ft isn't told apart); Frightened's source
+/** by's attack roll on on from their conditions (far: not within 5 ft): the named Advantage and Disadvantage sources; crit: a hit is a
+ * Critical Hit; refuse: by can't attack. ponytail: attack.ts takes a melee attack as within 5 ft unless told (a reach weapon's 10 ft); Frightened's source
  * is always in sight; no Grappled (its grappler) or Charmed (its charmer) yet, nor seeing an Invisible creature some other way */
-export function conditionSources(by: Combatant, on: Combatant, ranged: boolean): { adv: string[]; dis: string[]; crit: boolean; refuse?: string } {
+export function conditionSources(by: Combatant, on: Combatant, far: boolean): { adv: string[]; dis: string[]; crit: boolean; refuse?: string } {
   const a = set(by), t = set(on), stop = cantAct(by);
   const adv = [...OWN_ADV.filter((k) => a.has(k)).map((k) => `${title(k)}: Advantage`), ...ON_ADV.filter((k) => t.has(k)).map((k) => `${title(k)} target: Advantage`)];
   const dis = [...OWN_DIS.filter((k) => a.has(k)).map((k) => `${title(k)}: Disadvantage`), ...ON_DIS.filter((k) => t.has(k)).map((k) => `${title(k)} target: Disadvantage`)];
-  if (t.has("prone")) (ranged ? dis : adv).push(ranged ? "Prone target, at range: Disadvantage" : "Prone target: Advantage");
-  return { adv, dis, crit: !ranged && CRIT.some((k) => t.has(k)), ...(stop ? { refuse: `${by.name} is ${title(stop)}: it can't attack.` } : {}) };
+  if (t.has("prone")) (far ? dis : adv).push(far ? "Prone target, at range: Disadvantage" : "Prone target: Advantage");
+  return { adv, dis, crit: !far && CRIT.some((k) => t.has(k)), ...(stop ? { refuse: `${by.name} is ${title(stop)}: it can't attack.` } : {}) };
 }

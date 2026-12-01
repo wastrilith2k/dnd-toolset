@@ -160,6 +160,8 @@ export interface Mods {
 export interface Lasting {
   name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true; /** a spell's or another magical effect's save (Magic Resistance); Heightened Spell's target: Disadvantage */ magic?: true; dis?: true };
   left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string }; endOf?: true;
+  /** a grapple's escape DC (checks.ts) */
+  escape?: number;
   /** it ends when on takes damage (Turn Undead) */
   hurtEnds?: true;
   /** it's spent by on's next attack roll ("attack": Vicious Mockery) or by the next attack roll against on ("against": Guiding Bolt) */

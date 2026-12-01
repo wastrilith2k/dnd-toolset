@@ -30,6 +30,8 @@ All fixed in C7 (`docs/plans/2026-12-01-c7-srd-features.md`; `test/srd-features.
 
 ## C8: core combat and rest rules
 
+All fixed in C8 (`docs/plans/2026-12-01-c8-srd-core.md`; `test/srd-core.test.ts`), with the ceilings the plan lists.
+
 | # | Finding |
 |---|---|
 | K1 | Escaping a grapple (`check`, `ends: "Grappled"`) takes an action and a creature that can act; the DC is the grapple's, not the model's |

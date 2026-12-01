@@ -55,6 +55,7 @@ const attackInput = z.object({
   offhand: z.boolean().optional().describe("true: the Light weapon's extra attack (two-weapon fighting): no positive ability modifier on its damage; the Bonus Action unless the weapon has Nick"),
   flurry: z.boolean().optional().describe("true: one of Flurry of Blows' Unarmed Strikes, after the focus tool's flurry"),
   martialArts: z.boolean().optional().describe("true: a Monk's Unarmed Strike as its Bonus Action (Martial Arts)"),
+  within5: z.boolean().optional().describe("Whether the attacker is within 5 ft of the target (it decides Prone, and the Critical Hit on a Paralyzed or Unconscious one). Left out: yes for a melee weapon or a touch spell the tool knows, no for a ranged attack or any other spell; say so when that is wrong"),
   legendaryAction: z.boolean().optional().describe("true: a legendary action's attack, at the end of another creature's turn (it spends one legendary action, not the reaction)"),
   extraAction: z.boolean().optional().describe("true: Action Surge (once a turn) pays for this attack's action: another Attack action once the first one's attacks are made, the Attack action after a spell, or a spell attack after the Attack action"),
   inspired: z.boolean().optional().describe("true: the player uses their Bardic Inspiration die if this roll misses"),
@@ -143,7 +144,9 @@ const checkInput = z.object({
   ability: ability.describe("The check's ability"),
   skill: z.string().optional().describe('The skill, if any: "Athletics", "Stealth", "Perception"'),
   dc: z.number().int().min(1).max(40).optional().describe("The DC it's against (left out: the total is the answer, as for a contest you judge)"),
-  ends: z.string().optional().describe('A condition a success ends on them: "Grappled" (escaping), "Restrained" (out of Entangle\'s vines)'),
+  ends: z.string().optional().describe('A condition a success ends on them: "Grappled" (escaping: the tool knows the grapple\'s DC and takes only Athletics or Acrobatics), "Restrained" (out of Entangle\'s vines). It is their action, on their turn'),
+  stabilize: who("The dying creature they try to stabilize: the Help action, a DC 10 Wisdom (Medicine) check").optional(),
+  extraAction: surge,
   inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails"),
   heroic: z.boolean().optional().describe("true: they reroll this d20 with their Heroic Inspiration if it fails (the new roll stands)"),
   mode: mode("check (the Help action)"),
@@ -163,7 +166,7 @@ const damageInput = z.object({
   source: z.string().optional().describe('What deals it: "Magic Missile", "a 30-foot fall"'),
   level: slot.optional().describe("Magic Missile's slot level: 3 darts, one more a level above 1 (name a target for each)"),
   fall: z.number().int().min(1).max(10000).optional().describe("A fall's height in feet, for falling damage (left out damage): 1d6 a 10 ft, at most 20d6, and Prone"),
-  by: who("Magic Missile's caster (give it: the tool spends the slot when the scene has the caster's slots)").optional(),
+  by: who("Who deals it: Magic Missile's caster (give it: the tool spends the slot when the scene has the caster's slots), or any creature, so a Charmed one can't hurt its charmer").optional(),
   free,
   extraAction: surge,
 });
@@ -171,6 +174,7 @@ const damageInput = z.object({
 const conditionInput = z.object({
   who: who("Who takes the conditions"),
   add: z.array(z.string()).min(1).describe('The conditions: ["Grappled"], ["Stunned"]; "Exhaustion" adds a level'),
+  escape: z.number().int().min(1).max(40).optional().describe("With by and Grappled: the grapple's escape DC (a monster's stat block gives it)"),
   source: z.string().optional().describe('What gives them: "Stunning Strike"'),
   by: who("Who holds them (the grappler, the charmer), or whose next turn they last to").optional(),
   until: z.enum(["start", "end"]).optional().describe("With by: they last until the start or the end of by's next turn. Left out: until ended (by holds them: a grapple ends when by can't act)"),
@@ -196,7 +200,8 @@ const healInput = z.object({
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier, for a spell that adds it"),
   dice: z.string().optional().describe('Dice for any other healing: "1d10+5" (Second Wind)'),
   amount: z.number().int().min(0).optional().describe("A fixed amount: Lay on Hands' points spent"),
-  temp: z.boolean().optional().describe("true: temporary HP instead of healing (they don't stack: the higher stays)"),
+  temp: z.boolean().optional().describe("true: temporary HP instead of healing (they don't stack: the higher stays, unless replaceTemp)"),
+  replaceTemp: z.boolean().optional().describe("true: the creature takes the new temporary HP even when they're fewer than it has (its choice)"),
   source: z.string().optional().describe('What heals: "Lay on Hands", "Second Wind", "Divine Spark" or an ability of its own name. With by, the tool spends its listed uses (Lay on Hands: amount from the pool)'),
 });
 
@@ -298,7 +303,7 @@ const TURN =
 const CHECK =
   "An ability check, with a skill or not: the tool adds the creature's bonus, its conditions (Poisoned, Frightened), Exhaustion, Rage and " +
   "Guidance, and Reliable Talent; against a dc it says success or failure, and a success can end a condition (ends: escaping a grapple). " +
-  "Never roll a check yourself. An {error} changed nothing.";
+  "Ending a condition, or stabilizing a dying creature (stabilize), is the creature's action. Never roll a check yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const INITIATIVE =
   "Roll Initiative for the fight: each creature's DEX check (Invisible: Advantage, Incapacitated: Disadvantage). The order becomes the " +

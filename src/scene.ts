@@ -59,7 +59,8 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
     fort += ` Relentless Rage: ${t.text}${t.saved ? `, ${on.name} stays up at ${Math.min(on.maxHp, 2 * on.level)} HP` : ""}.`;
     if (t.saved) { on.hp = Math.min(on.maxHp, 2 * on.level); dropped = false; }
   }
-  const dying = afterDamage(on, before, lost, o.crit) + (dropped ? release(s, on) : "");
+  // at 0 HP all of it is damage taken, temporary HP's share too
+  const dying = afterDamage(on, before, before > 0 ? lost : h.amount, o.crit) + (dropped ? release(s, on) : "");
   const moves = dropped ? (s.marks ?? []).filter((m) => m.on === on.id).map((m) => ` ${m.spell} can move to another creature (a Bonus Action).`).join("") : "";
   // Regeneration's stop types (a Troll's acid and fire) switch it off on its next turn
   if (on.regenerate?.stop && parts.some((p) => p.amount > 0 && has(on.regenerate!.stop, p.type.trim().toLowerCase())) && h.amount > 0) on.regenOff = true;

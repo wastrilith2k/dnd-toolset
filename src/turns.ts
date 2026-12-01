@@ -29,6 +29,7 @@ function repeatSave(s: Scene, on: Combatant, l: Lasting, rng: Rng): string {
  * the end of its turns rolls it */
 export function endTurn(s: Scene, who: Combatant, rng: Rng): string {
   const over = (s.lasting ?? []).filter((l) => l.by === who.id && l.endOf && (l.left ?? 0) < 0);
+  if (s.effects?.some((e) => e.mastery === "Vex" && e.by === who.id && e.left <= 0)) s.effects = s.effects.filter((e) => !(e.mastery === "Vex" && e.by === who.id && e.left <= 0)); // Vex lasts to this turn's end
   let text = over.map((l) => ` ${l.name} ends on ${s.combatants.find((c) => c.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => over.includes(l));
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.repeat && !x.repeat.start)) if (s.lasting?.includes(l) && who.hp > 0) text += repeatSave(s, who, l, rng);
   return text;

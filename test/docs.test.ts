@@ -32,7 +32,7 @@ test("every spell and effect a tool knows by name is told to the model", () => {
 });
 
 /** the tools that can spend part of a turn: a Bonus Action, the action, the Magic action or the turn's slot */
-const SPENDS = ["attack", "save", "effect", "heal", "smite", "mark", "damage", "grapple", "shove", "hide", "focus", "wild_shape", "font_of_magic", "inspire"];
+const SPENDS = ["attack", "save", "effect", "heal", "smite", "mark", "damage", "grapple", "shove", "hide", "check", "focus", "wild_shape", "font_of_magic", "inspire"];
 
 test("every tool says an error changed nothing, and exactly those that spend part of a turn say a refusal for it is final", () => {
   assert.deepEqual(Object.entries(tools).filter(([, t]) => !/\{error\} changed nothing/.test(t.description)).map(([k]) => k), []);

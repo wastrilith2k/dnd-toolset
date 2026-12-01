@@ -7,7 +7,7 @@ import { cantAct, exhaustion, has, inPlay, title } from "./conditions.ts";
 import { takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { kill } from "./death.ts";
-import { armored, checkActs, reveal } from "./lasting.ts";
+import { armored, charmedBy, checkActs, reveal } from "./lasting.ts";
 import { find, land, names } from "./scene.ts";
 import { darts } from "./spells.ts";
 import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
@@ -35,6 +35,8 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (!on) return { error: `No combatant "${t}". In the scene: ${names(s)}.` };
     ons.push(on);
   }
+  const dealer = input.by ? find(s, input.by) : undefined, charmer = dealer && ons.find((on) => charmedBy(s, dealer, on));
+  if (charmer) return { error: `${dealer!.name} is Charmed by ${charmer.name}: it can't target it with damage.` };
   let slotted = "";
   if (missile && input.by) {
     const by = find(s, input.by);
@@ -68,7 +70,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
 /** conditions put on who. by and until: they last until the start or the end of by's next turn (Stunning Strike: the Monk's start), as an effect
  * named source; by alone: by holds them until ended (Grappled by the Orc: Disadvantage on attacks but on it, and it lets go when it can't act;
  * Charmed by the Vampire: no attack on it); else until ended (the end tool, a check's ends). "Exhaustion" adds a level */
-export interface ConditionInput { who: string; add: string[]; source?: string; by?: string; until?: "start" | "end" }
+export interface ConditionInput { who: string; add: string[]; source?: string; by?: string; until?: "start" | "end"; /** a grapple's escape DC (with by) */ escape?: number }
 
 /** who's new conditions, each unless it's immune or already in it; an Incapacitating one ends its concentration */
 export function resolveCondition(scene: Scene, input: ConditionInput): Outcome<{ who: string; added: string[]; text: string }> {
@@ -77,6 +79,7 @@ export function resolveCondition(scene: Scene, input: ConditionInput): Outcome<{
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   if (input.until && !by) return { error: "until needs by: whose next turn the conditions last to." };
   if (on.dead) return { error: `${on.name} is dead.` };
+  if (input.escape !== undefined && !(by && input.add.some((k) => k.trim().toLowerCase() === "grappled"))) return { error: "escape is a grapple's escape DC: give by, and Grappled among the conditions." };
   const limp = by && input.add.some((k) => k.trim().toLowerCase() === "grappled") ? cantAct(by) : undefined;
   if (limp) return { error: `${by!.name} is ${title(limp)}: it can't hold a grapple.` };
   const want = [...new Set(input.add.map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = want.includes("exhaustion"), ks = want.filter((k) => k !== "exhaustion").map(title);
@@ -89,7 +92,7 @@ export function resolveCondition(scene: Scene, input: ConditionInput): Outcome<{
   }
   const held = ks.filter((k) => !has(immune, k.toLowerCase())); // it holds them even where another effect gave them first
   if (by && held.length) s.lasting = [...(s.lasting ?? []), { name: input.source ?? held.join(" and "), by: by.id, on: on.id, conditions: held,
-    ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}) }];
+    ...(input.escape !== undefined ? { escape: input.escape } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}) }];
   for (const k of ks.filter((k) => !given.includes(k))) lines.push(has(immune, k.toLowerCase()) ? `${on.name} can't be ${k} (immune).` : `${on.name} is already ${k}.`);
   if (tired) { on.exhaustion = Math.min(6, exhaustion(on) + 1); lines.push(`${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).${on.exhaustion >= 6 ? kill(s, on) : ""}`); }
   const after = checkActs(s, on).trim();

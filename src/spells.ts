@@ -77,15 +77,15 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
 /** an attack spell. level: its lowest slot (0: a cantrip); per: what each slot level above it adds to its first damage part; rays: its rays at its
  * lowest level, one more a slot level above (each its own attack call, counted as beams); beams: its beams grow with its caster's level
  * (Eldritch Blast); hit: its rider on a hit */
-interface AttackSpell { name: string; level: number; per?: string; rays?: number; beams?: true; conc?: true; hit?: "guiding" | "chill" | "sickness" | "shock" | "frost" | "vampiric"; burst?: true }
+interface AttackSpell { /** a melee spell attack (touch): within 5 ft unless the call says not */ melee?: true; name: string; level: number; per?: string; rays?: number; beams?: true; conc?: true; hit?: "guiding" | "chill" | "sickness" | "shock" | "frost" | "vampiric"; burst?: true }
 
 // ponytail: Acid Arrow's miss and later damage, Chromatic Orb's leap, Sorcerous Burst's exploding d8s and Starry Wisp's light are the DM's; a
 // cantrip's dice are the attacks list's (an app's sheet has them at the caster's level)
 export const ATTACK_SPELLS: Record<string, AttackSpell> = {
-  "chill touch": { name: "Chill Touch", level: 0, hit: "chill" },
+  "chill touch": { name: "Chill Touch", melee: true, level: 0, hit: "chill" },
   "eldritch blast": { name: "Eldritch Blast", level: 0, beams: true },
   "ray of frost": { name: "Ray of Frost", level: 0, hit: "frost" },
-  "shocking grasp": { name: "Shocking Grasp", level: 0, hit: "shock" },
+  "shocking grasp": { name: "Shocking Grasp", melee: true, level: 0, hit: "shock" },
   "chromatic orb": { name: "Chromatic Orb", level: 1, per: "1d8" },
   "ice knife": { name: "Ice Knife", level: 1, burst: true },
   "guiding bolt": { name: "Guiding Bolt", level: 1, per: "1d6", hit: "guiding" },
@@ -93,7 +93,7 @@ export const ATTACK_SPELLS: Record<string, AttackSpell> = {
   "acid arrow": { name: "Acid Arrow", level: 2, per: "1d4" },
   "scorching ray": { name: "Scorching Ray", level: 2, rays: 3 },
   "spiritual weapon": { name: "Spiritual Weapon", level: 2, per: "1d8", conc: true },
-  "vampiric touch": { name: "Vampiric Touch", level: 3, per: "1d6", conc: true, hit: "vampiric" },
+  "vampiric touch": { name: "Vampiric Touch", melee: true, level: 3, per: "1d6", conc: true, hit: "vampiric" },
 };
 
 /** the level by's running concentration spell name was cast with, when attack or save cast it */

@@ -8,7 +8,7 @@ import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { revive } from "./death.ts";
 import { takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
-import { bearing, cureConditions, entry } from "./lasting.ts";
+import { bearing, cureConditions, entry, reveal } from "./lasting.ts";
 import { spendAbility, spendUse, usesOf } from "./uses.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
@@ -35,7 +35,7 @@ export const HEALS: Record<string, Heal> = {
  * Second Wind), amount (a number: Lay on Hands). temp: temporary HP instead (dice or amount; a temp spell is one already). source names it */
 /** by: who casts a healing spell (refused while it can't cast: Rage, Wild Shape) or uses a potion. With it, Healing Word, Mass Healing Word
  * and a potion take its Bonus Action; leave it out for a feature */
-export interface HealInput { targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string; extraAction?: boolean; free?: boolean; cure?: "Poisoned" }
+export interface HealInput { /** take the new temporary HP even when they're fewer */ replaceTemp?: boolean; targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string; extraAction?: boolean; free?: boolean; cure?: "Poisoned" }
 export interface HealResult { source: string; rolled: number; dice: string; healed: { target: string; amount: number; hp: number; tempHp?: number; up?: true }[]; text: string }
 
 /** the heal, rolled once for all its targets: each regains HP up to its maximum (a dying one wakes), or temporary HP that stay only when higher.
@@ -62,6 +62,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   if (acted) return acted;
   const slot = by && h?.level ? castSlot(s, by, h.name, level, input.free, h.level) : { text: "" };
   if ("error" in slot) return slot;
+  const hidden = by && h?.level ? reveal(s, by) : ""; // casting a spell ends Hidden and Invisibility
   const ons: Combatant[] = [];
   for (const t of input.targets) {
     const on = find(s, t);
@@ -111,7 +112,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   const healed: HealResult["healed"] = [], lines: string[] = [];
   for (const on of ons) {
     if (temp) {
-      const keep = (on.tempHp ?? 0) >= amount;
+      const keep = !input.replaceTemp && (on.tempHp ?? 0) >= amount; // they don't stack: the creature picks (by default, the more)
       if (!keep) on.tempHp = amount;
       healed.push({ target: on.name, amount: keep ? 0 : amount, hp: on.hp, tempHp: on.tempHp ?? 0 });
       lines.push(keep ? `${on.name} keeps its ${on.tempHp ?? 0} temporary HP (more than ${amount}).` : `${on.name} has ${amount} temporary HP.`);
@@ -131,5 +132,5 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     lines.push(`${on.name} regains ${on.hp - was} HP: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended}`);
   }
   const shown = h && mod === 0 && h.mod && input.mod === undefined ? " (no mod given: +0)" : "";
-  return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}` } };
+  return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}${hidden}` } };
 }

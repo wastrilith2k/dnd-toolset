@@ -5,7 +5,7 @@
 import { d20Expr, d20s, doubled, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
-import { acOf, againstOf, armored, bearing, checkActs, endLasting, reveal, rollDice } from "./lasting.ts";
+import { acOf, againstOf, armored, bearing, checkActs, endLasting, entry, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { FREE, metaName, payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { bonusStrike, eitherOnly, pair, paired, takeBonus, takeMagic } from "./economy.ts";
@@ -14,7 +14,7 @@ import { spendHalf, spendUse } from "./uses.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
-import { castAt, castAttack, concentrate, hitRider } from "./spells.ts";
+import { ATTACK_SPELLS, castAt, castAttack, concentrate, hitRider } from "./spells.ts";
 import type { Thrown } from "./saves.ts";
 import type { Asked, Combatant, Cover, Outcome, Scene, Turn } from "./types.ts";
 
@@ -70,7 +70,7 @@ export const CUNNING: Record<string, { name: string; cost: number; save?: "con" 
  * at level 2 adds 1d6, Scorching Ray's rays). metamagic: the attacker's Metamagic on a spell attack (metamagic.ts: Empowered, Seeking, Transmuted,
  * with transmute: the new damage type; Seeking's point is spent only on a miss) */
 export type Cunning = "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure";
-export interface AttackInput { level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean; free?: boolean }
+export interface AttackInput { /** the attacker is within 5 ft of the target (left out: a melee attack is) */ within5?: boolean; level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean; free?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -131,7 +131,10 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // a dying creature (a PC, an ally making death saves) can be attacked: the app counts the failures, the conditions make it Advantage and a crit
   if (on.dead) return { error: `${on.name} is dead: choose another target.` };
   if (!inPlay(on)) return { error: `${on.name} is at 0 HP: choose another target.` };
-  const cond = conditionSources(by, on, found.ranged === true); // the conditions (conditions.ts): a melee attack is within 5 ft
+  // within 5 ft (the Prone and Critical Hit rules): as the call says; else a melee weapon, or a melee spell attack the table knows. A spell attack
+  // it doesn't know is taken as ranged
+  const near = input.within5 ?? (!found.ranged && (!found.spell || !!entry(ATTACK_SPELLS, found.name)?.melee));
+  const cond = conditionSources(by, on, !near); // the conditions (conditions.ts)
   if (cond.refuse) return { error: cond.refuse };
   // a condition someone holds (condition's by): Charmed bars attacking the charmer; Grappled gives Disadvantage on any target but the grappler
   const from = (k: string) => (s.lasting ?? []).filter((l) => l.on === by.id && l.by !== by.id && has(l.conditions, k) && has(by.conditions, k)).map((l) => l.by);

@@ -7,7 +7,7 @@ import { d20Expr, d20s, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { kill } from "./death.ts";
-import { armored, bearing, checkActs, endConcentration, rollDice } from "./lasting.ts";
+import { armored, bearing, charmedBy, checkActs, endConcentration, rollDice } from "./lasting.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
 import { pair, paired, takeBonus, takeMagic } from "./economy.ts";
@@ -128,6 +128,8 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     if (ons.includes(on)) return { error: `${on.name} is named twice.` };
     ons.push(on);
   }
+  const forced = input.by ? find(s, input.by) : undefined, charmer = forced && input.damage?.length ? ons.find((on) => charmedBy(s, forced, on)) : undefined;
+  if (charmer) return { error: `${forced!.name} is Charmed by ${charmer.name}: it can't target it with damage.` };
   for (const x of input.cover ?? []) { const on = pick(x.target, "cover"); if ("error" in on) return on; covers.set(on.id, x.cover); }
   for (const x of input.rolls ?? []) { const on = pick(x.target, "a player's roll"); if ("error" in on) return on; faces.set(on.id, x.d20); }
   for (const x of input.inspired ?? []) { const on = pick(x, "a Bardic Inspiration die"); if ("error" in on) return on; }

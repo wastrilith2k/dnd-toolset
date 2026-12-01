@@ -66,7 +66,7 @@ export function mover(random: () => number) {
         ...maybe(0.2, "mode", () => pick(["advantage", "disadvantage", "both"])), ...flag(0.07, "cleave"), ...flag(0.1, "reaction"), ...flag(0.12, "offhand"),
         ...flag(0.07, "flurry"), ...flag(0.07, "martialArts"), ...flag(0.15, "extraAction"), ...flag(0.3, "ally"), ...maybe(0.1, "cunning", () => pick(Object.keys(CUNNING))),
         ...maybe(0.04, "cunningAlso", () => pick(Object.keys(CUNNING))), ...(by.metamagic ? meta(0.25) : {}), ...maybe(0.15, "level", () => int(1, 5)), ...flag(0.05, "free"),
-        ...flag(0.05, "legendaryAction"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])),
+        ...flag(0.05, "legendaryAction"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])),
       };
       return chance(0.08) ? { app: "hold", input: { ...input, hold: true } } : { tool: "attack", input };
     }
@@ -92,7 +92,7 @@ export function mover(random: () => number) {
       const by = holding((c) => c.uses?.some((u) => u.name === "Lay on Hands")), kind = pick(["spell", "feature", "dice"]);
       const body = kind === "spell" ? { spell: pick(Object.values(HEALS)).name, mod: 3, ...maybe(0.2, "level", () => int(1, 5)) }
         : kind === "dice" ? { dice: "1d10+5", ...maybe(0.5, "source", () => pick(["Second Wind", "Divine Spark", "Rage", "Gore"])) }
-        : { source: "Lay on Hands", amount: int(0, 20), ...maybe(0.2, "cure", () => "Poisoned") };
+        : { source: "Lay on Hands", amount: int(0, 20), ...maybe(all.some((c) => c.conditions?.includes("Poisoned")) ? 0.6 : 0.1, "cure", () => "Poisoned") };
       const sick = all.filter((c) => c.conditions?.includes("Poisoned"));
       return { tool: "heal", input: { targets: kind === "feature" && sick.length && chance(0.5) ? [pick(sick).name] : chance(0.8) ? [chance(0.4) ? by.name : any().name] : targets(), ...body, ...maybe(0.85, "by", () => by.name), ...flag(0.1, "temp"), ...flag(0.1, "extraAction"), ...flag(0.07, "free") } };
     }
@@ -111,7 +111,8 @@ export function mover(random: () => number) {
     if (slice(2)) return { tool: "hide", input: { who: actor().name, ...flag(0.4, "cunning"), ...flag(0.1, "extraAction"), ...flag(0.1, "inspired") } };
     if (slice(2)) {
       // half the time a creature tries to end a condition it has, Unconscious included (at 0 HP that must be refused)
-      const stuck = all.filter((c) => c.conditions?.length), who = stuck.length && chance(0.5) ? pick(stuck) : any();
+      const stuck = all.filter((c) => c.conditions?.length), mine = actor(), who = mine.conditions?.length && chance(0.7) ? mine : stuck.length && chance(0.5) ? pick(stuck) : any();
+      if (chance(0.15)) return { tool: "check", input: { who: mine.name, ability: "wis", ...flag(0.8, "extraAction"), stabilize: (all.find((c) => c.hp <= 0 && !c.dead && c.deathSaves) ?? any()).name } };
       return { tool: "check", input: { who: who.name, ability: ability(), ...maybe(0.8, "dc", () => int(5, 18)), ...maybe(0.5, "ends", () => pick(who.conditions?.length ? who.conditions : conditions)), ...maybe(0.3, "skill", () => "Stealth") } };
     }
     if (slice(3)) {
@@ -119,7 +120,7 @@ export function mover(random: () => number) {
       return { tool: "damage", input: missile ? { targets: [who[0], who[0], who[0]], source: "Magic Missile", ...maybe(0.85, "by", () => by.name), ...flag(0.1, "free") }
         : chance(0.5) ? { targets: who, fall: int(10, 100) } : { targets: who, damage: [{ dice: `${int(1, 8)}d6`, type: pick(["fire", "acid", "slashing", "radiant", "psychic"]) }] } };
     }
-    if (slice(2)) return { tool: "condition", input: { who: any().name, add: [pick(conditions)], ...maybe(0.4, "by", () => any().name), ...maybe(0.2, "until", () => pick(["start", "end"])) } };
+    if (slice(2)) return { tool: "condition", input: { who: any().name, add: [pick(conditions)], ...maybe(0.4, "by", () => any().name), ...maybe(0.1, "escape", () => int(8, 15)), ...maybe(0.2, "until", () => pick(["start", "end"])) } };
     if (slice(3)) {
       const who = any(), effects = (s.lasting ?? []).filter((l) => l.on === who.id).map((l) => l.name);
       return { tool: "end", input: { who: who.name, ...maybe(0.8, "what", () => pick([...effects, ...(who.conditions ?? []), "Prone", "Hex"])) } };

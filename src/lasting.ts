@@ -103,7 +103,7 @@ export function againstOf(s: Scene, c: Combatant, attacker?: Combatant): { adv: 
 
 /** c's defenses with its effects' resistances and condition immunities (Rage, Heroism) */
 export function armored(s: Scene, c: Combatant): Combatant {
-  const fx = bearing(s, c), resist = fx.flatMap((l) => l.mods?.resist ?? []), immune = fx.flatMap((l) => l.mods?.immune ?? []);
+  const fx = bearing(s, c), resist = fx.flatMap((l) => l.mods?.resist ?? []), immune = [...fx.flatMap((l) => l.mods?.immune ?? []), ...(has(c.conditions, "petrified") ? ["poisoned"] : [])];
   return resist.length || immune.length ? { ...c, resist: [...(c.resist ?? []), ...resist], immune: [...(c.immune ?? []), ...immune] } : c;
 }
 
@@ -161,11 +161,14 @@ export function cureConditions(s: Scene, on: Combatant, conditions: string[]): s
 }
 
 /** c's effects that end once it attacks, casts a spell or deals damage (Invisibility) ended (mutates s): text. ponytail: the tools end it on c's
- * attack roll, its spell through effect, mark, smite or a named reaction (Shield); a save's or damage's source isn't tied to a caster */
+ * attack roll, its spell through effect, mark, smite, heal or a named reaction (Shield); a save's or damage's source isn't tied to a caster */
 export function reveal(s: Scene, c: Combatant): string {
   const gone = (s.lasting ?? []).filter((l) => l.on === c.id && l.attackEnds);
   return gone.map((l) => ` ${l.name} ends on ${c.name}.`).join("") + endLasting(s, (l) => gone.includes(l));
 }
+
+/** on is the creature by is Charmed by: by can't attack it, or target it with damage */
+export const charmedBy = (s: Scene, by: Combatant, on: Combatant) => has(by.conditions, "charmed") && (s.lasting ?? []).some((l) => l.on === by.id && l.by === on.id && has(l.conditions, "charmed"));
 
 /** c's concentration ended (mutates s): its spell's effects and their conditions, and its mark (Hex, Hunter's Mark). why: " (0 HP)". text, "" when
  * it concentrates on nothing */
@@ -376,8 +379,10 @@ export function resolveEnd(scene: Scene, input: EndInput): Outcome<{ text: strin
     if (timed) return { error: `${c.name}'s ${title(w)} is ${timed.name}'s: it ends when that does.` };
     if (holds.length) return done(`${holds.map((l) => `${l.name} ends on ${c.name}.`).join(" ")}${endLasting(s, (l) => holds.includes(l))}`);
     c.conditions = c.conditions!.filter((k) => k.trim().toLowerCase() !== w);
+    const prone = w === "unconscious" && !has(c.conditions, "prone") && !has(c.immune, "prone"); // it stays Prone
+    if (prone) c.conditions.push("Prone");
     if (!c.conditions.length) delete c.conditions;
-    return done(`${c.name} is no longer ${title(w)}.`);
+    return done(`${c.name} is no longer ${title(w)}${prone ? " (still Prone)" : ""}.`);
   }
   const fx = [...new Set((s.lasting ?? []).filter((l) => l.on === c.id || l.by === c.id).map((l) => l.name))];
   return { error: `${c.name} has no "${input.what}" to end. Its effects: ${fx.join(", ") || "none"}; its conditions: ${c.conditions?.join(", ") || "none"}.` };
