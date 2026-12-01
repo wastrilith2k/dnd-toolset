@@ -139,6 +139,20 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
   return text;
 }
 
+/** conditions cured on on (mutates s): gone from it, and no effect on it holds them any more. An effect that held nothing else and changes no
+ * rolls ends. text: " Goblin is no longer Blinded.", "" when it had none of them */
+export function cureConditions(s: Scene, on: Combatant, conditions: string[]): string {
+  const cured = conditions.filter((k) => has(on.conditions, k.toLowerCase()));
+  if (!cured.length) return "";
+  const gone = (k: string) => cured.some((x) => x.toLowerCase() === k.trim().toLowerCase());
+  const over = (s.lasting ?? []).filter((l) => l.on === on.id && !l.mods && !!l.conditions?.length && l.conditions.every(gone));
+  for (const l of s.lasting ?? []) if (l.on === on.id && !over.includes(l) && l.conditions?.some(gone)) l.conditions = l.conditions.filter((k) => !gone(k));
+  endLasting(s, (l) => over.includes(l));
+  on.conditions = (on.conditions ?? []).filter((k) => !gone(k));
+  if (!on.conditions.length) delete on.conditions;
+  return ` ${on.name} is no longer ${cured.join(" or ")}.`;
+}
+
 /** c's effects that end once it attacks, casts a spell or deals damage (Invisibility) ended (mutates s): text. ponytail: the tools end it on c's
  * attack roll, its spell through effect, mark, smite or a named reaction (Shield); a save's or damage's source isn't tied to a caster */
 export function reveal(s: Scene, c: Combatant): string {
@@ -290,11 +304,8 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     const held = want.filter((k) => !immune(k)), given = held.filter((k) => !has(on.conditions, k.toLowerCase()));
     for (const k of want.filter(immune)) lines.push(`${on.name} can't be ${k} (immune).`);
     if (none) continue;
-    for (const k of mods?.immune ?? []) if (has(on.conditions, k)) { // an immunity ends the condition it's immune to (Heroism's Frightened)
-      on.conditions = on.conditions!.filter((x) => x.trim().toLowerCase() !== k);
-      if (!on.conditions.length) delete on.conditions;
-      lines.push(`${on.name} is no longer ${title(k)}.`);
-    }
+    const lifted = cureConditions(s, on, (mods?.immune ?? []).map(title)); // an immunity ends the condition it's immune to (Heroism's Frightened)
+    if (lifted) lines.push(lifted.trim());
     s.lasting = [...(s.lasting ?? []), {
       name: def.name, by: by.id, on: on.id, ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(held.length ? { conditions: held } : {}),
       ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
@@ -331,6 +342,7 @@ export function resolveEnd(scene: Scene, input: EndInput): Outcome<{ text: strin
   const mark = s.marks?.find((m) => m.by === c.id && norm(m.spell) === w);
   if (mark) { s.marks = s.marks!.filter((m) => m !== mark); return done(`${mark.spell} ends.`); }
   if (has(c.conditions, w)) {
+    if (w === "unconscious" && c.hp <= 0 && !c.dead) return { error: `${c.name} is at 0 HP: it stays Unconscious until it regains HP (heal).` };
     // a spell's (concentration, a repeat save, a duration) ends with it; one a creature merely holds (a grapple) ends here, with what it holds
     const holds = (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, w)), timed = holds.find((l) => l.conc || l.repeat || l.left !== undefined || l.hurtEnds || l.tick);
     if (timed) return { error: `${c.name}'s ${title(w)} is ${timed.name}'s: it ends when that does.` };

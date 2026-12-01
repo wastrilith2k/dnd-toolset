@@ -136,6 +136,8 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   const lasts = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds), by = input.by ? find(s, input.by) : undefined;
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   if (lasts && (!by || !input.source)) return { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds) needs by (its caster) and source (the spell's name)." };
+  const down = by ? cantAct(by) : undefined; // who forces a save uses an action, a reaction or a spell: it must be able to
+  if (down) return { error: `${by!.name} is ${title(down)}: it can't act. Leave by out for an effect that goes on without it.` };
   if (input.until && input.rounds) return { error: "Give until or rounds, not both." };
   if (input.rounds !== undefined && (!Number.isInteger(input.rounds) || input.rounds < 1)) return { error: "rounds is a whole number of rounds, 1 or more (1 minute is 10)." };
   const charge = by && input.source && s.turn?.tracked ? by.recharge?.find((r) => r.name.trim().toLowerCase() === input.source!.trim().toLowerCase()) : undefined; // tracked turns only
@@ -272,6 +274,8 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     if (castOwn !== undefined && by!.concentrating && by!.concentrating !== input.source) endConcentration(s, by!);
     by!.concentrating = input.source!;
     if (castOwn) by!.concentratingAt = { spell: input.source!, level: castOwn };
+    const broke = checkActs(s, by!).trim(); // a caster caught by its own spell, left unable to act, loses it at once
+    if (broke) lines.push(broke);
   }
   const head = input.source || parts.length ? `${input.source ?? "Damage"}:${parts.length ? ` ${dice}.` : ""} ` : "";
   return { scene: s, result: {

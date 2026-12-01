@@ -8,7 +8,7 @@ import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { revive } from "./death.ts";
 import { takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
-import { bearing, endLasting, entry } from "./lasting.ts";
+import { bearing, cureConditions, entry } from "./lasting.ts";
 import { spendAbility, spendUse, usesOf } from "./uses.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
@@ -54,6 +54,8 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   const mute = by && h?.level ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
   if (mute) return { error: `${by!.name} is in a ${mute.name}: it can't cast spells.` };
+  const down = by && spell ? cantAct(by) : undefined; // casting, or drinking
+  if (down) return { error: `${by!.name} is ${title(down)}: it can't act.` };
   const taken = by && h?.bonus ? takeBonus(s, by, h.name) : undefined; // Healing Word, a potion
   if (taken) return taken;
   const acted = by && h?.level && !h.bonus ? takeMagic(s, by, h.name, input.extraAction) : undefined; // a healing spell
@@ -89,6 +91,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     if (!has(ons[0]!.conditions, "poisoned")) return { error: `${ons[0]!.name} isn't Poisoned.` };
   }
   if (feature) {
+    if (hands && input.temp) return { error: "Lay on Hands restores Hit Points: it gives no temporary HP." };
     if (hands && input.amount === undefined) return { error: "Lay on Hands restores a number of points from its pool: give amount." };
     const turn = hands || feature === "second wind" ? takeBonus(s, by!, input.source!.trim()) : feature === "divine spark" || feature === "channel divinity" ? takeMagic(s, by!, input.source!.trim(), input.extraAction) : undefined;
     if (turn) return turn;
@@ -97,16 +100,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     if ("error" in paid) return paid;
     used = paid.text;
   }
-  let cured = "";
-  if (input.cure) {
-    const on = ons[0]!, only = (k: string) => k.trim().toLowerCase() === "poisoned";
-    endLasting(s, (l) => l.on === on.id && !!l.conditions?.length && l.conditions.every(only));
-    // an effect with other conditions keeps those, and no longer holds Poisoned
-    for (const l of s.lasting ?? []) if (l.on === on.id && l.conditions?.some(only)) l.conditions = l.conditions.filter((k) => !only(k));
-    on.conditions = (on.conditions ?? []).filter((k) => !only(k));
-    if (!on.conditions.length) delete on.conditions;
-    cured = ` ${on.name} is no longer Poisoned.`;
-  }
+  const cured = input.cure ? cureConditions(s, ons[0]!, ["Poisoned"]) : "";
   const mod = h?.mod ? (input.mod ?? 0) : 0;
   const expr = h ? `${scale(h.dice, h.per, level - h.level)}${mod ? (mod < 0 ? mod : `+${mod}`) : ""}` : dice ?? `${input.amount}`;
   let r: { total: number; text: string };
@@ -119,22 +113,21 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
       const keep = (on.tempHp ?? 0) >= amount;
       if (!keep) on.tempHp = amount;
       healed.push({ target: on.name, amount: keep ? 0 : amount, hp: on.hp, tempHp: on.tempHp ?? 0 });
-      lines.push(keep ? `${on.name} keeps its ${on.tempHp} temporary HP (more than ${amount}).` : `${on.name} has ${amount} temporary HP.`);
+      lines.push(keep ? `${on.name} keeps its ${on.tempHp ?? 0} temporary HP (more than ${amount}).` : `${on.name} has ${amount} temporary HP.`);
       continue;
     }
-    const ended = (h?.ends ?? []).filter((k) => has(on.conditions, k.toLowerCase())); // Heal's: they end whether or not it regains HP
-    if (ended.length) { on.conditions = on.conditions!.filter((k) => !ended.some((x) => x.toLowerCase() === k.trim().toLowerCase())); if (!on.conditions.length) delete on.conditions; }
+    const ended = cureConditions(s, on, h?.ends ?? []); // Heal's: they end whether or not it regains HP
     const block = bearing(s, on).find((l) => l.noHeal);
     if (block) {
       healed.push({ target: on.name, amount: 0, hp: on.hp });
-      lines.push(`${on.name} can't regain HP (${block.name}).${ended.length ? ` ${on.name} is no longer ${ended.join(" or ")}.` : ""}`);
+      lines.push(`${on.name} can't regain HP (${block.name}).${ended}`);
       continue;
     }
     const was = on.hp, up = was <= 0 && amount > 0;
     on.hp = Math.min(on.maxHp, was + amount);
     if (up) revive(on);
     healed.push({ target: on.name, amount: on.hp - was, hp: on.hp, ...(up ? { up: true as const } : {}) });
-    lines.push(`${on.name} regains ${on.hp - was} HP: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended.length ? ` ${on.name} is no longer ${ended.join(" or ")}.` : ""}`);
+    lines.push(`${on.name} regains ${on.hp - was} HP: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended}`);
   }
   const shown = h && mod === 0 && h.mod && input.mod === undefined ? " (no mod given: +0)" : "";
   return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}` } };

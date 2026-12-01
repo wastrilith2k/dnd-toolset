@@ -216,9 +216,12 @@ For local work on the library and an app together, `npm install ../dnd-toolset` 
 npm test          # node --test, TypeScript run directly (Node 22.18+)
 npm run typecheck
 npm run build     # dist/: .js and .d.ts
+npm run playtest  # seeded random fights through the tools: [fights] [steps] [first seed]
 ```
 
 `test/ai-sdk.test.ts` runs the tools through `generateText` with a mock model (the AI SDK contract).
+
+The playtest (`playtest/`, not shipped) plays random fights through `dndTools` with schema-checked inputs and the scene kept as JSON between calls, and checks after every call that the state still obeys what the library promises (resource bounds, concentration matching its effects, nothing held by a creature that can't act, and so on). `npm test` runs 40 fights as a gate; a failure names the seed and step that replay it.
 
 ## Roadmap
 

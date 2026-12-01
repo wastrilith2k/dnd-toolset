@@ -1,0 +1,111 @@
+// The playtest's player: a random, mostly sensible tool call for the scene as it stands, schema-valid like a model's. It also plays the app's two
+// calls that aren't tools (a held hit and the reaction to it).
+import { CUNNING } from "../src/attack.ts";
+import { BEASTS } from "../src/beasts.ts";
+import { HEALS } from "../src/heal.ts";
+import { EFFECTS } from "../src/lasting.ts";
+import { METAMAGIC, TRANSMUTE } from "../src/metamagic.ts";
+import { SAVE_SPELLS } from "../src/spells.ts";
+import type { Combatant, Scene } from "../src/types.ts";
+
+export type Move = { tool: string; input: Record<string, unknown> } | { app: "hold"; input: Record<string, unknown> } | { app: "react"; input: Record<string, unknown> };
+
+/** the widths of the slices below, added up: a slice past it would never be played (fight.ts checks every tool succeeded somewhere) */
+const TOTAL = 103;
+
+export function mover(random: () => number) {
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!;
+  const chance = (p: number) => random() < p;
+  const int = (a: number, b: number) => a + Math.floor(random() * (b - a + 1));
+  /** the key set to value() with probability p */
+  const maybe = (p: number, key: string, value: () => unknown) => (chance(p) ? { [key]: value() } : {});
+  const flag = (p: number, key: string) => maybe(p, key, () => true);
+  const meta = (p: number) => (chance(p) ? { metamagic: chance(0.15) ? [pick(METAMAGIC), pick(METAMAGIC)] : [pick(METAMAGIC)], ...maybe(0.4, "transmute", () => pick(TRANSMUTE)) } : {});
+  const ability = () => pick(["str", "dex", "con", "int", "wis", "cha"] as const);
+  const conditions = ["Prone", "Poisoned", "Frightened", "Stunned", "Restrained", "Grappled", "Blinded", "Charmed", "Paralyzed", "Incapacitated", "Exhaustion", "Invisible"];
+  const beasts = Object.keys(BEASTS);
+
+  return (s: Scene): Move => {
+    const all = s.combatants, any = () => pick(all), turn = all.find((c) => c.id === s.turn?.actor);
+    const actor = (): Combatant => (turn && chance(0.8) ? turn : any());
+    const other = (than: Combatant) => pick(all.filter((c) => c !== than));
+    const targets = () => [...new Set(Array.from({ length: chance(0.7) ? 1 : int(2, 3) }, () => any().name))];
+    const holding = (trait: (c: Combatant) => unknown) => { const xs = all.filter(trait); return xs.length && chance(0.85) ? pick(xs) : actor(); };
+    if (s.pending && chance(0.5)) {
+      const kind = pick(["none", "halve", "ac", "deflect"]);
+      return { app: "react", input: kind === "ac" ? { kind, ac: 5, ...maybe(0.7, "name", () => "Shield"), ...flag(0.1, "free") } : { kind } };
+    }
+    const roll = random() * TOTAL;
+    let upTo = 0;
+    const slice = (width: number) => (upTo += width) > roll;
+    if (slice(13)) return { tool: "turn", input: maybe(0.1, "actor", () => any().name) };
+    if (slice(26)) {
+      const by = actor(), weapons = by.attacks ?? [];
+      const input = {
+        attacker: by.name, attack: weapons.length ? pick(weapons).name : "Nothing", target: other(by).name,
+        ...maybe(0.2, "mode", () => pick(["advantage", "disadvantage", "both"])), ...flag(0.07, "cleave"), ...flag(0.1, "reaction"), ...flag(0.12, "offhand"),
+        ...flag(0.07, "flurry"), ...flag(0.07, "martialArts"), ...flag(0.15, "extraAction"), ...flag(0.3, "ally"), ...maybe(0.1, "cunning", () => pick(Object.keys(CUNNING))),
+        ...maybe(0.04, "cunningAlso", () => pick(Object.keys(CUNNING))), ...(by.metamagic ? meta(0.25) : {}), ...maybe(0.15, "level", () => int(1, 5)), ...flag(0.05, "free"),
+        ...flag(0.05, "legendaryAction"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])),
+      };
+      return chance(0.08) ? { app: "hold", input: { ...input, hold: true } } : { tool: "attack", input };
+    }
+    if (slice(12)) {
+      const by = actor(), table = chance(0.65), source = table ? pick(Object.values(SAVE_SPELLS)).name
+        : pick(["Turn Undead", "Divine Spark", "Fear", "Gore", "Wing Buffet", "Fire Breath", "Pit Trap", "Channel Divinity", "Dread Aura"]);
+      return { tool: "save", input: {
+        targets: targets(), dc: int(8, 19), source, ...maybe(0.9, "by", () => by.name), ...(table ? {} : { ability: ability(), ...maybe(0.5, "damage", () => [{ dice: "2d6", type: pick(["fire", "necrotic", "cold"]) }]),
+          ...maybe(0.5, "conditions", () => [pick(conditions)]), ...flag(0.3, "spell"), ...flag(0.2, "concentration"), ...flag(0.15, "repeat"),
+          ...maybe(0.1, "until", () => pick(["start", "end"])), ...maybe(0.1, "rounds", () => int(1, 12)), ...flag(0.1, "hurtEnds") }),
+        ...maybe(0.2, "level", () => int(1, 5)), ...(by.metamagic ? meta(0.2) : {}), ...maybe(0.1, "careful", () => [any().name]), ...flag(0.1, "cast"), ...flag(0.07, "free"),
+        ...flag(0.15, "extraAction"), ...maybe(0.08, "indomitable", () => [any().name]), ...maybe(0.08, "heroic", () => [any().name]), ...maybe(0.08, "inspired", () => [any().name]),
+      } };
+    }
+    if (slice(9)) {
+      const by = actor(), def = pick(Object.values(EFFECTS));
+      return { tool: "effect", input: {
+        caster: by.name, name: def.name, ...maybe(0.7, "targets", targets), ...maybe(0.25, "level", () => int(1, 6)), ...maybe(0.85, "dc", () => int(10, 18)),
+        ...maybe(0.5, "mod", () => int(-1, 5)), ...maybe(0.7, "skill", () => "Stealth"), ...(by.metamagic ? meta(0.2) : {}), ...flag(0.15, "extraAction"), ...flag(0.07, "free"),
+      } };
+    }
+    if (slice(7)) {
+      const by = holding((c) => c.uses?.some((u) => u.name === "Lay on Hands")), kind = pick(["spell", "feature", "dice"]);
+      const body = kind === "spell" ? { spell: pick(Object.values(HEALS)).name, mod: 3, ...maybe(0.2, "level", () => int(1, 5)) }
+        : kind === "dice" ? { dice: "1d10+5", ...maybe(0.5, "source", () => pick(["Second Wind", "Divine Spark", "Rage", "Gore"])) }
+        : { source: "Lay on Hands", amount: int(0, 20), ...maybe(0.2, "cure", () => "Poisoned") };
+      return { tool: "heal", input: { targets: chance(0.8) ? [chance(0.4) ? by.name : any().name] : targets(), ...body, ...maybe(0.85, "by", () => by.name), ...flag(0.1, "temp"), ...flag(0.1, "extraAction"), ...flag(0.07, "free") } };
+    }
+    if (slice(3)) return { tool: "smite", input: { caster: actor().name, spell: pick(["Divine Smite", "Searing Smite", "Shining Smite"]), level: int(1, 3), ...maybe(0.5, "dc", () => 14), ...flag(0.07, "free") } };
+    if (slice(3)) return { tool: "mark", input: { caster: actor().name, spell: pick(["Hex", "Hunter's Mark"]), target: any().name, ...maybe(0.2, "level", () => int(1, 4)), ...flag(0.07, "free") } };
+    if (slice(3)) {
+      const by = actor(), push = chance(0.5);
+      return { tool: push ? "shove" : "grapple", input: { attacker: by.name, target: other(by).name, ...(push ? { prone: chance(0.5) } : {}), ...flag(0.15, "extraAction"), ...flag(0.1, "flurry"), ...flag(0.1, "martialArts") } };
+    }
+    if (slice(4)) {
+      const by = holding((c) => c.focus);
+      return { tool: "focus", input: { who: by.name, use: pick(["flurry", "patient_defense", "step_of_the_wind"]), ...flag(0.5, "spend") } };
+    }
+    if (slice(3)) return { tool: "wild_shape", input: { who: holding((c) => c.wild).name, beast: pick(beasts) } };
+    if (slice(2)) return { tool: "font_of_magic", input: { who: holding((c) => c.sorcery).name, to: pick(["points", "slot"]), level: int(1, 5) } };
+    if (slice(2)) return { tool: "hide", input: { who: actor().name, ...flag(0.4, "cunning"), ...flag(0.1, "extraAction"), ...flag(0.1, "inspired") } };
+    if (slice(2)) return { tool: "check", input: { who: any().name, ability: ability(), ...maybe(0.8, "dc", () => int(8, 18)), ...maybe(0.3, "ends", () => pick(conditions)), ...maybe(0.3, "skill", () => "Stealth") } };
+    if (slice(3)) {
+      const missile = chance(0.5), who = targets(), by = holding((c) => c.slots);
+      return { tool: "damage", input: missile ? { targets: [who[0], who[0], who[0]], source: "Magic Missile", ...maybe(0.85, "by", () => by.name), ...flag(0.1, "free") }
+        : chance(0.5) ? { targets: who, fall: int(10, 100) } : { targets: who, damage: [{ dice: `${int(1, 8)}d6`, type: pick(["fire", "acid", "slashing", "radiant", "psychic"]) }] } };
+    }
+    if (slice(2)) return { tool: "condition", input: { who: any().name, add: [pick(conditions)], ...maybe(0.4, "by", () => any().name), ...maybe(0.2, "until", () => pick(["start", "end"])) } };
+    if (slice(3)) {
+      const who = any(), effects = (s.lasting ?? []).filter((l) => l.on === who.id).map((l) => l.name);
+      return { tool: "end", input: { who: who.name, ...maybe(0.8, "what", () => pick([...effects, ...(who.conditions ?? []), "Prone", "Hex"])) } };
+    }
+    if (slice(2)) return { tool: "death_save", input: { who: (all.find((c) => c.dying) ?? any()).name } };
+    if (slice(1.5)) return { tool: "inspire", input: chance(0.3) ? { target: any().name, heroic: true } : { bard: holding((c) => c.uses?.some((u) => u.name === "Bardic Inspiration")).name, target: any().name, level: int(1, 20) } };
+    if (slice(0.5)) return { tool: "initiative", input: {} };
+    if (slice(2)) {
+      const who = targets(), short = chance(0.6);
+      return { tool: "rest", input: { kind: short ? "short" : "long", who, ...(short ? { ...maybe(0.3, "spend", () => [{ who: who[0], count: 1 }]), ...maybe(0.2, "recover", () => [{ who: who[0], levels: [int(1, 3)] }]) } : {}) } };
+    }
+    return { tool: "turn", input: {} };
+  };
+}

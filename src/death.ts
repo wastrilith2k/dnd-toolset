@@ -105,9 +105,8 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
     return { scene: s, result: { ...base, deathSaves: c.deathSaves, stable: true, text: `${head}, ${what}. ${c.name} is Stable (still at 0 HP and Unconscious).` } };
   }
   if (c.deathSaves.fail >= 3) {
-    const t = c.deathSaves;
-    dies(c);
-    return { scene: s, result: { ...base, deathSaves: t, dead: true, text: `${head}, ${what}. ${c.name} dies.` } };
+    const t = c.deathSaves, gone = kill(s, c); // its concentration ends and its grapples let go
+    return { scene: s, result: { ...base, deathSaves: t, dead: true, text: `${head}, ${what}. ${c.name} dies.${gone}` } };
   }
   return { scene: s, result: { ...base, deathSaves: c.deathSaves, text: `${head}, ${what}. Death saves: ${tally(c)}.` } };
 }

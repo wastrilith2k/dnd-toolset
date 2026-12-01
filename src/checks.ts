@@ -40,6 +40,7 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   if (c.dead) return { error: `${c.name} is dead.` };
   if (ends && input.dc === undefined) return { error: "ends takes a dc: the check ends the condition on a success." };
   if (ends && !has(c.conditions, ends)) return { error: `${c.name} isn't ${title(ends)}.` };
+  if (ends === "unconscious" && c.hp <= 0) return { error: `${c.name} is at 0 HP: no check ends its Unconscious (heal does).` };
   const r = checkRoll(s, c, input.ability, skill, input.mode), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
   const own = input.d20 && playerFaces(input.d20, r.m.mode, what, r.m.note, rng);
   if (own && "error" in own) return own;

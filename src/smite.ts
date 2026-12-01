@@ -4,6 +4,7 @@
 // given (its damage, then a CON save, at the start of each of the target's turns: turns.ts), else it's told. The app checks the caster has the spell and spends the slot. Ported from obvious_mimic_runner
 // src/play/smite.ts. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { cantAct, title } from "./conditions.ts";
 import { takeBonus } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { roll } from "./dice.ts";
@@ -33,6 +34,8 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   const k = entry(SMITES, input.spell);
   if (!k) return { error: `${input.spell} isn't a smite this tool knows: ${Object.values(SMITES).map((x) => x.name).join(", ")}.` };
   if (!Number.isInteger(input.level) || input.level < k.level || input.level > 9) return { error: `${k.name} takes a level ${k.level} or higher slot.` };
+  const stuck = cantAct(by);
+  if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
   const t = s.turn?.actor === by.id ? s.turn : undefined;
   if (t?.smite) return { error: "One smite a turn: it is a Bonus Action." };
   const last = t?.lastHit, on = last && find(s, last.on);

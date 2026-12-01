@@ -2,6 +2,7 @@
 // drops to 0 HP, a cast again moves it. Ported from obvious_mimic_runner src/play/marks.ts. Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { cantAct, title } from "./conditions.ts";
 import { takeBonus } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { endConcentration, entry, reveal } from "./lasting.ts";
@@ -22,6 +23,8 @@ export function placeMark(scene: Scene, { by, spell, target, level = 1, free }: 
   if (!caster) return { error: `No combatant "${by}". In the scene: ${names(s)}.` };
   if (!on) return { error: `No combatant "${target}". In the scene: ${names(s)}.` };
   if (on.hp <= 0) return { error: `${on.name} is at 0 HP: choose another target.` };
+  const stuck = cantAct(caster);
+  if (stuck) return { error: `${caster.name} is ${title(stuck)}: it can't act.` };
   const old = s.marks?.find((m) => m.by === caster.id && m.spell === sp.name), still = old && find(s, old.on);
   if (still && still.hp > 0 && still.id !== on.id) return { error: `${sp.name} is still on ${still.name}: it moves only once that creature drops to 0 HP.` };
   const rage = (s.lasting ?? []).find((l) => l.on === caster.id && l.noSpells);

@@ -77,6 +77,8 @@ export function resolveCondition(scene: Scene, input: ConditionInput): Outcome<{
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   if (input.until && !by) return { error: "until needs by: whose next turn the conditions last to." };
   if (on.dead) return { error: `${on.name} is dead.` };
+  const limp = by && input.add.some((k) => k.trim().toLowerCase() === "grappled") ? cantAct(by) : undefined;
+  if (limp) return { error: `${by!.name} is ${title(limp)}: it can't hold a grapple.` };
   const want = [...new Set(input.add.map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = want.includes("exhaustion"), ks = want.filter((k) => k !== "exhaustion").map(title);
   if (!want.length) return { error: "Name the conditions to add." };
   const immune = armored(s, on).immune, given = ks.filter((k) => !has(immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase())), lines: string[] = [];
