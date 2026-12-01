@@ -65,3 +65,4 @@ All fixed in C7 (`docs/plans/2026-12-01-c7-srd-features.md`; `test/srd-features.
 | S16 | Searing Smite lasts 1 minute at most |
 | S17 | Shining Smite ends earlier concentration even when its damage drops the target |
 | S18 | Two CR ≤1 Beasts are missing: Mule, Octopus |
+| S19 | Wild Shape stops casting, but a concentration spell already running can still be called (C7's review) |

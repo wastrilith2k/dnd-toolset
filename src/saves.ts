@@ -78,7 +78,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
  * holds the conditions), repeat (a save at the end of each of the target's turns ends them), until (the start or end of by's next turn: Stunning
  * Strike), rounds (counted on by's turn starts: 1 minute is 10), hurtEnds (taking damage ends them: Turn Undead) */
 export interface SaveInput {
-  targets: string[]; ability?: Ability; dc: number; level?: number; source?: string; spell?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
+  targets: string[]; ability?: Ability; dc: number; level?: number; source?: string; spell?: boolean; /** a magical effect that isn't a spell (Magic Resistance) */ magical?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
   mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
   until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; inspired?: string[]; indomitable?: string[]; heroic?: string[];
   /** a new casting of a concentration spell by already concentrates on (a second Web): the first one ends */
@@ -152,7 +152,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   if (meta && "error" in meta) return meta;
   if (meta?.has("quickened") && def?.reaction) return { error: `Quickened Spell changes a casting time of an action: ${def.name} is a reaction.` };
   if (meta?.has("extended") && def && !def.conc && !input.rounds) return { error: `Extended Spell is for a spell with a duration of 1 minute or longer: ${def.name} has none.` };
-  const divine = /^(turn undead|divine spark|channel divinity)$/i.test(input.source?.trim() ?? ""), magic = !!input.spell || divine;
+  const divine = /^(turn undead|divine spark|channel divinity)$/i.test(input.source?.trim() ?? ""), magic = !!input.spell || !!input.magical || divine;
   if (/^divine spark$/i.test(input.source?.trim() ?? "") && by && ons.includes(by)) return { error: "Divine Spark is pointed at another creature, never its user." };
   if (meta?.has("careful") && !input.careful?.length) return { error: "Careful Spell protects the creatures you name in careful: name them (up to its caster's CHA modifier)." };
   if (meta?.has("extended") && input.rounds && input.rounds < 10) return { error: "Extended Spell doubles a duration of 1 minute or longer: rounds is under 10." };
@@ -169,7 +169,8 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     if (!half) {
       // a spell the table does not know runs too, when the call says it concentrates
       const going = again && (def ? !!def.conc : true);
-      if (going && meta?.has("quickened")) return { error: `Quickened Spell changes a spell as it is cast: ${def?.name ?? asked.source} is already running.` };
+      const late = going ? ["quickened", "extended", "heightened"].find((k) => meta?.has(k)) : undefined;
+      if (late) return { error: `${title(late)} Spell changes a spell as it is cast: ${def?.name ?? asked.source} is already running.` };
       const acts = !!def && !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic");
       const refused = acts ? takeMagic(s, by, def!.name, asked.extraAction) : undefined;
       if (refused) return refused;
@@ -232,9 +233,9 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     lines.push(endConcentration(s, by!, ` (${input.source} replaces it)`).trim());
   // Heightened's target keeps its Disadvantage on this spell's later saves; a new concentration casting says what lasts with it
   const marked = again && by!.concMeta?.spell === by!.concentrating ? by!.concMeta?.heightened : undefined;
-  if (input.concentration && by && !again) {
+  if ((input.concentration || def?.conc) && by && !again) {
     const keep = { ...(meta?.has("extended") ? { extended: true as const } : {}), ...(meta?.has("heightened") && first ? { heightened: first.id } : {}) };
-    if (Object.keys(keep).length) by.concMeta = { spell: input.source!, ...keep };
+    if (Object.keys(keep).length) by.concMeta = { spell: def?.name ?? input.source!, ...keep };
     else delete by.concMeta;
   }
   let held = false;

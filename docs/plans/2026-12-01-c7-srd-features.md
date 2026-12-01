@@ -20,3 +20,7 @@ Findings F1 to F13 and M1 to M4 in `docs/srd-audit.md`. Tests first (`test/srd-f
 | M2 | `concMeta` on the caster: Extended gives Advantage on its concentration saves. Extended is refused on a table spell with no duration of a minute |
 | M3 | Heightened's target keeps Disadvantage: on the failure's repeat saves (`repeat.dis`) and on the running spell's later calls (`concMeta`) |
 | M4 | Quickened is refused on a reaction spell |
+
+## Review (2026-12-01)
+
+First pass: CHANGES REQUIRED. Fixed: Extended and Heightened did nothing on the damaging concentration spells (the tests only used Web and Bless); Indomitable's reroll ignored Chill Touch and the result showed the old die; a Long Rest could lower Indomitable or Legendary Resistance; `spell: true` meant both casting and "magical", so a raging or dead creature's magic was refused (now `magical`). Also: Extended and Heightened are refused on a running spell's later call.

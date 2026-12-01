@@ -78,7 +78,8 @@ const saveInput = z.object({
   dc: z.number().int().min(1).max(40).describe("The save's DC (a spell's: its caster's spell save DC)"),
   source: z.string().optional().describe(`What forces the save: "Fireball", "the pit trap". A spell the tool knows by name brings its ability, dice, targets and failure (give by and level): ${known(SAVE_SPELLS)}`),
   level: slot.optional().describe("The spell's slot level. Left out: a spell the tool knows by name is cast at its lowest; any other leveled spell must give it (with spell: true) or no slot is spent. A cantrip takes none: its dice grow with by's level"),
-  spell: z.boolean().optional().describe("true: a spell's save, or another magical effect's (Magic Resistance gives Advantage on it, on a failure's later saves too)"),
+  spell: z.boolean().optional().describe("true: a spell is being cast (Magic Resistance gives Advantage on its saves). A magical effect that isn't a spell takes magical instead"),
+  magical: z.boolean().optional().describe("true: a magical effect that isn't a spell (a monster's magical glare or burst): Magic Resistance gives Advantage on it, and nothing is cast"),
   damage: z.array(z.object({ dice: z.string().describe('"8d6", "2d10+4"'), type: z.string().describe('"fire"') })).optional()
     .describe("The effect's damage, rolled once for every target"),
   half: z.boolean().optional().describe("With damage: true (the default) halves it on a success; false: a success takes none (most cantrips)"),

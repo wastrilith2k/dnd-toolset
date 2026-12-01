@@ -91,7 +91,7 @@ export interface Combatant {
   /** the Metamagic that lasts as long as that concentration does: Extended (Advantage on the saves to keep it), Heightened's target (an id:
    * Disadvantage on the running spell's later saves). Read only while it concentrates on spell */
   concMeta?: { spell: string; extended?: true; heightened?: string };
-  /** Legendary Resistance's and Indomitable's counts before their first use (the library records them): a Long Rest restores them */
+  /** the most Legendary Resistance and Indomitable it has held at a use (the library records them): a Long Rest restores them */
   legendaryMax?: number;
   indomitableMax?: number;
   /** its character level (a monster: none): a cantrip's dice (spells.ts), Eldritch Blast's beams when its attack leaves them out */

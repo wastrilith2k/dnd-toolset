@@ -90,7 +90,7 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   let head = `${c.name}'s death save: ${d0.text}${h.text}${why && ` (${why})`}`;
   c.dying = true;
   const base = { who: c.name, d20: d20s(d), total: d.total };
-  const block = nat === 20 ? bearing(s, c).find((l) => l.noHeal) : undefined; // Chill Touch: no HP back, a success instead
+  const noHeal = bearing(s, c).find((l) => l.noHeal), block = nat === 20 ? noHeal : undefined; // Chill Touch: no HP back, a success instead
   if (block) head += `, a natural 20 (${block.name}: no HP regained)`;
   if (nat === 20 && !block) { // (the die isn't needed)
     c.hp = 1;
@@ -107,10 +107,12 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
     nat = d.kept[0]!;
     ok = nat !== 1 && d.total >= 10;
     head += `; Indomitable (+${c.level}, ${c.indomitable} left): ${d.text}`;
-    if (nat === 20 && !block) {
+    Object.assign(base, { d20: d20s(d), total: d.total }); // the new roll stands
+    if (nat === 20 && noHeal) { ok = true; head += `, a natural 20 (${noHeal.name}: no HP regained)`; }
+    else if (nat === 20) {
       c.hp = 1;
       revive(c);
-      return { scene: s, result: { ...base, d20: d20s(d), total: d.total, deathSaves: c.deathSaves!, up: true, text: `${head}, a natural 20: ${c.name} regains 1 HP and wakes.` } };
+      return { scene: s, result: { ...base, deathSaves: c.deathSaves!, up: true, text: `${head}, a natural 20: ${c.name} regains 1 HP and wakes.` } };
     }
   }
   c.deathSaves = ok ? { ...was, success: was.success + 1 } : { ...was, fail: Math.min(3, was.fail + (nat === 1 ? 2 : 1)) };

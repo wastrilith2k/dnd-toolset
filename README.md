@@ -63,7 +63,7 @@ In detail:
 - `hold: true` rolls a hit's damage but leaves it on `scene.pending`. `resolvePending` lands it after the target's reaction: `none`, `halve` (Uncanny Dodge), or `ac` (Shield's +5, a miss below the new AC, never on a crit; with `name: "Shield"` the +5 stays on the target until the start of its next turn). A new turn drops it.
 - `save`: a saving throw for one creature or many (a spell, a trap, a breath weapon).
   - Each target rolls d20 + its save bonus against the DC, with its conditions (Paralyzed, Petrified, Stunned and Unconscious fail STR and DEX saves unrolled; Restrained: Disadvantage on DEX saves), Exhaustion, and its cover on a DEX save.
-  - Traits by name (`traits`): Magic Resistance (Advantage on a save against a spell or another magical effect: `spell: true`, a table spell or Channel Divinity, and a failure's later saves against it), Danger Sense (DEX saves, unless it can't act), Evasion (on a DEX save for half: none on a success, half on a failure).
+  - Traits by name (`traits`): Magic Resistance (Advantage on a save against a spell or another magical effect: `spell: true` for a spell, `magical: true` for magic that isn't one; table spells and Channel Divinity count by themselves, and so do a failure's later saves), Danger Sense (DEX saves, unless it can't act), Evasion (on a DEX save for half: none on a success, half on a failure).
   - Legendary Resistance (`legendary`: uses left) turns a failure into a success, and spends a use.
   - Damage is rolled once for all the targets. A success takes half (`half: false`: none), each target's share through its own defenses.
   - A failure gives the `conditions` named, unless the target is immune or already in them. A target at 0 HP that isn't dying is skipped.

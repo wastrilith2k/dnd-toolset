@@ -64,7 +64,7 @@ test("Magic Resistance: Advantage on saves against spells and other magical effe
   assert.equal(mundane.result.saves[0]!.d20.length, 1);
   const turnEnd = (x: Scene) => { return ok(nextTurn(startTurn(x, "goblin", rng()), "orc", rng())).result.text; };
   assert.doesNotMatch(turnEnd(mundane.scene), /Magic Resistance/);
-  const magic = ok(resolveSave(s, { ...lasting, source: "a curse", spell: true }, rng()));
+  const magic = ok(resolveSave(s, { ...lasting, source: "a curse", magical: true }, rng()));
   assert.equal(magic.result.saves[0]!.d20.length, 2);
   assert.match(turnEnd(magic.scene), /Magic Resistance/);
   const turned = ok(resolveSave(s, { targets: ["goblin"], ability: "wis", dc: 40, by: "pc", source: "Turn Undead" }, rng()));
@@ -162,4 +162,49 @@ test("Cunning Strike is a level 5 feature", () => {
   const s = set(caster(), "pc", { level: 4, sneak: "2d6", traits: [], attacks: [{ name: "Rapier", toHit: 20, finesse: true, damage: [{ dice: "1d8+3", type: "piercing" }] }] });
   beginTurn(s, "pc");
   assert.match(err(resolveAttack(s, { attacker: "pc", attack: "Rapier", target: "orc", ally: true, cunning: "withdraw" } as never, rng())), /level 5/);
+});
+
+// from the review: each of these passed the first tests and still failed
+const DAMAGE_SPELLS = ["Moonbeam", "Spirit Guardians", "Call Lightning", "Flaming Sphere", "Sunbeam", "Mind Spike"];
+
+test("Extended and Heightened last on the concentration spells that deal damage too", () => {
+  for (const source of DAMAGE_SPELLS) {
+    const call = { targets: ["orc"], dc: 40, by: "pc", source, level: source === "Sunbeam" ? 6 : 3 };
+    const cast = (metamagic: string[]) => ok(resolveSave(set(caster(), "orc", { hp: 500, maxHp: 500 }), { ...call, metamagic }, rng())).scene;
+    assert.deepEqual(c(cast(["extended"]), "pc").concMeta, { spell: source, extended: true }, source);
+    assert.match(ok(resolveSave(cast(["heightened"]), { targets: ["orc"], dc: 40, by: "pc", source }, rng())).result.saves[0]!.text, /Heightened/, source);
+  }
+});
+
+test("Heightened and Extended are chosen as the spell is cast, not on a later call", () => {
+  const web = ok(resolveSave(caster(), { targets: ["goblin"], dc: 40, by: "pc", source: "Web" }, rng())).scene;
+  for (const m of ["heightened", "extended"]) assert.match(err(resolveSave(web, { targets: ["orc"], dc: 40, by: "pc", source: "Web", metamagic: [m] }, rng())), /as it is cast/);
+});
+
+test("Indomitable's reroll: Chill Touch still stops a natural 20's Hit Point, and the result shows the new die", () => {
+  const dying = () => set(caster(), "pc", { hp: 0, deathSaves: { success: 0, fail: 0 }, dying: true, conditions: ["Unconscious"], indomitable: 1 });
+  const chilled = dying();
+  chilled.lasting = [{ name: "Chill Touch", by: "orc", on: "pc", noHeal: true }];
+  const o = ok(resolveDeathSave(chilled, { who: "pc", d20: [2], indomitable: true }, faces([20, 20])));
+  assert.equal(c(o.scene, "pc").hp, 0);
+  assert.deepEqual([o.result.d20, o.result.deathSaves.success], [[20], 1]);
+  const plain = ok(resolveDeathSave(dying(), { who: "pc", d20: [3], indomitable: true }, faces([15, 20])));
+  assert.deepEqual([plain.result.d20, plain.result.total], [[15], 24]);
+});
+
+test("a Long Rest restores the most Indomitable and Legendary Resistance the creature has had, never fewer", () => {
+  const fail = { who: ["orc"], kind: "long" as const };
+  const use = (s: Scene) => ok(resolveSave(s, { targets: ["orc"], ability: "wis", dc: 40, conditions: ["Frightened"] }, rng())).scene;
+  const first = ok(resolveRest(use(set(caster(), "orc", { legendary: 1 })), fail, rng())).scene;
+  c(first, "orc").legendary = 2;
+  delete c(first, "orc").conditions;
+  assert.equal(c(ok(resolveRest(use(first), fail, rng())).scene, "orc").legendary, 2);
+});
+
+test("a magical effect that isn't a spell: a raging or dead creature's isn't refused as casting", () => {
+  const raging = ok(resolveEffect(caster(), { caster: "pc", name: "Rage", level: 9 })).scene;
+  ok(resolveSave(raging, { targets: ["orc"], ability: "wis", dc: 15, by: "pc", source: "a dread glare", magical: true }, rng()));
+  const dead = set(caster(), "goblin", { hp: 0, dead: true });
+  ok(resolveSave(dead, { targets: ["orc"], ability: "dex", dc: 12, by: "goblin", source: "death burst", magical: true, damage: [{ dice: "2d6", type: "fire" }] }, rng()));
+  assert.match(JSON.stringify(dndTools(() => memory(scene()).session).save.inputSchema.toJSONSchema()), /"magical"/);
 });

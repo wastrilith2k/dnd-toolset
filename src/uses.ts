@@ -59,8 +59,9 @@ export function restUses(c: Combatant, kind: "short" | "long"): string {
   return text;
 }
 
-/** one of c's Legendary Resistance or Indomitable uses spent (mutates c), its count before the first one kept for a Long Rest (rest.ts) */
+/** one of c's Legendary Resistance or Indomitable uses spent (mutates c), the most it has held kept for a Long Rest (rest.ts): a level gained
+ * raises it */
 export function spendCounter(c: Combatant, k: "legendary" | "indomitable"): number {
-  c[`${k}Max`] ??= c[k]!;
+  c[`${k}Max`] = Math.max(c[`${k}Max`] ?? 0, c[k]!);
   return (c[k] = c[k]! - 1);
 }
