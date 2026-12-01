@@ -13,7 +13,7 @@ import { castSlot } from "./slots.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
-import { castAttack, concentrate, hitRider } from "./spells.ts";
+import { castAt, castAttack, concentrate, hitRider } from "./spells.ts";
 import type { Thrown } from "./saves.ts";
 import type { Asked, Combatant, Cover, Outcome, Scene, Turn } from "./types.ts";
 
@@ -134,7 +134,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const grappler = from("grappled");
   if (grappler.length && !grappler.includes(on.id)) cond.dis.push("Grappled: Disadvantage (a target other than its grappler)");
   // a concentration spell already running (Vampiric Touch's next attack) is at the level it was cast with
-  const upkeep = found.spell && by.concentrating?.toLowerCase() === found.name.toLowerCase() ? by.concentratingAt : undefined;
+  const upkeep = found.spell ? castAt(by, found.name) : undefined;
   if (upkeep !== undefined && input.level !== undefined && input.level !== upkeep) return { error: `${found.name} was cast at level ${upkeep}: its later attacks can't be at level ${input.level}.` };
   const cast = castAttack(found, by, input.level ?? upkeep); // a spell the table knows: its dice at the slot, its rays, its rider on a hit
   if ("error" in cast) return cast;
@@ -270,7 +270,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const once = (k: string) => { if (beam) turn.beamMeta![atk.name]!.names.push(k); };
   const glow = cast.def?.conc ? concentrate(s, by, cast.def.name) : undefined, conc = glow?.text ?? ""; // Vampiric Touch, Spiritual Weapon: its first attack casts it
-  if (glow?.fresh) by.concentratingAt = input.level ?? cast.def!.level;
+  if (glow?.fresh) by.concentratingAt = { spell: cast.def!.name, level: input.level ?? cast.def!.level };
 
   const ag = againstOf(s, on, by), melee = !atk.spell && !atk.ranged, reckless = melee ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
   if (input.ally && has(by.traits, "pack tactics")) reckless.push("Pack Tactics: Advantage");

@@ -6,7 +6,7 @@ import { resolveAttack } from "../src/attack.ts";
 import type { AttackInput } from "../src/attack.ts";
 import { resolveDamage } from "../src/direct.ts";
 import { resolveHeal } from "../src/heal.ts";
-import { resolveEffect } from "../src/lasting.ts";
+import { resolveEffect, resolveEnd } from "../src/lasting.ts";
 import { placeMark } from "../src/marks.ts";
 import { resolvePending } from "../src/pending.ts";
 import { resolveRest } from "../src/rest.ts";
@@ -174,7 +174,7 @@ test("review: a beam casting keeps its level: no extra rays by raising it, mid-c
 test("review: a running concentration spell is called at the level it was cast with", () => {
   const beam = (s: Scene, o: object, dice: number) => resolveSave(s, { targets: ["Orc"], dc: 14, source: "Moonbeam", by: "pc", ...o }, faces(...n(dice, 1, 10), [20, 20]));
   const cast = ok(beam(wizard(), { level: 3 }, 3)).scene;
-  assert.equal(c(cast, "pc").concentratingAt, 3);
+  assert.deepEqual(c(cast, "pc").concentratingAt, { spell: "Moonbeam", level: 3 });
   assert.match(err(beam(cast, { level: 9 }, 9)), /cast at level 3/);
   const later = ok(beam(cast, {}, 3));
   assert.match(later.result.text, /3d10/);
@@ -205,6 +205,36 @@ test("review: untracked, Ice Knife's burst then its attack is still one slot; Sh
   const stunned = wizard();
   Object.assign(c(stunned, "pc"), { sorcery: { left: 5, max: 5 }, conditions: ["Stunned"] });
   assert.match(err(resolveFontOfMagic(stunned, { who: "pc", to: "slot", level: 1 })), /can't/);
+});
+
+test("review: a spell's cast level goes when concentration ends, and never applies to another spell", () => {
+  const s = wizard();
+  delete c(s, "pc").slots;
+  const moon = ok(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Moonbeam", by: "pc", level: 2 }, faces(...n(2, 1, 10), [20, 20]))).scene;
+  const ended = ok(resolveEnd(moon, { who: "pc" })).scene;
+  assert.equal(c(ended, "pc").concentratingAt, undefined);
+  const fear = (x: Scene) => resolveSave(x, { targets: ["Orc"], dc: 14, ability: "wis", source: "Fear", by: "pc", spell: true, level: 3, concentration: true, conditions: ["Frightened"] }, faces([1, 20]));
+  ok(fear(ok(fear(moon)).scene));
+  const app = structuredClone(moon);
+  c(app, "pc").concentrating = "Spirit Guardians"; // set by the app itself
+  ok(resolveSave(app, { targets: ["Orc"], dc: 14, source: "Spirit Guardians", by: "pc" }, faces(...n(3, 1, 8), [20, 20])));
+});
+
+test("review: a later call of a running spell the table doesn't know spends nothing, concentration said or not; Magic Missile ends Invisibility", () => {
+  const first = ok(resolveSave(wizard(), { targets: ["Orc"], dc: 14, ability: "wis", source: "Fear", by: "pc", spell: true, level: 3, concentration: true, conditions: ["Frightened"] }, faces([20, 20]))).scene;
+  const later = ok(resolveSave(first, { targets: ["Orc"], dc: 14, ability: "wis", source: "Fear", by: "pc", spell: true }, faces([20, 20])));
+  assert.deepEqual(c(later.scene, "pc").slots!.map((x) => x.left), [4, 2, 0]);
+  const hidden = ok(resolveEffect(wizard(), { caster: "pc", name: "Invisibility" })).scene;
+  const shot = ok(resolveDamage(hidden, { targets: ["Orc", "Orc", "Orc"], source: "Magic Missile", by: "pc" }, faces(...n(3, 1, 4))));
+  assert.equal(c(shot.scene, "pc").conditions, undefined);
+});
+
+test("review: Ice Knife's burst before any turn starts the caster's turn, as its attack would", () => {
+  const s = wizard();
+  s.lasting = [{ name: "Short", by: "pc", on: "orc", left: 3 }];
+  const burst = ok(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Ice Knife", by: "pc" }, faces([1, 6], [1, 6], [20, 20]))).scene;
+  assert.equal(burst.turn!.actor, "pc");
+  assert.equal(burst.lasting![0]!.left, 2);
 });
 
 test("without slots in the scene nothing is tracked", () => {

@@ -7,7 +7,7 @@ import { cantAct, exhaustion, has, inPlay, title } from "./conditions.ts";
 import { takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { kill } from "./death.ts";
-import { armored, checkActs } from "./lasting.ts";
+import { armored, checkActs, reveal } from "./lasting.ts";
 import { find, land, names } from "./scene.ts";
 import { darts } from "./spells.ts";
 import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
@@ -46,7 +46,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (acted) return acted;
     const slot = castSlot(s, by, "Magic Missile", input.level ?? 1, input.free);
     if ("error" in slot) return slot;
-    slotted = slot.text;
+    slotted = slot.text + reveal(s, by); // casting it ends the caster's Invisibility
   }
   let rolled: { type: string; r: { total: number; text: string } }[];
   try { rolled = damage.map((p) => ({ type: p.type.trim().toLowerCase(), r: rollPart(p.dice, rng) })); }

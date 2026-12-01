@@ -41,3 +41,5 @@ First pass: CHANGES REQUIRED. Fixed:
 - Minor: untracked, Ice Knife in either order is one slot; Shield takes `free`; Font of Magic needs a creature that can act; tool descriptions and stale comments.
 
 Not changed: with `attacksPerAction`, a second `spell: true` save with a level is refused by the one-slot rule even with no `slots` (it is C2's counted turn). A save with no `by` spends nothing.
+
+Second pass: CHANGES REQUIRED (the stored cast level outlived its concentration). Fixed: `concentratingAt` is `{ spell, level }`, cleared when concentration ends and read only while `concentrating` names that spell, so a stale or app-set value can't reach another spell; a later call of a running off-table spell spends nothing with or without `concentration`; Magic Missile ends Invisibility; Ice Knife's burst before any turn starts the caster's turn.

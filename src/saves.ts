@@ -14,7 +14,7 @@ import { pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { spendFocus } from "./focus.ts";
 import { rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
-import { castSave, failRider, spellThrow, winRider } from "./spells.ts";
+import { castAt, castSave, failRider, spellThrow, winRider } from "./spells.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
 
 const AUTO_FAIL = ["paralyzed", "petrified", "stunned", "unconscious"];
@@ -104,7 +104,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   // a concentration spell already running (by concentrates on it, not cast anew) is called at the level it was cast with
   const holder = request.by ? find(scene, request.by) : undefined;
   const again = !request.cast && !!holder?.concentrating && holder.concentrating.trim().toLowerCase() === request.source?.trim().toLowerCase();
-  const at = again ? holder!.concentratingAt : undefined;
+  const at = again ? castAt(holder, request.source) : undefined;
   if (at !== undefined && request.level !== undefined && request.level !== at) return { error: `${holder!.concentrating} was cast at level ${at}: its later calls can't be at level ${request.level} (leave level out; a new casting says cast: true).` };
   const asked: SaveInput = at === undefined ? request : { ...request, level: at };
   const cast = castSave(s, asked);
@@ -158,7 +158,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     if (typeof half === "object") return half;
     if (!half) {
       // a spell the table does not know runs too, when the call says it concentrates
-      const going = again && !!(def ? def.conc : asked.concentration);
+      const going = again && (def ? !!def.conc : true);
       if (going && meta?.has("quickened")) return { error: `Quickened Spell changes a spell as it is cast: ${def!.name} is already running.` };
       const acts = !!def && !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic");
       const refused = acts ? takeMagic(s, by, def!.name, asked.extraAction) : undefined;
@@ -167,7 +167,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       if ("error" in slot) return slot;
       slotted = slot.text.trim();
       if (def?.burst) pair(s, by, def.name, "save", level);
-      if (!going && def?.conc) by.concentratingAt = level;
+      if (!going && def?.conc) by.concentratingAt = { spell: def.name, level };
       // a spell whose slot was spent here is concentrated on from this casting, even when every target saves
       else if (!going && !def && input.concentration && slot.text) castOwn = level;
     }
@@ -256,7 +256,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   if (input.concentration && (held || castOwn !== undefined)) {
     if (castOwn !== undefined && by!.concentrating && by!.concentrating !== input.source) endConcentration(s, by!);
     by!.concentrating = input.source!;
-    if (castOwn !== undefined) by!.concentratingAt = castOwn;
+    if (castOwn !== undefined) by!.concentratingAt = { spell: input.source!, level: castOwn };
   }
   const head = input.source || parts.length ? `${input.source ?? "Damage"}:${parts.length ? ` ${dice}.` : ""} ` : "";
   return { scene: s, result: {

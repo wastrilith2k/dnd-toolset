@@ -151,6 +151,7 @@ export function endConcentration(s: Scene, c: Combatant, why = ""): string {
   const spell = c.concentrating;
   if (!spell) return "";
   delete c.concentrating;
+  delete c.concentratingAt;
   if (s.marks?.some((m) => m.by === c.id && m.spell === spell)) s.marks = s.marks.filter((m) => m.by !== c.id || m.spell !== spell);
   return ` ${c.name}'s concentration on ${spell} ends${why}.${endLasting(s, (l) => l.by === c.id && !!l.conc)}`;
 }

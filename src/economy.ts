@@ -3,6 +3,7 @@
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { has } from "./conditions.ts";
 import { bearing } from "./lasting.ts";
+import { beginTurn } from "./scene.ts";
 import type { Combatant, Scene } from "./types.ts";
 
 /** what lets by take an action or a Bonus Action on a turn, not both ("Slow", "Dazed"), if anything does */
@@ -51,8 +52,8 @@ export function paired(s: Scene, by: Combatant, name: string, half: "attack" | "
   return true;
 }
 export const pair = (s: Scene, by: Combatant, name: string, half: "attack" | "save", level: number) => {
-  s.turn ??= { actor: by.id }; // untracked, before any turn: still one casting
-  if (s.turn.actor === by.id) s.turn.paired = { name, half, by: by.id, level };
+  if (!s.turn) beginTurn(s, by.id); // untracked, before any turn: the caster's turn starts, as its attack would start it
+  if (s.turn!.actor === by.id) s.turn!.paired = { name, half, by: by.id, level };
 };
 
 /** this turn's one spell slot spent on what (mutates s) */

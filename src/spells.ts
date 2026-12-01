@@ -95,6 +95,12 @@ export const ATTACK_SPELLS: Record<string, AttackSpell> = {
   "vampiric touch": { name: "Vampiric Touch", level: 3, per: "1d6", conc: true, hit: "vampiric" },
 };
 
+/** the level by's running concentration spell name was cast with, when attack or save cast it */
+export const castAt = (by: Combatant | undefined, name: string | undefined): number | undefined => {
+  const at = by?.concentratingAt, same = (x: string | undefined) => !!x && x.trim().toLowerCase() === name?.trim().toLowerCase();
+  return at && same(at.spell) && same(by!.concentrating) ? at.level : undefined;
+};
+
 /** a cantrip's dice count (or Eldritch Blast's beams) at a character level: 1, 2 at 5, 3 at 11, 4 at 17 */
 export const tier = (level: number) => 1 + (level >= 5 ? 1 : 0) + (level >= 11 ? 1 : 0) + (level >= 17 ? 1 : 0);
 const slot = (name: string, lowest: number, level: number | undefined, by?: Combatant, feature?: true): string | undefined => {

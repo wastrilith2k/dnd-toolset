@@ -85,8 +85,9 @@ export interface Combatant {
   legendary?: number;
   /** the spell it concentrates on (lasting.ts): damage calls for a CON save to keep it */
   concentrating?: string;
-  /** the slot level its concentration spell was cast with, when attack or save cast it: its later calls are at that level */
-  concentratingAt?: number;
+  /** the slot level a concentration spell was cast with, when attack or save cast it: its later calls are at that level. It counts only while
+   * concentrating names that spell (castAt, spells.ts), so a stale one means nothing */
+  concentratingAt?: { spell: string; level: number };
   /** its character level (a monster: none): a cantrip's dice (spells.ts), Eldritch Blast's beams when its attack leaves them out */
   level?: number;
   /** its Hit Point Dice by size (a multiclass character has several): die, the sides (8: d8); left of max (rest.ts) */
