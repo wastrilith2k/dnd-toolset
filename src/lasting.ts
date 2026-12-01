@@ -279,7 +279,8 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   const meta = def.level || def.cantrip ? spendMeta(by, input.metamagic, "effect", { grows: !!def.more }) : input.metamagic?.length ? { error: `Metamagic changes a spell: ${def.name} isn't one.` } : undefined;
   if (meta && "error" in meta) return meta;
   const forced = ["careful", "heightened"].find((k) => meta?.has(k));
-  if (forced && !def.save) return { error: `${title(forced)} Spell is for a spell that forces a saving throw: ${def.name} doesn't.` };
+  const unwilling = def.unwilling && input.dc !== undefined; // Enlarge on a creature that doesn't want it
+  if (forced && !def.save && !unwilling) return { error: `${title(forced)} Spell is for a spell that forces a saving throw: ${def.name} doesn't.` };
   if (input.careful?.length && !meta?.has("careful")) return { error: "careful names Careful Spell's creatures: ask for the careful option in metamagic." };
   if (meta?.has("careful") && !input.careful?.length) return { error: "Careful Spell protects the creatures you name in careful: name them (up to its caster's CHA modifier)." };
   const spared = new Set<Combatant>();
@@ -325,7 +326,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     if (def.unarmored && on.checks?.dex === undefined && input.mod === undefined) return { error: `${def.name} sets the target's AC to 13 + its DEX modifier: ${on.name} has no DEX (checks.dex) in the scene; give mod.` };
     const want = def.conditions ?? [], immune = (k: string) => has(armored(s, on).immune, k.toLowerCase()), none = !mods && want.length > 0 && want.every(immune);
     if (def.unwilling && input.dc !== undefined && on !== by) { // a dc says the creature is unwilling
-      const t = saveThrow(s, on, def.unwilling, input.dc, rng, { spell: true }) as Thrown;
+      const t = saveThrow(s, on, def.unwilling, input.dc, rng, { spell: true, ...(spared.has(on) ? { succeeds: "Careful Spell", careful: true } : {}), ...(on === heightened ? { dis: ["Heightened Spell: Disadvantage"] } : {}) }) as Thrown;
       lines.push(`${t.text}.`);
       if (t.saved) continue;
     }

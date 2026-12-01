@@ -115,7 +115,7 @@ const effectInput = z.object({
     '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection"'),
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
   level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level"),
-  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter)"),
+  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter). For Enlarge, give it only for an unwilling target, which then makes a CON save"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn; Aura of Protection: the Paladin's CHA). Mage Armor reads the target's own DEX: leave mod out unless the tool says the target has none, then give the target's DEX modifier"),
   skill: z.string().optional().describe("Guidance's skill"),
   extraAction: surge,
@@ -381,7 +381,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
   });
   return {
     attack: bind(ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
-    mark: bind(MARK, markInput, (i, s) => placeMark(s, { by: i.caster, spell: i.spell, target: i.target, level: i.level, free: i.free })),
+    mark: bind(MARK, markInput, (i, s) => placeMark(s, { ...i, by: i.caster })),
     font_of_magic: bind(FONT, fontInput, (i, s) => resolveFontOfMagic(s, i)),
     smite: bind(SMITE, smiteInput, (i, s, rng) => resolveSmite(s, i, rng)),
     save: bind(SAVE, saveInput, (i, s, rng) => resolveSave(s, i, rng)),

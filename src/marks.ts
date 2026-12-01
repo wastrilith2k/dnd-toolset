@@ -32,7 +32,7 @@ export function placeMark(scene: Scene, { by, spell, target, level = 1, free, ab
   const taken = takeBonus(s, caster, sp.name); // casting it, or moving it
   if (taken) return taken;
   const moving = !!old && caster.concentrating === sp.name && !(still && still.hp > 0);
-  if (moving && sp.name === "Hex" && s.turn?.felled?.includes(old.on)) return { error: "Hex moves to a new creature on a later turn than the one its creature dropped." };
+  if (moving && sp.name === "Hex" && s.turn?.tracked && s.turn.felled?.includes(old.on)) return { error: "Hex moves to a new creature on a later turn than the one its creature dropped." };
   if (ability && sp.name !== "Hex") return { error: "ability is Hex's: the checks its creature makes with Disadvantage." };
   if (!Number.isInteger(level) || level < 1 || level > 9) return { error: `${sp.name} takes a level 1 or higher slot.` };
   const slot = moving ? { text: "" } : castSlot(s, caster, sp.name, level, free, 1); // casting it spends a slot (a move doesn't)

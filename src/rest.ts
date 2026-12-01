@@ -69,6 +69,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     recovered.set(c, `Arcane Recovery: ${c.name} regains ${x.levels.map((l) => `a level ${l} slot`).join(" and ")}.`);
   }
   const rested: RestResult["rested"] = [];
+  if (s.turn) delete s.turn.felled; // a rest is later than any drop: Hex can move
   for (const c of ons) {
     const was = c.hp;
     delete c.relentless; // Relentless Rage's DC is back to 10

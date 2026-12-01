@@ -17,8 +17,9 @@ import { startTurn } from "../src/scene.ts";
 import { resolveSmite } from "../src/smite.ts";
 import { nextTurn } from "../src/turns.ts";
 import { resolveWildShape } from "../src/wildshape.ts";
+import { dndTools } from "../src/tools.ts";
 import type { Combatant, Outcome, Scene } from "../src/types.ts";
-import { scene } from "./helpers.ts";
+import { memory, scene } from "./helpers.ts";
 
 const ok = <R>(o: Outcome<R>) => { if ("error" in o) throw new Error(o.error); return o; };
 const err = <R>(o: Outcome<R>) => { if (!("error" in o)) throw new Error("expected an error"); return o.error; };
@@ -47,8 +48,8 @@ test("Web and Entangle keep running when no creature is left Restrained", () => 
 test("Prayer of Healing: 2d8 and no modifier, 10 minutes to cast, once for a creature between Long Rests, with a Short Rest's benefits", () => {
   const pray = { targets: ["orc"], spell: "Prayer of Healing", by: "pc", mod: 5 };
   const hurt = () => set(fight(), "orc", { hp: 10 });
-  assert.match(err(resolveHeal(startTurn(hurt(), "pc", rng()), pray, rng())), /10 minutes/);
-  const o = ok(resolveHeal(hurt(), pray, mid));
+  const o = ok(resolveHeal(startTurn(hurt(), "pc", rng()), pray, mid)); // a tracked turn can outlast its fight: the casting time is said, not refused
+  assert.match(o.result.text, /10 minutes/);
   assert.equal(o.result.rolled, 12);
   assert.match(o.result.text, /Short Rest/);
   assert.match(err(resolveHeal(o.scene, pray, rng())), /Long Rest/);
@@ -170,4 +171,44 @@ test("a save with only an escape DC reads properly", () => {
   const o = ok(resolveSave(fight(), { targets: ["orc"], ability: "str", dc: 40, by: "goblin", source: "Constrict", conditions: ["Grappled"], escape: 16 }, rng()));
   assert.doesNotMatch(o.result.text, /\(\)/);
   assert.match(err(resolveSave(fight(), { targets: ["orc"], ability: "str", dc: 40, conditions: ["Grappled"], escape: 16 }, rng())), /escape/);
+});
+
+// from the review
+test("the mark tool passes Hex's ability on", async () => {
+  const m = memory(fight(), rng());
+  const tools = dndTools(() => m.session);
+  await tools.mark.execute({ caster: "Tomas", spell: "Hex", target: "Orc", ability: "str" }, undefined);
+  assert.equal(m.scene.marks![0]!.ability, "str");
+});
+
+test("Hex's wait for a later turn is kept only on tracked turns, and a rest ends it", () => {
+  const dropAndMove = (s: Scene, between = (x: Scene) => x) => {
+    const marked = ok(placeMark(s, { by: "pc", spell: "Hex", target: "orc" })).scene;
+    if (marked.turn) marked.turn.bonus = undefined;
+    return placeMark(between(ok(resolveDamage(marked, { targets: ["orc"], damage: [{ dice: "5", type: "fire" }] }, rng())).scene), { by: "pc", spell: "Hex", target: "goblin" });
+  };
+  const weak = () => set(fight(), "orc", { hp: 1 });
+  const untracked = weak();
+  untracked.turn = { actor: "pc" };
+  ok(dropAndMove(untracked));
+  assert.match(err(dropAndMove(startTurn(weak(), "pc", rng()))), /later turn/);
+  ok(dropAndMove(startTurn(weak(), "pc", rng()), (x) => ok(resolveRest(x, { who: ["pc"], kind: "short" }, rng())).scene));
+});
+
+test("the model is told that dc makes an Enlarge target unwilling, and Heightened goes with that save", () => {
+  const effect = dndTools(() => memory(scene()).session).effect;
+  assert.match(`${effect.description} ${JSON.stringify(effect.inputSchema.toJSONSchema())}`, /unwilling/);
+  const s = set(fight(), "pc", { metamagic: ["Heightened"] });
+  assert.match(ok(resolveEffect(s, { caster: "pc", name: "Enlarge", targets: ["orc"], dc: 15, metamagic: ["heightened"] }, rng())).result.text, /Heightened Spell: Disadvantage/);
+});
+
+test("Shield stops Magic Missile whose damage the call gives too", () => {
+  const s = set(fight(), "pc", { slots: [{ level: 1, left: 2, max: 2 }] });
+  const o = ok(resolveDamage(s, { targets: ["pc"], source: "Magic Missile", damage: [{ dice: "3", type: "force" }], shield: ["pc"] }, rng()));
+  assert.equal(c(o.scene, "pc").hp, 20);
+});
+
+test("Legendary Resistance isn't spent on a Moonbeam failure that changes nothing", () => {
+  const immune = set(fight(), "orc", { immune: ["radiant"], legendary: 1 });
+  assert.equal(c(ok(resolveSave(immune, { targets: ["orc"], dc: 40, source: "Moonbeam", by: "pc" }, rng())).scene, "orc").legendary, 1);
 });

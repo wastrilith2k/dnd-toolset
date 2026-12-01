@@ -41,7 +41,8 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   const charmer = dealer && ons.find((on) => charmedBy(s, dealer, on));
   if (charmer) return { error: `${dealer!.name} is Charmed by ${charmer.name}: it can't target it with damage.` };
   let slotted = "", shields = "";
-  if (input.shield?.length && !missile) return { error: "shield names who casts Shield against Magic Missile: against an attack it answers a held hit." };
+  const darted = !!missile || /^magic missile$/i.test(input.source?.trim() ?? ""); // its damage given or the tool's
+  if (input.shield?.length && !darted) return { error: "shield names who casts Shield against Magic Missile: against an attack it answers a held hit." };
   for (const name of input.shield ?? []) {
     const on = find(s, name);
     if (!on || !ons.includes(on)) return { error: `Shield answers the missiles aimed at its caster: ${name} isn't a target.` };
@@ -77,7 +78,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   const hits: DamageResult["hits"] = [], lines: string[] = [];
   for (const on of ons) {
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
-    if (missile && bearing(s, on).some((l) => l.name.trim().toLowerCase() === "shield")) { lines.push(`${on.name}'s Shield: no damage from Magic Missile.`); continue; }
+    if (darted && bearing(s, on).some((l) => l.name.trim().toLowerCase() === "shield")) { lines.push(`${on.name}'s Shield: no damage from Magic Missile.`); continue; }
     const l = land(s, on, parts, rng);
     hits.push({ target: on.name, dealt: l.dealt, hp: on.hp, dropped: l.dropped });
     const prone = fallen && l.dealt > 0 && !on.dead && !has(armored(s, on).immune, "prone") && !has(on.conditions, "prone");

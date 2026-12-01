@@ -56,7 +56,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   if (mute) return { error: `${by!.name} is in a ${mute.name}: it can't cast spells.` };
   const down = by && spell ? cantAct(by) : undefined; // casting, or drinking
   if (down) return { error: `${by!.name} is ${title(down)}: it can't act.` };
-  if (h?.slow && s.turn?.tracked) return { error: `${h.name} takes 10 minutes to cast: not during a fight's turns.` };
+  // ponytail: Prayer of Healing's 10 minutes is said, not refused (a tracked turn can outlast its fight, and the library can't tell)
   const taken = by && h?.bonus ? takeBonus(s, by, h.name) : undefined; // Healing Word, a potion
   if (taken) return taken;
   const acted = by && h?.level && !h.bonus ? takeMagic(s, by, h.name, input.extraAction) : undefined; // a healing spell
@@ -137,5 +137,5 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     lines.push(`${on.name} regains ${on.hp - was} HP: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended}`);
   }
   const shown = h && mod === 0 && h.mod && input.mod === undefined ? " (no mod given: +0)" : "";
-  return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}${hidden}${h?.slow ? " Each also gains a Short Rest's benefits: call rest (short) for them." : ""}` } };
+  return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}${hidden}${h?.slow ? " It takes 10 minutes to cast (not in a fight). Each also gains a Short Rest's benefits: call rest (short) for them." : ""}` } };
 }
