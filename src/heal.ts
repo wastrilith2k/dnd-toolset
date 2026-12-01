@@ -90,10 +90,10 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   }
   if (feature) {
     if (hands && input.amount === undefined) return { error: "Lay on Hands restores a number of points from its pool: give amount." };
-    const turn = hands || feature === "second wind" ? takeBonus(s, by!, input.source!.trim()) : feature === "divine spark" ? takeMagic(s, by!, input.source!.trim(), input.extraAction) : undefined;
+    const turn = hands || feature === "second wind" ? takeBonus(s, by!, input.source!.trim()) : feature === "divine spark" || feature === "channel divinity" ? takeMagic(s, by!, input.source!.trim(), input.extraAction) : undefined;
     if (turn) return turn;
     const paid = input.free ? { text: "" } : hands || feature === "second wind" ? spendUse(by!, feature, hands ? input.amount! + (input.cure ? 5 : 0) : 1)
-      : feature === "divine spark" ? spendUse(by!, "Channel Divinity") : spendAbility(by!, feature);
+      : feature === "divine spark" || feature === "channel divinity" ? spendUse(by!, "Channel Divinity") : spendAbility(by!, feature);
     if ("error" in paid) return paid;
     used = paid.text;
   }

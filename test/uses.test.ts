@@ -203,6 +203,41 @@ test("review: an ability that is an attack and its save spends one use", () => {
   assert.match(err(resolveSave(rider, { targets: ["Orc"], ability: "str", dc: 13, source: "Rapier", by: "pc" }, faces())), /left/);
 });
 
+const rider = (s: Scene, source: string, by = "pc") => resolveSave(s, { targets: [by === "pc" ? "Orc" : "Tomas"], ability: "str", dc: 13, source, by }, faces([20, 20]));
+
+test("review: an attack and its save pay once off its user's turn too, in any case, and each attack has its own save", () => {
+  const s = hero();
+  c(s, "orc").attacks = [{ name: "Gore", toHit: 5, damage: [{ dice: "1d8", type: "piercing" }] }];
+  c(s, "orc").uses = [use("Gore", 1)];
+  c(s, "pc").saves = { str: 0 };
+  const off = ok(resolveAttack(s, { attacker: "orc", attack: "Gore", target: "pc", reaction: true }, faces([2, 20]))).scene;
+  assert.equal(uses(ok(rider(off, "gore", "orc")).scene, "Gore", "orc"), 0);
+  const two = hero();
+  c(two, "pc").uses!.push(use("Rapier", 2));
+  c(two, "pc").attacksPerAction = 2;
+  let t = ok(miss(ok(miss(two)).scene)).scene;
+  t = ok(rider(ok(rider(t, "rapier")).scene, "RAPIER")).scene;
+  assert.equal(uses(t, "Rapier"), 0);
+  assert.match(err(rider(t, "Rapier")), /left/);
+  const first = ok(rider(startTurn(hero2(two), "pc"), "Rapier")).scene;
+  assert.equal(uses(ok(miss(first)).scene, "Rapier"), 1, "the save first, then its attack: one use");
+});
+
+test("review: an unmatched half doesn't last past the turn, and doesn't touch Ice Knife's pairing", () => {
+  const s = hero();
+  c(s, "pc").uses!.push(use("Rapier", 1));
+  const next = startTurn(ok(miss(s)).scene, "orc");
+  assert.match(err(rider(next, "Rapier")), /left/);
+});
+
+test("review: Divine Spark's save takes one creature; Channel Divinity named as the source spends it too", () => {
+  const spark = { targets: ["Orc", "Goblin"], ability: "con" as const, dc: 13, source: "Divine Spark", by: "pc" };
+  assert.match(err(resolveSave(hero(), spark, faces())), /one creature/);
+  const dry = hero();
+  c(dry, "pc").uses!.find((u) => u.name === "Channel Divinity")!.left = 0;
+  assert.match(err(resolveSave(dry, { targets: ["Orc"], ability: "wis", dc: 13, source: "Channel Divinity", by: "pc" }, faces())), /left/);
+});
+
 test("review: a feature needs its user able to act and named; an unrelated source spends nothing; Rage while raging spends no second use", () => {
   const stunned = hero();
   c(stunned, "pc").conditions = ["Stunned"];

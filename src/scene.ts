@@ -90,6 +90,7 @@ export function beginTurn(s: Scene, actor: string, rng?: Rng): string {
     charged += ` ${r.name}: recharge ${d.text}, ${back ? "back" : `not back (it needs ${r.min}+)`}.`;
   }
   s.turn = { actor: id };
+  for (const c of s.combatants) delete c.halves; // an ability's second half comes with its first, not a turn later
   delete s.pending; // a new turn: the DM moved on (the app lands a pending hit first)
   return charged + countDown(s, id) + (who ? regenerate(s, who) : "");
 }

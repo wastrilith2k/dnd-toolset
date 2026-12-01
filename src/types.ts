@@ -108,6 +108,8 @@ export interface Combatant {
   focus?: { left: number; max: number };
   /** limited uses by feature, ability or spell name (a pool's left is its points); back: when they return (uses.ts). Only those listed are tracked */
   uses?: { name: string; left: number; max: number; back?: "short" | "long" | "short-one"; /** a spell's uses: the level they cast it at (its lowest when unset) */ level?: number }[];
+  /** abilities of its uses paid as an attack or a save whose other half may still come (uses.ts spendHalf); cleared at every turn start */
+  halves?: { name: string; from: "attack" | "save" }[];
   /** its spell slots by level (pact: Pact Magic's, back on a Short Rest): when set, casting spends them (slots.ts) */
   slots?: { level: number; left: number; max: number; pact?: true }[];
   /** a Wizard's Arcane Recovery: its Wizard level; used, until its next Long Rest (rest.ts) */

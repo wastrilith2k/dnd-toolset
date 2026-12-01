@@ -8,6 +8,21 @@ const key = (x: string) => x.trim().toLowerCase();
 /** c's tracked uses of name, any case */
 export const usesOf = (c: Combatant, name: string) => c.uses?.find((u) => key(u.name) === key(name));
 
+/** an ability that is an attack and a save (a Gore and its knockdown) costs one use: this half of by's ability name (mutates by). "paid": its other
+ * half, still unmatched, paid already; else the use is spent now (when listed) and this half waits for the other until the next turn starts */
+export function spendHalf(c: Combatant, name: string, half: "attack" | "save"): { error: string } | { text: string; paid?: true } {
+  if (!usesOf(c, name) || OWN_TOOL.includes(key(name))) return { text: "" };
+  const at = (c.halves ?? []).findIndex((h) => h.name === key(name) && h.from !== half);
+  if (at >= 0) {
+    c.halves!.splice(at, 1);
+    if (!c.halves!.length) delete c.halves;
+    return { text: "", paid: true };
+  }
+  const spent = spendUse(c, name);
+  if (!("error" in spent)) c.halves = [...(c.halves ?? []), { name: key(name), from: half }];
+  return spent;
+}
+
 /** the features spent by their own tool only: a free-text source or an attack of the same name never spends them */
 const OWN_TOOL = ["rage", "action surge", "second wind", "lay on hands", "channel divinity", "bardic inspiration", "sorcerous restoration"];
 

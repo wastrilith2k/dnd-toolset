@@ -329,7 +329,7 @@ const HEAL =
 
 const SMITE =
   "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +
-  "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn. The tool spends the caster's slot or listed uses when the scene has them (a Rage use for Rage; else spend it yourself). Never roll it by hand. An {error} changed nothing.";
+  "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn. The tool spends the caster's slot or listed uses when the scene has them (else spend it yourself). Never roll it by hand. An {error} changed nothing.";
 
 const GRAPPLE =
   "Grapple a creature (an Unarmed Strike's option, one of the Attack action's attacks): it makes a STR or DEX save (its better one) against " +

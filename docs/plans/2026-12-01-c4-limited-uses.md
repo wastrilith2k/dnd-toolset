@@ -48,3 +48,7 @@ First pass: CHANGES REQUIRED. Fixed:
 - `free`'s description no longer tells the model to skip a listed use; free-text names never spend a feature that has its own tool; `inspire` needs a Bard who can act; Rage while raging spends no second use; Lay on Hands and Second Wind without `by` are refused when someone lists them; descriptions.
 
 Not changed (ponytail): Sorcerous Restoration applies by itself on a Short Rest whenever points are missing (the rule makes it a choice).
+
+Second pass: CHANGES REQUIRED. Fixed: the attack-and-save pairing for uses is no longer the turn's single pairing slot. Each creature keeps its unmatched halves (`Combatant.halves`, `spendHalf`): on or off its turn, any case, one per attack, cleared at every turn start; Ice Knife keeps its own pairing. Divine Spark's save takes one creature; "Channel Divinity" as a source spends it; a paid concentration ability is concentrated on even when its attack paid and all save; SMITE's description.
+
+This replaces the "`Turn.paired`, as Ice Knife" note above. Not changed (ponytail): an attack that misses still leaves its save half to be used (the app only saves on a hit); a spell entry with no `level` is the spell's lowest, so a monster whose uses cast higher sets `level`.
