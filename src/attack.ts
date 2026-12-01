@@ -8,7 +8,7 @@ import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.t
 import { acOf, againstOf, armored, bearing, checkActs, endLasting, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { FREE, metaName, payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
-import { bonusStrike, eitherOnly, takeBonus, takeMagic, takeSlot } from "./economy.ts";
+import { bonusStrike, eitherOnly, pair, paired, takeBonus, takeMagic, takeSlot } from "./economy.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
@@ -213,10 +213,11 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (taken) return taken;
   // a spell attack's casting (once for a beam spell's beams): the Magic action unless it's a Bonus Action, and a slot unless it's a cantrip or a
   // concentration spell already running
-  if (atk.spell && !off && !running) {
+  if (atk.spell && !off && !running && !(cast.def?.burst && paired(s, cast.def.name, "attack"))) {
     const level = cast.def?.level ?? 0, going = !!cast.def?.conc && by.concentrating === cast.def.name;
     const refused = (!spirit && !quick ? takeMagic(s, by, atk.name, input.extraAction) : undefined) ?? (level && !going ? takeSlot(s, by, atk.name) : undefined);
     if (refused) return refused;
+    if (cast.def?.burst) pair(s, by, cast.def.name, "attack");
   }
   const counted = counts ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by)) : { text: "" };
   if ("error" in counted) return counted;

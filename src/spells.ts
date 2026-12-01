@@ -24,6 +24,8 @@ interface SaveSpell {
   name: string; level: number; ability: Ability; damage?: Part[]; half?: false; targets?: number; more?: true; conditions?: string[]; holds?: "conc";
   // later: what a later call of its concentration costs its caster on its own turn
   later?: "bonus" | "magic";
+  // burst: the save half of a spell that also makes an attack (Ice Knife): one casting
+  burst?: true;
   until?: "start"; rounds?: number; repeat?: true; hurtEnds?: true; conc?: true; noCover?: true; dis?: string; fails?: string; reaction?: true;
   fail?: "mock" | "flee" | "push" | "dust"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
 }
@@ -40,7 +42,7 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
   "dissonant whispers": { name: "Dissonant Whispers", level: 1, ability: "wis", damage: [d("3d6", "psychic", "1d6")], targets: 1, fail: "flee" },
   "entangle": { name: "Entangle", level: 1, ability: "str", conditions: ["Restrained"], holds: "conc", conc: true },
   "hellish rebuke": { name: "Hellish Rebuke", level: 1, ability: "dex", damage: [d("2d10", "fire", "1d10")], targets: 1, reaction: true },
-  "ice knife": { name: "Ice Knife", level: 1, ability: "dex", damage: [d("2d6", "cold", "1d6")], half: false },
+  "ice knife": { name: "Ice Knife", level: 1, ability: "dex", damage: [d("2d6", "cold", "1d6")], half: false, burst: true },
   "inflict wounds": { name: "Inflict Wounds", level: 1, ability: "con", damage: [d("2d10", "necrotic", "1d10")], targets: 1 },
   "thunderwave": { name: "Thunderwave", level: 1, ability: "con", damage: [d("2d8", "thunder", "1d8")], fail: "push" },
   "flaming sphere": { name: "Flaming Sphere", level: 2, ability: "dex", damage: [d("2d6", "fire", "1d6")], conc: true, later: "bonus" },
@@ -64,7 +66,7 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
   "circle of death": { name: "Circle of Death", level: 6, ability: "con", damage: [d("8d8", "necrotic", "2d8")] },
   "disintegrate": { name: "Disintegrate", level: 6, ability: "dex", damage: [d("10d6+40", "force", "3d6")], half: false, targets: 1, fail: "dust" },
   "harm": { name: "Harm", level: 6, ability: "con", damage: [d("14d6", "necrotic")], targets: 1 },
-  "sunbeam": { name: "Sunbeam", level: 6, ability: "con", damage: [d("6d8", "radiant")], conditions: ["Blinded"], until: "start", conc: true },
+  "sunbeam": { name: "Sunbeam", level: 6, ability: "con", damage: [d("6d8", "radiant")], conditions: ["Blinded"], until: "start", conc: true, later: "magic" },
   "finger of death": { name: "Finger of Death", level: 7, ability: "con", damage: [d("7d8+30", "necrotic")], targets: 1 },
   "fire storm": { name: "Fire Storm", level: 7, ability: "dex", damage: [d("7d10", "fire")] },
   "sunburst": { name: "Sunburst", level: 8, ability: "con", damage: [d("12d6", "radiant")], conditions: ["Blinded"], rounds: 10, repeat: true },
@@ -74,7 +76,7 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
 /** an attack spell. level: its lowest slot (0: a cantrip); per: what each slot level above it adds to its first damage part; rays: its rays at its
  * lowest level, one more a slot level above (each its own attack call, counted as beams); beams: its beams grow with its caster's level
  * (Eldritch Blast); hit: its rider on a hit */
-interface AttackSpell { name: string; level: number; per?: string; rays?: number; beams?: true; conc?: true; hit?: "guiding" | "chill" | "sickness" | "shock" | "frost" | "vampiric" }
+interface AttackSpell { name: string; level: number; per?: string; rays?: number; beams?: true; conc?: true; hit?: "guiding" | "chill" | "sickness" | "shock" | "frost" | "vampiric"; burst?: true }
 
 // ponytail: Acid Arrow's miss and later damage, Chromatic Orb's leap, Sorcerous Burst's exploding d8s and Starry Wisp's light are the DM's; a
 // cantrip's dice are the attacks list's (an app's sheet has them at the caster's level)
@@ -84,6 +86,7 @@ export const ATTACK_SPELLS: Record<string, AttackSpell> = {
   "ray of frost": { name: "Ray of Frost", level: 0, hit: "frost" },
   "shocking grasp": { name: "Shocking Grasp", level: 0, hit: "shock" },
   "chromatic orb": { name: "Chromatic Orb", level: 1, per: "1d8" },
+  "ice knife": { name: "Ice Knife", level: 1, burst: true },
   "guiding bolt": { name: "Guiding Bolt", level: 1, per: "1d6", hit: "guiding" },
   "ray of sickness": { name: "Ray of Sickness", level: 1, per: "1d8", hit: "sickness" },
   "acid arrow": { name: "Acid Arrow", level: 2, per: "1d4" },

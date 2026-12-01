@@ -53,7 +53,7 @@ export function resolveWildShape(scene: Scene, input: WildShapeInput): Outcome<W
   c.wild.left -= 1;
   const was: NonNullable<Lasting["was"]> = { ac: c.ac, size: c.size, attacks: c.attacks, attacksPerAction: c.attacksPerAction, saves: c.saves, checks: c.checks };
   Object.assign(c, { ac: b.ac, size: b.size, attacks: structuredClone(b.attacks) });
-  if (b.multi) c.attacksPerAction = b.multi; else delete c.attacksPerAction;
+  if (b.multi) c.attacksPerAction = b.multi; else if (c.attacksPerAction !== undefined) c.attacksPerAction = 1; // a counted Druid stays counted (economy.ts)
   c.saves = { ...c.saves };
   c.checks = { ...c.checks };
   for (const k of MOD) { c.saves[k] = Math.max(c.saves[k] ?? -99, b.saves?.[k] ?? b[k]); c.checks[k] = b[k]; }

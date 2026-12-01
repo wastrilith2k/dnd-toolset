@@ -12,6 +12,7 @@ import { startTurn } from "../src/scene.ts";
 import { resolveSmite } from "../src/smite.ts";
 import { resolveGrapple } from "../src/unarmed.ts";
 import type { Outcome, Scene } from "../src/types.ts";
+import { resolveWildShape } from "../src/wildshape.ts";
 import { faces, scene } from "./helpers.ts";
 
 const ok = <R>(o: Outcome<R>) => { if ("error" in o) throw new Error(o.error); return o; };
@@ -119,6 +120,45 @@ test("Slowed: the Magic action or a Bonus Action, not both", () => {
   const bonusFirst = ok(resolveEffect(s, { caster: "pc", name: "Rage" })).scene;
   bonusFirst.lasting = bonusFirst.lasting!.filter((l) => l.name !== "Rage");
   assert.match(err(bless(bonusFirst)), /not both/);
+});
+
+test("review: a later Sunbeam line is the Magic action", () => {
+  const first = ok(resolveSave(caster(), { targets: ["Orc"], dc: 14, source: "Sunbeam", by: "pc" }, faces(...n(6, 1, 8), [20, 20]))).scene;
+  const next = ok(miss(startTurn(first, "pc"), "Rapier")).scene;
+  assert.match(err(resolveSave(next, { targets: ["Orc"], dc: 14, source: "Sunbeam", by: "pc" }, faces())), /has attacked/);
+});
+
+test("review: Ice Knife's attack and burst are one casting, in either order, with one burst", () => {
+  const knife = (): Scene => {
+    const s = caster();
+    c(s, "pc").attacks!.push({ name: "Ice Knife", toHit: 5, damage: [{ dice: "1d10", type: "piercing" }], spell: true, ranged: true });
+    return s;
+  };
+  const burst = (s: Scene) => resolveSave(s, { targets: ["Orc"], dc: 14, source: "Ice Knife", by: "pc" }, faces([1, 6], [1, 6], [20, 20]));
+  const a = ok(miss(knife(), "Ice Knife")).scene;
+  assert.deepEqual([a.turn!.magic, a.turn!.slot], ["Ice Knife", "Ice Knife"]);
+  const done = ok(burst(a)).scene;
+  assert.match(err(burst(done)), /Magic action|spell slot/);
+  const reversed = ok(miss(ok(burst(knife())).scene, "Ice Knife")).scene;
+  assert.match(err(miss(reversed, "Ice Knife")), /Magic action|spell slot/);
+});
+
+test("review: a reaction spell on its caster's own turn spends the slot, not the action; Quickened can't change a later call", () => {
+  const s = ok(miss(caster(), "Rapier")).scene;
+  const rebuke = ok(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Hellish Rebuke", by: "pc" }, faces(...n(2, 1, 10), [20, 20]))).scene;
+  assert.equal(rebuke.turn!.slot, "Hellish Rebuke");
+  assert.equal(rebuke.turn!.magic, undefined);
+  const first = ok(resolveSave(caster(), { targets: ["Orc"], dc: 14, source: "Call Lightning", by: "pc" }, faces(...n(3, 1, 10), [20, 20]))).scene;
+  const next = startTurn(first, "pc");
+  Object.assign(c(next, "pc"), { sorcery: { left: 4, max: 4 }, metamagic: ["Quickened"] });
+  assert.match(err(resolveSave(next, { targets: ["Orc"], dc: 14, source: "Call Lightning", by: "pc", metamagic: ["quickened"] }, faces())), /changes a spell as it is cast/);
+});
+
+test("review: Wild Shape keeps its Druid counted", () => {
+  const s = caster();
+  c(s, "pc").wild = { level: 4, left: 2 };
+  const shaped = ok(resolveWildShape(s, { who: "pc", beast: "Wolf" })).scene;
+  assert.equal(c(shaped, "pc").attacksPerAction, 1);
 });
 
 test("without attacksPerAction, or off a tracked turn, nothing is counted", () => {

@@ -186,6 +186,8 @@ export interface Turn {
   magic?: string;
   surged?: true;
   slot?: string;
+  /** half of a spell made as an attack and a save (Ice Knife), waiting for its other half */
+  paired?: { name: string; half: "attack" | "save" };
   /** the actor attacked with a Light weapon this turn (the off-hand attack follows one) */
   light?: true;
 }

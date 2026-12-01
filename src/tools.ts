@@ -53,7 +53,7 @@ const attackInput = z.object({
   martialArts: z.boolean().optional().describe("true: a Monk's Unarmed Strike as its Bonus Action (Martial Arts)"),
   legendaryAction: z.boolean().optional().describe("true: a legendary action's attack, at the end of another creature's turn (it spends legendary actions, not the reaction)"),
   cost: z.number().int().min(1).max(3).optional().describe("A legendary action's cost (1 when left out)"),
-  extraAction: z.boolean().optional().describe("true: this attack opens another Attack action (Action Surge) once the first one's attacks are made"),
+  extraAction: z.boolean().optional().describe("true: Action Surge (once a turn) pays for this attack's action: another Attack action once the first one's attacks are made, the Attack action after a spell, or a spell attack after the Attack action"),
   inspired: z.boolean().optional().describe("true: the player uses their Bardic Inspiration die if this roll misses"),
   heroic: z.boolean().optional().describe("true: they reroll this d20 with their Heroic Inspiration if it fails (the new roll stands)"),
   cunningAlso: z.enum(["poison", "trip", "withdraw", "daze", "knockout", "obscure"]).optional().describe("Improved Cunning Strike (Rogue level 11): a second, different option with cunning, its dice paid too"),

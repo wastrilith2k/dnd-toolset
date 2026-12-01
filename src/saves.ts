@@ -10,7 +10,7 @@ import { kill } from "./death.ts";
 import { armored, bearing, checkActs, endConcentration, rollDice } from "./lasting.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
-import { takeBonus, takeMagic, takeSlot } from "./economy.ts";
+import { pair, paired, takeBonus, takeMagic, takeSlot } from "./economy.ts";
 import { spendFocus } from "./focus.ts";
 import { rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { castSave, failRider, spellThrow, winRider } from "./spells.ts";
@@ -140,11 +140,14 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   const taken = by && meta?.has("quickened") ? takeBonus(s, by, "Quickened Spell") : undefined;
   if (taken) return taken;
   // a spell's casting: the Magic action (a later call of Call Lightning's or Moonbeam's too) and, cast anew above a cantrip, the turn's slot
-  if (by && def && !def.feature && !def.reaction) {
+  // (a reaction spell on its caster's own turn spends the slot, no action)
+  if (by && def && !def.feature && !(def.burst && paired(s, def.name, "save"))) {
     const going = !!def.conc && !asked.cast && caster?.concentrating === def.name;
-    const refused = (!meta?.has("quickened") && (!going || def.later === "magic") ? takeMagic(s, by, def.name, asked.extraAction) : undefined) ??
-      (!going && def.level ? takeSlot(s, by, def.name) : undefined);
+    if (going && meta?.has("quickened")) return { error: `Quickened Spell changes a spell as it is cast: ${def.name} is already running.` };
+    const acts = !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic");
+    const refused = (acts ? takeMagic(s, by, def.name, asked.extraAction) : undefined) ?? (!going && def.level ? takeSlot(s, by, def.name) : undefined);
     if (refused) return refused;
+    if (def.burst) pair(s, by, def.name, "save");
   }
   // Stunning Strike: a Monk with Focus Points in the scene spends one, once a turn
   let focused = "";
