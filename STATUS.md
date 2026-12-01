@@ -9,7 +9,7 @@ dev: npm ci && npm test (Node 22.18+); npm run typecheck; npm run playtest
 Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the AI SDK shape.
 
 ## Now
-- The completion run (`docs/completion.md`): C1 to C6 are on main (rules gaps, the turn's actions, spell slots, limited uses, a seeded playtest in `npm test`, a docs audit). C7 (class features and Metamagic against the SRD 5.2.1 text) too; C8 and C9, the rest of that check (`docs/srd-audit.md`), are next.
+- The completion run (`docs/completion.md`): C1 to C6 are on main (rules gaps, the turn's actions, spell slots, limited uses, a seeded playtest in `npm test`, a docs audit). C7 and C8 (class features, Metamagic and core combat against the SRD 5.2.1 text) too; C9, spells and stat blocks (`docs/srd-audit.md`), is next.
 
 ## Next
 - The owner reviews the questions and guesses in `docs/completion.md`.

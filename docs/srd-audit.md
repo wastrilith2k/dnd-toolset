@@ -70,3 +70,4 @@ All fixed in C8 (`docs/plans/2026-12-01-c8-srd-core.md`; `test/srd-core.test.ts`
 | S19 | Wild Shape stops casting, but a concentration spell already running can still be called (C7's review) |
 | S20 | A later Vampiric Touch (or Spiritual Weapon) attack still takes Extended and spends its point for nothing (C7's re-check) |
 | S21 | Sneak Attack never applies to a Petrified target: the probe for an immunity halves 1 damage to 0 (C8's review) |
+| S22 | `save` with only `escape` prints "()" after the conditions, and its missing-`by` error leaves `escape` out (C8's re-check) |
