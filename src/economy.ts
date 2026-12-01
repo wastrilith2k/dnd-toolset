@@ -13,8 +13,7 @@ export const eitherOnly = (s: Scene, by: Combatant): string | undefined =>
   bearing(s, by).some((l) => l.name === "Slow") ? "Slow" : has(by.conditions, "dazed") ? "Dazed" : undefined;
 
 /** by's Bonus Action taken for what (mutates s), or why it can't be. Counted on a tracked turn that is by's own, as the rest of the economy is.
- * Slowed or Dazed, not after an Attack action's attack. ponytail: off by's turn nothing is counted or refused (the app's), nor is a spell with an
- * action against the Attack action (only counted attacks are seen as its action) */
+ * Slowed or Dazed, not with an action that turn too. ponytail: off by's turn nothing is counted or refused (the app's) */
 export function takeBonus(s: Scene, by: Combatant, what: string): { error: string } | undefined {
   const t = s.turn;
   if (!t?.tracked || t.actor !== by.id) return undefined;

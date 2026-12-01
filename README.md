@@ -10,6 +10,7 @@ The tools (`dndTools`), each in detail below:
 - Rolls: `attack` (an attack roll, resolved whole), `save` (a saving throw for one creature or many), `check` (an ability check), `initiative`, `death_save`.
 - HP: `damage` (no attack roll, no save), `heal` (healing and temporary HP).
 - Unarmed Strike's options: `grapple`, `shove`. Actions: `hide`.
+- Class features: `focus` (a Monk's Focus Points), `wild_shape` (a Druid's Beast form), `font_of_magic` (a Sorcerer's points and slots).
 - Rests: `rest` (Short, with Hit Point Dice, or Long).
 - Effects and conditions: `effect` (a spell or feature that lasts), `condition` (put on directly), `end` (concentration, an effect, a condition), `mark` (Hex, Hunter's Mark), `smite`, `inspire` (Bardic Inspiration).
 - Time: `turn` (the next creature's turn, with what ends and starts then).
@@ -153,6 +154,23 @@ What the app maps for the masteries:
 - `immune` takes conditions too (`"prone"`), as a 2024 stat block's Immunities line does.
 - When `mod`, `prof` or a CON save is missing, the attack still resolves and the text names the mastery it skipped.
 
+What an app switches on. Each is tracked only when the scene has it; without it, that part stays the app's, as before:
+
+| Set on a combatant | The tools then |
+|---|---|
+| `attacksPerAction` (a caster with no Extra Attack: 1) | on its tracked turn: count its attacks, its one action (Attack, Magic, Hide, Dodge; Action Surge adds one) and one spell slot a turn |
+| `slots` (`[{ level, left, max, pact? }]`) | spend a slot for each casting, refuse with none left, restore them at rests; Arcane Recovery with `arcane` |
+| `uses` (`[{ name, left, max, back?, level? }]`) | spend a feature's, pool's or X/Day ability's uses by name, and restore them by `back` |
+| `sorcery`, `metamagic` | apply Metamagic and Font of Magic |
+| `focus` | run Flurry of Blows, Patient Defense, Step of the Wind and Stunning Strike's cost |
+| `wild` | run Wild Shape |
+| `deathSaves` | run its 0 HP: dying, death saves, massive damage |
+| `legendaryActions`, `recharge`, `regenerate`, `legendary` | run a monster's legendary actions, Recharge, Regeneration, Legendary Resistance |
+| `traits`, `sneak`, `inspiration`, `heroic`, `indomitable` | apply the features they name |
+| an attack's `light`, `armor`, `shield` | check the off-hand attack's Light, Mage Armor and Martial Arts |
+
+A Bonus Action is counted on every tracked turn (`startTurn`, `nextTurn`), whatever is set. Pass `by` to `heal`, `save` and `damage` wherever a creature does it: without it nothing of that creature's is spent. The Scene is plain JSON; keep every field the tools return (`turn`, `halves`, `concentratingAt` and the rest).
+
 Things the app does itself:
 - Call `nextTurn(scene, actorId, rng)` (or let the model call `turn`) from its initiative order, at every turn, including a turn with no attack. `startTurn(scene, actorId)` does the same without the rolls (no repeat saves, no burn, no temporary HP).
   - From then until the next call, an attack by anyone else is off-turn (an opportunity attack). It doesn't touch the actor's beams, Cleave or effects.
@@ -225,7 +243,7 @@ The playtest (`playtest/`, not shipped) plays random fights through `dndTools` w
 
 ## Roadmap
 
-See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice). Done: attacks, masteries, riders, conditions, saves, lasting effects and concentration, the turn's clock, death saves and healing, checks, direct damage and conditions, initiative, reactions, legendary actions, recharge, the Attack action's attacks, the common spells by name, Grapple and Shove, rests, Hide, Stunning Strike, Sleep, Slow, Indomitable, Relentless Rage, Heroic Inspiration, falling, Regeneration, Protection from Evil and Good, Metamagic, Wild Shape, Devious Strikes, Deflect Attacks, Feral Instinct, Aura of Protection. Done since: Bonus Actions, Nick, Monk Focus Points. Next: adoption by both apps (solo-adventuring's phase 2, om_runner).
+See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice). Done: attacks, masteries, riders, conditions, saves, lasting effects and concentration, the turn's clock, death saves and healing, checks, direct damage and conditions, initiative, reactions, legendary actions, recharge, the Attack action's attacks, the common spells by name, Grapple and Shove, rests, Hide, Stunning Strike, Sleep, Slow, Indomitable, Relentless Rage, Heroic Inspiration, falling, Regeneration, Protection from Evil and Good, Metamagic, Wild Shape, Devious Strikes, Deflect Attacks, Feral Instinct, Aura of Protection. Done since: Bonus Actions, Nick, Monk Focus Points, spell slots, limited uses, the turn's actions and a seeded playtest. Adoption by the apps waits until the library is complete (`STATUS.md`).
 
 ## Attribution
 

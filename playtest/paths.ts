@@ -30,8 +30,11 @@ export const PATHS: Record<string, Seen> = {
   "Metamagic on an attack": metamagic("attack"),
   "Metamagic on a save": metamagic("save"),
   "Metamagic on an effect": metamagic("effect"),
-  // a smite is always a slot's casting: free, by a caster with slots, spends none
-  "free casting": (c) => { const by = named(c.before, c.input.caster); return c.tool === "smite" && !!c.input.free && !!by?.slots && slotsLeft(named(c.after, by.id)!) === slotsLeft(by); },
+  // a smite is always a slot's casting: free, by a caster with slots, spends neither a slot nor a listed use
+  "free casting": (c) => {
+    const by = named(c.before, c.input.caster), now = by && named(c.after, by.id);
+    return c.tool === "smite" && !!c.input.free && !!by?.slots && slotsLeft(now!) === slotsLeft(by) && JSON.stringify(now!.uses) === JSON.stringify(by.uses);
+  },
   "slot spent": says(/Level \d slot spent/),
   "uses spent": says(/: \d+ of \d+ left\./),
   "Lay on Hands' cure": (c) => c.tool === "heal" && !!c.input.cure && c.before.combatants.some((x) => poisoned(x) && !poisoned(named(c.after, x.id))),

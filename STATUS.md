@@ -1,25 +1,23 @@
 ---
 status: active
-runs: library only (no service); consumed by solo-adventuring (pinned by commit, branch dnd-toolset-attack); om_runner not yet
+runs: library only (no service); not adopted further until complete (owner's call, 2026-12-01). solo-adventuring's branch dnd-toolset-attack pins 4564858 and is unmerged; om_runner doesn't use it
 prod: none
-dev: npm ci && npm test (Node 22.18+); npm run typecheck
+dev: npm ci && npm test (Node 22.18+); npm run typecheck; npm run playtest
 ---
 # dnd-toolset
 
 Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the AI SDK shape.
 
 ## Now
-- Slices 15-19 (Metamagic, Wild Shape, Devious Strikes, Deflect Attacks / Feral Instinct / Aura of Protection, Mage Armor) are on main and reviewed.
-- Slice 20 (Bonus Actions, Nick, Monk Focus Points) is on main: reviewed, tests green.
+- The completion run (`docs/completion.md`, C1 to C6) is on main: rules gaps, the turn's actions, spell slots, limited uses, a seeded playtest in `npm test`, and this audit.
 
 ## Next
-- Slice 8 leftover: a spell's action against the Attack action.
-- om_runner adoption (cheap swaps vs full migration): waiting on the owner's call.
-- solo-adventuring (2026-11-29): long-rest-2024 merged (solo PR #236). dnd-toolset-attack has main merged in and is pushed, pinned to 4564858, not merged. Its deploy steps are docs/deploy-dnd-toolset.md on that branch (believed manual, unconfirmed).
-- Slice 7: automatic playtest (later; library stays headless and seedable).
+- The owner reviews the questions and guesses in `docs/completion.md`.
+- Left out on purpose (say if wanted): distances and positions (so Repelling Blast), magic items beyond healing potions, narration and judgement features, a model-driven playtest of adventures.
+- Adoption (parked): solo-adventuring's `dnd-toolset-attack` needs its pin moved past 4564858 and its combat tested against the action and Bonus Action limits; its first deploy is not a plain pull (`docs/deploy-dnd-toolset.md` on that branch).
 
 ## Notes
 - Roadmap and decisions: `docs/design.md`. Setup on a new machine: `docs/setup.md`.
 - Private repo wastrilith2k/dnd-toolset. Apps pin a commit; push before moving a pin.
-- Work slice by slice: plan, tests first, implement, README + design roadmap, commit, review commit.
-- Known ponytails from review: beam spells pay Metamagic per call; Wild Shape's Bonus Action isn't counted.
+- Work slice by slice: plan, tests first, implement, README + design roadmap, a fresh subagent's review, merge on approval.
+- Each simplification is a `ponytail:` comment in the code, and each plan in `docs/plans/` lists its own.

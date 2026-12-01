@@ -78,7 +78,8 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
 
 /** a fresh turn for actor (an id or name), on s itself: the actor's effects (the masteries' and the lasting ones with a count) that end at its
  * turn's start go, the rest count one down. text: the conditions that went with them.
- * ponytail: an effect whose author takes no more turns (killed) lasts until it is spent; drop the author's effects when the app removes it */
+ * ponytail: a creature out of play still counts down as its place in the order passes (turns.ts); one the app removes from the scene, or from a
+ * scene with no order, doesn't: drop its effects when removing it */
 export function beginTurn(s: Scene, actor: string, rng?: Rng): string {
   const who = find(s, actor), id = who?.id ?? actor;
   if (who) { delete who.reacted; delete who.legendarySpent; delete who.legendaryTurn; } // its reaction and legendary actions come back

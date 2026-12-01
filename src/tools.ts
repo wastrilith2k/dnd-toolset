@@ -250,6 +250,9 @@ const FONT =
   "A Sorcerer's Font of Magic: a spell slot into Sorcery Points equal to its level, or Sorcery Points into a slot of level 1 to 5 (2, 3, 5, 6 or 7 points, a " +
   "Bonus Action; the slot goes at a Long Rest). The tool checks the points, the slots and the Sorcerer level. Never move them yourself. An {error} changed nothing.";
 
+/** said by every tool that spends part of a turn: what it counts, so a refusal isn't worked around */
+const TURN_COSTS = "On a tracked turn the tool counts the turn's Bonus Action, and for a creature with counted attacks its action, Magic action and one spell slot: a refusal means the turn has none left, so don't work around it. ";
+
 const ATTACK =
   "One attack roll: a weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
   "only on a hit, rolls the damage (with the attacker's Hex or Hunter's Mark when it is on the target, and doubled dice on a critical hit), " +
@@ -260,7 +263,7 @@ const ATTACK =
   "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target; Pack Tactics reads it too). " +
   "An attack off the attacker's turn spends its reaction (one a round, back on its turn); a Recharge attack waits for its recharge. " +
   "A spell attack spends the caster's slot or its listed uses of the spell, whichever the scene has. " +
-  "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
+  TURN_COSTS + "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
 
 const SAVE =
   "A saving throw for one creature or many: a spell's (Fireball, Hold Person), a trap's, a monster's breath or poison. A spell the tool knows by " +
@@ -271,7 +274,7 @@ const SAVE =
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
   "tool's other save spells go through effect). With by and source naming a Recharge ability (Fire Breath), the tool spends it and rolls its " +
   "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it. With by, a spell spends the caster's slot or listed uses, and an ability listed in uses (a monster's X/Day, Turn Undead's Channel Divinity) spends one. " +
-  "Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
+  TURN_COSTS + "Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
   "An {error} changed nothing.";
 
 const EFFECT =
@@ -280,7 +283,7 @@ const EFFECT =
   "a Paladin's Aura of Protection (mod: its CHA modifier; targets: the creatures within 10 ft; end it when the Paladin can't act). The tool " +
   "rolls a save spell's saves, records the effect, and from then on attack and save apply it themselves (Bless's d4, Shield of Faith's AC, " +
   "Faerie Fire's Advantage, Hold Person's Paralyzed). It keeps the caster's concentration: a new concentration spell ends the old one, and " +
-  "damage rolls the CON save. Never add these to a roll yourself. The tool spends the caster's slot or listed uses when the scene has them (a Rage use for Rage; else spend it yourself). An {error} changed nothing.";
+  "damage rolls the CON save. Never add these to a roll yourself. " + TURN_COSTS + "The tool spends the caster's slot or listed uses when the scene has them (a Rage use for Rage; else spend it yourself). An {error} changed nothing.";
 
 const END =
   "End something early: a creature's concentration (it drops the spell, and its effects end), an effect (Rage, Dodge, Bless), a mark (Hex), " +
@@ -324,7 +327,7 @@ const DEATH_SAVE =
 
 const HEAL =
   "Healing or temporary HP: a healing spell or potion by name (the tool knows its dice), or dice or an amount (Second Wind, Lay on Hands). " +
-  "Rolled once for every target; HP never pass the maximum; a dying creature wakes; temporary HP don't stack. With by, Healing Word and a potion take its Bonus Action. Never roll healing yourself. " +
+  "Rolled once for every target; HP never pass the maximum; a dying creature wakes; temporary HP don't stack. With by, Healing Word and a potion take its Bonus Action. " + TURN_COSTS + "Never roll healing yourself. " +
   "With by, the tool spends the slot, and a listed feature's uses or Lay on Hands' pool (source names the feature); spend the potion, and anything it doesn't track, yourself. An {error} changed nothing.";
 
 const SMITE =
