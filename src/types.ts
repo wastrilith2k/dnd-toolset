@@ -17,7 +17,9 @@ export type Mastery = "Cleave" | "Graze" | "Nick" | "Push" | "Sap" | "Slow" | "T
  * mastery: the weapon's, only when the attacker can use it (the Weapon Mastery feature and its chosen weapons).
  * mod: the attack roll's ability modifier, already in the first damage part's dice (Graze deals it, Topple's DC adds it, Cleave's damage drops it).
  * ranged, finesse: the weapon's (Sneak Attack needs one; a smite needs a melee weapon, neither ranged nor a spell) */
-export interface Attack { name: string; toHit: number; damage: Damage[]; spell?: boolean; beams?: number; mastery?: Mastery; mod?: number; ranged?: boolean; finesse?: boolean }
+export interface Attack { name: string; toHit: number; damage: Damage[]; spell?: boolean; beams?: number; mastery?: Mastery; mod?: number; ranged?: boolean; finesse?: boolean;
+  /** the Light property: when set (true or false), the off-hand attack is checked against it */
+  light?: boolean }
 
 export interface Combatant {
   id: string;
@@ -178,6 +180,10 @@ export interface Turn {
   /** beam attacks cast with Quickened Spell this turn, and those that have had their second casting */
   quickBeams?: string[];
   recast?: string[];
+  /** each beam attack's current casting: the Metamagic it carries (Empowered and Seeking once used), Transmuted's damage type */
+  beamMeta?: Record<string, { names: string[]; transmute?: string }>;
+  /** the actor attacked with a Light weapon this turn (the off-hand attack follows one) */
+  light?: true;
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */

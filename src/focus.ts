@@ -1,6 +1,7 @@
 // A Monk's Focus Points (2024): Flurry of Blows, Patient Defense and Step of the Wind, each a Bonus Action (Stunning Strike's point is save's,
 // Martial Arts' strike attack's). Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, title } from "./conditions.ts";
 import { takeBonus } from "./economy.ts";
@@ -24,7 +25,8 @@ export function spendFocus(c: Combatant, what: string): { error: string } | { te
 
 /** who's Bonus Action feature. flurry: two Unarmed Strikes (three from level 10), made with attack's flurry (turn.flurry); patient_defense:
  * Disengage, with a point Dodge too; step_of_the_wind: Dash, with a point Disengage too and double jumps. Disengage, Dash and jumps are said
- * only (no distances here). ponytail: Patient Defense's temporary HP and the level 10 Step of the Wind's passenger are the app's */
+ * only (no distances here). From level 10 Patient Defense with a
+ * point gives temporary HP. ponytail: the level 10 Step of the Wind's passenger is the app's */
 export function resolveFocus(scene: Scene, input: FocusInput, rng: Rng = Math.random): Outcome<FocusResult> {
   let s = structuredClone(scene);
   let c = find(s, input.who);
@@ -53,6 +55,11 @@ export function resolveFocus(scene: Scene, input: FocusInput, rng: Rng = Math.ra
       s = dodge.scene;
       c = find(s, c.id)!;
       text += ` ${dodge.result.text}`;
+      if ((c.level ?? 0) >= 10) { // Heightened Focus: temporary HP of two Martial Arts dice (they don't stack: the higher stays)
+        const r = roll(`2d${c.level! >= 17 ? 12 : c.level! >= 11 ? 10 : 8}`, rng);
+        c.tempHp = Math.max(c.tempHp ?? 0, r.total);
+        text += ` Heightened Focus: ${r.text}; ${c.name} has ${c.tempHp} temporary HP.`;
+      }
     }
   } else text = `${name}: ${c.name} takes the ${pays ? "Disengage and Dash actions, and its jump distance doubles this turn" : "Dash action"}.`;
   return { scene: s, result: { who: c.name, use: input.use, left: c.focus!.left, text: `${text}${paid.text ? ` ${paid.text}` : ""}${began}` } };

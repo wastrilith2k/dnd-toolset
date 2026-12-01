@@ -91,11 +91,17 @@ export function beginTurn(s: Scene, actor: string, rng?: Rng): string {
   }
   s.turn = { actor: id };
   delete s.pending; // a new turn: the DM moved on (the app lands a pending hit first)
+  return charged + countDown(s, id) + (who ? regenerate(s, who) : "");
+}
+
+/** a turn start of id's, for its timed effects (mutates s): the masteries' and the lasting ones with a count that end now go, the rest count one
+ * down. A dead creature's place in the order does this too (turns.ts): what lasts to its turns still runs out. text: what ended */
+export function countDown(s: Scene, id: string): string {
   if (s.effects) s.effects = s.effects.filter((e) => e.by !== id || e.left > 0).map((e) => (e.by === id ? { ...e, left: e.left - 1 } : e));
   // an endOf effect ends at the end of by's turn (turns.ts endTurn); without that call (startTurn), at the start of the one after, as a fallback
   const ended = s.lasting?.filter((l) => l.by === id && l.left !== undefined && (l.endOf ? l.left < 0 : l.left <= 0)) ?? [], text = endLasting(s, (l) => ended.includes(l));
   if (s.lasting) s.lasting = s.lasting.map((l) => (l.by === id && l.left !== undefined ? { ...l, left: l.left - 1 } : l));
-  return charged + ended.map((l) => ` ${l.name} ends on ${find(s, l.on)?.name ?? l.on}.`).join("") + text + (who ? regenerate(s, who) : "");
+  return ended.map((l) => ` ${l.name} ends on ${find(s, l.on)?.name ?? l.on}.`).join("") + text;
 }
 
 /** who's Regeneration at the start of its turn (mutates s): its HP back, unless a stop type's damage switched it off, an effect bars regaining

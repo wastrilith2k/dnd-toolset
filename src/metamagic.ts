@@ -11,7 +11,9 @@ const COST: Record<string, number | "level"> = {
 };
 export const METAMAGIC = Object.keys(COST);
 /** the options that join another on the same spell */
-const FREE = ["empowered", "seeking"];
+export const FREE = ["empowered", "seeking"];
+/** an option's name as the table keys it: "Empowered Spell" → "empowered" */
+export const metaName = (x: string) => x.trim().toLowerCase().replace(/\s+spell$/, "");
 export type MetaWhere = "save" | "attack" | "effect";
 const WHERE: Record<MetaWhere, string[]> = {
   save: ["careful", "distant", "empowered", "extended", "heightened", "quickened", "subtle", "transmuted", "twinned"],

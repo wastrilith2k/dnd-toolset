@@ -92,3 +92,5 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 18. **Deflect Attacks, Feral Instinct, Aura of Protection** (done 2026-11-16, plan docs/plans/2026-11-16-slice-18-class-features.md): resolvePending deflect, a trait on initiative, an effect on saves. Monk Focus Points and Bonus Actions stay with slice 8.
 19. **Mage Armor** (done 2026-11-18, plan docs/plans/2026-11-18-slice-19-mage-armor.md): Mods.base, effect "Mage Armor" (13 + the target's DEX modifier). The slice 4 leftovers are closed.
 20. **Bonus Actions, Nick, Focus Points** (done 2026-11-29, plan docs/plans/2026-11-29-slice-20-bonus-actions.md): Turn.bonus (economy.ts), the focus tool, attack's flurry and martialArts. Not done of slice 8: a spell's action against the Attack action.
+
+The completion run (2026-12-01) is tracked in `docs/completion.md`.

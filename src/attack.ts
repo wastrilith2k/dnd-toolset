@@ -7,7 +7,7 @@ import type { Rng } from "./dice.ts";
 import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
 import { acOf, againstOf, armored, bearing, checkActs, endLasting, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
-import { payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
+import { FREE, metaName, payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { bonusStrike, eitherOnly, takeBonus } from "./economy.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { heroic, inspired } from "./inspiration.ts";
@@ -20,7 +20,7 @@ import type { Asked, Combatant, Cover, Outcome, Scene, Turn } from "./types.ts";
  * CON save or Poisoned for 1 minute, the save again at the end of each of its turns; Trip: a DEX save or Prone (Large or smaller); Withdraw: told
  * (no distances here). Devious Strikes (Rogue 14: level 14 or more): Daze (2 dice: a CON save or only one of move, action or Bonus Action on its next
  * turn), Knock Out (6: a CON save or Unconscious for 1 minute), Obscure (3: a DEX save or Blinded until the end of its next turn).
- * ponytail: Improved Cunning Strike's second effect (level 11) isn't counted, and the Poisoner's Kit is the app's */
+ * Improved Cunning Strike (Rogue 11): cunningAlso, a second option. ponytail: the Poisoner's Kit is the app's */
 function strike(s: Scene, by: Combatant, on: Combatant, asked: AttackInput["cunning"], done: AttackInput["cunning"], rng: Rng): string {
   if (!asked) return "";
   if (!done) return ` Cunning Strike not applied: it needs this hit's Sneak Attack (with 2d6 or more).`;
@@ -68,7 +68,8 @@ export const CUNNING: Record<string, { name: string; cost: number; save?: "con" 
  * Inspiration first. level: a spell attack's slot (spells.ts: Guiding Bolt
  * at level 2 adds 1d6, Scorching Ray's rays). metamagic: the attacker's Metamagic on a spell attack (metamagic.ts: Empowered, Seeking, Transmuted,
  * with transmute: the new damage type; Seeking's point is spent only on a miss) */
-export interface AttackInput { level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure"; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean }
+export type Cunning = "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure";
+export interface AttackInput { level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -132,10 +133,28 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const atk = found.spell ? { ...cast.atk, mastery: undefined } : cast.atk; // a mastery is a weapon's: never Graze on a missed beam
   const rage = atk.spell ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
   if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
-  if (input.cunning && CUNNING[input.cunning]!.devious && (by.level ?? 0) < 14) return { error: `${CUNNING[input.cunning]!.name} is a Devious Strike: Rogue level 14 (${by.name}'s level is ${by.level ?? "not in the scene"}).` };
+  const wants = [input.cunning, input.cunningAlso].filter((k) => k !== undefined);
+  if (input.cunningAlso && !input.cunning) return { error: "cunningAlso goes with cunning: it is the second Cunning Strike." };
+  if (input.cunningAlso && input.cunningAlso === input.cunning) return { error: "Improved Cunning Strike takes two different options." };
+  if (input.cunningAlso && (by.level ?? 0) < 11) return { error: `A second Cunning Strike is Improved Cunning Strike: Rogue level 11 (${by.name}'s level is ${by.level ?? "not in the scene"}).` };
+  const devious = wants.find((k) => CUNNING[k]!.devious);
+  if (devious && (by.level ?? 0) < 14) return { error: `${CUNNING[devious]!.name} is a Devious Strike: Rogue level 14 (${by.name}'s level is ${by.level ?? "not in the scene"}).` };
   if ((input.metamagic?.length || input.transmute) && !atk.spell) return { error: `Metamagic changes a spell: ${atk.name} isn't one.` };
-  const meta = atk.spell ? spendMeta(by, input.metamagic, "attack", { level: input.level ?? cast.def?.level, damage: true, transmute: input.transmute, types: atk.damage.map((p) => p.type), late: true }) : undefined;
+  // a beam spell is cast once for all its beams (a call each): the Metamagic chosen on its first beam carries to the later ones, paid once. A
+  // later beam may add Empowered or Seeking, each once a casting
+  const mine = s.turn?.actor === by.id ? s.turn : undefined, made = mine?.beams?.[atk.name] ?? 0;
+  const running = (atk.beams ?? 1) > 1 && made > 0 && made < ((input.level === undefined ? mine!.beamsOf?.[atk.name] : undefined) ?? atk.beams!);
+  const carried = running ? mine!.beamMeta?.[atk.name] : undefined;
+  const asks = (input.metamagic ?? []).map(metaName).filter(Boolean), fresh = asks.filter((k) => !carried?.names.includes(k));
+  if (running) {
+    const spentOnce = asks.find((k) => FREE.includes(k) && carried?.names.includes(k));
+    if (spentOnce) return { error: `${spentOnce} Spell is once a casting: an earlier beam used it.` };
+    const late = fresh.find((k) => !FREE.includes(k));
+    if (late) return { error: `Metamagic is chosen when the spell is cast, on its first beam: ${late} can't be added now (Empowered and Seeking can).` };
+  }
+  const meta = atk.spell ? spendMeta(by, running ? fresh : input.metamagic, "attack", { level: input.level ?? cast.def?.level, damage: true, transmute: running ? undefined : input.transmute, types: atk.damage.map((p) => p.type), late: true }) : undefined;
   if (meta && "error" in meta) return meta;
+  const transmuteTo = carried?.transmute ?? (meta?.has("transmuted") ? input.transmute : undefined);
 
   // off-turn (an opportunity attack): with reaction, or during another's turn the app tracks (startTurn, nextTurn). It starts no turn.
   // The economy (reactions, legendary actions, Recharge, the Attack action's count) is kept on tracked turns only: without them the library
@@ -179,6 +198,10 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     turn.offhand = true;
     if (atk.mastery === "Nick") nick = " Nick: part of the Attack action, no Bonus Action.";
   }
+  // the Light property, when the scene says which weapons have it: the extra attack is with a Light weapon, after an attack with one
+  if (input.offhand && atk.light === false) return { error: `The off-hand attack is with a Light weapon: ${atk.name} isn't Light.` };
+  if (input.offhand && atk.light && !off && tracked && !turn.light) return { error: `The off-hand attack follows an attack with a Light weapon: ${by.name} hasn't made one this turn.` };
+  if (atk.light && !input.offhand && !off) turn.light = true;
   const bonus = off ? "" : input.offhand && !nick ? "the off-hand attack" : spirit ? "Spiritual Weapon" : quick ? "Quickened Spell" : "";
   const taken = bonus ? takeBonus(s, by, bonus) : undefined;
   if (taken) return taken;
@@ -212,7 +235,10 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     turn.beams = { ...turn.beams, [atk.name]: used + 1 };
     turn.beamsOf = { ...turn.beamsOf, [atk.name]: of };
     beam = { n: used + 1, of };
+    // what this casting has chosen (Empowered and Seeking join it once paid, below)
+    turn.beamMeta = { ...turn.beamMeta, [atk.name]: { names: [...(carried?.names ?? []), ...(meta?.names.filter((k) => !FREE.includes(k)) ?? [])], ...(transmuteTo ? { transmute: transmuteTo } : {}) } };
   }
+  const once = (k: string) => { if (beam) turn.beamMeta![atk.name]!.names.push(k); };
   const conc = cast.def?.conc ? concentrate(s, by, cast.def.name).text : ""; // Vampiric Touch, Spiritual Weapon: its first attack casts it
 
   const ag = againstOf(s, on, by), melee = !atk.spell && !atk.ranged, reckless = melee ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
@@ -228,6 +254,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // Seeking Spell: a spell attack that still misses rerolls its d20 (the new roll stands), paying its point then
   if (meta?.late.includes("seeking") && (h.d.kept[0] === 1 || (h.d.kept[0] !== 20 && h.d.total < ac))) {
     const sk = payMeta(by, "seeking"), again = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), rng);
+    once("seeking");
     h = { d: again, text: `${h.text}; ${sk}: ${again.text}` };
   }
   const d = h.d;
@@ -252,23 +279,24 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const extra = atk.spell ? [] : bearing(s, by).filter((l) => l.mods?.damage && (melee || !l.mods.damage.melee))
     .map((l) => ({ dice: l.mods!.damage!.dice, type: l.mods!.damage!.type ?? atk.damage[0]!.type, label: l.name })); // Rage, Enlarge, Divine Favor
   const asked = [...atk.damage.map((p, i) => ({ ...p, dice: i ? p.dice : p.dice + lose, label: atk.name })), ...marks.map((mk) => ({ dice: mk.die, type: mk.type, label: mk.spell })), ...extra]
-    .map((p) => ({ ...p, type: meta?.has("transmuted") ? transmuted(p.type, input.transmute) : p.type }));
+    .map((p) => ({ ...p, type: transmuteTo ? transmuted(p.type, transmuteTo) : p.type }));
   // Empowered Spell's point is paid now that it hit (a held hit pays when its damage is rolled); the mark's and other extra dice aren't the spell's
   const paid = meta?.late.includes("empowered") ? payMeta(by, "empowered") : "";
+  if (paid) once("empowered");
   const rolls = rollEmpowered(asked.map((p) => (crit ? doubled(p.dice) : p.dice)), rng, meta?.has("empowered") ? meta.cha : 0, asked.map((_, i) => i < atk.damage.length));
   const parts = asked.map((p, i) => ({ ...p, r: rolls[i]! }));
   // Sneak Attack: once per turn (the turn it is made on, an opportunity attack's included), a Finesse or Ranged weapon, Advantage or an ally by
   // the target without Disadvantage; not spent on a blow that drops the target by itself. ponytail: no Cunning Strike
   // with no turn in the scene at all (a reaction before anyone's turn), one with no actor keeps the count until a turn starts
-  let cunning: AttackInput["cunning"];
+  let cunning = false; // its Sneak Attack paid the Cunning Strike dice
   const qualifies = !!by.sneak && !atk.spell && (atk.finesse || atk.ranged) && (m.mode === "advantage" || (input.ally === true && m.mode !== "disadvantage"));
   const used = s.turn ?? (s.turn = { actor: "" }), type = atk.damage[0]!.type, dfn = armored(s, on), lands = defended(dfn, [{ amount: 1, type }]).amount > 0; // not on an immunity
   // against Undead Fortitude a blow that drops it may not keep it down: Sneak Attack raises the save's DC, so it isn't held back
   const fortitude = has(on.traits, "undead fortitude") && !crit && type.trim().toLowerCase() !== "radiant";
   if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && (fortitude || defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0))) {
     // Cunning Strike: one Sneak Attack die fewer, removed before the roll (not on a held hit: its effect would come after a reaction it can't wait for)
-    const n = /^\s*(\d+)d6\s*$/.exec(by.sneak!), cost = input.cunning ? CUNNING[input.cunning]!.cost : 0, sneak = input.cunning && !input.hold && n && Number(n[1]) > cost ? `${Number(n[1]) - cost}d6` : by.sneak!;
-    if (input.cunning && sneak !== by.sneak) cunning = input.cunning;
+    const n = /^\s*(\d+)d6\s*$/.exec(by.sneak!), cost = wants.reduce((t, k) => t + CUNNING[k]!.cost, 0), sneak = wants.length && !input.hold && n && Number(n[1]) > cost ? `${Number(n[1]) - cost}d6` : by.sneak!;
+    if (wants.length && sneak !== by.sneak) cunning = true;
     parts.push({ dice: sneak, type, label: "Sneak Attack", r: roll(crit ? doubled(sneak) : sneak, rng) });
     used.sneak = [...(used.sneak ?? []), by.id];
   }
@@ -280,7 +308,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit });
   if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}) }; // a smite can follow it (smite.ts)
-  let mastery = (input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng)) + strike(s, by, on, input.cunning, cunning, rng) + hitRider(s, cast.def, by, on, l.dealt);
+  let mastery = (input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng)) + (cunning ? wants.map((k) => strike(s, by, on, k, k, rng)).join("") : strike(s, by, on, input.cunning, undefined, rng)) + hitRider(s, cast.def, by, on, l.dealt);
   if (atk.mastery === "Cleave" && !input.cleave && !off && turn.cleave !== "used") {
     if (atk.mod === undefined) mastery = ` Cleave not applied: ${atk.name} has no mod in the scene.`;
     else {

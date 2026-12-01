@@ -8,7 +8,7 @@ import { inPlay } from "./conditions.ts";
 import { checkActs, endLasting } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
-import { beginTurn, find, land, names } from "./scene.ts";
+import { beginTurn, countDown, find, land, names } from "./scene.ts";
 import type { Combatant, Lasting, Outcome, Scene } from "./types.ts";
 
 /** l's repeat save on on (mutates s): a success ends l on on; a failure of one with then turns its conditions into those (Sleep's Unconscious),
@@ -83,6 +83,9 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): 
   if (actor !== undefined && was >= 0 && now >= 0 && now <= was) s.round = (s.round ?? 1) + 1;
   const prev = s.turn?.actor ? s.combatants.find((c) => c.id === s.turn!.actor) : undefined;
   let text = prev ? endTurn(s, prev, rng) : "";
+  // the dead whose places in the order are passed take no turn, but what lasts to their turns still runs out
+  const order = s.order ?? [], from = prev ? order.indexOf(prev.id) : -1, to = order.indexOf(who.id);
+  if (from >= 0 && to >= 0) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) if (find(s, order[i]!)?.dead) text += countDown(s, order[i]!);
   text += beginTurn(s, who.id, rng);
   s.turn!.tracked = true;
   text += startOfTurn(s, who, rng);

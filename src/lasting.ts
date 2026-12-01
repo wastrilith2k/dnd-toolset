@@ -65,7 +65,8 @@ const lapsed = (c: Combatant, l: Lasting) => !!l.lapse && (!!cantAct(c) || (l.la
 /** the effects c bears that apply now: each name once (the same spell twice doesn't stack), none that lapses while it can't act or move */
 export function bearing(s: Scene, c: Combatant): Lasting[] {
   const seen = new Set<string>();
-  return (s.lasting ?? []).filter((l) => l.on === c.id && !lapsed(c, l) && !seen.has(l.name) && !!seen.add(l.name));
+  const mine = (s.lasting ?? []).filter((l) => l.on === c.id && !lapsed(c, l)).sort((a, b) => (b.mods?.saveAll ?? 0) - (a.mods?.saveAll ?? 0)); // two Paladins' auras: the better
+  return mine.filter((l) => !seen.has(l.name) && !!seen.add(l.name));
 }
 
 /** the dice c's effects add to its attack rolls or saves ("+1d4-1d4") and their notes ("Bless +1d4") */

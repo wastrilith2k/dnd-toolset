@@ -99,6 +99,12 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   const cast = castSave(s, asked);
   if ("error" in cast) return cast;
   const { def } = cast, input = { ...cast.input };
+  // Flaming Sphere moved and rammed again: a later call of the spell its caster already concentrates on takes the Bonus Action
+  const caster = asked.by ? find(scene, asked.by) : undefined;
+  if (def?.later === "bonus" && !asked.cast && caster?.concentrating === def.name) {
+    const taken = takeBonus(s, find(s, asked.by!)!, def.name);
+    if (taken) return taken;
+  }
   const pick = (t: string, what: string): Combatant | { error: string } => {
     const on = find(s, t);
     return !on ? { error: `No combatant "${t}". In the scene: ${names(s)}.` } : ons.includes(on) ? on : { error: `${on.name} isn't one of the targets: ${what} is a target's.` };
