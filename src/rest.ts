@@ -11,12 +11,12 @@ import type { Combatant, Outcome, Scene } from "./types.ts";
 
 /** kind: short or long; who: the creatures resting; spend (a Short Rest): Hit Point Dice a rester spends, count of them, of die's size ("d10"; left
  * out: the biggest it has left first) */
-export interface RestInput { kind: "short" | "long"; who: string[]; spend?: { who: string; count: number; die?: string }[] }
+export interface RestInput { kind: "short" | "long"; who: string[]; spend?: { who: string; count: number; die?: string }[]; recover?: { who: string; levels: number[] }[] }
 export interface RestResult { kind: "short" | "long"; rested: { who: string; hp: number; healed: number; hitDice?: string }[]; text: string }
 
 const dice = (c: Combatant) => (c.hitDice ?? []).map((h) => `${h.left}/${h.max} d${h.die}`).join(", ");
 
-/** the rest, for each creature in who. ponytail: spell slots and features' uses are the app's (Sorcery Points aside), as is Sorcerous Restoration's half on a Short Rest, as are a reduced HP maximum and effects with a
+/** the rest, for each creature in who. ponytail: features' uses are the app's (Sorcery Points, Focus Points and Wild Shape aside), as is Sorcerous Restoration's half on a Short Rest, as are a reduced HP maximum and effects with a
  * duration; a Long Rest ends concentration (8 hours outlast nearly every concentration spell), a Short Rest leaves it */
 export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.random): Outcome<RestResult> {
   const s = structuredClone(scene), ons: Combatant[] = [];
@@ -47,11 +47,37 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     for (let i = 0; i < x.count; i++) { const h = pool.find((p) => p.left > 0)!; h.left--; got.push(h.die); }
     spent.set(c, got);
   }
+  // Arcane Recovery (a Wizard's, on a Short Rest): spent slots back, their levels adding to at most half the Wizard level rounded up, none of 6+
+  const recovered = new Map<Combatant, string>();
+  for (const x of input.recover ?? []) {
+    const c = find(s, x.who);
+    if (!c || !ons.includes(c)) return { error: `${c?.name ?? x.who} isn't resting: name it in who.` };
+    if (input.kind !== "short") return { error: "Arcane Recovery is a Short Rest's (a Long Rest brings back every slot)." };
+    if (!c.arcane || !c.slots) return { error: `${c.name} has no Arcane Recovery in the scene (arcane, with slots).` };
+    if (c.arcane.used) return { error: `${c.name} has used Arcane Recovery: once between Long Rests.` };
+    const most = Math.ceil(c.arcane.level / 2), sum = x.levels.reduce((n, l) => n + l, 0);
+    if (!x.levels.length) return { error: "Name the slot levels Arcane Recovery brings back." };
+    if (x.levels.some((l) => l >= 6)) return { error: "Arcane Recovery brings back no slot of level 6 or higher." };
+    if (sum > most) return { error: `Arcane Recovery brings back slot levels adding to at most ${most} for a level ${c.arcane.level} Wizard, not ${sum}.` };
+    for (const level of x.levels) {
+      const slot = c.slots.find((y) => y.level === level && !y.pact && y.left < y.max);
+      if (!slot) return { error: `${c.name} has no spent level ${level} slot to recover.` };
+      slot.left += 1;
+    }
+    c.arcane.used = true;
+    recovered.set(c, `Arcane Recovery: ${c.name} regains ${x.levels.map((l) => `a level ${l} slot`).join(" and ")}.`);
+  }
   const rested: RestResult["rested"] = [];
   for (const c of ons) {
     const was = c.hp;
     delete c.relentless; // Relentless Rage's DC is back to 10
     const wild = wilds.get(c);
+    // spell slots: every one on a Long Rest (a created one goes), Pact Magic's on a Short Rest too
+    const back = (c.slots ?? []).filter((x) => (input.kind === "long" || x.pact) && x.left !== x.max);
+    for (const x of back) x.left = x.max;
+    if (back.length) lines.push(`${c.name}'s ${input.kind === "long" ? "spell" : "Pact Magic"} slots are back.`);
+    if (input.kind === "long" && c.arcane) delete c.arcane.used;
+    if (recovered.has(c)) lines.push(recovered.get(c)!);
     if (c.focus && c.focus.left < c.focus.max) { c.focus.left = c.focus.max; lines.push(`${c.name}'s Focus Points: ${c.focus.max}/${c.focus.max}.`); } // either rest
     if (input.kind === "long") {
       c.hp = c.maxHp;

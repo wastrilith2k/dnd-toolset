@@ -2,7 +2,8 @@
 // drops to 0 HP, a cast again moves it. Ported from obvious_mimic_runner src/play/marks.ts. Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { takeBonus, takeSlot } from "./economy.ts";
+import { takeBonus } from "./economy.ts";
+import { castSlot } from "./slots.ts";
 import { endConcentration, entry, reveal } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
@@ -15,7 +16,7 @@ export const MARK_SPELLS: Record<string, { name: string; die: string; type: stri
 // ponytail: no slot accounting (the app's); the app ends marks with endMarks or endConcentration
 /** by's mark spell on target, replacing by's earlier one of that spell once its creature is at 0 HP (moved). It's by's concentration: a new cast
  * ends by's earlier concentration (lasting.ts), a move keeps it */
-export function placeMark(scene: Scene, { by, spell, target }: { by: string; spell: string; target: string }): Outcome<{ text: string; moved: boolean }> {
+export function placeMark(scene: Scene, { by, spell, target, level = 1, free }: { by: string; spell: string; target: string; level?: number; free?: boolean }): Outcome<{ text: string; moved: boolean }> {
   const s = structuredClone(scene), sp = entry(MARK_SPELLS, spell), caster = find(s, by), on = find(s, target);
   if (!sp) return { error: `${spell} is not a mark spell. Mark spells: ${Object.values(MARK_SPELLS).map((m) => m.name).join(", ")}.` };
   if (!caster) return { error: `No combatant "${by}". In the scene: ${names(s)}.` };
@@ -27,13 +28,15 @@ export function placeMark(scene: Scene, { by, spell, target }: { by: string; spe
   if (rage) return { error: `${caster.name} is in a ${rage.name}: it can't cast spells.` };
   const taken = takeBonus(s, caster, sp.name); // casting it, or moving it
   if (taken) return taken;
-  const moving = !!old && caster.concentrating === sp.name, slot = moving ? undefined : takeSlot(s, caster, sp.name); // casting it spends the turn's slot
-  if (slot) return slot;
+  const moving = !!old && caster.concentrating === sp.name;
+  if (!Number.isInteger(level) || level < 1 || level > 9) return { error: `${sp.name} takes a level 1 or higher slot.` };
+  const slot = moving ? { text: "" } : castSlot(s, caster, sp.name, level, free); // casting it spends a slot (a move doesn't)
+  if ("error" in slot) return slot;
   const ended = moving ? "" : endConcentration(s, caster, ` (${sp.name} replaces it)`);
   s.marks = [...(s.marks ?? []).filter((m) => m !== old), { spell: sp.name, by: caster.id, on: on.id, die: sp.die, type: sp.type }];
   caster.concentrating = sp.name;
   const shown = reveal(s, caster);
-  return { scene: s, result: { moved: !!old, text: `${sp.name} on ${on.name}: each of ${caster.name}'s hits on it adds ${sp.die} ${sp.type}.${ended}${shown}` } };
+  return { scene: s, result: { moved: !!old, text: `${sp.name} on ${on.name}: each of ${caster.name}'s hits on it adds ${sp.die} ${sp.type}.${slot.text}${ended}${shown}` } };
 }
 
 /** the caster's marks ended (their concentration ended), or only spell's */

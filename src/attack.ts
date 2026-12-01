@@ -8,7 +8,8 @@ import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.t
 import { acOf, againstOf, armored, bearing, checkActs, endLasting, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { FREE, metaName, payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
-import { bonusStrike, eitherOnly, pair, paired, takeBonus, takeMagic, takeSlot } from "./economy.ts";
+import { bonusStrike, eitherOnly, pair, paired, takeBonus, takeMagic } from "./economy.ts";
+import { castSlot } from "./slots.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
@@ -68,7 +69,7 @@ export const CUNNING: Record<string, { name: string; cost: number; save?: "con" 
  * at level 2 adds 1d6, Scorching Ray's rays). metamagic: the attacker's Metamagic on a spell attack (metamagic.ts: Empowered, Seeking, Transmuted,
  * with transmute: the new damage type; Seeking's point is spent only on a miss) */
 export type Cunning = "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure";
-export interface AttackInput { level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean }
+export interface AttackInput { level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; cost?: number; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean; free?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -213,15 +214,24 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (taken) return taken;
   // a spell attack's casting (once for a beam spell's beams): the Magic action unless it's a Bonus Action, and a slot unless it's a cantrip or a
   // concentration spell already running
-  if (atk.spell && !off && !running && !(cast.def?.burst && paired(s, cast.def.name, "attack"))) {
-    const level = cast.def?.level ?? 0, going = !!cast.def?.conc && by.concentrating === cast.def.name;
-    const refused = (!spirit && !quick ? takeMagic(s, by, atk.name, input.extraAction) : undefined) ?? (level && !going ? takeSlot(s, by, atk.name) : undefined);
-    if (refused) return refused;
-    if (cast.def?.burst) pair(s, by, cast.def.name, "attack");
+  // (a spell the table doesn't know is cast at the level given; off by's turn it spends its slot too)
+  let slotted = "";
+  if (atk.spell && !running) {
+    const level = input.level ?? cast.def?.level ?? 0, going = !!cast.def?.conc && by.concentrating === cast.def.name;
+    const half = cast.def?.burst ? paired(s, by, cast.def.name, "attack", level) : false;
+    if (typeof half === "object") return half;
+    if (!half) {
+      const refused = !off && !spirit && !quick ? takeMagic(s, by, atk.name, input.extraAction) : undefined;
+      if (refused) return refused;
+      const slot = castSlot(s, by, atk.name, going ? 0 : level, input.free);
+      if ("error" in slot) return slot;
+      slotted = slot.text;
+      if (!off && cast.def?.burst) pair(s, by, cast.def.name, "attack", level);
+    }
   }
   const counted = counts ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by)) : { text: "" };
   if ("error" in counted) return counted;
-  const count = counted.text + nick;
+  const count = counted.text + nick + slotted;
   if (legendary && tracked) { by.legendarySpent = (by.legendarySpent ?? 0) + cost; by.legendaryTurn = s.turn!.actor; }
   else if (off && !legendary && tracked) by.reacted = true;
   if (charge) charge.spent = true;

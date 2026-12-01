@@ -22,5 +22,6 @@ export * from "./metamagic.ts";
 export * from "./wildshape.ts";
 export * from "./economy.ts";
 export * from "./focus.ts";
+export * from "./slots.ts";
 export * from "./beasts.ts";
 export * from "./tools.ts";

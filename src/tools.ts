@@ -19,6 +19,7 @@ import { nextTurn } from "./turns.ts";
 import { resolveGrapple } from "./unarmed.ts";
 import { resolveWildShape } from "./wildshape.ts";
 import { resolveFocus } from "./focus.ts";
+import { resolveFontOfMagic } from "./slots.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** where a tool call's Scene comes from and goes back to: the app's storage for this call (its user, its encounter) */
@@ -36,6 +37,7 @@ const mode = (what: string) => z.enum(["normal", "advantage", "disadvantage", "b
 
 const slot = z.number().int().min(1).max(9);
 const surge = z.boolean().optional().describe("true: Action Surge pays for this spell's action, after the turn's Attack action (once a turn)");
+const free = z.boolean().optional().describe("true: a feature or an item casts it (Paladin's Smite, Favored Enemy, Armor of Shadows, a wand, a ritual): no spell slot is spent");
 const meta = (options: string) => z.array(z.string()).optional()
   .describe(`The caster's Sorcerer Metamagic on this spell (by is the caster): ${options}. The tool checks they know it, spends the Sorcery Points, and applies it. One option per spell; Empowered and Seeking can join another`);
 const transmute = z.string().optional().describe("With the transmuted option: the new damage type (acid, cold, fire, lightning, poison or thunder)");
@@ -66,6 +68,7 @@ const attackInput = z.object({
   level: slot.optional().describe(`A spell attack's slot level, for one cast above its lowest (${known(Object.fromEntries(Object.entries(ATTACK_SPELLS).filter(([, x]) => x.level)))}): the tool adds its dice or rays`),
   metamagic: meta("Distant, Empowered, Extended, Quickened, Seeking (a miss rerolls the d20), Subtle, Transmuted, Twinned"),
   transmute,
+  free,
 });
 
 const saveInput = z.object({
@@ -94,6 +97,7 @@ const saveInput = z.object({
   heroic: z.array(who("A creature using its Heroic Inspiration")).optional().describe("Creatures that reroll a failed save with their Heroic Inspiration"),
   indomitable: z.array(who("A Fighter using Indomitable")).optional().describe("Fighters who reroll a failed save with their level added (Indomitable, while they have a use)"),
   extraAction: surge,
+  free,
   metamagic: meta("Careful, Distant, Empowered, Extended, Heightened, Quickened, Subtle, Transmuted, Twinned"),
   careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the creatures that automatically succeed and take no damage (up to the caster's CHA modifier, at least 1)"),
   transmute,
@@ -109,6 +113,7 @@ const effectInput = z.object({
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn; Aura of Protection: the Paladin's CHA). Mage Armor reads the target's own DEX: leave mod out unless the tool says the target has none, then give the target's DEX modifier"),
   skill: z.string().optional().describe("Guidance's skill"),
   extraAction: surge,
+  free,
   metamagic: meta("Distant, Extended, Quickened, Subtle, Twinned"),
 });
 
@@ -123,6 +128,7 @@ const smiteInput = z.object({
   level: z.number().int().min(1).max(9).describe("The spell slot's level"),
   target: who("The creature just hit (defaults to it)").optional(),
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC: Searing Smite's burn then runs by itself each turn"),
+  free,
 });
 
 const turnInput = z.object({ actor: who("Whose turn starts; left out, the next in the initiative order").optional() });
@@ -175,6 +181,7 @@ const deathInput = z.object({
 const healInput = z.object({
   targets: z.array(who("A creature healed")).min(1),
   extraAction: surge,
+  free,
   by: who("Who casts a healing spell (refused while it can't cast spells: raging, in a Beast form)").optional(),
   spell: z.string().optional().describe('A healing spell or potion: "Cure Wounds", "Healing Word", "Mass Cure Wounds", "Mass Healing Word", "Prayer of Healing", "Heal", "False Life", "Potion of Healing" (Greater, Superior, Supreme)'),
   level: z.number().int().min(1).max(9).optional().describe("The spell slot's level (its lowest when left out)"),
@@ -206,6 +213,7 @@ const restInput = z.object({
   who: z.array(who("A creature that rests")).min(1),
   spend: z.array(z.object({ who: who("A resting creature"), count: z.number().int().min(1).max(20).describe("How many Hit Point Dice it spends"),
     die: z.string().optional().describe('Which size, "d10" (left out: its biggest first)') })).optional().describe("A Short Rest's Hit Point Dice, spent by each creature that wants HP"),
+  recover: z.array(z.object({ who: who("A resting Wizard"), levels: z.array(z.number().int().min(1).max(9)).min(1).describe("The spent slots it brings back, one level each: [2, 1]") })).optional().describe("Arcane Recovery, on a Short Rest"),
 });
 const hideInput = z.object({ who: who("Who hides"), d20: d20("Stealth check").optional(), mode: mode("Stealth check"), inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails") });
 
@@ -230,7 +238,13 @@ const markInput = z.object({
   caster: who("Who cast it"),
   spell: z.string().describe('"Hex" or "Hunter\'s Mark"'),
   target: who("The creature it marks"),
+  level: slot.optional().describe("The slot level it's cast with (1 when left out); moving it spends none"),
+  free,
 });
+const fontInput = z.object({ who: who("The Sorcerer"), to: z.enum(["points", "slot"]).describe("points: a slot becomes Sorcery Points; slot: Sorcery Points become a slot (a Bonus Action)"), level: slot.describe("The slot's level") });
+const FONT =
+  "A Sorcerer's Font of Magic: a spell slot into Sorcery Points equal to its level, or Sorcery Points into a slot of level 1 to 5 (2, 3, 5, 6 or 7 points, a " +
+  "Bonus Action; the slot goes at a Long Rest). The tool checks the points, the slots and the Sorcerer level. Never move them yourself. An {error} changed nothing.";
 
 const ATTACK =
   "One attack roll: a weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
@@ -261,7 +275,7 @@ const EFFECT =
   "a Paladin's Aura of Protection (mod: its CHA modifier; targets: the creatures within 10 ft; end it when the Paladin can't act). The tool " +
   "rolls a save spell's saves, records the effect, and from then on attack and save apply it themselves (Bless's d4, Shield of Faith's AC, " +
   "Faerie Fire's Advantage, Hold Person's Paralyzed). It keeps the caster's concentration: a new concentration spell ends the old one, and " +
-  "damage rolls the CON save. Never add these to a roll yourself. Spend the slot yourself. An {error} changed nothing.";
+  "damage rolls the CON save. Never add these to a roll yourself. With the caster's slots in the scene the tool spends one (else spend it yourself). An {error} changed nothing.";
 
 const END =
   "End something early: a creature's concentration (it drops the spell, and its effects end), an effect (Rage, Dodge, Bless), a mark (Hex), " +
@@ -306,11 +320,11 @@ const DEATH_SAVE =
 const HEAL =
   "Healing or temporary HP: a healing spell or potion by name (the tool knows its dice), or dice or an amount (Second Wind, Lay on Hands). " +
   "Rolled once for every target; HP never pass the maximum; a dying creature wakes; temporary HP don't stack. With by, Healing Word and a potion take its Bonus Action. Never roll healing yourself. " +
-  "Spend the slot, the potion or the points yourself. An {error} changed nothing.";
+  "With by and slots in the scene the tool spends the slot; spend the potion or the points (and a slot it doesn't track) yourself. An {error} changed nothing.";
 
 const SMITE =
   "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +
-  "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn. Spend the slot yourself. Never roll it by hand. An {error} changed nothing.";
+  "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn. With the caster's slots in the scene the tool spends one (else spend it yourself). Never roll it by hand. An {error} changed nothing.";
 
 const GRAPPLE =
   "Grapple a creature (an Unarmed Strike's option, one of the Attack action's attacks): it makes a STR or DEX save (its better one) against " +
@@ -323,7 +337,7 @@ const SHOVE =
 const REST =
   "A Short or Long Rest for the creatures named (each needs at least 1 HP). A Short Rest spends the Hit Point Dice you list: each die rolled + " +
   "the CON modifier, at least 1 HP a die. A Long Rest brings back all HP and all Hit Point Dice, ends temporary HP and concentration, and takes a " +
-  "level of Exhaustion off. Spell slots and features' uses stay yours to restore. Never roll Hit Point Dice yourself. An {error} changed nothing.";
+  "level of Exhaustion off. Spell slots in the scene come back (all on a Long Rest, Pact Magic's on a Short Rest too; recover is Arcane Recovery); other features' uses stay yours to restore. Never roll Hit Point Dice yourself. An {error} changed nothing.";
 const HIDE =
   "The Hide action: a DC 15 DEX (Stealth) check, when the creature is out of sight (Heavily Obscured, or behind three-quarters or total cover). A " +
   "success makes it Invisible (Advantage on its attacks, Disadvantage on attacks at it) until its next attack roll or spell, or until it's found: a " +
@@ -348,7 +362,8 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
   });
   return {
     attack: bind(ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
-    mark: bind(MARK, markInput, (i, s) => placeMark(s, { by: i.caster, spell: i.spell, target: i.target })),
+    mark: bind(MARK, markInput, (i, s) => placeMark(s, { by: i.caster, spell: i.spell, target: i.target, level: i.level, free: i.free })),
+    font_of_magic: bind(FONT, fontInput, (i, s) => resolveFontOfMagic(s, i)),
     smite: bind(SMITE, smiteInput, (i, s, rng) => resolveSmite(s, i, rng)),
     save: bind(SAVE, saveInput, (i, s, rng) => resolveSave(s, i, rng)),
     effect: bind(EFFECT, effectInput, (i, s, rng) => resolveEffect(s, i, rng)),

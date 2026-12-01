@@ -4,7 +4,8 @@
 // given (its damage, then a CON save, at the start of each of the target's turns: turns.ts), else it's told. The app checks the caster has the spell and spends the slot. Ported from obvious_mimic_runner
 // src/play/smite.ts. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { takeBonus, takeSlot } from "./economy.ts";
+import { takeBonus } from "./economy.ts";
+import { castSlot } from "./slots.ts";
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { endConcentration, entry, reveal } from "./lasting.ts";
@@ -21,7 +22,7 @@ export const SMITES: Record<string, { name: string; n: number; die: number; type
 };
 
 /** caster's smite at a slot level; target: the creature just hit (it defaults to it); dc: the caster's spell save DC (Searing Smite's burn) */
-export interface SmiteInput { caster: string; spell: string; level: number; target?: string; dc?: number }
+export interface SmiteInput { caster: string; spell: string; level: number; target?: string; dc?: number; free?: boolean }
 export interface SmiteResult { caster: string; spell: string; level: number; target: string; dice: string; damage: { amount: number; dealt: number }; hp: number; dropped: boolean; text: string }
 
 /** caster's smite on the creature their last attack this turn hit with a melee weapon: one a turn (a Bonus Action). ponytail: no other Bonus
@@ -40,8 +41,10 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   if (on.hp <= 0) return { error: `${on.name} is at 0 HP: no smite needed.` };
   const rage = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
   if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
-  const taken = takeBonus(s, by, k.name) ?? takeSlot(s, by, k.name);
+  const taken = takeBonus(s, by, k.name);
   if (taken) return taken;
+  const slot = castSlot(s, by, k.name, input.level, input.free);
+  if ("error" in slot) return slot;
   const fiend = k.name === "Divine Smite" && /^(?:fiend|undead)$/i.test(on.type ?? ""), n = k.n + input.level - k.level;
   const dice = `${(n + (fiend ? 1 : 0)) * (last.crit ? 2 : 1)}d${k.die}`, r = roll(dice, rng), l = land(s, on, [{ amount: r.total, type: k.type }], rng, { prior: last, crit: last.crit }); // one concentration save with the hit
   t.smite = true;
@@ -57,6 +60,6 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   }
   return { scene: s, result: {
     caster: by.name, spell: k.name, level: input.level, target: on.name, dice, damage: { amount: r.total, dealt: l.dealt }, hp: on.hp, dropped: l.dropped,
-    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${burn ? ` (The tools run it: DC ${input.dc}.)` : ""}${glow}${reveal(s, by)}`,
+    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${burn ? ` (The tools run it: DC ${input.dc}.)` : ""}${glow}${reveal(s, by)}${slot.text}`,
   } };
 }

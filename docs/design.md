@@ -94,3 +94,4 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 20. **Bonus Actions, Nick, Focus Points** (done 2026-11-29, plan docs/plans/2026-11-29-slice-20-bonus-actions.md): Turn.bonus (economy.ts), the focus tool, attack's flurry and martialArts. A spell's action against the Attack action: done in the completion run (C2).
 
 The completion run (2026-12-01) is tracked in `docs/completion.md`.
+Spell slots (opt-in), Arcane Recovery and Font of Magic: done 2026-12-01 (plan `docs/plans/2026-12-01-c3-spell-slots.md`).

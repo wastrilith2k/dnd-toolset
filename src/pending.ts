@@ -9,6 +9,7 @@ import type { Rng } from "./dice.ts";
 import { cantAct, has } from "./conditions.ts";
 import { entry, reveal } from "./lasting.ts";
 import { find, land } from "./scene.ts";
+import { castSlot } from "./slots.ts";
 import { ATTACK_SPELLS, hitRider } from "./spells.ts";
 import type { Outcome, Scene } from "./types.ts";
 
@@ -33,10 +34,18 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   const up = react.kind === "ac" && !!react.name && (s.lasting ?? []).some((l) => l.on === on.id && l.name === react.name), plus = react.kind === "ac" && !up ? react.ac : 0;
   const rage = react.kind === "ac" && react.name ? (s.lasting ?? []).find((l) => l.on === on.id && l.noSpells) : undefined;
   if (rage && /^shield$/i.test((react as { name: string }).name.trim())) return { error: `${on.name} is in a ${rage.name}: it can't cast Shield.` };
+  // Shield is a level 1 spell: its slot is spent when the scene has the caster's (the lowest it has left)
   let shown = "";
+  if (react.kind === "ac" && /^shield$/i.test(react.name?.trim() ?? "") && !up && on.slots) {
+    const lowest = on.slots.filter((x) => x.left > 0).sort((a, b) => a.level - b.level)[0];
+    if (!lowest) return { error: `${on.name} has no spell slot left for Shield: the hit lands as it is (kind: none).` };
+    const slot = castSlot(s, on, "Shield", lowest.level);
+    if ("error" in slot) return slot;
+    shown = slot.text;
+  }
   if (react.kind === "ac" && react.name && !up) {
     s.lasting = [...(s.lasting ?? []), { name: react.name, by: on.id, on: on.id, mods: { ac: react.ac }, left: 0 }];
-    shown = reveal(s, on); // a spell cast (Shield) ends the caster's Invisibility
+    shown += reveal(s, on); // a spell cast (Shield) ends the caster's Invisibility
   }
   if (react.kind === "ac" && !p.crit && p.total < p.ac + plus)
     return { scene: s, result: { ...base, ac: p.ac + plus, hit: false, hp: on.hp, dropped: false, text: `With +${plus} AC: ${p.total} vs AC ${p.ac + plus}, a miss.${shown}` } };

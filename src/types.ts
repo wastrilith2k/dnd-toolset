@@ -103,6 +103,10 @@ export interface Combatant {
   metamagic?: string[];
   /** a Monk's Focus Points: all back on a Short or Long Rest (focus.ts) */
   focus?: { left: number; max: number };
+  /** its spell slots by level (pact: Pact Magic's, back on a Short Rest): when set, casting spends them (slots.ts) */
+  slots?: { level: number; left: number; max: number; pact?: true }[];
+  /** a Wizard's Arcane Recovery: its Wizard level; used, until its next Long Rest (rest.ts) */
+  arcane?: { level: number; used?: true };
   /** a Druid's Wild Shape: level, its Druid level; left, its uses left (2, 3 from level 6, 4 from 17; a Short Rest gives one back, a Long Rest all) */
   wild?: { level: number; left: number };
 }
@@ -187,7 +191,7 @@ export interface Turn {
   surged?: true;
   slot?: string;
   /** half of a spell made as an attack and a save (Ice Knife), waiting for its other half */
-  paired?: { name: string; half: "attack" | "save" };
+  paired?: { name: string; half: "attack" | "save"; by: string; level: number };
   /** the actor attacked with a Light weapon this turn (the off-hand attack follows one) */
   light?: true;
 }

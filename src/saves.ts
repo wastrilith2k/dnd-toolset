@@ -10,7 +10,8 @@ import { kill } from "./death.ts";
 import { armored, bearing, checkActs, endConcentration, rollDice } from "./lasting.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
-import { pair, paired, takeBonus, takeMagic, takeSlot } from "./economy.ts";
+import { pair, paired, takeBonus, takeMagic } from "./economy.ts";
+import { castSlot } from "./slots.ts";
 import { spendFocus } from "./focus.ts";
 import { rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { castSave, failRider, spellThrow, winRider } from "./spells.ts";
@@ -85,6 +86,8 @@ export interface SaveInput {
   metamagic?: string[]; careful?: string[]; transmute?: string;
   /** Action Surge pays for this casting's action, after an Attack action (economy.ts) */
   extraAction?: boolean;
+  /** a feature or an item casts it: no slot spent (slots.ts) */
+  free?: boolean;
 }
 /** one target's save: damage: its share before and after its defenses; conditions: the ones a failure gave it (none when immune or already in them) */
 export interface TargetSave {
@@ -141,13 +144,23 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   if (taken) return taken;
   // a spell's casting: the Magic action (a later call of Call Lightning's or Moonbeam's too) and, cast anew above a cantrip, the turn's slot
   // (a reaction spell on its caster's own turn spends the slot, no action)
-  if (by && def && !def.feature && !(def.burst && paired(s, def.name, "save"))) {
-    const going = !!def.conc && !asked.cast && caster?.concentrating === def.name;
-    if (going && meta?.has("quickened")) return { error: `Quickened Spell changes a spell as it is cast: ${def.name} is already running.` };
-    const acts = !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic");
-    const refused = (acts ? takeMagic(s, by, def.name, asked.extraAction) : undefined) ?? (!going && def.level ? takeSlot(s, by, def.name) : undefined);
-    if (refused) return refused;
-    if (def.burst) pair(s, by, def.name, "save");
+  // (a spell the table doesn't know spends a slot when it says spell and its level)
+  let slotted = "";
+  if (by && !def?.feature) {
+    const level = def ? (def.level ? asked.level ?? def.level : 0) : asked.spell ? asked.level ?? 0 : 0;
+    const half = def?.burst ? paired(s, by, def.name, "save", level) : false;
+    if (typeof half === "object") return half;
+    if (!half) {
+      const going = !!def?.conc && !asked.cast && caster?.concentrating === def.name;
+      if (going && meta?.has("quickened")) return { error: `Quickened Spell changes a spell as it is cast: ${def!.name} is already running.` };
+      const acts = !!def && !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic");
+      const refused = acts ? takeMagic(s, by, def!.name, asked.extraAction) : undefined;
+      if (refused) return refused;
+      const slot = castSlot(s, by, def?.name ?? asked.source ?? "the spell", going ? 0 : level, asked.free);
+      if ("error" in slot) return slot;
+      slotted = slot.text.trim();
+      if (def?.burst) pair(s, by, def.name, "save", level);
+    }
   }
   // Stunning Strike: a Monk with Focus Points in the scene spends one, once a turn
   let focused = "";
@@ -179,7 +192,7 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   }
   catch (e) { return { error: `${(e as Error).message}: give dice as "8d6" or "2d10+4".` }; }
   const half = input.half ?? true, parts = rolled.map((p) => ({ type: p.type, amount: p.r.total })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
-  const saves: TargetSave[] = [], lines: string[] = [cast.text.trim(), meta?.text, focused,meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
+  const saves: TargetSave[] = [], lines: string[] = [cast.text.trim(), slotted, meta?.text, focused,meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
   // a concentration spell's later call (a creature entering the Web) continues it; another spell replaces it
   if (input.concentration && by!.concentrating && by!.concentrating.trim().toLowerCase() !== input.source!.trim().toLowerCase())
     lines.push(endConcentration(s, by!, ` (${input.source} replaces it)`).trim());

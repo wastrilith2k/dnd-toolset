@@ -204,7 +204,8 @@ export function winRider(s: Scene, def: SaveSpell | undefined, by: Combatant | u
  * Blast's beams from by's level when the attacks list leaves them out. level for an attack the table doesn't know is refused */
 export function castAttack(atk: Attack, by: Combatant, level?: number): { atk: Attack; def?: AttackSpell } | { error: string } {
   const def = entry(ATTACK_SPELLS, atk.name);
-  if (!def) return level === undefined ? { atk } : { error: `level is a slot for a spell this tool knows: ${Object.values(ATTACK_SPELLS).filter((x) => x.level).map((x) => x.name).join(", ")}. ${atk.name}'s dice are its attacks list's.` };
+  // with the caster's slots in the scene, level names the slot a spell the table doesn't know is cast with
+  if (!def) return level === undefined || (atk.spell && by.slots) ? { atk } : { error: `level is a slot for a spell this tool knows: ${Object.values(ATTACK_SPELLS).filter((x) => x.level).map((x) => x.name).join(", ")}. ${atk.name}'s dice are its attacks list's.` };
   const bad = slot(def.name, def.level, level, by);
   if (bad) return { error: bad };
   const n = (level ?? def.level) - def.level, out = { ...atk, damage: atk.damage.map((p, i) => (i || !def.per ? p : { ...p, dice: scale(p.dice, def.per, n) })) };

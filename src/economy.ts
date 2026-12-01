@@ -43,13 +43,14 @@ export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean
 
 /** a spell made as an attack and a save (Ice Knife and its burst) is one casting: whether this half's other half already paid for it (mutates s,
  * using it up). Else the caller takes the casting's action and slot, then pairs this half (pair) */
-export function paired(s: Scene, name: string, half: "attack" | "save"): boolean {
+export function paired(s: Scene, by: Combatant, name: string, half: "attack" | "save", level?: number): boolean | { error: string } {
   const p = s.turn?.paired;
-  if (!p || p.name !== name || p.half === half) return false;
+  if (!p || p.by !== by.id || p.name !== name || p.half === half) return false;
+  if (level !== undefined && level !== p.level) return { error: `${name}'s attack and burst are one casting, at the same slot level: ${p.level}, not ${level}.` };
   delete s.turn!.paired;
   return true;
 }
-export const pair = (s: Scene, by: Combatant, name: string, half: "attack" | "save") => { if (s.turn?.actor === by.id) s.turn.paired = { name, half }; };
+export const pair = (s: Scene, by: Combatant, name: string, half: "attack" | "save", level: number) => { if (s.turn?.actor === by.id) s.turn.paired = { name, half, by: by.id, level }; };
 
 /** this turn's one spell slot spent on what (mutates s) */
 export function takeSlot(s: Scene, by: Combatant, what: string): { error: string } | undefined {

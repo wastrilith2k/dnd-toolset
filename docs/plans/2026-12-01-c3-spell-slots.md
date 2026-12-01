@@ -1,0 +1,32 @@
+# C3: spell slots
+
+**Why:** the biggest gap against the library's principle. Every tool says "spend the slot yourself", so a model can cast a 3rd-level spell with no slot left. om_runner spends slots on the server.
+
+## Opt-in
+
+A combatant with `slots` has them tracked: `[{ level, left, max, pact? }]`. Without `slots`, nothing changes.
+
+## Rules (SRD 5.2.1)
+
+- Casting a spell of level 1 or higher spends a slot of the level it is cast at. Cantrips don't. A concentration spell already running spends none.
+- A Long Rest brings back every slot; a Short Rest brings back Pact Magic's.
+- Arcane Recovery (Wizard): on a Short Rest, recover slots whose levels total at most half the Wizard level (rounded up), none of level 6 or higher; once per Long Rest.
+- Font of Magic (Sorcerer): a slot becomes Sorcery Points equal to its level (no more than the maximum). As a Bonus Action, points become a slot: levels 1 to 5 cost 2, 3, 5, 6, 7 and need Sorcerer level 2, 3, 5, 7, 9. Created slots go at a Long Rest.
+
+## What changes
+
+- `src/slots.ts`: `castSlot` (the turn's one slot from C2, then a real slot, Pact Magic's first) and `resolveFontOfMagic` (the `font_of_magic` tool).
+- Spent by `attack` (a spell attack: its `level`, else its table level), `save` (a table spell, or `spell: true` with `level`), `effect`, `heal` (with `by`), `mark` (new `level`, 1 when left out; a move spends none), `smite`, and `resolvePending`'s Shield.
+- `free: true` on `attack`, `save`, `effect`, `heal`, `mark` and `smite`: a feature or an item pays (Paladin's Smite, Favored Enemy, Armor of Shadows, a wand), so no slot is spent and the turn's slot isn't used.
+- `rest`: slots back; `recover` for Arcane Recovery (`Combatant.arcane: { level, used? }`).
+- From C2's review: Ice Knife's pairing is its caster's, and its second half must be at the same slot level.
+
+## Ponytails
+
+- The Sorcerer level for creating slots is read as `sorcery.max` (they're equal without feats).
+- A save with no table spell and no `level` spends nothing, as does a casting with no `by`.
+- Counterspell and rituals aren't known; ritual casting is `free`.
+
+## Tests (`test/slots.test.ts`)
+
+Each tool spending, refusing with none left (changing nothing), cantrips, running concentration, beams, Ice Knife, `free`, Pact slots, both rests, Arcane Recovery's limits, both Font of Magic directions, an unslotted creature unchanged, the tools in the AI SDK shape.
