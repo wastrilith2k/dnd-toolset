@@ -8,7 +8,7 @@ import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.t
 import { acOf, againstOf, armored, bearing, checkActs, endLasting, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { FREE, metaName, payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
-import { bonusStrike, eitherOnly, takeBonus } from "./economy.ts";
+import { bonusStrike, eitherOnly, takeBonus, takeMagic, takeSlot } from "./economy.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
@@ -97,9 +97,14 @@ const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
  * the first one's attacks are made (Action Surge, once a turn). text: " Attack 2 of 3." */
 export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?: boolean, one?: string): { text: string } | { error: string } {
   if (one && turn.bonus) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${turn.bonus}).` };
-  const actions = (turn.actions ?? 1) + (extraAction && (turn.actions ?? 1) < 2 && (turn.attacks ?? 0) >= per * (turn.actions ?? 1) ? 1 : 0);
+  // after the Magic action, the Attack action itself is Action Surge's
+  const surging = !turn.attacks && !!turn.magic;
+  if (surging && (!extraAction || turn.surged)) return { error: `${by.name} has taken its Magic action this turn (${turn.magic}): ${turn.surged ? "Action Surge is used" : "only Action Surge (once a turn) gives another action: extraAction: true"}.` };
+  const more = !surging && !!extraAction && !turn.surged && (turn.actions ?? 1) < 2 && (turn.attacks ?? 0) >= per * (turn.actions ?? 1);
+  const actions = (turn.actions ?? 1) + (more ? 1 : 0);
   if ((turn.attacks ?? 0) >= per * actions)
-    return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 ? " Only Action Surge (once a turn) gives another: extraAction: true." : ""}` };
+    return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 && !turn.surged ? " Only Action Surge (once a turn) gives another: extraAction: true." : turn.surged && actions < 2 ? " Action Surge is used." : ""}` };
+  if (surging || more) turn.surged = true;
   turn.actions = actions;
   turn.attacks = (turn.attacks ?? 0) + 1;
   return { text: ` Attack ${turn.attacks} of ${per * actions}.` };
@@ -206,6 +211,13 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const bonus = off ? "" : input.offhand && !nick ? "the off-hand attack" : spirit ? "Spiritual Weapon" : quick ? "Quickened Spell" : "";
   const taken = bonus ? takeBonus(s, by, bonus) : undefined;
   if (taken) return taken;
+  // a spell attack's casting (once for a beam spell's beams): the Magic action unless it's a Bonus Action, and a slot unless it's a cantrip or a
+  // concentration spell already running
+  if (atk.spell && !off && !running) {
+    const level = cast.def?.level ?? 0, going = !!cast.def?.conc && by.concentrating === cast.def.name;
+    const refused = (!spirit && !quick ? takeMagic(s, by, atk.name, input.extraAction) : undefined) ?? (level && !going ? takeSlot(s, by, atk.name) : undefined);
+    if (refused) return refused;
+  }
   const counted = counts ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by)) : { text: "" };
   if ("error" in counted) return counted;
   const count = counted.text + nick;

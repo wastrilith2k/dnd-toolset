@@ -182,6 +182,10 @@ export interface Turn {
   recast?: string[];
   /** each beam attack's current casting: the Metamagic it carries (Empowered and Seeking once used), Transmuted's damage type */
   beamMeta?: Record<string, { names: string[]; transmute?: string }>;
+  /** the spell that took the actor's Magic action, its Action Surge used, and the spell that spent the turn's one slot (economy.ts) */
+  magic?: string;
+  surged?: true;
+  slot?: string;
   /** the actor attacked with a Light weapon this turn (the off-hand attack follows one) */
   light?: true;
 }

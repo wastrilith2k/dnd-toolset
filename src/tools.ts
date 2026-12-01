@@ -35,6 +35,7 @@ const mode = (what: string) => z.enum(["normal", "advantage", "disadvantage", "b
   .describe(`Advantage or Disadvantage on the ${what} from circumstances only; both: it has each. Leave out conditions, traits and masteries: the tool adds them`);
 
 const slot = z.number().int().min(1).max(9);
+const surge = z.boolean().optional().describe("true: Action Surge pays for this spell's action, after the turn's Attack action (once a turn)");
 const meta = (options: string) => z.array(z.string()).optional()
   .describe(`The caster's Sorcerer Metamagic on this spell (by is the caster): ${options}. The tool checks they know it, spends the Sorcery Points, and applies it. One option per spell; Empowered and Seeking can join another`);
 const transmute = z.string().optional().describe("With the transmuted option: the new damage type (acid, cold, fire, lightning, poison or thunder)");
@@ -92,6 +93,7 @@ const saveInput = z.object({
   cast: z.boolean().optional().describe("true: a new casting of a concentration spell by already concentrates on (a second Web): the first one ends. Left out, a call on that spell continues it (Spirit Guardians' next turn)"),
   heroic: z.array(who("A creature using its Heroic Inspiration")).optional().describe("Creatures that reroll a failed save with their Heroic Inspiration"),
   indomitable: z.array(who("A Fighter using Indomitable")).optional().describe("Fighters who reroll a failed save with their level added (Indomitable, while they have a use)"),
+  extraAction: surge,
   metamagic: meta("Careful, Distant, Empowered, Extended, Heightened, Quickened, Subtle, Transmuted, Twinned"),
   careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the creatures that automatically succeed and take no damage (up to the caster's CHA modifier, at least 1)"),
   transmute,
@@ -106,6 +108,7 @@ const effectInput = z.object({
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter)"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn; Aura of Protection: the Paladin's CHA). Mage Armor reads the target's own DEX: leave mod out unless the tool says the target has none, then give the target's DEX modifier"),
   skill: z.string().optional().describe("Guidance's skill"),
+  extraAction: surge,
   metamagic: meta("Distant, Extended, Quickened, Subtle, Twinned"),
 });
 
@@ -171,6 +174,7 @@ const deathInput = z.object({
 
 const healInput = z.object({
   targets: z.array(who("A creature healed")).min(1),
+  extraAction: surge,
   by: who("Who casts a healing spell (refused while it can't cast spells: raging, in a Beast form)").optional(),
   spell: z.string().optional().describe('A healing spell or potion: "Cure Wounds", "Healing Word", "Mass Cure Wounds", "Mass Healing Word", "Prayer of Healing", "Heal", "False Life", "Potion of Healing" (Greater, Superior, Supreme)'),
   level: z.number().int().min(1).max(9).optional().describe("The spell slot's level (its lowest when left out)"),

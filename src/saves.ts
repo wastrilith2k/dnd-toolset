@@ -10,7 +10,7 @@ import { kill } from "./death.ts";
 import { armored, bearing, checkActs, endConcentration, rollDice } from "./lasting.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
-import { takeBonus } from "./economy.ts";
+import { takeBonus, takeMagic, takeSlot } from "./economy.ts";
 import { spendFocus } from "./focus.ts";
 import { rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { castSave, failRider, spellThrow, winRider } from "./spells.ts";
@@ -83,6 +83,8 @@ export interface SaveInput {
   cast?: boolean;
   /** by's Metamagic on this spell (metamagic.ts): Careful's chosen creatures (careful), Transmuted's new damage type (transmute) */
   metamagic?: string[]; careful?: string[]; transmute?: string;
+  /** Action Surge pays for this casting's action, after an Attack action (economy.ts) */
+  extraAction?: boolean;
 }
 /** one target's save: damage: its share before and after its defenses; conditions: the ones a failure gave it (none when immune or already in them) */
 export interface TargetSave {
@@ -137,6 +139,13 @@ export function resolveSave(scene: Scene, asked: SaveInput, rng: Rng = Math.rand
   if (meta?.has("extended") && input.rounds && input.rounds < 10) return { error: "Extended Spell doubles a duration of 1 minute or longer: rounds is under 10." };
   const taken = by && meta?.has("quickened") ? takeBonus(s, by, "Quickened Spell") : undefined;
   if (taken) return taken;
+  // a spell's casting: the Magic action (a later call of Call Lightning's or Moonbeam's too) and, cast anew above a cantrip, the turn's slot
+  if (by && def && !def.feature && !def.reaction) {
+    const going = !!def.conc && !asked.cast && caster?.concentrating === def.name;
+    const refused = (!meta?.has("quickened") && (!going || def.later === "magic") ? takeMagic(s, by, def.name, asked.extraAction) : undefined) ??
+      (!going && def.level ? takeSlot(s, by, def.name) : undefined);
+    if (refused) return refused;
+  }
   // Stunning Strike: a Monk with Focus Points in the scene spends one, once a turn
   let focused = "";
   if (by?.focus && def?.name === "Stunning Strike") {

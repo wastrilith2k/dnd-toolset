@@ -2,7 +2,7 @@
 // drops to 0 HP, a cast again moves it. Ported from obvious_mimic_runner src/play/marks.ts. Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { takeBonus } from "./economy.ts";
+import { takeBonus, takeSlot } from "./economy.ts";
 import { endConcentration, entry, reveal } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
@@ -27,7 +27,9 @@ export function placeMark(scene: Scene, { by, spell, target }: { by: string; spe
   if (rage) return { error: `${caster.name} is in a ${rage.name}: it can't cast spells.` };
   const taken = takeBonus(s, caster, sp.name); // casting it, or moving it
   if (taken) return taken;
-  const ended = old && caster.concentrating === sp.name ? "" : endConcentration(s, caster, ` (${sp.name} replaces it)`);
+  const moving = !!old && caster.concentrating === sp.name, slot = moving ? undefined : takeSlot(s, caster, sp.name); // casting it spends the turn's slot
+  if (slot) return slot;
+  const ended = moving ? "" : endConcentration(s, caster, ` (${sp.name} replaces it)`);
   s.marks = [...(s.marks ?? []).filter((m) => m !== old), { spell: sp.name, by: caster.id, on: on.id, die: sp.die, type: sp.type }];
   caster.concentrating = sp.name;
   const shown = reveal(s, caster);

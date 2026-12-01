@@ -16,9 +16,37 @@ export function takeBonus(s: Scene, by: Combatant, what: string): { error: strin
   const t = s.turn;
   if (!t?.tracked || t.actor !== by.id) return undefined;
   if (t.bonus) return { error: `${by.name} has used its Bonus Action this turn (${t.bonus}): ${what} takes one too.` };
-  const one = t.attacks ? eitherOnly(s, by) : undefined;
-  if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: it has attacked.` };
+  const one = t.attacks || t.magic ? eitherOnly(s, by) : undefined;
+  if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: it has ${t.magic ? "taken the Magic action" : "attacked"}.` };
   t.bonus = what;
+  return undefined;
+}
+
+/** whether by's actions and spell slot are counted: its own tracked turn, and it has attacksPerAction (a caster with no Extra Attack sets 1) */
+const counted = (s: Scene, by: Combatant) => !!s.turn?.tracked && s.turn.actor === by.id && by.attacksPerAction !== undefined;
+
+/** the Magic action taken for what (mutates s): one a turn, as Action Surge's action can't be it. After an Attack action it needs extra: Action
+ * Surge (once a turn) */
+export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean): { error: string } | undefined {
+  if (!counted(s, by)) return undefined;
+  const t = s.turn!;
+  if (t.magic) return { error: `${by.name} has taken its Magic action this turn (${t.magic}): Action Surge's extra action can't be the Magic action.` };
+  const one = t.bonus ? eitherOnly(s, by) : undefined;
+  if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${t.bonus}).` };
+  if (t.attacks) {
+    if (!extra || t.surged) return { error: `${by.name} has attacked this turn: ${what} takes the Magic action too.${t.surged ? " Action Surge is used." : " Only Action Surge (once a turn) gives another action: extraAction: true."}` };
+    t.surged = true;
+  }
+  t.magic = what;
+  return undefined;
+}
+
+/** this turn's one spell slot spent on what (mutates s) */
+export function takeSlot(s: Scene, by: Combatant, what: string): { error: string } | undefined {
+  if (!counted(s, by)) return undefined;
+  const t = s.turn!;
+  if (t.slot) return { error: `On a turn ${by.name} can spend only one spell slot: ${t.slot} spent it, so ${what} can't be cast.` };
+  t.slot = what;
   return undefined;
 }
 

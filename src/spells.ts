@@ -23,7 +23,7 @@ interface Part { dice: string; type: string; per?: string }
 interface SaveSpell {
   name: string; level: number; ability: Ability; damage?: Part[]; half?: false; targets?: number; more?: true; conditions?: string[]; holds?: "conc";
   // later: what a later call of its concentration costs its caster on its own turn
-  later?: "bonus";
+  later?: "bonus" | "magic";
   until?: "start"; rounds?: number; repeat?: true; hurtEnds?: true; conc?: true; noCover?: true; dis?: string; fails?: string; reaction?: true;
   fail?: "mock" | "flee" | "push" | "dust"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
 }
@@ -45,12 +45,12 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
   "thunderwave": { name: "Thunderwave", level: 1, ability: "con", damage: [d("2d8", "thunder", "1d8")], fail: "push" },
   "flaming sphere": { name: "Flaming Sphere", level: 2, ability: "dex", damage: [d("2d6", "fire", "1d6")], conc: true, later: "bonus" },
   "mind spike": { name: "Mind Spike", level: 2, ability: "wis", damage: [d("3d8", "psychic", "1d8")], targets: 1, conc: true },
-  "moonbeam": { name: "Moonbeam", level: 2, ability: "con", damage: [d("2d10", "radiant", "1d10")], conc: true },
+  "moonbeam": { name: "Moonbeam", level: 2, ability: "con", damage: [d("2d10", "radiant", "1d10")], conc: true, later: "magic" },
   "sleep": { name: "Sleep", level: 1, ability: "wis", conditions: ["Incapacitated"], holds: "conc", conc: true, repeat: true, then: ["Unconscious"], hurtEnds: true, sleeps: true },
   "stunning strike": { name: "Stunning Strike", level: 0, feature: true, ability: "con", targets: 1, conditions: ["Stunned"], until: "start", win: "stun" },
   "shatter": { name: "Shatter", level: 2, ability: "con", damage: [d("3d8", "thunder", "1d8")], dis: "construct" },
   "web": { name: "Web", level: 2, ability: "dex", conditions: ["Restrained"], holds: "conc", conc: true },
-  "call lightning": { name: "Call Lightning", level: 3, ability: "dex", damage: [d("3d10", "lightning", "1d10")], conc: true },
+  "call lightning": { name: "Call Lightning", level: 3, ability: "dex", damage: [d("3d10", "lightning", "1d10")], conc: true, later: "magic" },
   "fireball": { name: "Fireball", level: 3, ability: "dex", damage: [d("8d6", "fire", "1d6")] },
   "hypnotic pattern": { name: "Hypnotic Pattern", level: 3, ability: "wis", conditions: ["Charmed", "Incapacitated"], holds: "conc", conc: true, hurtEnds: true },
   "lightning bolt": { name: "Lightning Bolt", level: 3, ability: "dex", damage: [d("8d6", "lightning", "1d6")] },

@@ -7,7 +7,7 @@ import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
-import { takeBonus } from "./economy.ts";
+import { takeBonus, takeMagic, takeSlot } from "./economy.ts";
 import { spendMeta } from "./metamagic.ts";
 import { beginTurn, find, names } from "./scene.ts";
 import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.ts";
@@ -214,7 +214,7 @@ function describe(m: Mods = {}): string[] {
 /** caster's curated effect (EFFECTS, by name) on targets (the caster when none). level: the slot level (its lowest by default), or Rage's
  * Barbarian level; dc: a save spell's DC; mod: the caster's spellcasting ability modifier (Heroism's temp HP each turn); skill: Guidance's */
 /** metamagic: the caster's Metamagic on a spell (metamagic.ts: Extended, Distant, Quickened, Subtle, Twinned: spent and said; the tool adds no distances or targets) */
-export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[] }
+export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; extraAction?: boolean }
 export interface EffectResult { name: string; caster: string; on: string[]; text: string }
 
 /** caster's effect, applied: a save spell's targets save (saveThrow) and a failure takes it; a concentration spell (or Rage) ends the caster's
@@ -247,6 +247,10 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (quick && def.bonus) return { error: `${def.name} is already a Bonus Action: Quickened Spell does nothing for it.` };
   const taken = def.bonus || quick ? takeBonus(s, by, def.bonus ? def.name : "Quickened Spell") : undefined;
   if (taken) return taken;
+  if (def.level || def.cantrip) { // a spell: the Magic action unless it's a Bonus Action, and the turn's slot unless a cantrip
+    const refused = (!def.bonus && !quick ? takeMagic(s, by, def.name, input.extraAction) : undefined) ?? (def.level ? takeSlot(s, by, def.name) : undefined);
+    if (refused) return refused;
+  }
   // Twinned Spell: a single-target spell takes a second creature
   const max = (def.targets === "self" ? 1 : def.targets === "area" ? Infinity : def.targets + (def.more ? level - def.level : 0)) + (meta?.has("twinned") ? 1 : 0);
   if (ons.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };

@@ -6,7 +6,7 @@ import { rollPart, scale } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { has, inPlay } from "./conditions.ts";
 import { revive } from "./death.ts";
-import { takeBonus } from "./economy.ts";
+import { takeBonus, takeMagic, takeSlot } from "./economy.ts";
 import { bearing, entry } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
@@ -33,7 +33,7 @@ export const HEALS: Record<string, Heal> = {
  * Second Wind), amount (a number: Lay on Hands). temp: temporary HP instead (dice or amount; a temp spell is one already). source names it */
 /** by: who casts a healing spell (refused while it can't cast: Rage, Wild Shape) or uses a potion. With it, Healing Word, Mass Healing Word
  * and a potion take its Bonus Action; leave it out for a feature */
-export interface HealInput { targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string }
+export interface HealInput { targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string; extraAction?: boolean }
 export interface HealResult { source: string; rolled: number; dice: string; healed: { target: string; amount: number; hp: number; tempHp?: number; up?: true }[]; text: string }
 
 /** the heal, rolled once for all its targets: each regains HP up to its maximum (a dying one wakes), or temporary HP that stay only when higher.
@@ -54,6 +54,8 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   if (mute) return { error: `${by!.name} is in a ${mute.name}: it can't cast spells.` };
   const taken = by && h?.bonus ? takeBonus(s, by, h.name) : undefined; // Healing Word, a potion
   if (taken) return taken;
+  const spent = by && h?.level ? (!h.bonus ? takeMagic(s, by, h.name, input.extraAction) : undefined) ?? takeSlot(s, by, h.name) : undefined; // a healing spell
+  if (spent) return spent;
   const ons: Combatant[] = [];
   for (const t of input.targets) {
     const on = find(s, t);
