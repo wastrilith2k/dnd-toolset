@@ -71,3 +71,31 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   const l = land(s, on, parts, rng, { halve: react.kind === "halve", crit: p.crit }), rider = hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt); // a spell's (Chill Touch)
   return { scene: s, result: { ...base, damage: { parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${deflected}${react.kind === "halve" ? "Halved, it lands" : "It lands"}: ${p.dice}. ${l.text}${rider}${shown}` } };
 }
+
+/** react's reaction: what the tool offers, by name */
+export interface ReactionInput { reaction: string; /** Parry's bonus to AC, from the stat block */ ac?: number; free?: boolean }
+
+/** the waiting hit's reaction by name: none, Shield (+5 AC), Uncanny Dodge (half the damage), Deflect Attacks, Parry (ac more AC against a melee hit).
+ * Uncanny Dodge, Deflect Attacks and Parry need the trait on the target. ponytail: that the target can see the attacker (Uncanny Dodge) and holds
+ * a weapon (Parry) is the app's; Shield's trigger is the held hit itself */
+export function resolveReaction(scene: Scene, input: ReactionInput, rng: Rng = Math.random): Outcome<AttackResult> {
+  const p = scene.pending;
+  if (!p) return { error: "No hit is waiting for a reaction." };
+  const on = find(scene, p.on), name = input.reaction.trim().toLowerCase();
+  if (!on) return { error: "The held hit's target is gone from the scene." };
+  const need = (trait: string) => (has(on.traits, trait) ? undefined : { error: `${on.name} has no ${input.reaction.trim()} (the trait): leave it out of its traits and the reaction isn't its. Reactions it can take: none${has(on.traits, "uncanny dodge") ? ", Uncanny Dodge" : ""}${has(on.traits, "deflect attacks") ? ", Deflect Attacks" : ""}${has(on.traits, "parry") ? ", Parry" : ""}, Shield.` });
+  switch (name) {
+    case "none": return resolvePending(scene, { kind: "none" }, rng);
+    case "shield": return resolvePending(scene, { kind: "ac", ac: 5, name: "Shield", ...(input.free ? { free: true } : {}) }, rng);
+    case "uncanny dodge": return need("uncanny dodge") ?? resolvePending(scene, { kind: "halve" }, rng);
+    case "deflect attacks": return resolvePending(scene, { kind: "deflect" }, rng);
+    case "parry": {
+      const missing = need("parry");
+      if (missing) return missing;
+      if (!p.melee) return { error: "Parry answers a melee attack roll: this hit isn't one." };
+      if (!Number.isInteger(input.ac) || input.ac! < 1 || input.ac! > 9) return { error: "Parry adds its stat block's bonus to AC: give ac (2 for a Bandit, 4 for an Erinyes)." };
+      return resolvePending(scene, { kind: "ac", ac: input.ac!, name: "Parry" }, rng);
+    }
+    default: return { error: `${input.reaction.trim().slice(0, 30)} isn't a reaction this tool knows: none, Shield, Uncanny Dodge, Deflect Attacks, Parry.` };
+  }
+}

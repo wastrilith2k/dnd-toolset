@@ -1,11 +1,7 @@
 // One seeded fight through the tools, as a model and its app would play it: schema-checked inputs, the scene kept as JSON between calls (as an
 // app's storage would), the invariants after every call. The same seed replays the same fight.
-import { resolveAttack } from "../src/attack.ts";
-import type { AttackInput } from "../src/attack.ts";
 import { resolveInitiative } from "../src/checks.ts";
 import { seeded } from "../src/dice.ts";
-import { resolvePending } from "../src/pending.ts";
-import type { Reacted } from "../src/pending.ts";
 import { dndTools } from "../src/tools.ts";
 import { nextTurn } from "../src/turns.ts";
 import type { Outcome, Scene } from "../src/types.ts";
@@ -42,30 +38,22 @@ async function play(seed: number, steps: number): Promise<Fight> {
   let turnOf = "", spent = new Map<string, number>();
   for (let step = 0; step < steps; step++) {
     handed = [];
-    const scene = read(), move = next(scene), before = kept, was = saves, name = "tool" in move ? move.tool : `app:${move.app}`;
+    const scene = read(), move = next(scene), before = kept, was = saves, name = move.tool;
     const fail = (...problems: string[]): Fight => ({ failure: { seed, step, move, problems }, succeeded, paths, refused, log });
     const key = `${scene.round}:${scene.turn?.actor}`;
     if (key !== turnOf) { turnOf = key; spent = new Map(); }
     const had = new Map(scene.combatants.map((c) => [c.id, slotsLeft(c)]));
     let error: string | undefined, text: unknown;
     try {
-      if ("tool" in move) {
-        const tool = tools[move.tool as keyof typeof tools] as { inputSchema: { safeParse(x: unknown): { success: boolean; data?: unknown; error?: unknown } }; execute(i: unknown, c: unknown): Promise<{ error?: string; text?: unknown }> };
-        const parsed = tool.inputSchema.safeParse(move.input);
-        if (!parsed.success) return fail(`the player's input doesn't fit the schema: ${String(parsed.error)}`);
-        const dropped = Object.keys(move.input).filter((k) => !(k in (parsed.data as object)));
-        if (dropped.length) return fail(`the schema silently dropped ${dropped.join(", ")}: that input was never played`);
-        const out = await tool.execute(parsed.data, {});
-        error = out.error;
-        text = out.text;
-        if (handed.some((s) => JSON.stringify(s) !== before)) return fail("the handler changed the scene it was given");
-      } else {
-        const input = structuredClone(scene);
-        const out = move.app === "hold" ? resolveAttack(input, move.input as unknown as AttackInput, dice) : resolvePending(input, move.input as unknown as Reacted, dice);
-        if (JSON.stringify(input) !== before) return fail("the handler changed the scene it was given");
-        if ("error" in out) error = out.error;
-        else { text = out.result.text; kept = JSON.stringify(out.scene); saves++; }
-      }
+      const tool = tools[move.tool as keyof typeof tools] as { inputSchema: { safeParse(x: unknown): { success: boolean; data?: unknown; error?: unknown } }; execute(i: unknown, c: unknown): Promise<{ error?: string; text?: unknown }> };
+      const parsed = tool.inputSchema.safeParse(move.input);
+      if (!parsed.success) return fail(`the player's input doesn't fit the schema: ${String(parsed.error)}`);
+      const dropped = Object.keys(move.input).filter((k) => !(k in (parsed.data as object)));
+      if (dropped.length) return fail(`the schema silently dropped ${dropped.join(", ")}: that input was never played`);
+      const out = await tool.execute(parsed.data, {});
+      error = out.error;
+      text = out.text;
+      if (handed.some((s) => JSON.stringify(s) !== before)) return fail("the handler changed the scene it was given");
     } catch (e) {
       return fail(`threw: ${(e as Error).stack}`);
     }

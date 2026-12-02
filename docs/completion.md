@@ -17,6 +17,10 @@
 | C7 | **SRD check, features**: three reviewers compared the built rules with the SRD 5.2.1 PDF (`docs/srd-audit.md`); class features, traits and Metamagic fixed | merged 2026-12-01 (approved on the second pass) |
 | C8 | **SRD check, core combat**: conditions, grapple escape, 0 HP with temporary HP, Vex, Charmed | merged 2026-12-01 (approved on the second pass) |
 | C9 | **SRD check, spells and stat blocks** | merged 2026-12-01 (approved on the second pass) |
+| C10 | **Reactions as tools** (`docs/evaluation-2026-12-02.md`, E1): `hold` on `attack`, a `react` tool | in review |
+| C11 | **Generic lasting effects and the buffs done wrong** (E2, E3, E5, E6): Haste, Rage's clock and Strength test, Faerie Fire against Invisible, an `effect` that takes any mods | next |
+| C12 | **What the tool rolls that the model can't change** (E4, E7): a crit range, reroll traits, once-a-turn rider dice, the turn's action for save-based and breath actions and legendary actions | next |
+| C13 | **Knock-out, revive, remove Exhaustion, a `player` marker for `d20`, and the coverage table** (E8, E9, E10) | next |
 
 **Not on the list** (see Q3): distances and positions, magic items and potion effects beyond healing, class features that are narration or judgement, and moving any app onto the library.
 
@@ -47,3 +51,5 @@
 | Q21 | Calling Hex or Hunter's Mark on a new creature while the old one is up used to be refused. Now? | **A new casting** (the SRD allows it): it takes the Bonus Action and a slot | Ask for a flag that must say it is a new casting |
 | Q22 | Some rules need what the library doesn't hold: Slow's 25% failure needs to know a spell has a Somatic component; Moonbeam's no shape-shifting inside it needs positions; Indomitable on saves the library rolls by itself needs the player's answer mid-call. How far to go? | **Told, not modelled:** each is a `ponytail:` ceiling or a line the model reads | Name the ones worth new state |
 | Q23 | Prayer of Healing also gives a Short Rest's benefits. Apply them automatically? | **No:** the result says to call `rest` (spending Hit Point Dice is each player's choice) | Ask for `heal` to take the dice to spend |
+| Q24 | An independent evaluator (another model) found the run not yet complete after C9. How far to go? | **All of its list**, as C10 to C13, each with a plan, tests and a fresh review; "complete" now also means a rule-by-rule coverage table | Say which of its findings to drop |
+| Q25 | Held hits: a second attack and the `turn` tool are refused while a hit waits for its reaction (a new turn used to drop it silently). Too strict for an app? | **Refuse:** a forgotten reaction is a lost hit; `react` with `none` lands it | Ask for `turn` to land it as `none` instead |

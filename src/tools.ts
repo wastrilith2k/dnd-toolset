@@ -11,6 +11,7 @@ import { resolveHide } from "./hide.ts";
 import { resolveRest } from "./rest.ts";
 import { resolveInspire } from "./inspiration.ts";
 import { resolveEffect, resolveEnd } from "./lasting.ts";
+import { resolveReaction } from "./pending.ts";
 import { placeMark } from "./marks.ts";
 import { resolveSave } from "./saves.ts";
 import { resolveSmite } from "./smite.ts";
@@ -47,6 +48,7 @@ const known = (t: Record<string, { name: string }>) => Object.values(t).map((x) 
 
 const attackInput = z.object({
   attacker: who("Who attacks"),
+  hold: z.boolean().optional().describe("true when the target can still react (Shield, Uncanny Dodge, Deflect Attacks, Parry): a hit's damage is rolled but waits; then call react. Not for a hit with no reaction to wait for"),
   attack: z.string().describe('The attack\'s name as the attacker\'s attacks list it, e.g. "Rapier", "Eldritch Blast"'),
   target: who("Who is attacked"),
   mode: mode("attack roll (the Help action, an unseen attacker)"),
@@ -121,6 +123,12 @@ const effectInput = z.object({
   extraAction: surge,
   free,
   metamagic: meta("Careful and Heightened (a save spell; careful names Careful's creatures), Distant, Extended, Quickened, Subtle, Twinned (only a spell that targets one more creature per slot level, as Hold Person, Bless and Chain Lightning do: it takes one more)"),
+});
+
+const reactInput = z.object({
+  reaction: z.string().describe('"none" (the hit lands as it is), "Shield", "Uncanny Dodge", "Deflect Attacks" or "Parry"'),
+  ac: z.number().int().min(1).max(9).optional().describe("Parry only: the bonus to AC its stat block gives (2 for a Bandit, 4 for an Erinyes)"),
+  free,
 });
 
 const endInput = z.object({
@@ -264,7 +272,7 @@ const FONT =
   "Bonus Action; the slot goes at a Long Rest). The tool checks the points, the slots and the Sorcerer level. Never move them yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const ATTACK =
-  "One attack roll: a weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
+  "One attack roll (with hold: true, a hit whose target can still react: its damage waits for the react tool): a weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
   "only on a hit, rolls the damage (with the attacker's Hex or Hunter's Mark when it is on the target, and doubled dice on a critical hit), " +
   "applies the target's resistances and changes its HP. Each Eldritch Blast beam and Scorching Ray ray is its own call; the tool counts them. " +
   "A spell attack above its lowest slot takes level. A Sorcerer's Metamagic on it (metamagic: Empowered, Seeking, Transmuted) is the tool's: it spends the points. Spells' riders are the tool's (Guiding Bolt's Advantage, Chill Touch's no healing, Ray of Sickness's Poisoned). The weapon's " +
@@ -308,6 +316,12 @@ const CHECK =
   "An ability check, with a skill or not: the tool adds the creature's bonus, its conditions (Poisoned, Frightened), Exhaustion, Rage and " +
   "Guidance, and Reliable Talent; against a dc it says success or failure, and a success can end a condition (ends: escaping a grapple). " +
   "Ending a condition, or stabilizing a dying creature (stabilize), is the creature's action. Never roll a check yourself. " + TURN_COSTS + "An {error} changed nothing.";
+
+const REACT =
+  "The target's reaction to a hit that is waiting (attack with hold: true): none lands it as it is; Shield adds 5 AC until the start of its turn (a hit " +
+  "that falls below the new AC becomes a miss; it spends a slot when the scene has them); Uncanny Dodge halves the damage; Deflect Attacks takes the " +
+  "Monk's roll off it; Parry adds its stat block's ac to the AC against a melee attack. The reaction is one a round; Uncanny Dodge, Deflect Attacks and Parry " +
+  "need the trait. Never decide whether a reaction saves the target yourself. An {error} changed nothing: the hit still waits (call react again, or none).";
 
 const INITIATIVE =
   "Roll Initiative for the fight: each creature's DEX check (Invisible: Advantage, Incapacitated: Disadvantage). The order becomes the " +
@@ -381,6 +395,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
   });
   return {
     attack: bind(ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
+    react: bind(REACT, reactInput, (i, s, rng) => resolveReaction(s, i, rng)),
     mark: bind(MARK, markInput, (i, s) => placeMark(s, { ...i, by: i.caster })),
     font_of_magic: bind(FONT, fontInput, (i, s) => resolveFontOfMagic(s, i)),
     smite: bind(SMITE, smiteInput, (i, s, rng) => resolveSmite(s, i, rng)),

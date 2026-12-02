@@ -39,9 +39,11 @@ export const PATHS: Record<string, Seen> = {
   "uses spent": says(/: \d+ of \d+ left\./),
   "Lay on Hands' cure": (c) => c.tool === "heal" && !!c.input.cure && c.before.combatants.some((x) => poisoned(x) && !poisoned(named(c.after, x.id))),
   "Arcane Recovery": says(/Arcane Recovery:/),
-  "held hit": (c) => c.tool === "app:hold" && /waits for/.test(c.text),
+  "held hit": (c) => c.tool === "attack" && !!c.input.hold && /waits for/.test(c.text),
   "Deflect Attacks": says(/Deflect Attacks:/),
-  "Shield": (c) => c.tool === "app:react" && (c.after.lasting ?? []).some((l) => l.name === "Shield" && !(c.before.lasting ?? []).some((x) => x.name === "Shield" && x.on === l.on)),
+  "Uncanny Dodge": (c) => c.tool === "react" && c.input.reaction === "Uncanny Dodge" && /Halved/.test(c.text),
+  "Parry": (c) => c.tool === "react" && c.input.reaction === "Parry" && /Parry|AC/.test(c.text),
+  "Shield": (c) => c.tool === "react" && (c.after.lasting ?? []).some((l) => l.name === "Shield" && !(c.before.lasting ?? []).some((x) => x.name === "Shield" && x.on === l.on)),
   "recharge roll": says(/recharge \d?d6/),
   "Regeneration": says(/Regeneration: /),
   "concentration broken or replaced": says(/concentration on [^.]+ ends/),
@@ -54,6 +56,6 @@ export const PATHS: Record<string, Seen> = {
 };
 
 export const pathsOf = (move: Move, text: string, before: Scene, after: Scene): string[] => {
-  const call: Call = { tool: "tool" in move ? move.tool : `app:${move.app}`, input: move.input, text, before, after };
+  const call: Call = { tool: move.tool, input: move.input, text, before, after };
   return Object.keys(PATHS).filter((k) => PATHS[k]!(call));
 };

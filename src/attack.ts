@@ -122,6 +122,7 @@ export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?
  * against the target (Faerie Fire, Blur, Dodge), Reckless Attack's, a weapon hit's extra damage (Rage, Enlarge, Divine Favor); Invisibility ends
  * once its bearer has attacked. */
 export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.random): Outcome<AttackResult> {
+  if (scene.pending) return { error: `A hit on ${find(scene, scene.pending.on)?.name ?? scene.pending.on} is waiting for its reaction: call react (none lands it as it is) before another attack.` };
   const s = structuredClone(scene), by = find(s, input.attacker), on = find(s, input.target);
   if (!by) return { error: `No combatant "${input.attacker}". In the scene: ${names(s)}.` };
   if (!on) return { error: `No combatant "${input.target}". In the scene: ${names(s)}.` };
@@ -360,7 +361,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
   if (input.hold) { // ponytail: no mastery, Cleave or smite on a held hit (a foe's, on a PC who can react); a spell's rider lands with it (pending.ts)
-    s.pending = { by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
+    s.pending = { melee: !atk.spell && !atk.ranged, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
       text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}${paid && ` ${paid}.`}` } };
   }

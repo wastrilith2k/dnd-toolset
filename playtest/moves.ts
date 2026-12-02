@@ -8,7 +8,7 @@ import { METAMAGIC, TRANSMUTE } from "../src/metamagic.ts";
 import { SAVE_SPELLS } from "../src/spells.ts";
 import type { Combatant, Scene } from "../src/types.ts";
 
-export type Move = { tool: string; input: Record<string, unknown> } | { app: "hold"; input: Record<string, unknown> } | { app: "react"; input: Record<string, unknown> };
+export type Move = { tool: string; input: Record<string, unknown> };
 
 /** the widths of the slices below, added up: a slice past it would never be played (fight.ts checks every tool succeeded somewhere) */
 const TOTAL = 103;
@@ -34,8 +34,8 @@ export function mover(random: () => number) {
     const targets = () => [...new Set(Array.from({ length: chance(0.7) ? 1 : int(2, 3) }, () => any().name))];
     const holding = (trait: (c: Combatant) => unknown) => { const xs = all.filter(trait); return xs.length && chance(0.85) ? pick(xs) : actor(); };
     if (s.pending && chance(0.5)) {
-      const kind = pick(["none", "halve", "ac", "deflect"]);
-      return { app: "react", input: kind === "ac" ? { kind, ac: 5, ...maybe(0.7, "name", () => "Shield"), ...flag(0.1, "free") } : { kind } };
+      const reaction = pick(["none", "Shield", "Uncanny Dodge", "Deflect Attacks", "Parry"]);
+      return { tool: "react", input: { reaction, ...(reaction === "Parry" ? { ac: 2 } : {}), ...(reaction === "Shield" ? flag(0.1, "free") : {}) } };
     }
     // follow-ups a player makes and a random one hardly ever does: what the last call opened up, and the setups some rules need
     const cleave = s.turn?.cleave;
@@ -52,9 +52,15 @@ export function mover(random: () => number) {
     if (raging && rager.hp > 0 && chance(0.08)) return { tool: "damage", input: { targets: [rager.name], damage: [{ dice: "12d6", type: "psychic" }] } };
     const wizard = all.find((c) => c.id === "wizard")!, low = wizard.slots?.find((x) => x.left < x.max && x.level < 6);
     if (low && !wizard.arcane?.used && wizard.hp > 0 && chance(0.02)) return { tool: "rest", input: { kind: "short", who: [wizard.name], recover: [{ who: wizard.name, levels: [low.level] }] } };
-    const monk = all.find((c) => c.id === "monk")!;
-    if (s.pending?.on === monk.id && chance(0.6)) return { app: "react", input: { kind: "deflect" } };
-    if (turn && turn.id !== "monk" && turn.attacks?.length && !s.pending && chance(0.01)) return { app: "hold", input: { attacker: turn.name, attack: turn.attacks[0]!.name, target: monk.name, hold: true } };
+    // a held hit on a creature with a reaction of its own is answered with it, and a foe sometimes holds one on such a creature
+    const reacts = all.filter((c) => c.traits?.some((k) => ["Deflect Attacks", "Uncanny Dodge", "Parry"].includes(k)));
+    const waiting = all.find((c) => c.id === s.pending?.on);
+    if (waiting && chance(0.6)) {
+      const own = (waiting.traits ?? []).filter((k) => ["Deflect Attacks", "Uncanny Dodge", "Parry"].includes(k));
+      if (own.length) { const reaction = pick(own); return { tool: "react", input: { reaction, ...(reaction === "Parry" ? { ac: 2 } : {}) } }; }
+    }
+    const victim = pick(reacts);
+    if (turn && turn.id !== victim.id && turn.attacks?.length && !s.pending && chance(0.03)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks[0]!.name, target: victim.name, hold: true } };
     const roll = random() * TOTAL;
     let upTo = 0;
     const slice = (width: number) => (upTo += width) > roll;
@@ -68,7 +74,7 @@ export function mover(random: () => number) {
         ...maybe(0.04, "cunningAlso", () => pick(Object.keys(CUNNING))), ...(by.metamagic ? meta(0.25) : {}), ...maybe(0.15, "level", () => int(1, 5)), ...flag(0.05, "free"),
         ...flag(0.05, "legendaryAction"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])),
       };
-      return chance(0.08) ? { app: "hold", input: { ...input, hold: true } } : { tool: "attack", input };
+      return { tool: "attack", input: chance(0.08) ? { ...input, hold: true } : input };
     }
     if (slice(12)) {
       const by = actor(), table = chance(0.65), source = table ? pick(Object.values(SAVE_SPELLS)).name
