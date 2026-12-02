@@ -3,6 +3,7 @@
 // damage (concentrationSave), the damage-triggered repeat save (damageSaves), and the effect and end tools' handlers. Ported from
 // obvious_mimic_runner src/play/spell-effects.ts, rollmods.ts and concentration.ts, onto many creatures. Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { revive } from "./death.ts";
@@ -271,6 +272,8 @@ const DICE = /^[+-]?\d{1,2}(d\d{1,3})?([+-]\d{1,2}(d\d{1,3})?)*$/;
 function customDef(name: string, c: CustomEffect): Def | { error: string } {
   const bad = [c.attack, c.save, c.damage?.dice, c.retaliate?.dice].filter((x) => x !== undefined).find((x) => !DICE.test(x!));
   if (bad) return { error: `"${bad.slice(0, 20)}" isn't dice for a mod: give "+1d4", "-1d4", "+2" or "2d8".` };
+  const unrolled = [c.damage?.dice, c.retaliate?.dice].filter((x) => x !== undefined).find((x) => { try { rollPart(x!, () => 0.5); return false; } catch { return true; } }); // damage dice are rolled: no leading sign
+  if (unrolled) return { error: `"${unrolled.slice(0, 20)}" isn't damage dice: a damage mod is positive dice or a number ("1d4", "+1", "2d8").` };
   const many = [c.attack, c.save, c.damage?.dice, c.retaliate?.dice].filter((x) => x !== undefined).find((x) => [...x!.matchAll(/(\d+)d\d+/g)].reduce((n, m) => n + Number(m[1]), 0) > 10);
   if (many) return { error: `"${many.slice(0, 20)}" has more than 10 dice: a mod is a few dice (Fire Shield's 2d8, Bless's 1d4).` };
   const mods: Mods = {

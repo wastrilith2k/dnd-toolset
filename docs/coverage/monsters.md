@@ -1,0 +1,72 @@
+# Coverage: stat blocks, recurring monster traits and the SRD Beasts
+
+Part of the [coverage table](index.md): the status key is there. The library holds no monster list: the app maps a stat block into a `Combatant` (AC, HP, saves, attacks, `traits`, `resist`, `immune`, `recharge`, `uses`, `legendaryActions`, `legendary`, `regenerate`). These rows say what the tools then do with it. The number after a trait is how many SRD stat blocks carry it. `[run]`: confirmed by running the handler through `dndTools`. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+
+## Stat block rules
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| AC, Initiative, HP, ability scores, saves, skills | 43425 | `app` | mapped into `ac`, `initiative`, `hp`, `saves`, `skills`, `checks` |
+| Resistances, Vulnerabilities, Immunities (damage and conditions) | 43597 | `tool` | `resist`, `vuln`, `immune` [run] |
+| Senses (Blindsight, Truesight, Darkvision, Tremorsense) | 43664 | `app` | who sees whom is the app's; see the Invisible gap in rules.md |
+| Gear, ammunition, languages, telepathy, CR and XP | 43629 | `excluded` | items and narration |
+| Attack notation: an attack roll, Hit damage | 43914 | `tool` | an `attacks` entry; `attack` [run] |
+| Attack notation: a Hit's rider (Prone, Grappled with an escape DC, Poisoned) | 43914 | `generic` | `condition` after the hit (`by`, `escape`, `until`); a rider with its own save is `save` [run] |
+| Saving throw effect notation: Failure, Success, half damage | 43932 | `generic` | `save` with `ability`, `dc`, `damage`, `conditions`, `half`; `magical: true` for magic that isn't a spell [run] |
+| Multiattack | 43949 | `tool` | `attacksPerAction`: the attacks counted on its tracked turn [run] |
+| A Multiattack that mixes attacks with another ability | 43949 | `app` | the count is one number: which attacks it may mix is the model's reading |
+| Spellcasting: At Will and X/Day spells | 43957 | `tool` | `uses` entries with the spell's name (At Will: `free: true`); the spell's own tool |
+| Bonus Actions | 43980 | `gap` | a monster's own Bonus Action ability (Nimble Escape, a Bonus Action teleport or heal) through `save` or `condition` isn't counted against the turn's one |
+| Reactions | 43989 | `tool` | one a round; `react` knows Parry and Shield, an off-turn `attack` spends it [run] |
+| A reaction with its own text (Protective Magic's Counterspell, a redirect, a riposte with a save) | 43989 | `gap` | a reaction that isn't an attack or one of `react`'s four isn't spent by any tool |
+| Legendary Actions: one after another creature's turn, a count a round | 43993 | `tool` | `legendaryAction: true` on `attack`, `save`, `effect`; back at the start of its turn [run] |
+| Legendary Resistance | 44090 | `tool` | `legendary`: a failed save becomes a success, a use spent; kept when failing would change nothing [run] |
+| Legendary Resistance and Legendary Actions "in Lair" | 44090 | `app` | the app sets the higher numbers when the fight is in the lair |
+| Limited Usage: X/Day | 44012 | `tool` | a `uses` entry with the ability's name: spent by `save`, `attack`, `heal` naming it; back by `back` [run] |
+| Limited Usage: Recharge X-Y | 44019 | `tool` | `recharge: [{ name, min }]`: spent on use, a d6 at the start of its turn [run] |
+| Limited Usage: Recharge after a Short or Long Rest | 44028 | `tool` | `rest` brings a spent Recharge ability and `uses` back |
+| A listed ability is the turn's action | 43908 | `tool` | Fire Breath then a full Multiattack is refused; `replaces: true` makes it one attack [run] |
+| A monster that can't act using a listed ability | 43908 | `gap` | `save` with `by` isn't refused for a Stunned monster (the app's to refuse) [run] |
+| Monster death at 0 HP; a notable NPC's death saves | 2313 | `tool` | no `deathSaves`: out at 0 HP; with it: dying like a character |
+| Bloodied triggers | 32757 | `app` | half HP is the app's to read |
+
+## Recurring traits and actions
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Magic Resistance (34) | 44498 | `tool` | trait: Advantage on saves against spells (`spell: true`) and magical effects (`magical: true`) [run] |
+| Pack Tactics (18) | 49856 | `tool` | trait: Advantage with `ally: true` [run] |
+| Regeneration (4) | 52131 | `tool` | `regenerate: { hp, stop, zero }`: at the start of its turn; a stop type switches it off; a Troll's 0 HP [run] |
+| Undead Fortitude | 56598 | `tool` | trait: CON save DC 5 + the damage, unless Radiant or a crit [run] |
+| Parry (7) | 44680 | `tool` | `react` `reaction: "Parry"` with `ac` on a held melee hit [run] |
+| Breath weapons (Fire, Cold, Lightning, Acid, Poison Breath) | 45577 | `tool` | `save` with `by` and `source` naming the `recharge` entry [run] |
+| Condition breaths (Sleep, Paralyzing, Slowing, Weakening, Repulsion Breath) | 45580 | `generic` | `save` with `conditions`, `repeat`, `rounds`; `replaces: true` where the Multiattack says so |
+| Frightful Presence (4) | 45088 | `generic` | `save` (WIS, Frightened, `repeat`, `rounds: 10`); its use through `uses` [run] |
+| Swallow (7), Engulf | 44823 | `generic` | `condition` Blinded and Restrained with `by`; the acid each turn is `damage`; the escape rule is the model's |
+| Constrict, Tentacle, a bite that grapples | 44888 | `generic` | `condition` `add: ["Grappled"]`, `by`, `escape` [run] |
+| Pounce, Trample, Charge, a bite that knocks Prone | 45091 | `generic` | `condition` `add: ["Prone"]`, or `save` when the stat block gives one; "moved 20 ft" is positions |
+| Life Drain (3): the HP maximum falls by the damage | 54287 | `gap` | only Harm lowers the HP maximum; the app must edit `maxHp` |
+| Death Burst (5) | 51086 | `generic` | `save` with `by`: an effect that outlives its creature is allowed |
+| Fire Aura (4), damage to a creature that touches or hits it | 44483 | `generic` | `damage`; `effect` `custom` `retaliate` for a melee attacker |
+| Sunlight Sensitivity (5) | 47508 | `generic` | `mode: "disadvantage"` while the app says it is in sunlight |
+| Swarm (7): no HP regained, no temporary HP | 47081 | `gap` | `heal` isn't refused for a swarm |
+| Shape-Shift (13) | 47418 | `app` | the app swaps the statistics |
+| Spellcasting (47) | 45054 | `tool` | see the stat block rule above |
+| Invisibility as an action (5) | 50420 | `generic` | `condition` `add: ["Invisible"]`, or `effect` `name: "Invisibility"` with `free` |
+| Nimble Escape (6) | 48786 | `generic` | `hide` with `cunning: true` once the app lists the "Cunning Action" trait; Disengage is narration |
+| Divine Aid, Hurl Flame, Guiding Light and other spell-like actions | 46989 | `generic` | `heal`, `attack` or `save` with the stat block's numbers |
+| Diabolical, Demonic and Exalted Restoration | 44756 | `app` | where it revives is narration; the app removes the combatant |
+| Immutable Form (4), Amorphous (4), Incorporeal Movement (4) | 46465 | `app` | narration; nothing in the tools shape-shifts a monster |
+| Amphibious, Hold Breath, Water Breathing, Spider Climb, Web Walker, Ice Walk, Flyby, Leap, Standing Leap, Teleport, Misty Step, Siege Monster, Illumination, Terrain | 44061 | `excluded` | movement, positions and objects (Flyby: the model doesn't call the Opportunity Attack) |
+| Coven Magic, Protective Magic | 49539 | `app` | shared slots are the app's; Protective Magic's Shield is `react` |
+
+## SRD Beasts
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| The 64 Beasts of CR 1 or less (Ape to Wolf) | 56648 | `tool` | `BEASTS`: AC, size, Speed, STR/DEX/CON, attacks, Multiattack count; `wild_shape` takes one by name [run] |
+| A Beast's rider on a hit (a Wolf's Prone, a Giant Spider's poison, a Constrictor Snake's grapple) | 60309 | `generic` | `condition` or `save` after the hit: the table carries no riders |
+| A Beast's traits (Pack Tactics, Keen senses, Charge, Pounce, Flyby) | 58908 | `app` | the table carries none: in Wild Shape the app adds them to `traits` |
+| The Ape's Rock (Recharge 6) | 56671 | `tool` | a `recharge` entry while in the form |
+| Beasts above CR 1 (Brown Bear is CR 1; Giant Ape, Mammoth, Tyrannosaurus Rex, ...) | 57546 | `app` | not in `BEASTS`: a stat block the app maps (a Moon Druid's forms aren't in the SRD) |
+| Beasts as mounts, familiars and companions | 60241 | `app` | combatants of the app's |

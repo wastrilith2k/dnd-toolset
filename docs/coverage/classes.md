@@ -1,0 +1,260 @@
+# Coverage: the 12 classes and their SRD subclasses
+
+Part of the [coverage table](index.md): the status key is there. Every feature that touches a fight or a rest has a row; features that are only narration, travel or downtime share one row per class. "The sheet's" means the app maps the finished number into the Scene (`ac`, `toHit`, damage dice, `saves`). `[run]`: confirmed by running the handler through `dndTools`. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+
+Shared by every class: Ability Score Improvement and Epic Boon are feats (see [species-feats.md](species-feats.md)); a subclass's always-prepared spells are spells (see [spells.md](spells.md)); Spellcasting's slots are `slots` (spent by the casting tools, restored by `rest`), its preparation, components and focus are the app's.
+
+## Barbarian
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Rage: Resistance, damage, STR Advantage, no spells, uses | 4697 | `tool` | `effect` `name: "Rage"`, `level`; a `uses` entry "Rage" is spent [run] |
+| Rage's clock: ends unless extended each turn | 4697 | `tool` | `turn` ends it; an attack roll, a forced save or `effect` Rage again (Bonus Action) extends it [run] |
+| Rage ends when donning Heavy armor | 4697 | `app` | armor changes are the app's |
+| Unarmored Defense | 4996 | `app` | the sheet's `ac` |
+| Weapon Mastery | 5001 | `tool` | `attacks[].mastery`; see equipment.md |
+| Danger Sense | 5012 | `tool` | trait: Advantage on DEX saves unless Incapacitated [run] |
+| Reckless Attack | 5019 | `tool` | `effect` `name: "Reckless Attack"`: Advantage against it and on its attack rolls using Strength (its `ability`; a Finesse weapon uses the higher of STR and DEX; fixed in C13) [run] |
+| Primal Knowledge | 5041 | `generic` | a STR `check` for the listed skills while raging: the model picks `ability: "str"` |
+| Extra Attack | 5060 | `tool` | `attacksPerAction: 2` [run] |
+| Fast Movement, Instinctive Pounce | 5065 | `excluded` | distances |
+| Feral Instinct | 5070 | `tool` | trait: Advantage on `initiative` |
+| Brutal Strike (forgo Advantage for 1d10, Forceful or Hamstring Blow) | 5079 | `gap` | no input gives up Reckless Attack's Advantage or adds the die |
+| Relentless Rage | 5098 | `tool` | trait: CON save DC 10 (+5 each use) leaves twice its level in HP [run] |
+| Improved Brutal Strike (Staggering, Sundering Blow; 2d10 at 17) | 5110 | `gap` | as Brutal Strike |
+| Persistent Rage: regain all Rages at Initiative | 5124 | `app` | the app resets `uses` |
+| Persistent Rage: lasts 10 minutes with no extending | 5124 | `gap` | the clock still ends a level 15 Rage that wasn't extended [run] |
+| Indomitable Might (a STR check's total at least the STR score) | 5142 | `gap` | `check` has no floor on the total |
+| Primal Champion | 5158 | `app` | the sheet's numbers |
+| Berserker: Frenzy | 5171 | `generic` | `onceDice` (`{ name: "Frenzy", dice: "2d6" }`): once a turn, doubled on a crit; that it needs Rage and Reckless Attack is the model's [run] |
+| Berserker: Mindless Rage | 5180 | `generic` | `effect` `custom` `immune: ["charmed", "frightened"]`, ended by hand when the Rage ends |
+| Berserker: Retaliation | 5186 | `tool` | `attack` off its turn: the reaction is spent |
+| Berserker: Intimidating Presence | 5193 | `generic` | `save` (WIS, `conditions: ["Frightened"]`, `repeat`, `rounds: 10`); a `uses` entry of that name is spent |
+
+## Bard
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Bardic Inspiration | 5274 | `tool` | `inspire` (die by Bard level, a use, the Bonus Action); `inspired` on a failed roll adds it [run] |
+| Expertise, Jack of All Trades | 5854 | `app` | the sheet's `skills` and `checks` |
+| Font of Inspiration: uses back on a Short Rest | 5887 | `tool` | `uses` entry with `back: "short"` |
+| Font of Inspiration: a spell slot for a use | 5887 | `gap` | no tool trades a slot for a use |
+| Countercharm (reaction: reroll a failed save against Charmed or Frightened with Advantage) | 5894 | `gap` | `save` has no reroll by another creature's reaction |
+| Magical Secrets, Words of Creation | 5900 | `app` | spell lists |
+| Superior Inspiration (two uses back at Initiative) | 6097 | `app` | the app sets `uses` |
+| Lore: Cutting Words (reaction: subtract the die from an attack roll, check or damage roll) | 6727 | `gap` | no roll takes a penalty die from another creature |
+| Lore: Peerless Skill (own die on a failed check or attack roll) | 6847 | `gap` | `inspired` needs a die given by `inspire`, and a Bard can't give itself one |
+| Lore: Bonus Proficiencies, Magical Discoveries | 6817 | `app` | the sheet |
+
+## Cleric
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Divine Order (Protector, Thaumaturge) | 7487 | `app` | the sheet |
+| Channel Divinity: uses | 7499 | `tool` | `uses` entry "Channel Divinity", spent by Turn Undead, Divine Spark, or `source: "Channel Divinity"` [run] |
+| Channel Divinity: Turn Undead | 7533 | `tool` | `save` `source: "Turn Undead"` with `conditions`, `rounds: 10`, `hurtEnds`; ends when the Cleric can't act [run] |
+| Channel Divinity: Divine Spark | 7522 | `tool` | `heal` or `save` with `source: "Divine Spark"` (dice from the model): the Magic action, one creature, not the Cleric [run] |
+| Sear Undead | 7557 | `generic` | `damage` on the creatures that failed Turn Undead (WIS modifier d8s) |
+| Blessed Strikes: Divine Strike | 7573 | `generic` | `onceDice` (`{ name: "Divine Strike", dice: "1d8", type: "radiant" }`): once a turn |
+| Blessed Strikes: Potent Spellcasting | 7577 | `generic` | give `damage` with the modifier added (a table cantrip's own dice leave it out) |
+| Divine Intervention | 7628 | `generic` | the spell's own tool with `free: true`; once a Long Rest is a `uses` entry of the app's |
+| Improved Blessed Strikes | 7737 | `generic` | `onceDice` 2d8; the cantrip's temporary HP through `heal` `temp` |
+| Greater Divine Intervention | 7752 | `app` | Wish is the DM's |
+| Life: Disciple of Life (2 + slot level more HP) | 8377 | `gap` | `heal` by spell name adds only `mod` |
+| Life: Preserve Life (5 x level HP shared, no one above half) | 8417 | `gap` | `heal` `amount` with `source: "Channel Divinity"` spends the use; the half-HP cap isn't checked |
+| Life: Blessed Healer | 8427 | `generic` | a second `heal` `amount` on the Cleric |
+| Life: Supreme Healing (dice at their maximum) | 8434 | `gap` | `heal` by spell name always rolls |
+
+## Druid
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Druidic, Primal Order, Wild Companion | 9081 | `app` | narration and the sheet |
+| Wild Shape | 9110 | `tool` | `wild_shape`: SRD Beasts to CR 1 by level, uses, temporary HP, the Beast's AC and attacks, no spells; `end` or 0 HP ends it [run] |
+| Wild Shape: a Beast attack's rider (a Wolf's Prone, a Constrictor Snake's grapple) | 9110 | `generic` | `condition` after the hit: the Beast table carries no riders |
+| Wild Shape: uses back (one on a Short Rest, all on a Long Rest) | 9110 | `tool` | `rest` |
+| Wild Resurgence (a slot for a use; a use for a level 1 slot) | 9235 | `gap` | no tool trades them |
+| Elemental Fury: Primal Strike | 9249 | `generic` | `onceDice` 1d8 (2d8 at 15) |
+| Elemental Fury: Potent Spellcasting | 9247 | `generic` | give `damage` with the modifier added |
+| Beast Spells (casting in Wild Shape, level 18) | 9265 | `gap` | a spell cast in Wild Shape is always refused [run] |
+| Archdruid | 9276 | `app` | the app sets `wild.left` at Initiative; Nature Magician as Wild Resurgence |
+| Land: Land's Aid | 10235 | `generic` | `save` (CON, 2d6 necrotic) and `heal`; the Wild Shape use isn't spent |
+| Land: Natural Recovery | 10248 | `generic` | `rest` `recover` with `arcane` set to the Druid level (the same arithmetic as Arcane Recovery); its free casting is `free: true` |
+| Land: Nature's Ward | 10265 | `app` | `immune` and `resist` on the sheet |
+| Land: Nature's Sanctuary | 10297 | `generic` | `cover: "half"` on attacks and saves; `effect` `custom` `resist` |
+
+## Fighter
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Fighting Style | 10366 | `app` | see species-feats.md (Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting) |
+| Second Wind | 10593 | `tool` | `heal` `source: "Second Wind"` with `by` and `dice`: the Bonus Action and a use (one back on a Short Rest: `back: "short-one"`) [run] |
+| Weapon Mastery | 10614 | `tool` | `attacks[].mastery` |
+| Action Surge | 10625 | `tool` | `extraAction: true`: one more action, never a second Magic action; a `uses` entry is spent [run] |
+| Tactical Mind (1d10 on a failed check for a Second Wind use) | 10634 | `gap` | `check` has no input for it [run] |
+| Extra Attack, Two and Three Extra Attacks | 10654 | `tool` | `attacksPerAction` 2, 3, 4 [run] |
+| Tactical Shift | 10659 | `excluded` | distances |
+| Indomitable | 10665 | `tool` | `indomitable` on `save` and `death_save`: reroll with the Fighter level added, a use spent [run] |
+| Tactical Master (Push, Sap or Slow in place of the weapon's mastery) | 10675 | `app` | a second `attacks` entry with that mastery |
+| Studied Attacks (a miss gives Advantage on the next attack on that creature) | 10685 | `gap` | not tracked; `mode: "advantage"` is the model's to remember |
+| Champion: Improved Critical | 10711 | `tool` | trait: a 19 is a Critical Hit [run] |
+| Champion: Remarkable Athlete | 10717 | `gap` | no Advantage input on `initiative`; Athletics through `check` `mode` |
+| Champion: Additional Fighting Style | 10725 | `app` | the sheet |
+| Champion: Heroic Warrior | 10729 | `generic` | `inspire` with `heroic: true` at the start of its turn |
+| Champion: Superior Critical | 10734 | `tool` | trait: an 18 is a Critical Hit |
+| Champion: Survivor, Defy Death (Advantage; 18-20 counts as a 20) | 10740 | `gap` | `death_save` `mode: "advantage"` works [run]; the 18-20 doesn't |
+| Champion: Survivor, Heroic Rally | 10740 | `generic` | `heal` `amount` at the start of its turn while Bloodied |
+
+## Monk
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Martial Arts: the Bonus Action Unarmed Strike | 11071 | `tool` | `attack` or `grapple` with `martialArts`; refused in armor or with a Shield [run] |
+| Martial Arts: the die, DEX for attacks | 11071 | `app` | the sheet's attack entry; the grapple DC uses DEX when better |
+| Unarmored Defense | 11073 | `app` | the sheet's `ac` |
+| Monk's Focus: Flurry of Blows | 11126 | `tool` | `focus` `use: "flurry"`, then `attack` with `flurry` (two, three at level 10) [run] |
+| Monk's Focus: Patient Defense | 11128 | `tool` | `focus` `use: "patient_defense"`; `spend` adds Dodge (and temporary HP at level 10) [run] |
+| Monk's Focus: Step of the Wind | 11133 | `tool` | `focus` `use: "step_of_the_wind"`: the point and the Bonus Action; the movement is narration |
+| Focus Points back on a rest | 11109 | `tool` | `rest`, Short or Long |
+| Unarmored Movement, Acrobatic Movement | 11139 | `excluded` | distances |
+| Uncanny Metabolism (all Focus and HP back at Initiative) | 11146 | `gap` | no tool restores Focus Points off a rest; the HP are `heal` |
+| Deflect Attacks | 11154 | `tool` | `attack` `hold`, then `react` `reaction: "Deflect Attacks"`: 1d10 + DEX + level off [run] |
+| Deflect Attacks: the redirect (1 Focus Point, a DEX save) | 11154 | `generic` | `save` with `damage`; the Focus Point isn't spent |
+| Slow Fall | 11190 | `gap` | `damage` `fall` takes no reduction |
+| Stunning Strike | 11201 | `tool` | `save` `source: "Stunning Strike"`, `by`: a Focus Point, once a turn, Stunned or the success's rider [run] |
+| Empowered Strikes | 11212 | `app` | the sheet's damage type |
+| Evasion | 11218 | `tool` | trait: none on a success, half on a failure (DEX save for half) [run] |
+| Heightened Focus | 11234 | `tool` | in `focus` by the Monk's `level` |
+| Self-Restoration | 11252 | `generic` | `end` with the condition at the end of its turn |
+| Deflect Energy | 11261 | `tool` | `react`: any damage type at level 13 |
+| Disciplined Survivor (reroll a failed save for 1 Focus Point) | 11267 | `gap` | `save` has no input for it |
+| Perfect Focus | 11274 | `app` | the app sets `focus.left` at Initiative |
+| Superior Defense | 11279 | `generic` | `effect` `custom` `resist` (every type but force), `rounds: 10`; the 3 Focus Points aren't spent |
+| Body and Mind | 11292 | `app` | the sheet |
+| Open Hand: Open Hand Technique | 11310 | `generic` | Topple and Push through `save` (`conditions: ["Prone"]`); Addle's "no Opportunity Attacks" has no input |
+| Open Hand: Wholeness of Body | 11321 | `generic` | `heal` `source: "Wholeness of Body"`, `dice`: a `uses` entry is spent [run]; the Bonus Action isn't taken |
+| Open Hand: Fleet Step | 11332 | `excluded` | distances |
+| Open Hand: Quivering Palm | 11337 | `generic` | `save` (CON, 10d12 force); the 4 Focus Points aren't spent |
+
+## Paladin
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Lay On Hands | 11409 | `tool` | `heal` `source: "Lay on Hands"`, `amount` from the pool, the Bonus Action; `cure: "Poisoned"` for 5 [run] |
+| Weapon Mastery, Fighting Style | 11893 | `app` | `attacks[].mastery`; see species-feats.md |
+| Paladin's Smite | 11921 | `tool` | `smite` `spell: "Divine Smite"`: a `uses` entry "Divine Smite" pays before a slot [run] |
+| Channel Divinity: Divine Sense | 11932 | `app` | narration; the use is `uses` |
+| Extra Attack | 11980 | `tool` | `attacksPerAction: 2` [run] |
+| Faithful Steed | 11985 | `app` | the steed is a combatant of the app's |
+| Aura of Protection | 11992 | `tool` | `effect` `name: "Aura of Protection"`, `mod`, `targets` (who is within 10 ft is the app's); off while the Paladin can't act [run] |
+| Abjure Foes | 12060 | `generic` | `save` `source: "Channel Divinity"` (WIS, Frightened, `rounds: 10`, `hurtEnds`); "one of move, action or Bonus Action" is narration |
+| Aura of Courage | 12012 | `generic` | `effect` `custom` `immune: ["frightened"]` on those in the aura |
+| Radiant Strikes | 12018 | `generic` | `effect` `custom` `damage: { dice: "1d8", type: "radiant" }`: on every weapon hit, doubled on a crit [run] |
+| Restoring Touch (Lay On Hands removes Blinded, Charmed, Deafened, Frightened, Paralyzed, Stunned) | 12025 | `gap` | `cure` takes only "Poisoned" |
+| Aura Expansion | 12035 | `excluded` | distances |
+| Devotion: Sacred Weapon | 12394 | `generic` | `effect` `custom` `attack: "+3"` (its CHA modifier), `rounds: 100` |
+| Devotion: Aura of Devotion | 12409 | `generic` | `effect` `custom` `immune: ["charmed"]` |
+| Devotion: Smite of Protection | 12416 | `generic` | `cover: "half"` on attacks at those in the aura |
+| Devotion: Holy Nimbus | 12423 | `generic` | `damage` at the start of each enemy's turn; Advantage on its saves through `mode` |
+
+## Ranger
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Favored Enemy | 12969 | `tool` | `mark` `spell: "Hunter's Mark"`: a `uses` entry "Hunter's Mark" pays before a slot [run] |
+| Weapon Mastery, Fighting Style | 12978 | `app` | `attacks[].mastery`; see species-feats.md |
+| Deft Explorer, Roving, Expertise, Feral Senses | 12990 | `app` | the sheet; distances |
+| Extra Attack | 13028 | `tool` | `attacksPerAction: 2` [run] |
+| Tireless: temporary HP | 13048 | `generic` | `heal` `temp` with `source: "Tireless"`: a `uses` entry is spent |
+| Tireless: Exhaustion -1 on a Short Rest | 13048 | `gap` | `rest` lowers Exhaustion only on a Long Rest |
+| Relentless Hunter (damage can't break Hunter's Mark's concentration) | 13063 | `gap` | the concentration save is always rolled |
+| Nature's Veil | 13068 | `generic` | `condition` `add: ["Invisible"]`, `by` itself, `until: "end"` |
+| Precise Hunter (Advantage against the marked creature) | 13077 | `gap` | `mode: "advantage"` is the model's to remember; the tool knows the mark |
+| Foe Slayer (Hunter's Mark's die is a d10) | 13091 | `gap` | the mark's die is always 1d6 |
+| Hunter: Colossus Slayer | 13456 | `tool` | `onceDice` with `hurtOnly`: once a turn, only on a creature missing HP [run] |
+| Hunter: Horde Breaker | 13461 | `gap` | one more attack on another creature is refused as an attack past the count |
+| Hunter: Hunter's Lore | 13442 | `app` | narration |
+| Hunter: Defensive Tactics | 13467 | `generic` | `mode: "disadvantage"` on the attacks it names |
+| Hunter: Superior Hunter's Prey | 13478 | `generic` | `damage` on the second creature with the mark's die |
+| Hunter: Superior Hunter's Defense (reaction: Resistance to that damage) | 13485 | `gap` | `react` knows Shield, Uncanny Dodge, Deflect Attacks and Parry only |
+
+## Rogue
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Sneak Attack | 13564 | `tool` | `sneak` dice: once a turn, Finesse or Ranged, Advantage or `ally: true` [run] |
+| Expertise, Thieves' Cant, Slippery Mind | 13557 | `app` | the sheet |
+| Weapon Mastery | 13755 | `tool` | `attacks[].mastery` |
+| Cunning Action: Hide | 13773 | `tool` | `hide` with `cunning`: the Bonus Action [run] |
+| Cunning Action: Dash, Disengage | 13773 | `excluded` | distances |
+| Steady Aim | 13788 | `gap` | `mode: "advantage"` works, but its Bonus Action isn't taken and nothing checks the Speed |
+| Cunning Strike: Poison, Trip, Withdraw | 13824 | `tool` | `attack` `cunning`: the dice given up and the save rolled [run] |
+| Uncanny Dodge | 13838 | `tool` | `attack` `hold`, then `react` `reaction: "Uncanny Dodge"`: half [run] |
+| Evasion | 13843 | `tool` | trait [run] |
+| Reliable Talent | 13798 | `tool` | trait: a proficient check's d20 is at least 10 [run] |
+| Improved Cunning Strike | 13856 | `tool` | `cunningAlso` |
+| Devious Strikes: Daze, Knock Out, Obscure | 13867 | `tool` | `cunning` `daze`, `knockout`, `obscure` |
+| Elusive (no attack roll has Advantage against it) | 13884 | `gap` | the tool still adds Advantage from conditions and effects |
+| Stroke of Luck (a failed D20 Test becomes a 20) | 13896 | `gap` | no input; a player's `d20: [20]` works only before the roll |
+| Thief: Fast Hands | 13911 | `generic` | `check` (Sleight of Hand); Utilize is narration |
+| Thief: Second-Story Work | 13921 | `excluded` | distances |
+| Thief: Supreme Sneak (Stealth Attack keeps Hidden) | 13930 | `gap` | an attack roll always ends Hidden |
+| Thief: Use Magic Device | 13938 | `excluded` | magic items |
+| Thief: Thief's Reflexes | 13954 | `app` | a second `turn` for it in round 1 |
+
+## Sorcerer
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Innate Sorcery | 14596 | `generic` | `effect` `custom` `own: "advantage"`, `rounds: 10`, `bonusAction` (weapon attacks get it too); the DC + 1 is the model's `dc` [run] |
+| Font of Magic | 14611 | `tool` | `font_of_magic`: a slot to points, or points to a slot (Bonus Action) [run] |
+| Metamagic: Careful, Distant, Empowered, Extended, Heightened, Quickened, Seeking, Subtle, Transmuted, Twinned | 14675 | `tool` | `metamagic` on `save`, `attack`, `effect`: points spent, option applied [run] |
+| Sorcerous Restoration | 14711 | `tool` | `rest` Short: points back up to half, with a `uses` entry of that name |
+| Sorcery Incarnate: two Metamagic options on one spell | 14718 | `gap` | a second option is refused [run] |
+| Sorcery Incarnate: Innate Sorcery for 2 points | 14718 | `gap` | `effect` `custom` spends no Sorcery Points |
+| Arcane Apotheosis (one free Metamagic a turn) | 14731 | `gap` | the points are always spent |
+| Draconic: Draconic Resilience | 15786 | `app` | the sheet's `maxHp` and `ac` |
+| Draconic: Elemental Affinity | 15823 | `generic` | `resist` on the sheet; give `damage` with the CHA modifier added |
+| Draconic: Dragon Wings | 15832 | `excluded` | distances |
+| Draconic: Dragon Companion | 15842 | `app` | the dragon is a combatant of the app's |
+
+## Warlock
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Pact Magic: slots back on a Short Rest | 16264 | `tool` | `slots` with `pact: true` [run] |
+| Magical Cunning (half the Pact slots back, once a Long Rest) | 16326 | `gap` | no tool restores slots off a rest |
+| Contact Patron | 16350 | `app` | narration |
+| Mystic Arcanum | 16362 | `tool` | a `uses` entry with the spell's name pays before a slot |
+| Eldritch Master | 16388 | `gap` | as Magical Cunning |
+| Invocation: Agonizing Blast | 16398 | `app` | the sheet's damage dice |
+| Invocation: Armor of Shadows | 16410 | `tool` | `effect` `name: "Mage Armor"` with `free: true` |
+| Invocation: Devouring Blade, Thirsting Blade | 16429 | `tool` | `attacksPerAction` |
+| Invocation: Eldritch Mind | 16437 | `tool` | the "War Caster" trait gives the same Advantage on concentration saves |
+| Invocation: Eldritch Smite (a Pact slot: 1d8 + 1d8 a level force, Prone) | 16442 | `gap` | `smite` knows three spells; `damage` wouldn't spend the slot or double on a crit |
+| Invocation: Fiendish Vigor | 16468 | `generic` | `heal` `amount: 12`, `temp`, `free` |
+| Invocation: Lifedrinker | 16554 | `generic` | `onceDice` 1d6; the Hit Point Die healing is `heal` |
+| Invocation: Repelling Blast, Eldritch Spear | 16659 | `excluded` | distances |
+| Invocation: Pact of the Blade | 16600 | `app` | the sheet's attack entry (CHA, the damage type) |
+| Invocation: Pact of the Chain, Investment of the Chain Master | 16622 | `app` | the familiar is a combatant of the app's |
+| Invocation: Gift of the Protectors | 16502 | `generic` | `effect` `custom` `ward: true` on the named creature |
+| Other invocations (Ascendant Step, Devil's Sight, Gaze of Two Minds, Gift of the Depths, Lessons of the First Ones, Mask of Many Faces, Master of Myriad Forms, One with Shadows, Otherworldly Leap, Pact of the Tome, Visions of Distant Realms, Whispers of the Grave, Witch Sight) | 16393 | `app` | senses, movement, spells at will (`free: true`), narration |
+| Fiend: Dark One's Blessing | 17257 | `generic` | `heal` `amount`, `temp` when it drops a foe |
+| Fiend: Dark One's Own Luck (1d10 on a check or save) | 17196 | `gap` | no input adds a die of its own to a roll |
+| Fiend: Fiendish Resilience | 17286 | `app` | `resist` on the sheet |
+| Fiend: Hurl Through Hell | 17290 | `generic` | `save` (CHA, 8d10 psychic, `half: false`, Incapacitated `until: "end"`) |
+
+## Wizard
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Ritual Adept | 17899 | `generic` | `free: true` |
+| Arcane Recovery | 17911 | `tool` | `rest` Short with `recover`; `arcane: { level }` [run] |
+| Scholar, Memorize Spell | 17923 | `app` | the sheet |
+| Spell Mastery | 17975 | `generic` | `free: true` on the two spells |
+| Signature Spells | 18116 | `tool` | `uses` entries with the spells' names |
+| Evoker: Evocation Savant | 19260 | `app` | the spellbook |
+| Evoker: Potent Cantrip (half damage on a miss or a successful save) | 19341 | `gap` | a table cantrip's `half: false` stands; a missed spell attack deals nothing |
+| Evoker: Sculpt Spells | 19350 | `generic` | leave the protected creatures out of `targets` |
+| Evoker: Empowered Evocation | 19458 | `generic` | give `damage` with the INT modifier added |
+| Evoker: Overchannel | 19463 | `generic` | give `damage` as a number (the maximum); its Necrotic backlash through `damage` |

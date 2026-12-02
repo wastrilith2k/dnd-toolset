@@ -11,6 +11,7 @@ The tools (`dndTools`), each in detail below:
 - HP: `damage` (no attack roll, no save), `heal` (healing and temporary HP).
 - Unarmed Strike's options: `grapple`, `shove`. Actions: `hide`.
 - Class features: `focus` (a Monk's Focus Points), `wild_shape` (a Druid's Beast form), `font_of_magic` (a Sorcerer's points and slots).
+- What is built, generic, the app's, excluded or still a gap, rule by rule: `docs/coverage/`.
 - Restoring spells: `restore` (Spare the Dying, Revivify, Raise Dead, Resurrection, Lesser and Greater Restoration).
 - Reactions: `attack` with `hold` waits for the target's reaction; `react` lands it (Shield, Uncanny Dodge, Deflect Attacks, Parry, or none).
 - Rests: `rest` (Short, with Hit Point Dice, or Long).

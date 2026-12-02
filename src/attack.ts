@@ -314,7 +314,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const conc = (glow?.text ?? "") + (glow?.fresh ? checkActs(s, by) : ""); // (its Haste ended as it cast: Incapacitated)
 
-  const ag = againstOf(s, on, by), melee = !atk.spell && !atk.ranged, reckless = melee ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
+  // an attack using Strength (Rage, Reckless Attack): its ability, else a Finesse weapon's better of STR and DEX, a melee weapon's STR, a ranged one's DEX
+  const strong = atk.ability ? atk.ability === "str" : atk.finesse ? (by.checks?.str ?? 0) >= (by.checks?.dex ?? 0) : !atk.ranged && !atk.spell;
+  const ag = againstOf(s, on, by), melee = !atk.spell && !atk.ranged, reckless = strong && !atk.spell ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
   if (input.ally && has(by.traits, "pack tactics")) reckless.push("Pack Tactics: Advantage");
   const own = (k: "advantage" | "disadvantage") => bearing(s, by).filter((l) => l.mods?.own === k).map((l) => `${l.name}: ${k === "advantage" ? "Advantage" : "Disadvantage"}`);
   const m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless, ...own("advantage")], dis: [...cond.dis, ...ag.dis, ...own("disadvantage")] });
@@ -355,8 +357,6 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // Cleave's attack and the off-hand attack add no ability modifier unless it is negative: the first part's dice carry it, so take it back off
   const lose = (input.cleave || input.offhand) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : "";
   const bare = /unarmed strike/i.test(atk.name) || (s.lasting ?? []).some((l) => l.on === by.id && l.was); // no weapon: not Divine Favor's. ponytail: a monster's natural attacks still count
-  // an attack using Strength (Rage): its ability, else a Finesse weapon's better of STR and DEX, a melee weapon's STR, a ranged one's DEX
-  const strong = atk.ability ? atk.ability === "str" : atk.finesse ? (by.checks?.str ?? 0) >= (by.checks?.dex ?? 0) : !atk.ranged && !atk.spell;
   const extra = atk.spell ? [] : bearing(s, by).filter((l) => l.mods?.damage && (l.mods.damage.strength ? strong : melee || !l.mods.damage.melee) && !(l.mods.damage.weapon && bare))
     .map((l) => ({ dice: l.mods!.damage!.dice, type: l.mods!.damage!.type ?? atk.damage[0]!.type, label: l.name })); // Rage, Enlarge, Divine Favor
   // extra dice a creature deals once a turn on a weapon hit (Colossus Slayer: when the target is missing HP)

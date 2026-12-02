@@ -1,0 +1,68 @@
+# Coverage: weapons, armor and combat gear
+
+Part of the [coverage table](index.md): the status key is there. Magic items are out of scope by decision, except the Potions of Healing. `[run]`: confirmed by running the handler through `dndTools`. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+
+## Weapon properties
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Weapon proficiency | 20303 | `app` | the sheet's `toHit` |
+| Ammunition | 20313 | `app` | the count is the app's inventory |
+| Finesse | 20326 | `tool` | `attacks[].finesse`: Sneak Attack reads it, Rage's damage follows the higher of STR and DEX |
+| Heavy (Disadvantage below STR or DEX 13) | 20333 | `app` | no ability scores in the Scene: `mode: "disadvantage"` |
+| Light: the extra attack as a Bonus Action | 20340 | `tool` | `attack` with `offhand`; `attacks[].light` set makes the tool check both weapons [run] |
+| Loading | 20352 | `app` | one shot per action is the model's; the attack count doesn't know the property |
+| Range (normal and long) | 20370 | `excluded` | distances; long range is `mode: "disadvantage"` |
+| Reach | 20380 | `excluded` | distances |
+| Thrown | 20386 | `app` | an `attacks` entry with `ranged: true` and `ability: "str"` |
+| Two-Handed | 20395 | `app` | hands are the app's |
+| Versatile | 20400 | `app` | two `attacks` entries, one for each grip |
+| Improvised weapons | 20413 | `app` | an `attacks` entry (1d4, no proficiency) |
+| Drawing or stowing a weapon with each attack | 32705 | `excluded` | narration |
+
+## Weapon masteries
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Cleave | 20354 | `tool` | a hit offers one more attack on a second creature (`cleave: true`): no modifier on its damage, once a turn [run] |
+| Graze | 20425 | `tool` | a miss deals the ability modifier (`attacks[].mod`) [run] |
+| Nick | 20433 | `tool` | the `offhand` attack takes no Bonus Action [run] |
+| Push | 20438 | `tool` | said on a hit (Large or smaller, 10 ft): no positions to move [run] |
+| Sap | 20443 | `tool` | Disadvantage on the target's next attack roll before the attacker's next turn [run] |
+| Slow | 20449 | `tool` | the Speed drop is said, and kept until the attacker's next turn [run] |
+| Topple | 20456 | `tool` | CON save against 8 + the modifier + PB, or Prone [run] |
+| Vex | 20464 | `tool` | Advantage on the attacker's next attack roll on that creature before the end of its next turn [run] |
+| A mastery only for a character who can use it | 20407 | `app` | the app leaves `mastery` off an attack whose wielder can't |
+
+## Armor and shields
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Armor Class from armor, DEX caps | 20950 | `app` | the sheet's `ac` |
+| Shield: +2 AC | 20989 | `app` | in `ac`, with `shield` set so Mage Armor keeps it and Martial Arts is refused |
+| Armor training: Disadvantage on STR and DEX D20 Tests, no spells | 20952 | `gap` | `armor` is a flag only: nothing gives the Disadvantage or refuses the spell |
+| Heavy armor's Strength requirement | 21004 | `excluded` | Speed |
+| Stealth Disadvantage | 21006 | `app` | `mode: "disadvantage"` on `hide` and Stealth checks |
+| Donning and doffing | 20994 | `app` | time |
+| Mage Armor against worn armor | 28612 | `tool` | `armor: true` refuses it [run] |
+
+## Combat gear
+
+| Rule | SRD line | Status | How |
+|---|---|---|---|
+| Potion of Healing (and Greater, Superior, Supreme) | 21632 | `tool` | `heal` `spell: "Potion of Healing"`: 2d4+2 (4d4+4, 8d4+8, 10d4+20), the Bonus Action with `by`; the app removes the potion [run] |
+| Acid, Alchemist's Fire, Holy Water (thrown in place of an attack) | 21407 | `generic` | `save` (DEX, DC 8 + DEX + PB) with the damage; that it replaces one attack isn't counted |
+| Alchemist's Fire: burning | 21417 | `generic` | `damage` 1d4 fire at the start of each turn until put out |
+| Oil | 21548 | `generic` | `damage` 5 fire when it burns |
+| Poison, Basic | 21596 | `generic` | `save` (CON, DC 13) for 1d4 poison after the hit |
+| Antitoxin | 21933 | `generic` | `mode: "advantage"` on saves against Poisoned for an hour |
+| Net | 21536 | `generic` | `save` (DEX, Restrained); `check` `ends: "Restrained"` (DC 10 Athletics) frees it |
+| Caltrops, Ball Bearings, Hunting Trap | 21614 | `generic` | `save` with `damage` and `conditions` |
+| Manacles, Chain, Rope, Lock | 21502 | `generic` | `check` against the item's DC |
+| Healer's Kit: Stable without a check | 21842 | `gap` | `check` `stabilize` always rolls; `restore` Spare the Dying wants a caster |
+| Torch as a weapon | 21860 | `app` | an `attacks` entry (1 fire) |
+| Spell Scroll | 21776 | `generic` | the spell's own tool with `free: true`; a `check` when the level is too high |
+| Spellcasting focus, component pouch | 21722 | `app` | components aren't modelled |
+| Mounts, barding, vehicles | 22743 | `excluded` | positions; a mount is a combatant of the app's |
+| Magic items other than healing potions | 23206 | `excluded` | by decision: weapons +1 to +3 through the sheet's numbers or `effect` `custom` |
+| Everything else in Adventuring Gear and Tools | 21347 | `excluded` | narration and utility |

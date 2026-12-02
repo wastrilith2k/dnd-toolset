@@ -147,7 +147,8 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   // casting a spell, concentrating or using Channel Divinity takes a creature that can act. Another effect with a source may outlast it (a death
   // burst, a lingering aura). ponytail: so a monster's own ability forced while it can't act is the app's to refuse
   const grabs = lasts && !!input.conditions?.some((k) => k.trim().toLowerCase() === "grappled");
-  const down = by && (def || input.spell || grabs || input.concentration || input.metamagic?.length || /^(turn undead|divine spark|channel divinity)$/i.test(input.source?.trim() ?? "")) ? cantAct(by) : undefined;
+  const ownAbility = !!by && !!input.source && !def && (!!usesOf(by, input.source) || (by.recharge ?? []).some((r) => r.name.trim().toLowerCase() === input.source!.trim().toLowerCase())); // a monster's own action
+  const down = by && (def || input.spell || grabs || ownAbility || input.concentration || input.metamagic?.length || /^(turn undead|divine spark|channel divinity)$/i.test(input.source?.trim() ?? "")) ? cantAct(by) : undefined;
   if (down) return { error: `${by!.name} is ${title(down)}: it can't act.` };
   if (input.until && input.rounds) return { error: "Give until or rounds, not both." };
   if (input.rounds !== undefined && (!Number.isInteger(input.rounds) || input.rounds < 1)) return { error: "rounds is a whole number of rounds, 1 or more (1 minute is 10)." };
