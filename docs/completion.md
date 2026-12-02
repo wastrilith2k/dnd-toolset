@@ -17,7 +17,7 @@
 | C7 | **SRD check, features**: three reviewers compared the built rules with the SRD 5.2.1 PDF (`docs/srd-audit.md`); class features, traits and Metamagic fixed | merged 2026-12-01 (approved on the second pass) |
 | C8 | **SRD check, core combat**: conditions, grapple escape, 0 HP with temporary HP, Vex, Charmed | merged 2026-12-01 (approved on the second pass) |
 | C9 | **SRD check, spells and stat blocks** | merged 2026-12-01 (approved on the second pass) |
-| C10 | **Reactions as tools** (`docs/evaluation-2026-12-02.md`, E1): `hold` on `attack`, a `react` tool | in review |
+| C10 | **Reactions as tools** (`docs/evaluation-2026-12-02.md`, E1): `hold` on `attack`, a `react` tool | merged 2026-12-02 (approved on the second pass) |
 | C11 | **Generic lasting effects and the buffs done wrong** (E2, E3, E5, E6): Haste, Rage's clock and Strength test, Faerie Fire against Invisible, an `effect` that takes any mods | next |
 | C12 | **What the tool rolls that the model can't change** (E4, E7): a crit range, reroll traits, once-a-turn rider dice, the turn's action for save-based and breath actions and legendary actions | next |
 | C13 | **Knock-out, revive, remove Exhaustion, a `player` marker for `d20`, and the coverage table** (E8, E9, E10) | next |
