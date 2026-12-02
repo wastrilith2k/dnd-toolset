@@ -94,7 +94,6 @@ export function beginTurn(s: Scene, actor: string, rng?: Rng): string {
   }
   s.turn = { actor: id };
   for (const c of s.combatants) delete c.halves; // an ability's second half comes with its first, not a turn later
-  delete s.pending; // a new turn: the DM moved on (the app lands a pending hit first)
   return charged + countDown(s, id) + (who ? regenerate(s, who) : "");
 }
 
@@ -130,6 +129,7 @@ function regenerate(s: Scene, who: Combatant): string {
 export const startTurn = (scene: Scene, actor: string, rng: Rng = Math.random): Scene => {
   const s = structuredClone(scene);
   beginTurn(s, actor, rng);
+  delete s.pending; // a new turn: the app moved on (it lands a held hit first, with react); no tool starts a turn over one
   s.turn!.tracked = true;
   return s;
 };

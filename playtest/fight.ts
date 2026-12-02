@@ -66,6 +66,7 @@ async function play(seed: number, steps: number): Promise<Fight> {
     succeeded[name] = (succeeded[name] ?? 0) + 1;
     if (typeof text !== "string" || !text.trim() || /undefined|NaN|\[object/.test(text)) return fail(`bad text: ${String(text)}`);
     const after = read(), problems = broken(after);
+    if (scene.pending && !after.pending && name !== "react") problems.push(`a held hit vanished in a ${name} call: only react lands one`);
     for (const k of pathsOf(move, text, JSON.parse(before) as Scene, after)) paths[k] = (paths[k] ?? 0) + 1;
     // one slot a turn for the actor of a counted tracked turn (Font of Magic and rests move slots without casting)
     const actor = scene.turn?.tracked ? after.combatants.find((c) => c.id === scene.turn!.actor) : undefined;

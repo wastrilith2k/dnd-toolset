@@ -73,7 +73,8 @@ function upNext(s: Scene): Combatant | { error: string } {
 /** the current turn ends (its creature's end-of-turn saves) and actor's starts (unset: the next in the initiative order), tracked (startTurn's: an
  * attack by anyone else until the next call is off-turn): its expiries, then its start-of-turn effects. Call it at every turn */
 export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): Outcome<{ actor: string; round?: number; text: string }> {
-  if (scene.pending) return { error: `A hit on ${find(scene, scene.pending.on)?.name ?? scene.pending.on} is waiting for its reaction: call react (none lands it as it is) before the next turn.` };
+  const wait = scene.pending && find(scene, scene.pending.by) && find(scene, scene.pending.on) ? scene.pending : undefined; // (a hit whose creature is gone blocks nothing)
+  if (wait) return { error: `A hit on ${find(scene, wait.on)!.name} is waiting for its reaction: call react (none lands it as it is) before the next turn.` };
   const s = structuredClone(scene), round = s.round, next = actor === undefined ? upNext(s) : find(s, actor);
   if (!next) return { error: `No combatant "${actor}". In the scene: ${names(s)}.` };
   if ("error" in next) return next;

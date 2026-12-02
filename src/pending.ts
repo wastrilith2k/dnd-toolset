@@ -86,7 +86,9 @@ export function resolveReaction(scene: Scene, input: ReactionInput, rng: Rng = M
   const need = (trait: string) => (has(on.traits, trait) ? undefined : { error: `${on.name} has no ${input.reaction.trim()} (the trait): leave it out of its traits and the reaction isn't its. Reactions it can take: none${has(on.traits, "uncanny dodge") ? ", Uncanny Dodge" : ""}${has(on.traits, "deflect attacks") ? ", Deflect Attacks" : ""}${has(on.traits, "parry") ? ", Parry" : ""}, Shield.` });
   switch (name) {
     case "none": return resolvePending(scene, { kind: "none" }, rng);
-    case "shield": return resolvePending(scene, { kind: "ac", ac: 5, name: "Shield", ...(input.free ? { free: true } : {}) }, rng);
+    case "shield":
+      if ((scene.lasting ?? []).some((l) => l.on === on.id && l.name === "Shield")) return { error: `${on.name} has Shield up already: its AC is in this hit (react none lands it, or Uncanny Dodge and the rest).` };
+      return resolvePending(scene, { kind: "ac", ac: 5, name: "Shield", ...(input.free ? { free: true } : {}) }, rng);
     case "uncanny dodge": return need("uncanny dodge") ?? resolvePending(scene, { kind: "halve" }, rng);
     case "deflect attacks": return resolvePending(scene, { kind: "deflect" }, rng);
     case "parry": {
@@ -94,7 +96,7 @@ export function resolveReaction(scene: Scene, input: ReactionInput, rng: Rng = M
       if (missing) return missing;
       if (!p.melee) return { error: "Parry answers a melee attack roll: this hit isn't one." };
       if (!Number.isInteger(input.ac) || input.ac! < 1 || input.ac! > 9) return { error: "Parry adds its stat block's bonus to AC: give ac (2 for a Bandit, 4 for an Erinyes)." };
-      return resolvePending(scene, { kind: "ac", ac: input.ac!, name: "Parry" }, rng);
+      return resolvePending(scene, { kind: "ac", ac: input.ac! }, rng); // for this hit only: no lasting effect
     }
     default: return { error: `${input.reaction.trim().slice(0, 30)} isn't a reaction this tool knows: none, Shield, Uncanny Dodge, Deflect Attacks, Parry.` };
   }

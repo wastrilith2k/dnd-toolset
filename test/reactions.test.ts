@@ -102,3 +102,42 @@ test("the model is told how to hold a hit and what react does", () => {
   assert.match(tools.react.description, /Shield/);
   assert.match(tools.react.description, /\{error\} changed nothing/);
 });
+
+// from the review
+test("a waiting hit survives every tool that can start a turn behind the scenes", async () => {
+  for (const [tool, input] of [["effect", { caster: "Tomas", name: "Bless" }], ["effect", { caster: "Goblin", name: "Bless" }], ["save", { targets: ["Orc"], ability: "dex", dc: 12, by: "Goblin", source: "Fireball", level: 3 }]] as const) {
+    const { m, tools } = await held();
+    await (tools as unknown as Record<string, { execute(i: unknown, c: unknown): Promise<unknown> }>)[tool]!.execute(input, undefined);
+    assert.ok(m.scene.pending, `${tool} kept the hit waiting`);
+  }
+});
+
+test("Parry's bonus is for the hit it answers, not for the next one", async () => {
+  const { m, tools } = await held(set(fight(), "pc", { ac: 19, traits: ["Parry"] }));
+  await tools.react.execute({ reaction: "Parry", ac: 2 }, undefined);
+  assert.equal(m.scene.lasting, undefined);
+});
+
+test("Shield already up is refused: its AC is in the hit; and a melee spell attack can be Parried", async () => {
+  const up = fight();
+  up.lasting = [{ name: "Shield", by: "pc", on: "pc", mods: { ac: 5 }, left: 0 }];
+  const { m, tools } = await held(up);
+  const out = await tools.react.execute({ reaction: "Shield" }, undefined) as { error: string };
+  assert.match(out.error, /already/);
+  assert.ok(m.scene.pending);
+  const touch = set(set(fight(), "pc", { traits: ["Parry"] }), "orc", { attacks: [{ name: "Shocking Grasp", toHit: 5, spell: true, damage: [{ dice: "1d8", type: "lightning" }] }] });
+  const m2 = memory(touch, faces([15, 20], [3, 8]));
+  await dndTools(() => m2.session).attack.execute({ ...axe, attack: "Shocking Grasp" }, undefined);
+  assert.equal(m2.scene.pending!.melee, true);
+});
+
+test("a hit whose attacker has left the scene doesn't block the fight for good", async () => {
+  const { m, tools } = await held();
+  m.scene.combatants = m.scene.combatants.filter((x) => x.id !== "orc");
+  const out = await tools.turn.execute({ actor: "goblin" }, undefined) as { error?: string };
+  assert.equal(out.error, undefined);
+});
+
+test("the model is told what a held hit doesn't carry", () => {
+  assert.match(dndTools(() => memory(fight()).session).attack.description, /Cunning Strike|mastery|smite/i);
+});

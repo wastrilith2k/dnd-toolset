@@ -42,7 +42,7 @@ export const PATHS: Record<string, Seen> = {
   "held hit": (c) => c.tool === "attack" && !!c.input.hold && /waits for/.test(c.text),
   "Deflect Attacks": says(/Deflect Attacks:/),
   "Uncanny Dodge": (c) => c.tool === "react" && c.input.reaction === "Uncanny Dodge" && /Halved/.test(c.text),
-  "Parry": (c) => c.tool === "react" && c.input.reaction === "Parry" && /Parry|AC/.test(c.text),
+  "Parry": (c) => c.tool === "react" && c.input.reaction === "Parry" && !c.after.pending && (c.after.lasting ?? []).length === (c.before.lasting ?? []).length,
   "Shield": (c) => c.tool === "react" && (c.after.lasting ?? []).some((l) => l.name === "Shield" && !(c.before.lasting ?? []).some((x) => x.name === "Shield" && x.on === l.on)),
   "recharge roll": says(/recharge \d?d6/),
   "Regeneration": says(/Regeneration: /),
