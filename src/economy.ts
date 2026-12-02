@@ -52,15 +52,21 @@ function surge(s: Scene, by: Combatant): { error: string } | undefined {
   return undefined;
 }
 
+/** by is under Haste: one more action each turn, for one attack, Dash, Disengage, Hide or Utilize */
+export const hasted = (s: Scene, by: Combatant) => bearing(s, by).some((l) => l.mods?.haste);
+
 /** any other action (Hide, Dodge) taken for what (mutates s): the turn's one action, or after another, Action Surge's (extra) */
-export function takeAction(s: Scene, by: Combatant, what: string, extra?: boolean): { error: string } | undefined {
+export function takeAction(s: Scene, by: Combatant, what: string, extra?: boolean, hasteOk?: boolean): { error: string } | undefined {
   if (!counted(s, by)) return undefined;
   const t = s.turn!, one = t.bonus ? eitherOnly(s, by) : undefined, had = t.magic ?? t.acted ?? (t.attacks ? "an attack" : undefined);
   if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${t.bonus}).` };
   if (had) {
-    if (!extra || t.surged) return { error: `${by.name} has taken its action this turn (${had}): ${what} needs another.${t.surged ? " Action Surge is used." : " Only Action Surge (once a turn) gives one: extraAction: true."}` };
-    const paid = surge(s, by);
-    if (paid) return paid;
+    if (!extra && hasteOk && hasted(s, by) && !t.hasted) t.hasted = true; // Haste's extra action: Hide, Dash, Disengage, Utilize, or one attack
+    else {
+      if (!extra || t.surged) return { error: `${by.name} has taken its action this turn (${had}): ${what} needs another.${t.surged ? " Action Surge is used." : " Only Action Surge (once a turn) gives one: extraAction: true."}${hasted(s, by) && !t.hasted ? " Haste's action takes only Hide, Dash, Disengage, Utilize or one attack." : ""}` };
+      const paid = surge(s, by);
+      if (paid) return paid;
+    }
   }
   t.acted = what; // ponytail: a third action can't happen (one Surge a turn), so one name is enough
   return undefined;

@@ -9,7 +9,7 @@ import { takeBonus } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { endConcentration, entry, reveal } from "./lasting.ts";
+import { checkActs, endConcentration, entry, reveal } from "./lasting.ts";
 import { find, land, names } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
 
@@ -58,11 +58,11 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   const burn = k.name === "Searing Smite" && on.hp > 0 && input.dc !== undefined;
   if (burn) s.lasting = [...(s.lasting ?? []), { name: k.name, by: by.id, on: on.id, tick: { dice: `${n}d${k.die}`, type: k.type }, repeat: { ability: "con", dc: input.dc!, start: true, magic: true }, left: 9 }]; // 1 minute
   if (k.name === "Shining Smite" && on.hp > 0) {
-    s.lasting = [...(s.lasting ?? []), { name: k.name, by: by.id, on: on.id, conc: true, mods: { against: "advantage" } }];
+    s.lasting = [...(s.lasting ?? []), { name: k.name, by: by.id, on: on.id, conc: true, mods: { against: "advantage", noInvisible: true } }];
     by.concentrating = k.name;
   }
   return { scene: s, result: {
     caster: by.name, spell: k.name, level: input.level, target: on.name, dice, damage: { amount: r.total, dealt: l.dealt }, hp: on.hp, dropped: l.dropped,
-    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${burn ? ` (The tools run it: DC ${input.dc}.)` : ""}${glow}${reveal(s, by)}${slot.text}`,
+    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${burn ? ` (The tools run it: DC ${input.dc}.)` : ""}${glow}${reveal(s, by)}${slot.text}${checkActs(s, by)}`,
   } };
 }

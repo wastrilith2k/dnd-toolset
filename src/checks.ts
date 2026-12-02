@@ -114,7 +114,7 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
   const rolled: { c: Combatant; total: number; bonus: number; text: string }[] = [];
   for (const c of ons) {
     const stuck = cantAct(c), surprised = (input.surprised ?? []).some((x) => find(s, x) === c);
-    const extra = { adv: [...(has(c.conditions, "invisible") ? ["Invisible: Advantage"] : []), ...(has(c.traits, "feral instinct") ? ["Feral Instinct: Advantage"] : [])], dis: [...(stuck ? [`${title(stuck)}: Disadvantage`] : []), ...(surprised ? ["Surprised: Disadvantage"] : [])] };
+    const extra = { adv: [...(has(c.conditions, "invisible") && !bearing(s, c).some((l) => l.mods?.noInvisible) ? ["Invisible: Advantage"] : []), ...(has(c.traits, "feral instinct") ? ["Feral Instinct: Advantage"] : [])], dis: [...(stuck ? [`${title(stuck)}: Disadvantage`] : []), ...(surprised ? ["Surprised: Disadvantage"] : [])] };
     const r = checkRoll(s, { ...c, checks: { ...c.checks, dex: c.initiative ?? c.checks?.dex } } as Combatant, "dex", undefined, undefined, extra);
     const faces = input.rolls?.find((x) => find(s, x.who) === c)?.d20, own = faces && playerFaces(faces, r.m.mode, `${c.name}'s Initiative`, r.m.note, rng);
     if (own && "error" in own) return own;

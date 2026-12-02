@@ -59,6 +59,9 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
     fort += ` Relentless Rage: ${t.text}${t.saved ? `, ${on.name} stays up at ${Math.min(on.maxHp, 2 * on.level)} HP` : ""}.`;
     if (t.saved) { on.hp = Math.min(on.maxHp, 2 * on.level); dropped = false; }
   }
+  // Death Ward: the first drop to 0 HP leaves 1 HP instead, and the spell ends
+  const ward = dropped ? (s.lasting ?? []).find((l) => l.on === on.id && l.ward) : undefined;
+  if (ward) { on.hp = 1; dropped = false; fort += ` ${ward.name}: ${on.name} drops to 1 HP instead, and it ends.${endLasting(s, (l) => l === ward)}`; }
   // at 0 HP all of it is damage taken, temporary HP's share too
   if (dropped && s.turn) s.turn.felled = [...(s.turn.felled ?? []), on.id];
   const dying = afterDamage(on, before, before > 0 ? lost : h.amount, o.crit) + (dropped ? release(s, on) : "");

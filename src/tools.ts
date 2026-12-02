@@ -110,7 +110,28 @@ const saveInput = z.object({
   transmute,
 });
 
+const ability = z.enum(["str", "dex", "con", "int", "wis", "cha"]);
+const diceMod = z.string().regex(/^[+-]?\d{1,2}(d\d{1,3})?([+-]\d{1,2}(d\d{1,3})?)*$/);
+const customInput = z.object({
+  spellLevel: z.number().int().min(1).max(9).optional().describe("The spell's lowest slot level: it is a spell (a slot, the Magic action, concentration refused in Rage). Left out: a feature or an item"),
+  concentration: z.boolean().optional().describe("true: the spell needs the caster's concentration"),
+  rounds: z.number().int().min(1).max(14400).optional().describe("How long it lasts in rounds (10 = 1 minute, 600 = 1 hour, 4800 = 8 hours); left out: until ended"),
+  bonusAction: z.boolean().optional().describe("true: its casting time is a Bonus Action"),
+  attack: diceMod.optional().describe('A bonus on attack rolls: "+1d4", "+1"'), save: diceMod.optional().describe('A bonus on saving throws: "+1d4"'),
+  ac: z.number().int().min(-10).max(10).optional(), acMin: z.number().int().min(1).max(30).optional().describe("AC is at least this (Barkskin)"),
+  resist: z.array(z.string()).max(13).optional().describe('Damage types resisted: ["bludgeoning", "piercing", "slashing"], ["fire"]'),
+  immune: z.array(z.string()).max(15).optional().describe("Conditions it can't have"),
+  advSaves: z.array(ability).optional(), advChecks: z.array(ability).optional(),
+  saves: z.record(ability, z.number().int().min(-10).max(10)).optional().describe("A number on saves by ability"), saveAll: z.number().int().min(-10).max(10).optional(),
+  against: z.enum(["advantage", "disadvantage"]).optional().describe("Attack rolls against it have this"), own: z.enum(["advantage", "disadvantage"]).optional().describe("Its own attack rolls have this"),
+  damage: z.object({ dice: diceMod, type: z.string().optional(), weapon: z.boolean().optional() }).optional().describe('Extra damage on its weapon hits: { dice: "+1" } (Magic Weapon), { dice: "1d4", type: "radiant", weapon: true }'),
+  maxHp: z.number().int().min(1).max(100).optional().describe("Its HP maximum and current HP rise by this while it lasts (Aid)"),
+  ward: z.boolean().optional().describe("The first drop to 0 HP leaves 1 HP instead, and it ends (Death Ward)"),
+  retaliate: z.object({ dice: diceMod, type: z.string() }).optional().describe("A melee attacker within 5 ft who hits the bearer takes this (Fire Shield)"),
+}).strict();
+
 const effectInput = z.object({
+  custom: customInput.optional().describe("For a spell or feature the table doesn't list (Stoneskin, Protection from Energy, Aid, Magic Weapon, Fire Shield, Death Ward, Beacon of Hope): its mods. name is then its own name; the tool records and applies them as for the table's effects, and spends the slot, concentration and Bonus Action as the SRD spell costs (you say which). Not for a name the table knows"),
   caster: who("Who casts the spell or uses the feature"),
   careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the targets that automatically succeed (up to the caster's CHA modifier, at least 1)"),
   name: z.string().describe('The effect: "Bless", "Bane", "Shield of Faith", "Faerie Fire", "Haste", "Heroism", "Blur", "Mage Armor", "Barkskin", "Hold Person", "Hold Monster", ' +
@@ -146,7 +167,6 @@ const smiteInput = z.object({
 });
 
 const turnInput = z.object({ actor: who("Whose turn starts; left out, the next in the initiative order").optional() });
-const ability = z.enum(["str", "dex", "con", "int", "wis", "cha"]);
 const d20 = (what: string) => z.array(z.number().int().min(1).max(20)).min(1).max(2).describe(`The player's own d20 for their character's ${what}: the face before any bonus, both with Advantage or Disadvantage`);
 
 const checkInput = z.object({
@@ -298,7 +318,8 @@ const SAVE =
 const EFFECT =
   "A spell or feature that lasts, on creatures: Bless, Bane, Shield of Faith, Faerie Fire, Haste, Heroism, Blur, Mage Armor, Barkskin, Hold Person, Hold " +
   "Monster, Hideous Laughter, Invisibility, Greater Invisibility, Enlarge, Divine Favor, Protection from Evil and Good, Slow, the Dodge action, Rage, Reckless Attack, " +
-  "a Paladin's Aura of Protection (mod: its CHA modifier; targets: the creatures within 10 ft; end it when the Paladin can't act). The tool " +
+  "a Paladin's Aura of Protection (mod: its CHA modifier; targets: the creatures within 10 ft; end it when the Paladin can't act). Any other spell or feature that lasts " +
+  "(Stoneskin, Protection from Energy, Aid, Magic Weapon, Fire Shield, Death Ward) goes through custom, with its mods: the tool applies them like the table's. Haste gives its extra action and its lethargy; a Rage ends unless an attack roll, a forced save or the Bonus Action (effect Rage again) extends it each turn. The tool " +
   "rolls a save spell's saves, records the effect, and from then on attack and save apply it themselves (Bless's d4, Shield of Faith's AC, " +
   "Faerie Fire's Advantage, Hold Person's Paralyzed). It keeps the caster's concentration: a new concentration spell ends the old one, and " +
   "damage rolls the CON save. Never add these to a roll yourself. " + TURN_COSTS + "The tool spends the caster's slot or listed uses when the scene has them (a Rage use for Rage; else spend it yourself). An {error} changed nothing.";

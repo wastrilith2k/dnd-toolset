@@ -21,7 +21,7 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
  * target (a combatant whose type is set and isn't it is refused) */
 interface Def {
   name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string, mod?: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
-  unarmored?: true; /** its casting time, or its use, is a Bonus Action */ bonus?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; /** an unwilling creature's save, rolled when dc is given */ unwilling?: Ability; noReact?: true;
+  unarmored?: true; /** its casting time, or its use, is a Bonus Action */ bonus?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; /** an unwilling creature's save, rolled when dc is given */ unwilling?: Ability; /** a Rage's clock */ rage?: true; /** a custom effect's: HP maximum, Death Ward, retaliation */ maxHp?: number; ward?: true; retaliate?: { dice: string; type: string }; noReact?: true;
 }
 
 // ponytail: a concentration spell lasts until its concentration ends (its 1 minute or 1 hour isn't counted); Haste's extra action
@@ -32,8 +32,8 @@ export const EFFECTS: Record<string, Def> = {
   "bless": { name: "Bless", level: 1, conc: true, mods: { attack: "+1d4", save: "+1d4" }, targets: 3, more: true },
   "bane": { name: "Bane", level: 1, conc: true, save: "cha", mods: { attack: "-1d4", save: "-1d4" }, targets: 3, more: true },
   "shield of faith": { name: "Shield of Faith", level: 1, bonus: true, conc: true, mods: { ac: 2 }, targets: 1 },
-  "faerie fire": { name: "Faerie Fire", level: 1, conc: true, save: "dex", mods: { against: "advantage" }, targets: "area" },
-  "haste": { name: "Haste", level: 3, conc: true, mods: { ac: 2, advSaves: ["dex"] }, targets: 1 },
+  "faerie fire": { name: "Faerie Fire", level: 1, conc: true, save: "dex", mods: { against: "advantage", noInvisible: true }, targets: "area" },
+  "haste": { name: "Haste", level: 3, conc: true, mods: { ac: 2, advSaves: ["dex"], haste: true }, targets: 1 },
   "heroism": { name: "Heroism", level: 1, conc: true, mods: { immune: ["frightened"] }, temp: true, targets: 1, more: true },
   "blur": { name: "Blur", level: 2, conc: true, mods: { against: "disadvantage" }, targets: "self" },
   // ponytail: armor put on later doesn't end Mage Armor (the app ends it), and its 8 hours run as 4800 rounds. mod: the target's DEX, only for one with no checks.dex
@@ -48,8 +48,8 @@ export const EFFECTS: Record<string, Def> = {
   "guidance": { name: "Guidance", level: 0, cantrip: true, conc: true, mods: (_, skill) => ({ check: { dice: "+1d4", ...(skill ? { skill } : {}) } }), targets: 1 },
   "divine favor": { name: "Divine Favor", level: 1, bonus: true, mods: { damage: { dice: "1d4", type: "radiant", weapon: true } }, targets: "self", left: 9 },
   "dodge": { name: "Dodge", level: 0, mods: { against: "disadvantage", advSaves: ["dex"] }, targets: "self", left: 0, lapse: "moves" },
-  "rage": { name: "Rage", level: 0, bonus: true, mods: (l) => ({ resist: ["bludgeoning", "piercing", "slashing"], damage: { dice: `+${l >= 16 ? 4 : l >= 9 ? 3 : 2}`, melee: true }, advSaves: ["str"], advChecks: ["str"] }),
-    targets: "self", lapse: "acts", noSpells: true },
+  "rage": { name: "Rage", level: 0, bonus: true, mods: (l) => ({ resist: ["bludgeoning", "piercing", "slashing"], damage: { dice: `+${l >= 16 ? 4 : l >= 9 ? 3 : 2}`, strength: true }, advSaves: ["str"], advChecks: ["str"] }),
+    targets: "self", lapse: "acts", noSpells: true, rage: true },
   "protection from evil and good": { name: "Protection from Evil and Good", level: 1, conc: true, targets: 1,
     mods: { against: "disadvantage", foes: ["aberration", "celestial", "elemental", "fey", "fiend", "undead"] } },
   // a Paladin's aura: its CHA modifier (mod, at least +1) on the saves of the creatures within 10 ft (the app names them: no distances here)
@@ -118,9 +118,12 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
   s.lasting = (s.lasting ?? []).filter((l) => !gone.includes(l));
   if (!s.lasting.length) delete s.lasting;
   let text = "";
+  const tired: Combatant[] = [];
   for (const l of gone) {
     const on = s.combatants.find((c) => c.id === l.on);
     if (!on) continue;
+    if (l.maxHp) { on.maxHp = Math.max(1, on.maxHp - l.maxHp); on.hp = Math.min(on.hp, on.maxHp); text += ` ${on.name}'s HP maximum is back to ${on.maxHp}.`; }
+    if (l.lethargy && inPlay(on) && on.hp > 0) tired.push(on);
     if (l.was) { // Wild Shape: its own statistics are back (a key it didn't have goes)
       for (const k of ["ac", "size", "attacks", "attacksPerAction", "saves", "checks", "recharge"] as const) { if (l.was[k] === undefined) delete on[k]; else Object.assign(on, { [k]: l.was[k] }); }
       text += ` ${on.name} leaves its Beast form: its own AC, attacks and statistics are back.`;
@@ -135,6 +138,12 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
     if (prone) on.conditions.push("Prone");
     if (!on.conditions.length) delete on.conditions;
     text += ` ${on.name} is no longer ${drop.join(" or ")}${prone ? ` (still Prone)` : ""}.`;
+  }
+  // Haste ends: the creature is Incapacitated, with Speed 0, until the end of its next turn
+  for (const on of tired) {
+    s.lasting = [...(s.lasting ?? []), { name: "Haste (lethargy)", by: on.id, on: on.id, conditions: ["Incapacitated"], left: 0, endOf: true }];
+    if (!has(on.conditions, "incapacitated")) on.conditions = [...(on.conditions ?? []), "Incapacitated"];
+    text += ` ${on.name} is Incapacitated and has Speed 0 until the end of its next turn (Haste's lethargy).${checkActs(s, on)}`; // Incapacitated: concentration ends
   }
   // a concentration spell gone from its last creature (Invisibility after an attack, a save that frees the last target) ends the concentration
   for (const by of new Set(gone.filter((l) => l.conc).map((l) => l.by))) {
@@ -239,25 +248,56 @@ function describe(m: Mods = {}): string[] {
     m.attack && m.attack === m.save ? `${m.attack} on attack rolls and saves` : "", m.attack !== m.save && m.attack ? `${m.attack} on attack rolls` : "",
     m.attack !== m.save && m.save ? `${m.save} on saves` : "", m.ac ? `AC ${sgn(m.ac)}` : "", m.acMin ? `AC at least ${m.acMin}` : "", m.base ? `base AC ${m.base} + its DEX modifier` : "",
     m.against ? `attack rolls against it ${m.foes ? `by ${m.foes.join(", ")} ` : ""}have ${title(m.against)}` : "", m.advSaves ? `Advantage on ${m.advSaves.map((a) => a.toUpperCase()).join(" and ")} saves` : "",
-    m.advMelee ? "Advantage on its melee attack rolls" : "", m.damage ? `${m.damage.dice.startsWith("+") ? m.damage.dice : `+${m.damage.dice}`}${m.damage.type ? ` ${m.damage.type}` : ""} on ${m.damage.melee ? "melee " : ""}weapon hits` : "",
+    m.advMelee ? "Advantage on its melee attack rolls" : "", m.damage ? `${m.damage.dice.startsWith("+") ? m.damage.dice : `+${m.damage.dice}`}${m.damage.type ? ` ${m.damage.type}` : ""} on ${m.damage.melee ? "melee " : m.damage.strength ? "Strength " : ""}weapon hits` : "",
     m.resist ? `Resistance to ${m.resist.join(", ")} damage` : "", m.immune ? `immune to ${m.immune.map(title).join(", ")}` : "",
     m.check ? `${m.check.dice} on ${m.check.skill ? `${m.check.skill} checks` : "ability checks"}` : "", m.advChecks ? `Advantage on ${m.advChecks.map((a) => a.toUpperCase()).join(" and ")} checks` : "",
     ...Object.entries(m.saves ?? {}).map(([a, n]) => `${sgn(n)} on ${a.toUpperCase()} saves`),
   ].filter(Boolean);
 }
 
+/** a custom effect (effect's custom): what the existing effects' mods already say, plus an HP maximum, a Death Ward and a retaliation. spellLevel makes
+ * it a spell (a slot, the Magic action, concentration, Rage refuses it); without it, a feature or an item. rounds: 10 is a minute. ponytail: the tool
+ * doesn't check it against the SRD spell it stands for; how many creatures it takes is the model's */
+export interface CustomEffect {
+  spellLevel?: number; concentration?: boolean; rounds?: number; bonusAction?: boolean;
+  attack?: string; save?: string; ac?: number; acMin?: number; resist?: string[]; immune?: string[]; advSaves?: Ability[]; advChecks?: Ability[];
+  saves?: Partial<Record<Ability, number>>; saveAll?: number; against?: "advantage" | "disadvantage"; own?: "advantage" | "disadvantage";
+  damage?: { dice: string; type?: string; weapon?: boolean }; maxHp?: number; ward?: boolean; retaliate?: { dice: string; type: string };
+}
+const DICE = /^[+-]?\d{1,2}(d\d{1,3})?([+-]\d{1,2}(d\d{1,3})?)*$/;
+
+/** a custom effect as the table's own kind of Def, or why it isn't one */
+function customDef(name: string, c: CustomEffect): Def | { error: string } {
+  const bad = [c.attack, c.save, c.damage?.dice, c.retaliate?.dice].filter((x) => x !== undefined).find((x) => !DICE.test(x!));
+  if (bad) return { error: `"${bad.slice(0, 20)}" isn't dice for a mod: give "+1d4", "-1d4", "+2" or "2d8".` };
+  const mods: Mods = {
+    ...(c.attack ? { attack: c.attack } : {}), ...(c.save ? { save: c.save } : {}), ...(c.ac ? { ac: c.ac } : {}), ...(c.acMin ? { acMin: c.acMin } : {}),
+    ...(c.resist?.length ? { resist: c.resist.map((x) => x.trim().toLowerCase()) } : {}), ...(c.immune?.length ? { immune: c.immune.map((x) => x.trim().toLowerCase()) } : {}),
+    ...(c.advSaves?.length ? { advSaves: c.advSaves } : {}), ...(c.advChecks?.length ? { advChecks: c.advChecks } : {}), ...(c.saves ? { saves: c.saves } : {}),
+    ...(c.saveAll ? { saveAll: c.saveAll } : {}), ...(c.against ? { against: c.against } : {}), ...(c.own ? { own: c.own } : {}),
+    ...(c.damage ? { damage: { dice: c.damage.dice, ...(c.damage.type ? { type: c.damage.type } : {}), ...(c.damage.weapon ? { weapon: true as const } : {}) } } : {}),
+  };
+  if (!Object.keys(mods).length && !c.maxHp && !c.ward && !c.retaliate) return { error: `${name}'s custom changes nothing: give some mods (resist, ac, attack, save, damage, maxHp, ward, retaliate...).` };
+  return { name, level: c.spellLevel ?? 0, ...(c.concentration ? { conc: true as const } : {}), ...(c.bonusAction ? { bonus: true as const } : {}), targets: "area",
+    ...(c.rounds ? { left: c.rounds - 1 } : {}), ...(Object.keys(mods).length ? { mods } : {}), ...(c.maxHp ? { maxHp: c.maxHp } : {}), ...(c.ward ? { ward: true as const } : {}), ...(c.retaliate ? { retaliate: c.retaliate } : {}) };
+}
+
 /** caster's curated effect (EFFECTS, by name) on targets (the caster when none). level: the slot level (its lowest by default), or Rage's
  * Barbarian level; dc: a save spell's DC; mod: the caster's spellcasting ability modifier (Heroism's temp HP each turn); skill: Guidance's */
 /** metamagic: the caster's Metamagic on a spell (metamagic.ts: Distant and Subtle are spent and said, with no distances here) */
-export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; /** Careful Spell's creatures */ careful?: string[]; extraAction?: boolean; free?: boolean; /** Patient Defense's Dodge: its Bonus Action paid, no action (not a tool input) */ noAction?: boolean }
+export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; /** a name the table doesn't know: its mods */ custom?: CustomEffect; /** Careful Spell's creatures */ careful?: string[]; extraAction?: boolean; free?: boolean; /** Patient Defense's Dodge: its Bonus Action paid, no action (not a tool input) */ noAction?: boolean }
 export interface EffectResult { name: string; caster: string; on: string[]; text: string }
 
 /** caster's effect, applied: a save spell's targets save (saveThrow) and a failure takes it; a concentration spell (or Rage) ends the caster's
  * earlier concentration, and the caster concentrates on it once it takes hold; the same caster's same effect again replaces its earlier one.
  * With no tracked turn (startTurn), it starts the caster's turn, as an attack does (so its "until the start of your next turn" counts from it) */
 export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.random): Outcome<EffectResult> {
-  const s = structuredClone(scene), by = find(s, input.caster), def = entry(EFFECTS, input.name);
+  const s = structuredClone(scene), by = find(s, input.caster), known = entry(EFFECTS, input.name);
   if (!by) return { error: `No combatant "${input.caster}". In the scene: ${names(s)}.` };
+  if (known && input.custom) return { error: `${known.name} is an effect the table knows: custom is for a name it doesn't (Stoneskin, Aid, Magic Weapon).` };
+  const made = !known && input.custom ? (/^[^\n]{1,40}$/.test(input.name.trim()) ? customDef(input.name.trim(), input.custom) : { error: "A custom effect's name is 1 to 40 characters." }) : undefined;
+  if (made && "error" in made) return made;
+  const def = known ?? made;
   if (!def) return { error: `${input.name} isn't an effect this tool knows: ${Object.values(EFFECTS).map((d) => d.name).join(", ")}. A save spell's lasting condition goes through save (by, concentration, repeat).` };
   const level = input.level ?? Math.max(1, def.level), stuck = cantAct(by);
   if (def.level && (!Number.isInteger(level) || level < def.level || level > 9)) return { error: `${def.name} takes a level ${def.level} or higher slot.` };
@@ -267,6 +307,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (def.name === "Guidance" && !input.skill?.trim()) return { error: "Guidance needs the skill it helps (skill)." };
   if (def.save && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc).` };
   if (def.save && !input.targets?.length) return { error: `Name the creatures ${def.name} targets.` };
+  if (def.level && made && !Number.isInteger(def.level)) return { error: "spellLevel is a whole number, 1 to 9." };
   const ons: Combatant[] = [];
   for (const t of input.targets?.length ? input.targets : [by.id]) {
     const on = find(s, t);
@@ -300,6 +341,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     const acted = def.name === "Dodge" && !input.noAction ? takeAction(s, by, def.name, input.extraAction) : undefined;
     if (acted) return acted;
     const running = (s.lasting ?? []).some((l) => l.by === by.id && l.on === by.id && l.name === def.name); // Rage while raging: no second use
+    if (def.rage && running && s.turn?.actor === by.id) s.turn.engaged = true; // the Bonus Action that extends a Rage
     const own = input.free || running ? { text: "" } : spendUse(by, def.name);
     if ("error" in own) return own;
     slotted = own.text.trim();
@@ -347,7 +389,10 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
       ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, magic: true as const, ...(on === heightened ? { dis: true as const } : {}), ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
       ...(def.left !== undefined ? { left: meta?.has("extended") ? Math.min(2 * def.left + 1, 14399) : def.left } : {}), ...(def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
       ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}), ...(def.noReact ? { noReact: true as const } : {}),
+      ...(def.maxHp ? { maxHp: def.maxHp } : {}), ...(def.ward ? { ward: true as const } : {}), ...(def.retaliate ? { retaliate: def.retaliate } : {}), ...(mods?.haste ? { lethargy: true as const } : {}),
+      ...(def.rage ? { rage: { fresh: true as const, left: 100 } } : {}),
     }];
+    if (def.maxHp) { on.maxHp += def.maxHp; on.hp += def.maxHp; } // Aid: the maximum and the current HP rise together
     if (given.length) on.conditions = [...(on.conditions ?? []), ...given];
     took.push(on);
   }
@@ -360,6 +405,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed; a spell it casts with a Somatic component fails 25% of the time (roll that yourself: the tools don't know components)"] : []), ...(def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
   lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}: ${what.join("; ")}.` : `${def.name} takes hold on no one.`);
   for (const on of took) { const t = checkActs(s, on); if (t) lines.push(t.trim()); }
+  if (!took.includes(by)) { const t = checkActs(s, by).trim(); if (t) lines.push(t); } // the caster's Haste ended as it cast: Incapacitated
   text = [began, slotted, meta?.text, text, old.trim(), shown.trim(), ...lines].filter(Boolean).join(" ");
   return { scene: s, result: { name: def.name, caster: by.name, on: took.map((c) => c.name), text } };
 }

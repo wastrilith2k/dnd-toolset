@@ -38,6 +38,8 @@ export function mover(random: () => number) {
       return { tool: "react", input: { reaction, ...(reaction === "Parry" ? { ac: 2 } : {}), ...(reaction === "Shield" ? flag(0.1, "free") : {}) } };
     }
     // follow-ups a player makes and a random one hardly ever does: what the last call opened up, and the setups some rules need
+    // a Barbarian on its turn rages, and rages again (the Bonus Action that extends it) while it lasts
+    if (turn?.traits?.some((k) => k === "Relentless Rage") && chance(0.3)) return { tool: "effect", input: { caster: turn.name, name: "Rage", level: 9 } };
     const cleave = s.turn?.cleave;
     if (turn && cleave && cleave !== "used" && chance(0.6)) return { tool: "attack", input: { attacker: turn.name, attack: cleave.attack, target: pick(all.filter((c) => c !== turn && !cleave.from.includes(c.id))).name, cleave: true } };
     if (turn && s.turn!.flurry && chance(0.6)) return chance(0.8) ? { tool: "attack", input: { attacker: turn.name, attack: "Unarmed Strike", target: other(turn).name, flurry: true } }
@@ -72,7 +74,7 @@ export function mover(random: () => number) {
         ...maybe(0.2, "mode", () => pick(["advantage", "disadvantage", "both"])), ...flag(0.07, "cleave"), ...flag(0.1, "reaction"), ...flag(0.12, "offhand"),
         ...flag(0.07, "flurry"), ...flag(0.07, "martialArts"), ...flag(0.15, "extraAction"), ...flag(0.3, "ally"), ...maybe(0.1, "cunning", () => pick(Object.keys(CUNNING))),
         ...maybe(0.04, "cunningAlso", () => pick(Object.keys(CUNNING))), ...(by.metamagic ? meta(0.25) : {}), ...maybe(0.15, "level", () => int(1, 5)), ...flag(0.05, "free"),
-        ...flag(0.05, "legendaryAction"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])),
+        ...flag(0.08, "legendaryAction"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])),
       };
       return { tool: "attack", input: chance(0.08) ? { ...input, hold: true } : input };
     }
@@ -89,6 +91,13 @@ export function mover(random: () => number) {
     }
     if (slice(9)) {
       const by = actor(), def = pick(Object.values(EFFECTS));
+      if (chance(0.12)) { // a spell or feature the table doesn't know, through custom
+        const custom = pick([
+          { spellLevel: 4, concentration: true, rounds: 600, resist: ["bludgeoning", "piercing", "slashing"] }, { spellLevel: 2, rounds: 4800, maxHp: 5 }, { spellLevel: 4, rounds: 4800, ward: true }, { rounds: 4800, ward: true }, { rounds: 4800, ward: true },
+          { spellLevel: 2, bonusAction: true, rounds: 600, attack: "+1", damage: { dice: "+1" } }, { spellLevel: 4, rounds: 100, resist: ["cold"], retaliate: { dice: "2d8", type: "fire" } },
+          { rounds: 10, acMin: 15 }]);
+        return { tool: "effect", input: { caster: by.name, name: pick(["Stoneskin", "Aid", "Death Ward", "Magic Weapon", "Fire Shield", "Warding Light"]), ...maybe(0.8, "targets", targets), ...maybe(0.3, "level", () => int(2, 6)), custom, ...flag(0.07, "free") } };
+      }
       return { tool: "effect", input: {
         caster: by.name, name: def.name, ...maybe(0.7, "targets", targets), ...maybe(0.25, "level", () => int(1, 6)), ...maybe(0.85, "dc", () => int(10, 18)),
         ...maybe(0.5, "mod", () => int(-1, 5)), ...maybe(0.7, "skill", () => "Stealth"), ...(by.metamagic ? plain(meta(0.2)) : {}), ...flag(0.15, "extraAction"), ...flag(0.07, "free"),

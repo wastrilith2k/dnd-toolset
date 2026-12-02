@@ -5,7 +5,7 @@
 import { cantAct, title } from "./conditions.ts";
 import { takeBonus } from "./economy.ts";
 import { castSlot } from "./slots.ts";
-import { endConcentration, entry, reveal } from "./lasting.ts";
+import { checkActs, endConcentration, entry, reveal } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Ability, Outcome, Scene } from "./types.ts";
 
@@ -40,7 +40,7 @@ export function placeMark(scene: Scene, { by, spell, target, level = 1, free, ab
   const ended = moving ? "" : endConcentration(s, caster, ` (${sp.name} replaces it)`);
   s.marks = [...(s.marks ?? []).filter((m) => m !== old), { spell: sp.name, by: caster.id, on: on.id, die: sp.die, type: sp.type, ...(ability ?? (moving ? old.ability : undefined) ? { ability: ability ?? old!.ability! } : {}) }];
   caster.concentrating = sp.name;
-  const shown = reveal(s, caster);
+  const shown = reveal(s, caster) + checkActs(s, caster); // (its Haste ended as it cast: Incapacitated)
   return { scene: s, result: { moved: moving, text: `${sp.name} on ${on.name}: each of ${caster.name}'s hits on it adds ${sp.die} ${sp.type}.${slot.text}${ended}${shown}` } };
 }
 

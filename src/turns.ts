@@ -30,7 +30,16 @@ function repeatSave(s: Scene, on: Combatant, l: Lasting, rng: Rng): string {
 export function endTurn(s: Scene, who: Combatant, rng: Rng): string {
   const over = (s.lasting ?? []).filter((l) => l.by === who.id && l.endOf && (l.left ?? 0) < 0);
   if (s.effects?.some((e) => e.mastery === "Vex" && e.by === who.id && e.left <= 0)) s.effects = s.effects.filter((e) => !(e.mastery === "Vex" && e.by === who.id && e.left <= 0)); // Vex lasts to this turn's end
-  let text = over.map((l) => ` ${l.name} ends on ${s.combatants.find((c) => c.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => over.includes(l));
+  // Rage lasts to the end of its Barbarian's next turn: an attack roll, a forced save or the Bonus Action extends it, else it ends (10 minutes at most)
+  const rages = (s.lasting ?? []).filter((l) => l.on === who.id && l.rage);
+  let spent = "";
+  for (const l of rages) {
+    if (l.rage!.fresh) { delete l.rage!.fresh; continue; } // the turn it began on
+    const kept = s.turn?.actor === who.id && s.turn.engaged && l.rage!.left > 1;
+    if (kept) { l.rage!.left -= 1; continue; }
+    spent += ` ${l.name} ends on ${who.name}: ${l.rage!.left > 1 ? "no attack roll, forced save or Bonus Action extended it" : "10 minutes"}.${endLasting(s, (x) => x === l)}`;
+  }
+  let text = spent + over.map((l) => ` ${l.name} ends on ${s.combatants.find((c) => c.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => over.includes(l));
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.repeat && !x.repeat.start)) if (s.lasting?.includes(l) && who.hp > 0) text += repeatSave(s, who, l, rng);
   return text;
 }

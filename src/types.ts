@@ -18,6 +18,8 @@ export type Mastery = "Cleave" | "Graze" | "Nick" | "Push" | "Sap" | "Slow" | "T
  * mod: the attack roll's ability modifier, already in the first damage part's dice (Graze deals it, Topple's DC adds it, Cleave's damage drops it).
  * ranged, finesse: the weapon's (Sneak Attack needs one; a smite needs a melee weapon, neither ranged nor a spell) */
 export interface Attack { name: string; toHit: number; damage: Damage[]; spell?: boolean; beams?: number; mastery?: Mastery; mod?: number; ranged?: boolean; finesse?: boolean;
+  /** the ability the attack uses (a thrown Javelin's STR): Rage's damage is for Strength attacks. Left out: a Finesse weapon uses the higher of STR and DEX, a melee weapon STR, a ranged one DEX */
+  ability?: Ability;
   /** the Light property: when set (true or false), the off-hand attack is checked against it */
   light?: boolean }
 
@@ -138,7 +140,9 @@ export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: strin
  * rolls against it; advSaves: Advantage on those saves; advMelee: Advantage on its melee weapon attack rolls; resist: damage types it resists;
  * immune: conditions it can't have */
 export interface Mods {
-  attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true; /** weapons only: not an Unarmed Strike or a Beast form's attacks */ weapon?: true }; ac?: number; acMin?: number; base?: number; baseDex?: number;
+  attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true; /** weapons only: not an Unarmed Strike or a Beast form's attacks */ weapon?: true; /** attacks using Strength (Rage) */ strength?: true };
+  /** Haste: one more action each turn (one attack, Hide, ...) and lethargy when it ends; Faerie Fire's glow: nothing from the Invisible condition */
+  haste?: true; noInvisible?: true; ac?: number; acMin?: number; base?: number; baseDex?: number;
   against?: "advantage" | "disadvantage"; advSaves?: Ability[]; advMelee?: true; resist?: string[]; immune?: string[];
   /** check: dice on its ability checks (with skill: that skill's only: Guidance); advChecks: Advantage on those abilities' checks */
   check?: { dice: string; skill?: string }; advChecks?: Ability[];
@@ -164,6 +168,16 @@ export interface Lasting {
   left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string }; endOf?: true;
   /** a grapple's escape DC (checks.ts) */
   escape?: number;
+  /** its HP maximum bonus (Aid): the bearer's maximum and current HP rose by it, and fall when it ends */
+  maxHp?: number;
+  /** drops the bearer to 1 HP instead of 0, once, and ends (Death Ward) */
+  ward?: true;
+  /** a melee attacker within 5 ft who hits the bearer takes this (Fire Shield) */
+  retaliate?: { dice: string; type: string };
+  /** when it ends the bearer is Incapacitated until the end of its next turn (Haste) */
+  lethargy?: true;
+  /** a Rage's clock: fresh on the turn it began; left: turns of its bearer it can still be extended for (10 minutes) */
+  rage?: { fresh?: true; left: number };
   /** it ends when on takes damage (Turn Undead) */
   hurtEnds?: true;
   /** it's spent by on's next attack roll ("attack": Vicious Mockery) or by the next attack roll against on ("against": Guiding Bolt) */
@@ -200,6 +214,9 @@ export interface Turn {
   flurry?: number;
   /** the actor's Stunning Strike is made this turn */
   stunned?: true;
+  /** Haste's extra action used this turn; the actor made an attack roll, forced a save or extended its Rage (Rage's clock) */
+  hasted?: true;
+  engaged?: true;
   /** the creatures dropped to 0 HP on this turn (Hex moves from one only on a later turn) */
   felled?: string[];
   /** the level 1+ spell the actor has cast this turn, and the spell it cast with Quickened Spell (economy.ts: they never share a turn) */

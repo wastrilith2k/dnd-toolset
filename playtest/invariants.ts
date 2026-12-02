@@ -50,7 +50,7 @@ export function broken(s: Scene): string[] {
   const t = s.turn, actor = t && by.get(t.actor);
   if (t?.tracked && actor?.attacksPerAction !== undefined) {
     const actions = (t.attacks ? t.actions ?? 1 : 0) + (t.magic ? 1 : 0) + (t.acted ? 1 : 0);
-    if (actions > 1 + (t.surged ? 1 : 0)) bad.push(`${actor.name} took ${actions} actions (attacks ${t.attacks ?? 0} in ${t.actions ?? 1}, Magic ${t.magic}, other ${t.acted}; surged ${!!t.surged})`);
+    if (actions > 1 + (t.surged ? 1 : 0) + (t.hasted ? 1 : 0)) bad.push(`${actor.name} took ${actions} actions (attacks ${t.attacks ?? 0} in ${t.actions ?? 1}, Magic ${t.magic}, other ${t.acted}; surged ${!!t.surged}, Haste ${!!t.hasted})`);
   }
   return bad;
 }

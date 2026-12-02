@@ -6,7 +6,7 @@ import { countAttack } from "./attack.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { resolveCondition } from "./direct.ts";
-import { bonusStrike, eitherOnly } from "./economy.ts";
+import { bonusStrike, eitherOnly, hasted } from "./economy.ts";
 import { armored, bearing } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
 import { beginTurn, find, names } from "./scene.ts";
@@ -51,7 +51,7 @@ export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Mat
   // Flurry of Blows' or Martial Arts' strike is outside the Attack action's count
   const struck = bonusStrike(s, by, input);
   if (struck) return struck;
-  const counted = tracked && per && !input.flurry && !input.martialArts ? countAttack(s.turn!, by, per, input.extraAction, eitherOnly(s, by)) : { text: "" };
+  const counted = tracked && per && !input.flurry && !input.martialArts ? countAttack(s.turn!, by, per, input.extraAction, eitherOnly(s, by), hasted(s, by)) : { text: "" };
   if ("error" in counted) return counted;
   if (s.turn) delete s.turn.lastHit; // a smite follows only the attack just made
 

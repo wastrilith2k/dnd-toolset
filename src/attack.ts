@@ -2,13 +2,13 @@
 // (masteries.ts). The model never adds dice, decides a hit or applies damage, so a missed Eldritch Blast beam can't deal damage. Ported from
 // obvious_mimic_runner src/play/resolve.ts' attack path. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { d20Expr, d20s, doubled, playerFaces, roll } from "./dice.ts";
+import { d20Expr, d20s, doubled, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
 import { acOf, againstOf, armored, bearing, checkActs, endLasting, entry, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { FREE, metaName, payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
-import { bonusStrike, eitherOnly, pair, paired, takeBonus, takeMagic } from "./economy.ts";
+import { bonusStrike, eitherOnly, hasted, pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { spendHalf, spendUse } from "./uses.ts";
 import { beginTurn, defended, find, land, names } from "./scene.ts";
@@ -97,13 +97,18 @@ const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 
 /** one of by's Attack-action attacks on its turn (attacksPerAction: per), counted (mutates turn): extraAction opens another Attack action once
  * the first one's attacks are made (Action Surge, once a turn). text: " Attack 2 of 3." */
-export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?: boolean, one?: string): { text: string } | { error: string } {
+export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?: boolean, one?: string, haste?: boolean): { text: string } | { error: string } {
   if (one && turn.bonus) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${turn.bonus}).` };
   // after the Magic action, the Attack action itself is Action Surge's
   const surging = !turn.attacks && !!(turn.magic || turn.acted);
   if (surging && (!extraAction || turn.surged)) return { error: `${by.name} has taken ${turn.magic ? "its Magic action" : "its action"} this turn (${turn.magic ?? turn.acted}): ${turn.surged ? "Action Surge is used" : "only Action Surge (once a turn) gives another action: extraAction: true"}.` };
   const more = !surging && !!extraAction && !turn.surged && (turn.actions ?? 1) < 2 && (turn.attacks ?? 0) >= per * (turn.actions ?? 1);
   const actions = (turn.actions ?? 1) + (more ? 1 : 0);
+  if ((turn.attacks ?? 0) >= per * actions && haste && !turn.hasted && !surging && !more) { // Haste's action: one attack
+    turn.hasted = true;
+    turn.attacks = (turn.attacks ?? 0) + 1;
+    return { text: ` Attack ${turn.attacks}: Haste's one attack.` };
+  }
   if ((turn.attacks ?? 0) >= per * actions)
     return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 && !turn.surged ? " Only Action Surge (once a turn) gives another: extraAction: true." : turn.surged && actions < 2 ? " Action Surge is used." : ""}` };
   if (surging || more) {
@@ -137,6 +142,10 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // it doesn't know is taken as ranged
   const near = input.within5 ?? (!found.ranged && (!found.spell || !!entry(ATTACK_SPELLS, found.name)?.melee));
   const cond = conditionSources(by, on, !near); // the conditions (conditions.ts)
+  // Faerie Fire's and Shining Smite's glow: a creature outlined gets nothing from the Invisible condition, as attacker or as target
+  const dim = (c: Combatant) => bearing(scene, c).some((l) => l.mods?.noInvisible);
+  if (dim(by)) cond.adv = cond.adv.filter((x) => !x.startsWith("Invisible: "));
+  if (dim(on)) cond.dis = cond.dis.filter((x) => !x.startsWith("Invisible target"));
   if (cond.refuse) return { error: cond.refuse };
   // a condition someone holds (condition's by): Charmed bars attacking the charmer; Grappled gives Disadvantage on any target but the grappler
   const from = (k: string) => (s.lasting ?? []).filter((l) => l.on === by.id && l.by !== by.id && has(l.conditions, k) && has(by.conditions, k)).map((l) => l.by);
@@ -203,6 +212,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // ponytail: off-turn there's no Cleave and no beam attack (War Caster's spell would be one); its scratch turn keeps the actor's turn untouched
   if (off && (atk.beams ?? 1) > 1) return { error: `${atk.name} can't be made off ${by.name}'s turn.` };
   const turn: Turn = off ? { actor: by.id } : s.turn!;
+  if (!off) turn.engaged = true; // an attack roll on its own turn extends its Rage
   // the Attack action's attacks, counted for an attacker with attacksPerAction: weapon attacks on its own turn but Cleave's and the off-hand one
   const slowed = bearing(s, by).some((l) => l.noReact); // Slow: one attack an Attack action
   const per = tracked ? (slowed ? 1 : by.attacksPerAction) : undefined, counts = !!per && !off && !atk.spell && !input.cleave && !input.offhand && !input.flurry && !input.martialArts;
@@ -252,7 +262,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     if ("error" in own) return own;
     slotted += own.text;
   }
-  const counted = counts ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by)) : { text: "" };
+  const counted = counts ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by), hasted(s, by)) : { text: "" };
   if ("error" in counted) return counted;
   const count = counted.text + nick + slotted;
   if (legendary && tracked) { by.legendarySpent = (by.legendarySpent ?? 0) + 1; by.legendaryTurn = s.turn!.actor; }
@@ -290,12 +300,13 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (meta?.has("extended") && cast.def && !cast.def.conc) return { error: `Extended Spell is for a spell with a duration of 1 minute or longer: ${cast.def.name} has none.` };
   const late = cast.def?.conc && by.concentrating === cast.def.name ? ["extended", "quickened"].find((k) => meta?.has(k)) : undefined;
   if (late) return { error: `${late[0]!.toUpperCase()}${late.slice(1)} Spell changes a spell as it is cast: ${cast.def!.name} is already running.` };
-  const glow = cast.def?.conc ? concentrate(s, by, cast.def.name) : undefined, conc = glow?.text ?? ""; // Vampiric Touch, Spiritual Weapon: its first attack casts it
+  const glow = cast.def?.conc ? concentrate(s, by, cast.def.name) : undefined; // Vampiric Touch, Spiritual Weapon: its first attack casts it
   if (glow?.fresh) {
     by.concentratingAt = { spell: cast.def!.name, level: input.level ?? cast.def!.level };
     if (meta?.has("extended")) by.concMeta = { spell: cast.def!.name, extended: true };
     else delete by.concMeta;
   }
+  const conc = (glow?.text ?? "") + (glow?.fresh ? checkActs(s, by) : ""); // (its Haste ended as it cast: Incapacitated)
 
   const ag = againstOf(s, on, by), melee = !atk.spell && !atk.ranged, reckless = melee ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
   if (input.ally && has(by.traits, "pack tactics")) reckless.push("Pack Tactics: Advantage");
@@ -333,7 +344,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // Cleave's attack and the off-hand attack add no ability modifier unless it is negative: the first part's dice carry it, so take it back off
   const lose = (input.cleave || input.offhand) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : "";
   const bare = /unarmed strike/i.test(atk.name) || (s.lasting ?? []).some((l) => l.on === by.id && l.was); // no weapon: not Divine Favor's. ponytail: a monster's natural attacks still count
-  const extra = atk.spell ? [] : bearing(s, by).filter((l) => l.mods?.damage && (melee || !l.mods.damage.melee) && !(l.mods.damage.weapon && bare))
+  // an attack using Strength (Rage): its ability, else a Finesse weapon's better of STR and DEX, a melee weapon's STR, a ranged one's DEX
+  const strong = atk.ability ? atk.ability === "str" : atk.finesse ? (by.checks?.str ?? 0) >= (by.checks?.dex ?? 0) : !atk.ranged && !atk.spell;
+  const extra = atk.spell ? [] : bearing(s, by).filter((l) => l.mods?.damage && (l.mods.damage.strength ? strong : melee || !l.mods.damage.melee) && !(l.mods.damage.weapon && bare))
     .map((l) => ({ dice: l.mods!.damage!.dice, type: l.mods!.damage!.type ?? atk.damage[0]!.type, label: l.name })); // Rage, Enlarge, Divine Favor
   const asked = [...atk.damage.map((p, i) => ({ ...p, dice: i ? p.dice : p.dice + lose, label: atk.name })), ...marks.map((mk) => ({ dice: mk.die, type: mk.type, label: mk.spell })), ...extra]
     .map((p) => ({ ...p, type: transmuteTo ? transmuted(p.type, transmuteTo) : p.type }));
@@ -367,6 +380,12 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
       text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}${paid && ` ${paid}.`}` } };
   }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit });
+  // Fire Shield: a melee hit from within 5 ft makes the shield erupt on the attacker
+  let retort = "";
+  if (!atk.ranged && !atk.spell && near) for (const fs of (s.lasting ?? []).filter((x) => x.on === on.id && x.retaliate)) {
+    const back = rollPart(fs.retaliate!.dice, rng), hurt = land(s, by, [{ amount: back.total, type: fs.retaliate!.type }], rng);
+    retort += ` ${fs.name}: ${back.text} ${fs.retaliate!.type} on ${by.name}. ${hurt.text}`;
+  }
   if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}) }; // a smite can follow it (smite.ts)
   // Knock Out is rolled last: an Unconscious target would fail a Trip's save unrolled
   const struck = cunning ? [...wants].sort((a, b) => Number(a === "knockout") - Number(b === "knockout")).map((k) => strike(s, by, on, k, rng)).join("")
@@ -381,6 +400,6 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const head = [h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ");
   const text = `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${head && ` (${head})`}. Damage: ${dice}. ` +
-    `${l.text}${mastery}${beamText}${paid && ` ${paid}.`}`;
+    `${l.text}${retort}${mastery}${beamText}${paid && ` ${paid}.`}`;
   return { scene: s, result: { ...base, damage: { parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text } };
 }

@@ -122,6 +122,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     return !on ? { error: `No combatant "${t}". In the scene: ${names(s)}.` } : ons.includes(on) ? on : { error: `${on.name} isn't one of the targets: ${what} is a target's.` };
   };
   if (!input.targets.length) return { error: "Name at least one creature that saves." };
+  if (input.by && s.turn?.actor === find(s, input.by)?.id && input.targets.some((t) => find(s, t)?.id !== s.turn!.actor)) s.turn!.engaged = true; // forcing a save extends a Rage
   for (const t of input.targets) {
     const on = find(s, t);
     if (!on) return { error: `No combatant "${t}". In the scene: ${names(s)}.` };
