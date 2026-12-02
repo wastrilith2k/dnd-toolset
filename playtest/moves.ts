@@ -38,6 +38,15 @@ export function mover(random: () => number) {
       return { tool: "react", input: { reaction, ...(reaction === "Parry" ? { ac: 2 } : {}), ...(reaction === "Shield" ? flag(0.1, "free") : {}) } };
     }
     // follow-ups a player makes and a random one hardly ever does: what the last call opened up, and the setups some rules need
+    // a restoring spell for whoever needs one: a dead creature, one at 0 HP, one with a condition, one with an HP maximum lost or Exhaustion
+    const needy = all.find((x) => x.dead) ?? all.find((x) => x.hp <= 0) ?? all.find((x) => x.conditions?.some((k) => ["Blinded", "Deafened", "Paralyzed", "Poisoned"].includes(k))) ?? all.find((x) => x.maxHpLoss || x.exhaustion);
+    if (needy && chance(0.3)) {
+      const caster = actor().name, target = needy.name;
+      if (needy.dead) return { tool: "restore", input: { caster, target, spell: pick(["Revivify", "Raise Dead", "Resurrection"]), deadMinutes: pick([1, 1, 30, 14400]), ...flag(0.1, "free") } };
+      if (needy.hp <= 0) return { tool: "restore", input: { caster, target, spell: "Spare the Dying" } };
+      if (needy.maxHpLoss || needy.exhaustion) return { tool: "restore", input: { caster, target, spell: "Greater Restoration", remove: needy.maxHpLoss ? "HP maximum" : "Exhaustion", ...flag(0.1, "free") } };
+      return { tool: "restore", input: { caster, target, spell: pick(["Lesser Restoration", "Greater Restoration"]), remove: pick(["Blinded", "Deafened", "Paralyzed", "Poisoned", "Charmed"]) } };
+    }
     // the Dragon's Fire Breath on its own turn is its action
     if (turn?.id === "dragon" && chance(0.12)) return { tool: "save", input: { targets: targets(), ability: "dex", dc: int(8, 19), by: "Dragon", source: "Fire Breath", damage: [{ dice: "6d6", type: "fire" }] } };
     // the Dragon's legendary action at the end of another creature's turn, as a save (a Tail Sweep)
@@ -78,7 +87,7 @@ export function mover(random: () => number) {
         ...maybe(0.2, "mode", () => pick(["advantage", "disadvantage", "both"])), ...flag(0.07, "cleave"), ...flag(0.1, "reaction"), ...flag(0.12, "offhand"),
         ...flag(0.07, "flurry"), ...flag(0.07, "martialArts"), ...flag(0.15, "extraAction"), ...flag(0.3, "ally"), ...maybe(0.1, "cunning", () => pick(Object.keys(CUNNING))),
         ...maybe(0.04, "cunningAlso", () => pick(Object.keys(CUNNING))), ...(by.metamagic ? meta(0.25) : {}), ...maybe(0.15, "level", () => int(1, 5)), ...flag(0.05, "free"),
-        ...flag(0.08, "legendaryAction"), ...flag(0.1, "heroicDamage"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])),
+        ...flag(0.08, "legendaryAction"), ...flag(0.1, "heroicDamage"), ...flag(0.1, "knockOut"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])),
       };
       return { tool: "attack", input: chance(0.08) ? { ...input, hold: true } : input };
     }

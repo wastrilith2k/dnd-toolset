@@ -68,7 +68,7 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
     const none = parts.every((x) => x.amount === 0);
     deflected = `Deflect Attacks: ${d.text} + DEX ${on.checks.dex} + level ${on.level} = ${cut} off${none ? ": no damage gets through (the Monk may spend 1 Focus Point to redirect it at a creature within 5 ft)" : ""}. `;
   }
-  const l = land(s, on, parts, rng, { halve: react.kind === "halve", crit: p.crit }), rider = hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt); // a spell's (Chill Touch)
+  const l = land(s, on, parts, rng, { halve: react.kind === "halve", crit: p.crit, knockOut: p.knockOut }), rider = hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt); // a spell's (Chill Touch)
   const retort = p.melee && p.near ? retaliate(s, by, on, rng) : ""; // Fire Shield
   return { scene: s, result: { ...base, damage: { parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${deflected}${react.kind === "halve" ? "Halved, it lands" : "It lands"}: ${p.dice}. ${l.text}${rider}${retort}${shown}` } };
 }

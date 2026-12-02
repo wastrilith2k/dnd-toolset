@@ -4,7 +4,7 @@ import { roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { hurt } from "./defenses.ts";
 import { afterDamage, kill, revive } from "./death.ts";
-import { armored, bearing, concentrationSave, damageSaves, endLasting, release } from "./lasting.ts";
+import { armored, bearing, checkActs, concentrationSave, damageSaves, endLasting, release } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
 import { has } from "./conditions.ts";
@@ -41,9 +41,18 @@ export const defended = (on: Combatant, parts: { amount: number; type: string }[
  * on damage (Hideous Laughter). halve: a successful save's half, Uncanny Dodge's; crit: a Critical Hit's (two death save failures); prior: the
  * same hit's earlier damage and concentration save (a smite after its hit). amount: the parts' sum after any halving, before the defenses;
  * dealt: what landed; conc: the concentration save made. text: what landed, its HP, the marks that can move off it once it drops, and the saves */
-export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[], rng: Rng, o: { halve?: boolean; crit?: boolean; prior?: { dealt: number; conc?: { total?: number } } } = {}) {
+export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[], rng: Rng, o: { halve?: boolean; crit?: boolean; knockOut?: boolean; prior?: { dealt: number; conc?: { total?: number } } } = {}) {
   const before = on.hp, h = defended(armored(s, on), parts, o.halve), hit = applyDamage(on, h.amount), lost = hit.lost;
   let dropped = hit.dropped, fort = "";
+  // Knocking Out a Creature: a melee attack that would reduce it to 0 HP leaves 1 HP and the Unconscious condition, which ends at a Short Rest, on any
+  // healing, or with first aid (a DC 10 Wisdom (Medicine) check)
+  if (dropped && o.knockOut) {
+    on.hp = 1;
+    dropped = false;
+    if (!has(on.conditions, "unconscious")) on.conditions = [...(on.conditions ?? []), "Unconscious"];
+    s.lasting = [...(s.lasting ?? []), { name: "Knocked Out", by: on.id, on: on.id, conditions: ["Unconscious"] }];
+    fort += ` ${on.name} is knocked out instead: 1 HP and Unconscious until a Short Rest, any healing, or first aid (a DC 10 Wisdom (Medicine) check).${checkActs(s, on)}`; // Unconscious: its concentration ends
+  }
   // Undead Fortitude: dropped to 0 by damage that isn't Radiant or a Critical Hit, a CON save (DC 5 + the damage) leaves it at 1 HP
   if (dropped && has(on.traits, "undead fortitude") && !o.crit && !parts.some((p) => p.type.trim().toLowerCase() === "radiant" && p.amount > 0)) {
     const t = saveThrow(s, on, "con", 5 + h.amount, rng) as Thrown;
@@ -80,6 +89,10 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
   return { amount: h.halved, dealt: h.amount, dropped, ...(c.conc ? { conc: c.conc } : {}),
     text: `${h.amount} dealt${h.note}.${fort} ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${regen}${moves}${c.text}${again}${broke}` };
 }
+
+/** c's own d20 from the model, refused for a creature that isn't a player once the scene marks any (`player`): the tool rolls the rest's dice */
+export const notPlayer = (s: Scene, c: Combatant): { error: string } | undefined =>
+  s.combatants.some((x) => x.player) && !c.player ? { error: `${c.name} isn't a player character: the tool rolls its dice (d20 is a player's own).` } : undefined;
 
 /** the retaliation of on's effects (Fire Shield) on by, who hit on with a melee attack roll from within 5 ft (mutates s): text */
 export function retaliate(s: Scene, by: Combatant, on: Combatant, rng: Rng): string {
@@ -134,7 +147,8 @@ function regenerate(s: Scene, who: Combatant): string {
   const was = who.hp;
   who.hp = Math.min(who.maxHp, who.hp + r.hp);
   if (was <= 0 && who.hp > 0) revive(who);
-  return who.hp > was ? ` Regeneration: ${who.name} regains ${who.hp - was} HP: ${who.hp}/${who.maxHp}${was <= 0 ? ", and wakes (Prone)" : ""}.` : "";
+  const woke = who.hp > was ? endLasting(s, (l) => l.on === who.id && l.name === "Knocked Out") : ""; // any healing ends a knock-out
+  return who.hp > was ? ` Regeneration: ${who.name} regains ${who.hp - was} HP: ${who.hp}/${who.maxHp}${was <= 0 ? ", and wakes (Prone)" : ""}.${woke}` : "";
 }
 
 /** a fresh turn for actor, tracked: the app calls it from its initiative order, and until its next call an attack by anyone else is off-turn

@@ -403,7 +403,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
       ...(def.maxHp ? { maxHp: def.maxHp } : {}), ...(def.ward ? { ward: true as const } : {}), ...(def.retaliate ? { retaliate: def.retaliate } : {}), ...(mods?.haste ? { lethargy: true as const } : {}),
       ...(def.rage ? { rage: { fresh: true as const, left: 100 } } : {}),
     }];
-    if (def.maxHp) { const was = on.hp; on.maxHp += def.maxHp; on.hp += def.maxHp; if (was <= 0) revive(on); } // Aid: the maximum and the current HP rise together, a dying creature wakes
+    if (def.maxHp) { const was = on.hp; on.maxHp += def.maxHp; on.hp += def.maxHp; if (was <= 0) revive(on); endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out"); } // Aid: the maximum and the current HP rise together, a dying creature wakes
     if (given.length) on.conditions = [...(on.conditions ?? []), ...given];
     took.push(on);
   }

@@ -28,7 +28,7 @@ interface SaveSpell {
   // burst: the save half of a spell that also makes an attack (Ice Knife): one casting
   burst?: true;
   until?: "start"; rounds?: number; repeat?: true; hurtEnds?: true; conc?: true; noCover?: true; dis?: string; fails?: string; reaction?: true;
-  fail?: "mock" | "flee" | "push" | "dust" | "revert"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
+  fail?: "mock" | "flee" | "push" | "dust" | "revert" | "drain"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
   // area: the spell stays with no one held in it; types: the damage types its caster chooses between (the first by default)
   area?: true; types?: string[];
 }
@@ -68,7 +68,7 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
   "chain lightning": { name: "Chain Lightning", level: 6, ability: "dex", damage: [d("10d8", "lightning")], targets: 4, more: true },
   "circle of death": { name: "Circle of Death", level: 6, ability: "con", damage: [d("8d8", "necrotic", "2d8")] },
   "disintegrate": { name: "Disintegrate", level: 6, ability: "dex", damage: [d("10d6+40", "force", "3d6")], half: false, targets: 1, fail: "dust" },
-  "harm": { name: "Harm", level: 6, ability: "con", damage: [d("14d6", "necrotic")], targets: 1 },
+  "harm": { name: "Harm", level: 6, ability: "con", damage: [d("14d6", "necrotic")], targets: 1, fail: "drain" },
   "sunbeam": { name: "Sunbeam", level: 6, ability: "con", damage: [d("6d8", "radiant")], conditions: ["Blinded"], until: "start", conc: true, later: "magic" },
   "finger of death": { name: "Finger of Death", level: 7, ability: "con", damage: [d("7d8+30", "necrotic")], targets: 1 },
   "fire storm": { name: "Fire Storm", level: 7, ability: "dex", damage: [d("7d10", "fire")] },
@@ -187,7 +187,7 @@ export const spellThrow = (def: SaveSpell | undefined, on: Combatant): { dis?: s
 const replace = (s: Scene, l: Lasting) => { s.lasting = [...(s.lasting ?? []).filter((x) => !(x.name === l.name && x.by === l.by && x.on === l.on && !x.conditions?.length)), l]; };
 
 /** a table spell's rider on on's failed save (mutates s): text */
-export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | undefined, on: Combatant, dropped: boolean): string {
+export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | undefined, on: Combatant, dropped: boolean, dealt = 0): string {
   const from = by?.name ?? "the caster";
   switch (def?.fail) {
     case "mock":
@@ -201,6 +201,14 @@ export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | 
       return ` ${on.name} uses its reaction to move as far from ${from} as it can.`;
     case "push":
       return on.hp > 0 ? ` ${on.name} is pushed 10 ft away from ${from}.` : "";
+    case "drain": { // Harm: the HP maximum falls by the Necrotic damage taken, never below 1, until a Long Rest or Greater Restoration
+      const loss = Math.min(dealt, on.maxHp - 1);
+      if (loss <= 0) return "";
+      on.maxHp -= loss;
+      on.maxHpLoss = (on.maxHpLoss ?? 0) + loss;
+      on.hp = Math.min(on.hp, on.maxHp);
+      return ` ${on.name}'s HP maximum falls by ${loss} to ${on.maxHp}.`;
+    }
     case "revert": // Moonbeam: a shape-shifted creature reverts. ponytail: it may shape-shift again at once (no positions to say it left the beam)
       return endLasting(s, (l) => l.on === on.id && !!l.was);
     case "dust":

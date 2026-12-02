@@ -6,6 +6,7 @@ export * from "./attack.ts";
 export * from "./marks.ts";
 export * from "./smite.ts";
 export * from "./pending.ts";
+export * from "./restore.ts";
 export * from "./saves.ts";
 export * from "./lasting.ts";
 export * from "./turns.ts";

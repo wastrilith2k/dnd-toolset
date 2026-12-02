@@ -9,7 +9,7 @@ import { COVER, cantAct, exhaustion, fold, has, inPlay, title } from "./conditio
 import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, endConcentration, rollDice } from "./lasting.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
-import { defended, find, land, names } from "./scene.ts";
+import { defended, find, land, names, notPlayer } from "./scene.ts";
 import { eitherOnly, hasted, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { countAttack } from "./attack.ts";
 import { castSlot } from "./slots.ts";
@@ -136,7 +136,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   const forced = input.by ? find(s, input.by) : undefined, charmer = forced && input.damage?.length ? ons.find((on) => charmedBy(s, forced, on)) : undefined;
   if (charmer) return { error: `${forced!.name} is Charmed by ${charmer.name}: it can't target it with damage.` };
   for (const x of input.cover ?? []) { const on = pick(x.target, "cover"); if ("error" in on) return on; covers.set(on.id, x.cover); }
-  for (const x of input.rolls ?? []) { const on = pick(x.target, "a player's roll"); if ("error" in on) return on; faces.set(on.id, x.d20); }
+  for (const x of input.rolls ?? []) { const on = pick(x.target, "a player's roll"); if ("error" in on) return on; const unplayed = notPlayer(s, on); if (unplayed) return unplayed; faces.set(on.id, x.d20); }
   for (const x of input.inspired ?? []) { const on = pick(x, "a Bardic Inspiration die"); if ("error" in on) return on; }
   for (const x of input.indomitable ?? []) { const on = pick(x, "Indomitable"); if ("error" in on) return on; }
   for (const x of input.heroic ?? []) { const on = pick(x, "Heroic Inspiration"); if ("error" in on) return on; }
@@ -309,7 +309,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       out.conditions = given;
       line += checkActs(s, on);
     }
-    line += t.saved ? winRider(s, def, by, on) : failRider(s, def, by, on, out.dropped);
+    line += t.saved ? winRider(s, def, by, on) : failRider(s, def, by, on, out.dropped, out.damage?.dealt ?? 0);
     Object.assign(out, { hp: on.hp, text: line });
     saves.push(out);
     lines.push(line);

@@ -9,7 +9,7 @@ import { resolveCondition } from "./direct.ts";
 import { bonusStrike, eitherOnly, hasted } from "./economy.ts";
 import { armored, bearing } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
-import { beginTurn, find, names } from "./scene.ts";
+import { beginTurn, find, names, notPlayer } from "./scene.ts";
 import type { Ability, Asked, Outcome, Scene, Size } from "./types.ts";
 
 const SIZES: Size[] = ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"];
@@ -57,6 +57,8 @@ export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Mat
 
   const monk = has(by.traits, "martial arts") && !by.armor && !by.shield && dex !== undefined && dex > str, dc = 8 + (monk ? dex! : str) + by.prof;
   const pick: "str" | "dex" = input.ability ?? ((on.saves?.dex ?? -99) > (on.saves?.str ?? -99) ? "dex" : "str");
+  const unplayed = input.d20 ? notPlayer(s, on) : undefined;
+  if (unplayed) return unplayed;
   const t = saveThrow(s, on, pick, dc, rng, { d20: input.d20, mode: input.mode });
   if ("error" in t) return t;
   let text = `${by.name} tries to ${what} ${on.name}${input.shove ? (input.shove === "prone" ? " (Prone)" : " (5 ft away)") : ""}: ${t.text}.`;

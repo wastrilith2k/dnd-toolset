@@ -8,7 +8,7 @@ import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { revive } from "./death.ts";
 import { takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
-import { bearing, cureConditions, entry, reveal } from "./lasting.ts";
+import { bearing, cureConditions, endLasting, entry, reveal } from "./lasting.ts";
 import { spendAbility, spendUse, usesOf } from "./uses.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
@@ -133,8 +133,9 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     const was = on.hp, up = was <= 0 && amount > 0;
     on.hp = Math.min(on.maxHp, was + amount);
     if (up) revive(on);
+    const woke = on.hp > was ? endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out") : ""; // any healing ends a knock-out
     healed.push({ target: on.name, amount: on.hp - was, hp: on.hp, ...(up ? { up: true as const } : {}) });
-    lines.push(`${on.name} regains ${on.hp - was} HP: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended}`);
+    lines.push(`${on.name} regains ${on.hp - was} HP: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended}${woke}`);
   }
   const shown = h && mod === 0 && h.mod && input.mod === undefined ? " (no mod given: +0)" : "";
   return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}${hidden}${h?.slow ? " It takes 10 minutes to cast (not in a fight). Each also gains a Short Rest's benefits: call rest (short) for them." : ""}` } };

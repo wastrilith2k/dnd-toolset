@@ -12,6 +12,7 @@ import { resolveRest } from "./rest.ts";
 import { resolveInspire } from "./inspiration.ts";
 import { resolveEffect, resolveEnd } from "./lasting.ts";
 import { resolveReaction } from "./pending.ts";
+import { RESTORE_SPELLS, resolveRestore } from "./restore.ts";
 import { placeMark } from "./marks.ts";
 import { resolveSave } from "./saves.ts";
 import { resolveSmite } from "./smite.ts";
@@ -48,6 +49,7 @@ const known = (t: Record<string, { name: string }>) => Object.values(t).map((x) 
 
 const attackInput = z.object({
   attacker: who("Who attacks"),
+  knockOut: z.boolean().optional().describe("true: a melee attack that would reduce the target to 0 HP leaves it at 1 HP and Unconscious instead (Knocking Out a Creature)"),
   hold: z.boolean().optional().describe("true when the target can still react (Shield, Uncanny Dodge, Deflect Attacks, Parry): a hit's damage is rolled but waits; then call react. Not for a hit with no reaction to wait for. A held hit carries no weapon mastery, Cunning Strike or smite, and a Sneak Attack it used stays used even if Shield turns it into a miss"),
   attack: z.string().describe('The attack\'s name as the attacker\'s attacks list it, e.g. "Rapier", "Eldritch Blast"'),
   target: who("Who is attacked"),
@@ -150,6 +152,17 @@ const effectInput = z.object({
   metamagic: meta("Careful and Heightened (a save spell; careful names Careful's creatures), Distant, Extended, Quickened, Subtle, Twinned (only a spell that targets one more creature per slot level, as Hold Person, Bless and Chain Lightning do: it takes one more)"),
 });
 
+const restoreInput = z.object({
+  caster: who("Who casts the spell"),
+  target: who("The creature it's on (a dead one, for Revivify, Raise Dead and Resurrection)"),
+  spell: z.string().describe(`The spell: ${RESTORE_SPELLS.join(", ")}`),
+  level: z.number().int().min(1).max(9).optional().describe("The slot's level (its lowest when left out)"),
+  deadMinutes: z.number().int().min(0).optional().describe("A dead target: how long it has been dead, in minutes (Revivify: 1 at most; Raise Dead: 10 days; Resurrection: a century)"),
+  remove: z.string().optional().describe("Lesser Restoration: Blinded, Deafened, Paralyzed or Poisoned. Greater Restoration: Exhaustion (one level), Charmed, Petrified or HP maximum"),
+  extraAction: surge,
+  free,
+});
+
 const reactInput = z.object({
   reaction: z.string().describe('"none" (the hit lands as it is), "Shield", "Uncanny Dodge", "Deflect Attacks" or "Parry"'),
   ac: z.number().int().min(1).max(9).optional().describe("Parry only: the bonus to AC its stat block gives (2 for a Bandit, 4 for an Erinyes)"),
@@ -179,7 +192,7 @@ const checkInput = z.object({
   skill: z.string().optional().describe('The skill, if any: "Athletics", "Stealth", "Perception"'),
   dc: z.number().int().min(1).max(40).optional().describe("The DC it's against (left out: the total is the answer, as for a contest you judge)"),
   ends: z.string().optional().describe('A condition a success ends on them: "Grappled" (escaping: the tool knows the grapple\'s DC and takes only Athletics or Acrobatics), "Restrained" (out of Entangle\'s vines). It is their action, on their turn'),
-  stabilize: who("The dying creature they try to stabilize: the Help action, a DC 10 Wisdom (Medicine) check").optional(),
+  stabilize: who("The dying or knocked out creature they try to help: the Help action, a DC 10 Wisdom (Medicine) check (a dying creature becomes Stable, a knocked out one wakes)").optional(),
   extraAction: surge,
   inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails"),
   heroic: z.boolean().optional().describe("true: they reroll this d20 with their Heroic Inspiration if it fails (the new roll stands)"),
@@ -348,6 +361,12 @@ const REACT =
   "Monk's roll off it; Parry adds its stat block's ac to the AC against a melee attack. The reaction is one a round; Uncanny Dodge, Deflect Attacks and Parry " +
   "need the trait. Never decide whether a reaction saves the target yourself. An {error} changed nothing: the hit still waits (call react again, or none).";
 
+const RESTORE =
+  "A restoring spell: Spare the Dying (a creature at 0 HP that isn't dead becomes Stable), Revivify (dead a minute at most: back with 1 HP), Raise Dead (dead 10 days " +
+  "at most, not Undead: 1 HP and a -4 penalty to D20 Tests that a Long Rest lowers by 1), Resurrection (all HP, the same penalty), Lesser Restoration (remove: " +
+  "Blinded, Deafened, Paralyzed or Poisoned), Greater Restoration (remove: Exhaustion, Charmed, Petrified or HP maximum). Say how long a dead creature has been dead " +
+  "(deadMinutes). The tool does the casting: its slot and action (Lesser Restoration is a Bonus Action). Never restore a creature by editing it yourself. An {error} changed nothing.";
+
 const INITIATIVE =
   "Roll Initiative for the fight: each creature's DEX check (Invisible: Advantage, Incapacitated: Disadvantage). The order becomes the " +
   "scene's, and the turn tool with no actor follows it. Never roll Initiative yourself. An {error} changed nothing.";
@@ -420,6 +439,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
   });
   return {
     attack: bind(ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
+    restore: bind(RESTORE, restoreInput, (i, s) => resolveRestore(s, i)),
     react: bind(REACT, reactInput, (i, s, rng) => resolveReaction(s, i, rng)),
     mark: bind(MARK, markInput, (i, s) => placeMark(s, { ...i, by: i.caster })),
     font_of_magic: bind(FONT, fontInput, (i, s) => resolveFontOfMagic(s, i)),

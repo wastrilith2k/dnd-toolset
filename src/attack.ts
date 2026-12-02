@@ -11,7 +11,7 @@ import { FREE, metaName, payMeta, rerollLowest, rollEmpowered, spendMeta, transm
 import { bonusStrike, eitherOnly, hasted, pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { spendHalf, spendUse } from "./uses.ts";
-import { beginTurn, defended, find, land, names, retaliate } from "./scene.ts";
+import { beginTurn, defended, find, land, names, notPlayer, retaliate } from "./scene.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
 import { ATTACK_SPELLS, castAt, castAttack, concentrate, hitRider } from "./spells.ts";
@@ -70,7 +70,7 @@ export const CUNNING: Record<string, { name: string; cost: number; save?: "con" 
  * at level 2 adds 1d6, Scorching Ray's rays). metamagic: the attacker's Metamagic on a spell attack (metamagic.ts: Empowered, Seeking, Transmuted,
  * with transmute: the new damage type; Seeking's point is spent only on a miss) */
 export type Cunning = "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure";
-export interface AttackInput { /** reroll the lowest die of the hit's weapon damage with Heroic Inspiration */ heroicDamage?: boolean; /** the attacker is within 5 ft of the target (left out: a melee attack is) */ within5?: boolean; level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean; free?: boolean }
+export interface AttackInput { /** a melee attack that would reduce the target to 0 HP knocks it out instead (1 HP, Unconscious) */ knockOut?: boolean; /** reroll the lowest die of the hit's weapon damage with Heroic Inspiration */ heroicDamage?: boolean; /** the attacker is within 5 ft of the target (left out: a melee attack is) */ within5?: boolean; level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean; free?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -161,6 +161,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const cast = castAttack(found, by, input.level ?? upkeep); // a spell the table knows: its dice at the slot, its rays, its rider on a hit
   if ("error" in cast) return cast;
   const atk = found.spell ? { ...cast.atk, mastery: undefined } : cast.atk; // a mastery is a weapon's: never Graze on a missed beam
+  if (input.knockOut && (atk.ranged || (atk.spell && !entry(ATTACK_SPELLS, atk.name)?.melee))) return { error: `Knocking out is for a melee attack: ${atk.name} isn't one.` };
   const rage = atk.spell ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
   if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
   const wants = [input.cunning, input.cunningAlso].filter((k) => k !== undefined);
@@ -319,6 +320,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless, ...own("advantage")], dis: [...cond.dis, ...ag.dis, ...own("disadvantage")] });
   const fx = rollDice(s, by, "attack"), exh = exhaustion(by), cov = input.cover ? COVER[input.cover] : 0, armor = acOf(s, on), ac = armor.ac + cov;
   const why = [m.note, ...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`, armor.note, cov && `${input.cover} cover: AC +${cov}`].filter(Boolean).join("; ");
+  const unplayed = input.d20 ? notPlayer(s, by) : undefined;
+  if (unplayed) return unplayed;
   const faced = input.d20 && playerFaces(input.d20, m.mode, `${by.name}'s attack roll`, m.note, rng); // the player's faces, in the order rolled
   if (faced && "error" in faced) return faced;
   // a Critical Hit hits whatever the AC: on a 20, or on the weapon and Unarmed Strike rolls Improved Critical (19) and Superior Critical (18) allow
@@ -406,11 +409,11 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
   if (input.hold) { // ponytail: no mastery, Cleave or smite on a held hit (a foe's, on a PC who can react); a spell's rider lands with it (pending.ts)
-    s.pending = { melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
+    s.pending = { ...(input.knockOut ? { knockOut: true } : {}), melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
       text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}${luckyDamage}${paid && ` ${paid}.`}` } };
   }
-  const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit });
+  const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit, knockOut: input.knockOut });
   // Fire Shield: a melee attack roll from within 5 ft makes the shield erupt on the attacker
   const meleeRoll = !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee);
   const retort = meleeRoll && near ? retaliate(s, by, on, rng) : "";

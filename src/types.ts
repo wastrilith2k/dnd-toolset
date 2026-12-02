@@ -92,6 +92,10 @@ export interface Combatant {
   concentratingAt?: { spell: string; level: number; /** the damage type its caster chose (Spirit Guardians) */ type?: string };
   /** extra damage on a weapon hit, once a turn each (Colossus Slayer: hurtOnly, the target is missing HP); doubled on a critical hit */
   onceDice?: { name: string; dice: string; type?: string; hurtOnly?: boolean }[];
+  /** a player character: once any creature has this, a d20 from the model is taken only for one that does (the tool rolls the rest's dice) */
+  player?: boolean;
+  /** HP maximum lost to Harm until a Long Rest or Greater Restoration */
+  maxHpLoss?: number;
   /** healed by Prayer of Healing since its last Long Rest (heal.ts) */
   prayed?: true;
   /** the Metamagic that lasts as long as that concentration does: Extended (Advantage on the saves to keep it), Heightened's target (an id:
@@ -170,6 +174,8 @@ export interface Lasting {
   left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string }; endOf?: true;
   /** a grapple's escape DC (checks.ts) */
   escape?: number;
+  /** a penalty to D20 Tests that a Long Rest lowers by 1 (Raise Dead's -4): the effect's mods say it */
+  penalty?: number;
   /** its HP maximum bonus (Aid): the bearer's maximum and current HP rose by it, and fall when it ends */
   maxHp?: number;
   /** drops the bearer to 1 HP instead of 0, once, and ends (Death Ward) */
@@ -245,7 +251,7 @@ export interface Turn {
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */
-export interface PendingHit { /** a melee attack roll (Parry, Fire Shield) */ melee?: boolean; /** from within 5 ft (Fire Shield) */ near?: boolean; by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
+export interface PendingHit { /** the attacker chose to knock the target out instead of reducing it to 0 HP */ knockOut?: boolean; /** a melee attack roll (Parry, Fire Shield) */ melee?: boolean; /** from within 5 ft (Fire Shield) */ near?: boolean; by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
 
 /** order: the initiative order (ids, highest first), round: the current round (the turn tool's next actor and its count) */
 export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; lasting?: Lasting[]; turn?: Turn; pending?: PendingHit; order?: string[]; round?: number }

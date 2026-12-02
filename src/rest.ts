@@ -4,7 +4,7 @@
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { endConcentration } from "./lasting.ts";
+import { endConcentration, endLasting } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import { restWild } from "./wildshape.ts";
 import { restUses } from "./uses.ts";
@@ -73,6 +73,18 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
   for (const c of ons) {
     const was = c.hp;
     delete c.relentless; // Relentless Rage's DC is back to 10
+    const woke = endLasting(s, (l) => l.on === c.id && l.name === "Knocked Out"); // a knocked out creature's Short Rest ends its Unconscious
+    if (woke) lines.push(woke.trim());
+    if (input.kind === "long") {
+      if (c.maxHpLoss) { c.maxHp += c.maxHpLoss; delete c.maxHpLoss; } // Harm's loss
+      // Raise Dead's penalty to D20 Tests falls by 1
+      for (const l of (s.lasting ?? []).filter((x) => x.on === c.id && x.penalty)) {
+        l.penalty! -= 1;
+        l.mods = l.penalty ? { attack: `-${l.penalty}`, save: `-${l.penalty}`, check: { dice: `-${l.penalty}` } } : undefined;
+        if (!l.penalty) s.lasting = s.lasting!.filter((x) => x !== l);
+      }
+      if (s.lasting && !s.lasting.length) delete s.lasting;
+    }
     if (input.kind === "long") delete c.prayed; // Prayer of Healing can reach it again
     for (const r of c.recharge ?? []) delete r.spent; // a Recharge part comes back on either rest
     // Legendary Resistance and Indomitable: their counts back on a Long Rest

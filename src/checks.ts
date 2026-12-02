@@ -9,7 +9,7 @@ import { cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { takeAction } from "./economy.ts";
 import { bearing, endLasting } from "./lasting.ts";
-import { find, names } from "./scene.ts";
+import { find, names, notPlayer } from "./scene.ts";
 import type { Ability, Asked, Combatant, Outcome, Scene } from "./types.ts";
 
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
@@ -63,8 +63,9 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   if (input.stabilize !== undefined) {
     if (!patient) return { error: `No combatant "${input.stabilize}". In the scene: ${names(s)}.` };
     if (input.ability !== "wis" || (skill && skill.toLowerCase() !== "medicine")) return { error: "Stabilizing a creature is a Wisdom (Medicine) check." };
-    if (patient.dead || patient.hp > 0 || (!patient.dying && !patient.deathSaves)) return { error: `${patient.name} ${patient.dead ? "is dead" : "isn't a creature at 0 HP making death saves"}: nothing to stabilize.` };
-    if (patient.stable) return { error: `${patient.name} is Stable already.` };
+    const knocked = (s.lasting ?? []).some((l) => l.on === patient.id && l.name === "Knocked Out");
+    if (patient.dead || (!knocked && (patient.hp > 0 || (!patient.dying && !patient.deathSaves)))) return { error: `${patient.name} ${patient.dead ? "is dead" : "is neither at 0 HP making death saves nor knocked out"}: nothing to administer first aid to.` };
+    if (patient.stable && !knocked) return { error: `${patient.name} is Stable already.` };
     skill = "Medicine";
     dc = 10;
   }
@@ -77,6 +78,8 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
     if (acted) return acted;
   }
   const r = checkRoll(s, c, input.ability, skill, input.mode), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
+  const unplayed = input.d20 ? notPlayer(s, c) : undefined;
+  if (unplayed) return unplayed;
   const own = input.d20 && playerFaces(input.d20, r.m.mode, what, r.m.note, rng);
   if (own && "error" in own) return own;
   const first = roll(r.expr, own || rng), lk = luck(c, first, rng), d0 = lk.d, h = dc !== undefined && d0.total < dc ? heroic(c, input.heroic, d0, rng, (_, t) => t >= dc!) : { d: d0, text: "" }, d = h.d;
@@ -89,9 +92,12 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
     if (has(c.conditions, ends)) { c.conditions = c.conditions!.filter((k) => k.trim().toLowerCase() !== ends); if (!c.conditions.length) delete c.conditions; text += ` ${c.name} is no longer ${title(ends)}.`; }
   }
   if (success && patient) {
-    patient.stable = true;
-    patient.deathSaves &&= { success: 0, fail: 0 };
-    text += ` ${patient.name} is Stable (still at 0 HP and Unconscious).`;
+    if ((s.lasting ?? []).some((l) => l.on === patient.id && l.name === "Knocked Out")) text += ` ${patient.name} wakes.${endLasting(s, (l) => l.on === patient.id && l.name === "Knocked Out")}`;
+    else {
+      patient.stable = true;
+      patient.deathSaves &&= { success: 0, fail: 0 };
+      text += ` ${patient.name} is Stable (still at 0 HP and Unconscious).`;
+    }
   }
   return { scene: s, result: { who: c.name, ability: input.ability, ...(skill ? { skill } : {}), d20: d20s(d), total: bi.total, ...(dc !== undefined ? { dc, success } : {}), text } };
 }
@@ -116,7 +122,9 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
     const stuck = cantAct(c), surprised = (input.surprised ?? []).some((x) => find(s, x) === c);
     const extra = { adv: [...(has(c.conditions, "invisible") && !bearing(s, c).some((l) => l.mods?.noInvisible) ? ["Invisible: Advantage"] : []), ...(has(c.traits, "feral instinct") ? ["Feral Instinct: Advantage"] : [])], dis: [...(stuck ? [`${title(stuck)}: Disadvantage`] : []), ...(surprised ? ["Surprised: Disadvantage"] : [])] };
     const r = checkRoll(s, { ...c, checks: { ...c.checks, dex: c.initiative ?? c.checks?.dex } } as Combatant, "dex", undefined, undefined, extra);
-    const faces = input.rolls?.find((x) => find(s, x.who) === c)?.d20, own = faces && playerFaces(faces, r.m.mode, `${c.name}'s Initiative`, r.m.note, rng);
+    const faces = input.rolls?.find((x) => find(s, x.who) === c)?.d20, unplayed = faces ? notPlayer(s, c) : undefined;
+    if (unplayed) return unplayed;
+    const own = faces && playerFaces(faces, r.m.mode, `${c.name}'s Initiative`, r.m.note, rng);
     if (own && "error" in own) return own;
     const lk = luck(c, roll(r.expr, own || rng), rng), d = lk.d; // (Halfling Luck)
     rolled.push({ c, total: d.total, bonus: c.initiative ?? c.checks?.dex ?? 0, text: `${c.name} ${d.text}${lk.text}${r.note && ` (${r.note.replace(/no DEX check bonus/, "no Initiative bonus")})`}` });
