@@ -22,9 +22,9 @@ Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coa
 | [classes.md](classes.md) | 59 | 48 | 39 | 10 | 39 | 195 | 48 |
 | [species-feats.md](species-feats.md) | 6 | 10 | 15 | 7 | 12 | 50 | 7 |
 | [spells.md](spells.md) | 86 | 73 | 14 | 16 | 16 | 205 | 45 |
-| [monsters.md](monsters.md) | 21 | 14 | 12 | 2 | 5 | 54 | 21 |
+| [monsters.md](monsters.md) | 22 | 14 | 12 | 2 | 4 | 54 | 21 |
 | [equipment.md](equipment.md) | 12 | 9 | 15 | 7 | 2 | 45 | 11 |
-| **all** | 251 | 163 | 111 | 55 | 79 | 659 | 193 |
+| **all** | 252 | 163 | 111 | 55 | 78 | 659 | 193 |
 
 "run" counts the rows confirmed by running the handler through `dndTools` with the input schema parsed first, as a model's call is (`[run]` in the row). Every other `tool` row was confirmed in `src/` (its tables, input schemas and the handler's code), not run. `generic` rows were mostly reasoned from the generic tool's inputs: only those marked `[run]` were tried. A row is a rule, or a group of rules that share one answer, so the counts measure the table, not the size of the rules.
 
@@ -41,7 +41,7 @@ Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coa
 
 ## The gaps, ranked by how likely an ordinary fight is to hit one
 
-1. **Concentration on a spell that gives no condition and no modifier isn't recorded.** `save` refuses `concentration` without conditions, and `effect` `custom` refuses an effect with no mods. Wall of Fire, Heat Metal, Cloudkill, Darkness, Fog Cloud, Spike Growth, Conjure Animals and the rest of the 29 rows marked "conc. untracked" in spells.md, and any utility concentration spell (Fly, Levitate): the slot is spent, but a second concentration spell doesn't end the first and damage rolls no save for it.
+1. **Concentration on a spell that gives no condition and no modifier isn't recorded.** (A workaround exists: `save` with `concentration: true` and an invented condition records it, but not when every target saves or when the spell has no target.) `save` refuses `concentration` without conditions, and `effect` `custom` refuses an effect with no mods. Wall of Fire, Heat Metal, Cloudkill, Darkness, Fog Cloud, Spike Growth, Conjure Animals and the rest of the 29 rows marked "conc. untracked" in spells.md, and any utility concentration spell (Fly, Levitate): the slot is spent, but a second concentration spell doesn't end the first and damage rolls no save for it.
 2. **A reaction that isn't an attack or one of `react`'s four does nothing.** Counterspell (no reaction spent, the countered casting not undone), a monster's listed reaction, Stone's Endurance, Superior Hunter's Defense, Cutting Words, Countercharm, Slow Fall.
 3. **Actions with no tool aren't counted.** Dash, Disengage, Help, Ready, Search, Study, Utilize don't take the turn's action; a monster's own Bonus Action and Steady Aim's don't take the Bonus Action. An Attack action after a Dash goes through.
 4. **Great Weapon Fighting and Two-Weapon Fighting.** The tool rolls the damage, so a 1 or 2 can't become a 3; `offhand` always strips the modifier.
@@ -56,8 +56,6 @@ Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coa
 13. **High-level or rarer features.** Persistent Rage's clock (15), Beast Spells (18), two Metamagic options (Sorcerer 7), Arcane Apotheosis (20), Relentless Hunter (13), Foe Slayer (20), Indomitable Might (18), Survivor's 18-20 (18), Supreme Sneak, Elusive, Stroke of Luck, Disciplined Survivor, Peerless Skill, Dark One's Own Luck, Punch and Grab, the Epic Boons of Combat Prowess, Fate and Irresistible Offense.
 14. **Single spells.** Power Word Kill (no tool kills outright), Power Word Stun (`condition` can't carry the repeat save), Sorcerous Burst's exploding dice, Reduce.
 15. **Small ones.** Armor worn without training, a Healer's Kit (Stable with no check), a Swarm regaining HP, a readied spell.
-
-Found while running the handlers, and not a missing rule but a fault: `effect` with `custom` `damage: { dice: "-1d4" }` passes the input schema, and from then on every weapon hit by the bearer throws "Bad dice expression: -1d4" instead of returning an `{error}` (Reduce's row in spells.md).
 
 Not counted as gaps, but the model's to remember: an area that deals damage every turn (Moonbeam and Spirit Guardians are by name; Cloudkill or a Swallow's acid is a new `save` or `damage` call each turn), and a monster attack's rider (`condition` after the hit).
 

@@ -26,7 +26,7 @@ Part of the [coverage table](index.md): the status key is there. The library hol
 | Limited Usage: Recharge X-Y | 44019 | `tool` | `recharge: [{ name, min }]`: spent on use, a d6 at the start of its turn [run] |
 | Limited Usage: Recharge after a Short or Long Rest | 44028 | `tool` | `rest` brings a spent Recharge ability and `uses` back |
 | A listed ability is the turn's action | 43908 | `tool` | Fire Breath then a full Multiattack is refused; `replaces: true` makes it one attack [run] |
-| A monster that can't act using a listed ability | 43908 | `gap` | `save` with `by` isn't refused for a Stunned monster (the app's to refuse) [run] |
+| A monster that can't act using a listed ability | 43908 | `tool` | a listed ability (`uses`, `recharge`) is refused while `by` can't act (C13); an unlisted one is the app's [run] |
 | Monster death at 0 HP; a notable NPC's death saves | 2313 | `tool` | no `deathSaves`: out at 0 HP; with it: dying like a character |
 | Bloodied triggers | 32757 | `app` | half HP is the app's to read |
 

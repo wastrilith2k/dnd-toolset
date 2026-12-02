@@ -185,3 +185,46 @@ test("a creature that can't act can't use a listed ability through save, and Rec
   assert.doesNotMatch(await reckless("Dagger", { checks: { str: 0, dex: 3 } }), /Reckless Attack: Advantage/);
   assert.doesNotMatch(await reckless("Shortbow"), /Reckless Attack: Advantage/);
 });
+
+// from the review of C13
+test("a custom attack or save mod is signed and must roll: an unsigned 2 is +2, dice that can't roll are refused", async () => {
+  for (const attack of ["+0d6", "+1d1", "0d4", "+1d0"]) {
+    assert.match(String((await play(fight()).call("effect", { caster: "Tomas", name: "Odd", custom: { attack } })).error), /dice/, attack);
+  }
+  const { call } = play(fight(), faces([10, 20], [4, 8]));
+  assert.equal((await call("effect", { caster: "Tomas", name: "Odd", custom: { attack: "2", rounds: 10 } })).error, undefined);
+  const out = await call("attack", stab);
+  assert.equal(out.error, undefined, "a later attack doesn't throw");
+  assert.match(String(out.text), /Hit: 52|Hit: 5\d/, "10 + 40 + 2");
+});
+
+test("Resurrection after 365 days taxes its caster: no spells and Disadvantage on D20 Tests until a Long Rest; revival: 1 fewer Exhaustion level, one penalty at a time", async () => {
+  const { m, call } = play(set(dead(fight(), "orc"), "orc", { exhaustion: 3 }));
+  await call("restore", { caster: "Tomas", target: "Orc", spell: "Resurrection", deadMinutes: 525600 });
+  assert.equal(c(m.scene, "orc").exhaustion, 2);
+  assert.match(String((await call("restore", { caster: "Tomas", target: "Goblin", spell: "Lesser Restoration", remove: "Poisoned" })).error), /can't cast spells/);
+  const check = await call("check", { who: "Tomas", ability: "wis", dc: 10 });
+  assert.equal((check.d20 as number[]).length, 2, "Disadvantage on a D20 Test");
+  await call("rest", { who: ["Tomas"], kind: "long" });
+  assert.equal((await call("check", { who: "Tomas", ability: "wis", dc: 10 })).d20 instanceof Array && ((await call("check", { who: "Tomas", ability: "wis", dc: 10 })).d20 as number[]).length, 1);
+  const young = play(dead(fight(), "orc"));
+  await young.call("restore", { caster: "Tomas", target: "Orc", spell: "Resurrection", deadMinutes: 60 });
+  assert.equal(young.m.scene.lasting?.some((l) => l.on === "pc"), false, "no toll for a recent death");
+  const twice = play(dead(fight(), "orc"));
+  await twice.call("restore", { caster: "Tomas", target: "Orc", spell: "Raise Dead", deadMinutes: 60 });
+  c(twice.m.scene, "orc").dead = true;
+  c(twice.m.scene, "orc").hp = 0;
+  c(twice.m.scene, "pc").slots!.forEach((x) => { x.left = x.max; });
+  await twice.call("restore", { caster: "Tomas", target: "Orc", spell: "Raise Dead", deadMinutes: 60 });
+  assert.equal((twice.m.scene.lasting ?? []).filter((l) => l.penalty).length, 1, "the penalty doesn't stack");
+});
+
+test("a smite after a knock-out keeps the creature up", async () => {
+  const s = startTurn(set(fight(), "orc", { hp: 3 }), "pc", seeded(1));
+  const { m, call } = play(s, faces([15, 20], [8, 8], [8, 8], [8, 8]));
+  await call("attack", { ...stab, knockOut: true });
+  const out = await call("smite", { caster: "Tomas", spell: "Divine Smite", level: 1, target: "Orc" });
+  assert.equal(out.error, undefined);
+  assert.equal(c(m.scene, "orc").hp, 1, "still knocked out, not killed");
+  assert.equal((m.scene.lasting ?? []).filter((l) => l.name === "Knocked Out").length, 1);
+});

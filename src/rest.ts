@@ -76,6 +76,8 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     const woke = endLasting(s, (l) => l.on === c.id && l.name === "Knocked Out"); // a knocked out creature's Short Rest ends its Unconscious
     if (woke) lines.push(woke.trim());
     if (input.kind === "long") {
+      const taxed = endLasting(s, (l) => l.on === c.id && !!l.untilRest); // Resurrection's toll
+      if (taxed) lines.push(taxed.trim());
       if (c.maxHpLoss) { c.maxHp += c.maxHpLoss; delete c.maxHpLoss; } // Harm's loss
       // Raise Dead's penalty to D20 Tests falls by 1
       for (const l of (s.lasting ?? []).filter((x) => x.on === c.id && x.penalty)) {

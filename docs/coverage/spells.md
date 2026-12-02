@@ -88,7 +88,7 @@ How to read the statuses here:
 | Dragon's Breath | 26308 | `generic` | `save` (DEX, 3d6 of the chosen type) each use; conc. untracked |
 | Enhance Ability | 26475 | `generic` | `custom` `advChecks`, `concentration` |
 | Enlarge/Reduce: Enlarge | 26492 | `tool` | `effect` `name: "Enlarge"`: +1d4 weapon damage, STR Advantage; `dc` for an unwilling creature's CON save |
-| Enlarge/Reduce: Reduce | 26492 | `gap` | `custom` `damage: { dice: "-1d4" }` passes the schema, then every weapon hit by the bearer throws "Bad dice expression" (a bug; "-1" works) [run] |
+| Enlarge/Reduce: Reduce | 26492 | `gap` | a negative weapon die isn't representable (`custom` `damage` takes positive dice, `-1` is accepted and does nothing); a creature's size isn't tracked here |
 | Flame Blade | 27035 | `app` | the sheet's attack entry; conc. untracked |
 | Flaming Sphere | 27076 | `tool` | `save` by name; the later call is a Bonus Action |
 | Heat Metal | 27927 | `generic` | `damage` 2d8 fire each turn (its Bonus Action isn't taken); conc. untracked |
@@ -225,7 +225,7 @@ How to read the statuses here:
 | Fire Storm | 27018 | `tool` | `save` by name |
 | Prismatic Spray | 29705 | `gap` | `save` (DEX); the d8 for each creature's ray is a bare die |
 | Regenerate | 30111 | `generic` | `heal` `dice: "4d8+15"`; the 1 HP a turn needs `regenerate` set by the app |
-| Resurrection | 30270 | `tool` | `restore` by name: all HP, the -4 penalty. |
+| Resurrection | 30270 | `tool` | `restore` by name: all HP, the -4 penalty a Long Rest lowers, 1 fewer Exhaustion level; dead 365 days or longer taxes its caster (no spells and Disadvantage on D20 Tests until a Long Rest) [run] |
 | Arcane Sword, Forcecage, Simulacrum | 24314 | `app` | an attack entry, a barrier, a combatant of the app's |
 | Etherealness, Plane Shift, Reverse Gravity, Teleport | 26585 | `excluded` | distances and positions (Plane Shift's CHA save is a `save`) |
 | Magnificent Mansion, Mirage Arcane, Project Image, Sequester, Symbol | 28790 | `excluded` | narration and utility (a symbol's effect is a `save`) |

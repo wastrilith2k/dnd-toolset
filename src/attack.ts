@@ -5,7 +5,7 @@
 import { d20Expr, d20s, doubled, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
-import { acOf, againstOf, armored, bearing, checkActs, endLasting, entry, reveal, rollDice } from "./lasting.ts";
+import { acOf, againstOf, armored, bearing, checkActs, d20Dis, endLasting, entry, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { FREE, metaName, payMeta, rerollLowest, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { bonusStrike, eitherOnly, hasted, pair, paired, takeBonus, takeMagic } from "./economy.ts";
@@ -319,7 +319,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const ag = againstOf(s, on, by), melee = !atk.spell && !atk.ranged, reckless = strong && !atk.spell ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
   if (input.ally && has(by.traits, "pack tactics")) reckless.push("Pack Tactics: Advantage");
   const own = (k: "advantage" | "disadvantage") => bearing(s, by).filter((l) => l.mods?.own === k).map((l) => `${l.name}: ${k === "advantage" ? "Advantage" : "Disadvantage"}`);
-  const m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless, ...own("advantage")], dis: [...cond.dis, ...ag.dis, ...own("disadvantage")] });
+  const m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless, ...own("advantage")], dis: [...cond.dis, ...ag.dis, ...own("disadvantage"), ...d20Dis(s, by)] });
   const fx = rollDice(s, by, "attack"), exh = exhaustion(by), cov = input.cover ? COVER[input.cover] : 0, armor = acOf(s, on), ac = armor.ac + cov;
   const why = [m.note, ...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`, armor.note, cov && `${input.cover} cover: AC +${cov}`].filter(Boolean).join("; ");
   const unplayed = input.d20 ? notPlayer(s, by) : undefined;
@@ -417,7 +417,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // Fire Shield: a melee attack roll from within 5 ft makes the shield erupt on the attacker
   const meleeRoll = !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee);
   const retort = meleeRoll && near ? retaliate(s, by, on, rng) : "";
-  if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}) }; // a smite can follow it (smite.ts)
+  if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}), ...(input.knockOut ? { knockOut: true } : {}) }; // a smite can follow it (smite.ts)
   // Knock Out is rolled last: an Unconscious target would fail a Trip's save unrolled
   const struck = cunning ? [...wants].sort((a, b) => Number(a === "knockout") - Number(b === "knockout")).map((k) => strike(s, by, on, k, rng)).join("")
     : wants.length ? ` Cunning Strike not applied: it needs this hit's Sneak Attack, with at least the ${price}d6 it costs.` : "";

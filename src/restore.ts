@@ -54,6 +54,8 @@ export function resolveRestore(scene: Scene, input: RestoreInput): Outcome<{ spe
       if (input.deadMinutes > sp.minutes!) return { error: `${sp.name} reaches a creature dead ${sp.name === "Revivify" ? "a minute" : sp.name === "Raise Dead" ? "10 days" : "a century"} at most: ${on.name} has been dead ${input.deadMinutes} minutes.` };
       if (sp.undead && /^undead$/i.test(on.type ?? "")) return { error: `${sp.name} can't revive a creature that was Undead when it died.` };
       endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out"); // (it died while knocked out)
+      endLasting(s, (l) => l.on === on.id && !!l.penalty); // a new revival's penalty replaces the old
+      if (on.exhaustion) { on.exhaustion -= 1; if (!on.exhaustion) delete on.exhaustion; } // it returns with 1 fewer Exhaustion level
       delete on.dead;
       delete on.dying;
       delete on.stable;
@@ -62,7 +64,10 @@ export function resolveRestore(scene: Scene, input: RestoreInput): Outcome<{ spe
       // it wakes; Raise Dead and Resurrection also neutralize the poisons of its death (an effect that holds a condition ends with it: cureConditions)
       cureConditions(s, on, sp.penalty ? ["Unconscious", "Poisoned"] : ["Unconscious"]);
       if (sp.penalty) s.lasting = [...(s.lasting ?? []), { name: "Back from the dead", by: on.id, on: on.id, penalty: sp.penalty, mods: { attack: `-${sp.penalty}`, save: `-${sp.penalty}`, check: { dice: `-${sp.penalty}` } } }];
-      text = `${on.name} returns to life with ${on.hp} HP${sp.penalty ? `, a -${sp.penalty} penalty to D20 Tests that falls by 1 at each Long Rest` : ""}.${sp.slow ? ` ${sp.name} takes an hour to cast: not during a fight.` : ""}`;
+      // Resurrection for a creature dead 365 days or longer taxes its caster: no spells and Disadvantage on D20 Tests until a Long Rest
+      const toll = sp.name === "Resurrection" && input.deadMinutes >= 365 * 24 * 60;
+      if (toll) s.lasting = [...(s.lasting ?? []), { name: "Resurrection's toll", by: by.id, on: by.id, noSpells: true, untilRest: true, mods: { d20dis: true } }];
+      text = `${toll ? `${by.name} is taxed: no spells and Disadvantage on D20 Tests until a Long Rest. ` : ""}${on.name} returns to life with ${on.hp} HP${sp.penalty ? `, a -${sp.penalty} penalty to D20 Tests that falls by 1 at each Long Rest` : ""}.${sp.slow ? ` ${sp.name} takes an hour to cast: not during a fight.` : ""}`;
       break;
     }
     case "lesser": {

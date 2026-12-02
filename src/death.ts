@@ -7,7 +7,7 @@ import type { Rng } from "./dice.ts";
 import { exhaustion, fold, has } from "./conditions.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { spendCounter } from "./uses.ts";
-import { bearing, endConcentration, release, rollDice } from "./lasting.ts";
+import { bearing, d20Dis, endConcentration, release, rollDice } from "./lasting.ts";
 import { find, names, notPlayer } from "./scene.ts";
 import type { Asked, Combatant, Outcome, Scene } from "./types.ts";
 
@@ -78,7 +78,7 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   if (c.stable) return { error: `${c.name} is Stable: no death saves until it takes damage.` };
   if (s.turn?.actor === c.id && s.turn.deathSave) return { error: `${c.name} has made its death save this turn.` };
   if (s.turn?.actor === c.id) s.turn.deathSave = true;
-  const m = fold([], [], input.mode), fx = rollDice(s, c, "save"), exh = exhaustion(c);
+  const m = fold([], d20Dis(s, c), input.mode), fx = rollDice(s, c, "save"), exh = exhaustion(c);
   const unplayed = input.d20 ? notPlayer(s, c) : undefined;
   if (unplayed) return unplayed;
   const own = input.d20 && playerFaces(input.d20, m.mode, `${c.name}'s death save`, m.note, rng);

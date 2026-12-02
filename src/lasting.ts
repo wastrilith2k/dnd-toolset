@@ -3,7 +3,7 @@
 // damage (concentrationSave), the damage-triggered repeat save (damageSaves), and the effect and end tools' handlers. Ported from
 // obvious_mimic_runner src/play/spell-effects.ts, rollmods.ts and concentration.ts, onto many creatures. Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { rollPart } from "./dice.ts";
+import { roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { revive } from "./death.ts";
@@ -78,6 +78,9 @@ export function bearing(s: Scene, c: Combatant): Lasting[] {
   const mine = (s.lasting ?? []).filter((l) => l.on === c.id && !lapsed(c, l) && !dormant(s, l)).sort((a, b) => (b.mods?.saveAll ?? 0) - (a.mods?.saveAll ?? 0)); // two Paladins' auras: the better
   return mine.filter((l) => !seen.has(l.name) && !!seen.add(l.name));
 }
+
+/** Disadvantage on every D20 Test c has from its effects (Resurrection's toll), by name */
+export const d20Dis = (s: Scene, c: Combatant): string[] => bearing(s, c).filter((l) => l.mods?.d20dis).map((l) => `${l.name}: Disadvantage`);
 
 /** the dice c's effects add to its attack rolls or saves ("+1d4-1d4") and their notes ("Bless +1d4") */
 export function rollDice(s: Scene, c: Combatant, kind: "attack" | "save"): { dice: string; notes: string[] } {
@@ -269,7 +272,12 @@ export interface CustomEffect {
 const DICE = /^[+-]?\d{1,2}(d\d{1,3})?([+-]\d{1,2}(d\d{1,3})?)*$/;
 
 /** a custom effect as the table's own kind of Def, or why it isn't one */
-function customDef(name: string, c: CustomEffect): Def | { error: string } {
+function customDef(name: string, given: CustomEffect): Def | { error: string } {
+  // an unsigned attack or save mod is added (a bare "2" was glued to the d20's number); both must roll with the d20
+  const signed = (x?: string) => (x === undefined || /^[+-]/.test(x) ? x : `+${x}`);
+  const c: CustomEffect = { ...given, ...(given.attack !== undefined ? { attack: signed(given.attack) } : {}), ...(given.save !== undefined ? { save: signed(given.save) } : {}) };
+  const unrollable = [c.attack, c.save].filter((x) => x !== undefined).find((x) => { try { roll(`1d20${x}`, () => 0.5); return false; } catch { return true; } });
+  if (unrollable) return { error: `"${unrollable.slice(0, 20)}" isn't dice a roll can add: give "+1d4", "-1d4" or "+2".` };
   const bad = [c.attack, c.save, c.damage?.dice, c.retaliate?.dice].filter((x) => x !== undefined).find((x) => !DICE.test(x!));
   if (bad) return { error: `"${bad.slice(0, 20)}" isn't dice for a mod: give "+1d4", "-1d4", "+2" or "2d8".` };
   const unrolled = [c.damage?.dice, c.retaliate?.dice].filter((x) => x !== undefined).find((x) => { try { rollPart(x!, () => 0.5); return false; } catch { return true; } }); // damage dice are rolled: no leading sign

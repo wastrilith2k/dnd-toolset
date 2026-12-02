@@ -148,7 +148,7 @@ export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: strin
 export interface Mods {
   attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true; /** weapons only: not an Unarmed Strike or a Beast form's attacks */ weapon?: true; /** attacks using Strength (Rage) */ strength?: true };
   /** Haste: one more action each turn (one attack, Hide, ...) and lethargy when it ends; Faerie Fire's glow: nothing from the Invisible condition */
-  haste?: true; noInvisible?: true; ac?: number; acMin?: number; base?: number; baseDex?: number;
+  haste?: true; noInvisible?: true; /** Disadvantage on all its D20 Tests (Resurrection's toll on its caster) */ d20dis?: true; ac?: number; acMin?: number; base?: number; baseDex?: number;
   against?: "advantage" | "disadvantage"; advSaves?: Ability[]; advMelee?: true; resist?: string[]; immune?: string[];
   /** check: dice on its ability checks (with skill: that skill's only: Guidance); advChecks: Advantage on those abilities' checks */
   check?: { dice: string; skill?: string }; advChecks?: Ability[];
@@ -174,6 +174,8 @@ export interface Lasting {
   left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string }; endOf?: true;
   /** a grapple's escape DC (checks.ts) */
   escape?: number;
+  /** it lasts until its bearer finishes a Long Rest (Resurrection's toll) */
+  untilRest?: true;
   /** a penalty to D20 Tests that a Long Rest lowers by 1 (Raise Dead's -4): the effect's mods say it */
   penalty?: number;
   /** its HP maximum bonus (Aid): the bearer's maximum and current HP rose by it, and fall when it ends */
@@ -209,7 +211,7 @@ export interface Lasting {
  * none: Legendary Resistance kept it) */
 export interface Turn {
   actor: string; tracked?: true; beams?: Record<string, number>; cleave?: { from: string[]; attack: string } | "used";
-  sneak?: string[]; smite?: true; lastHit?: { by: string; on: string; crit: boolean; dealt: number; conc?: { total?: number } };
+  sneak?: string[]; smite?: true; lastHit?: { by: string; on: string; crit: boolean; dealt: number; conc?: { total?: number }; /** the hit knocked its target out: a smite after it does too */ knockOut?: boolean };
   /** the actor's Attack-action attacks this turn, the Attack actions it has taken (Action Surge: 2), its off-hand attack (attacksPerAction set) */
   attacks?: number; actions?: number; offhand?: true;
   /** a beam attack's beams this turn, set by its first (Scorching Ray at its slot: later rays needn't repeat level) */

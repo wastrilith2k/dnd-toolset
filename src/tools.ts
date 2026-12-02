@@ -309,7 +309,7 @@ const FONT =
   "Bonus Action; the slot goes at a Long Rest). The tool checks the points, the slots and the Sorcerer level. Never move them yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const ATTACK =
-  "One attack roll (with hold: true, a hit whose target can still react: its damage waits for the react tool). The tool applies the attacker's Improved or Superior Critical range, Halfling Luck, Savage Attacker, once-a-turn dice (Colossus Slayer) and Rage by itself: never add or reroll them. A weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
+  "One attack roll (with hold: true, a hit whose target can still react: its damage waits for the react tool). knockOut: true on a melee attack knocks a creature out at 1 HP instead of reducing it to 0. The tool applies the attacker's Improved or Superior Critical range, Halfling Luck, Savage Attacker, once-a-turn dice (Colossus Slayer) and Rage by itself: never add or reroll them. A weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
   "only on a hit, rolls the damage (with the attacker's Hex or Hunter's Mark when it is on the target, and doubled dice on a critical hit), " +
   "applies the target's resistances and changes its HP. Each Eldritch Blast beam and Scorching Ray ray is its own call; the tool counts them. " +
   "A spell attack above its lowest slot takes level. A Sorcerer's Metamagic on it (metamagic: Empowered, Seeking, Transmuted) is the tool's: it spends the points. Spells' riders are the tool's (Guiding Bolt's Advantage, Chill Touch's no healing, Ray of Sickness's Poisoned). The weapon's " +

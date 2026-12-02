@@ -50,7 +50,7 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
     on.hp = 1;
     dropped = false;
     if (!has(on.conditions, "unconscious")) on.conditions = [...(on.conditions ?? []), "Unconscious"];
-    s.lasting = [...(s.lasting ?? []), { name: "Knocked Out", by: on.id, on: on.id, conditions: ["Unconscious"] }];
+    if (!(s.lasting ?? []).some((l) => l.on === on.id && l.name === "Knocked Out")) s.lasting = [...(s.lasting ?? []), { name: "Knocked Out", by: on.id, on: on.id, conditions: ["Unconscious"] }];
     fort += ` ${on.name} is knocked out instead: 1 HP and Unconscious until a Short Rest, any healing, or first aid (a DC 10 Wisdom (Medicine) check).${checkActs(s, on)}`; // Unconscious: its concentration ends
   }
   // Undead Fortitude: dropped to 0 by damage that isn't Radiant or a Critical Hit, a CON save (DC 5 + the damage) leaves it at 1 HP

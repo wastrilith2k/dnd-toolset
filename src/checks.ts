@@ -8,7 +8,7 @@ import type { Rng } from "./dice.ts";
 import { cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { takeAction } from "./economy.ts";
-import { bearing, endLasting } from "./lasting.ts";
+import { bearing, endLasting, d20Dis } from "./lasting.ts";
 import { find, names, notPlayer } from "./scene.ts";
 import type { Ability, Asked, Combatant, Outcome, Scene } from "./types.ts";
 
@@ -26,6 +26,7 @@ function checkRoll(s: Scene, c: Combatant, ability: Ability, skill: string | und
   const key = skill && Object.keys(c.skills ?? {}).find((k) => k.trim().toLowerCase() === skill.trim().toLowerCase());
   const bonus = key ? c.skills![key]! : c.checks?.[ability], adv = [...extra.adv], dis = [...extra.dis];
   for (const k of ["poisoned", "frightened"]) if (has(c.conditions, k)) dis.push(`${title(k)}: Disadvantage`);
+  dis.push(...d20Dis(s, c));
   const fx = bearing(s, c);
   for (const l of fx) if (l.mods?.advChecks?.includes(ability)) adv.push(`${l.name}: Advantage`);
   if (s.marks?.some((m) => m.on === c.id && m.ability === ability)) dis.push("Hex: Disadvantage");

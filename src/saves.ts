@@ -7,7 +7,7 @@ import { d20Expr, d20s, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { kill } from "./death.ts";
-import { armored, bearing, charmedBy, checkActs, endConcentration, rollDice } from "./lasting.ts";
+import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollDice } from "./lasting.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { defended, find, land, names, notPlayer } from "./scene.ts";
 import { eitherOnly, hasted, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
@@ -42,7 +42,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
   if (auto) r = { saved: false, d20: [], auto, text: `${on.name} ${a} save vs DC ${dc}: fails automatically (${auto})` };
   else if (o.succeeds) r = { saved: true, d20: [], text: `${on.name} ${a} save vs DC ${dc}: succeeds automatically (${o.succeeds})` };
   else {
-    const adv = [...(o.adv ?? [])], dis = [...(o.dis ?? [])];
+    const adv = [...(o.adv ?? [])], dis = [...(o.dis ?? []), ...d20Dis(s, on)];
     if (ability === "dex" && has(on.conditions, "restrained")) dis.push("Restrained: Disadvantage");
     if (o.spell && has(on.traits, "magic resistance")) adv.push("Magic Resistance: Advantage");
     if (ability === "dex" && !cantAct(on) && has(on.traits, "danger sense")) adv.push("Danger Sense: Advantage");
