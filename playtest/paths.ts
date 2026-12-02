@@ -45,6 +45,7 @@ export const PATHS: Record<string, Seen> = {
   "Savage Attacker": says(/Savage Attacker: the (first|second) roll/),
   "once-a-turn dice": says(/Colossus Slayer \d/),
   "Heroic Inspiration on a damage die": says(/Heroic Inspiration: \d+→\d+/),
+  "a listed ability is the monster's action": (c) => c.tool === "save" && c.input.source === "Fire Breath" && c.after.turn?.acted === "Fire Breath",
   "a legendary save": (c) => c.tool === "save" && !!c.input.legendaryAction,
   "a custom effect": (c) => c.tool === "effect" && !!c.input.custom,
   "Haste's lethargy": says(/Haste's lethargy/),

@@ -35,7 +35,7 @@ export const table = (): Scene => ({
       traits: ["Relentless Rage", "Danger Sense", "Feral Instinct"], attacks: [hit("Warhammer", "1d8+4", "bludgeoning", { mastery: "Push" }), hit("Javelin", "1d6+4", "piercing", { ranged: true, mastery: "Graze" })] }),
     base("goblin", "Goblin", { ac: 13, hp: 40, maxHp: 40, size: "Small", traits: ["Pack Tactics", "Parry"], attacks: [hit("Scimitar", "1d6+2", "slashing")] }),
     base("troll", "Troll", { ac: 15, hp: 90, maxHp: 90, size: "Large", attacksPerAction: 3, regenerate: { hp: 10, stop: ["acid", "fire"], zero: true }, attacks: [hit("Rend", "2d6+4", "slashing")] }),
-    base("dragon", "Dragon", { ac: 18, hp: 200, maxHp: 200, size: "Huge", legendary: 3, legendaryActions: 3, recharge: [{ name: "Fire Breath", min: 5 }], resist: ["cold"], immune: ["poison", "poisoned"],
+    base("dragon", "Dragon", { attacksPerAction: 2, ac: 18, hp: 200, maxHp: 200, size: "Huge", legendary: 3, legendaryActions: 3, recharge: [{ name: "Fire Breath", min: 5 }], resist: ["cold"], immune: ["poison", "poisoned"],
       traits: ["Magic Resistance"], uses: [use("Gore", 2), use("Wing Buffet", 1)], attacks: [hit("Bite", "2d10+6", "piercing"), hit("Gore", "2d8+6", "piercing")] }),
     base("zombie", "Zombie", { ac: 8, hp: 30, maxHp: 30, type: "undead", traits: ["Undead Fortitude"], immune: ["poison"], vuln: ["radiant"], attacks: [hit("Slam", "1d6+1", "bludgeoning")] }),
   ],

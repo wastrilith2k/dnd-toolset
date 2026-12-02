@@ -323,7 +323,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (faced && "error" in faced) return faced;
   // a Critical Hit hits whatever the AC: on a 20, or on the weapon and Unarmed Strike rolls Improved Critical (19) and Superior Critical (18) allow
   const range = atk.spell ? 20 : has(by.traits, "superior critical") ? 18 : has(by.traits, "improved critical") ? 19 : 20;
-  const first = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), faced || rng), lk = faced ? { d: first, text: "" } : luck(by, first, rng), d0 = lk.d;
+  const first = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), faced || rng), lk = luck(by, first, rng), d0 = lk.d;
   const missed = d0.kept[0] === 1 || (d0.kept[0]! < range && d0.total < ac);
   let h = missed ? heroic(by, input.heroic, d0, rng, (k, t) => k >= range || (k !== 1 && t >= ac)) : { d: d0, text: "" };
   // Seeking Spell: a spell attack that still misses rerolls its d20 (the new roll stands), paying its point then
@@ -370,7 +370,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   let rolls = rollEmpowered(exprs, rng, meta?.has("empowered") ? meta.cha : 0, asked.map((_, i) => i < atk.damage.length));
   // Savage Attacker: once a turn on a weapon hit, the weapon's damage dice rolled twice and the better total used
   let luckyDamage = "";
-  if (!atk.spell && has(by.traits, "savage attacker") && !(turn.savage ?? []).includes(by.id)) {
+  if (!atk.spell && !bare && has(by.traits, "savage attacker") && !(turn.savage ?? []).includes(by.id)) {
     turn.savage = [...(turn.savage ?? []), by.id];
     const again = rollEmpowered(exprs.slice(0, atk.damage.length), rng), sum = (xs: { total: number }[]) => xs.reduce((n, x) => n + x.total, 0);
     if (sum(again) > sum(rolls.slice(0, atk.damage.length))) { rolls = [...again, ...rolls.slice(atk.damage.length)]; luckyDamage = ` Savage Attacker: the second roll is better (${sum(again)}).`; }
@@ -382,6 +382,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     else {
       const r = rerollLowest(exprs, rolls, rng, atk.damage.length);
       if (r.text) { delete by.heroic; rolls = r.rolls; luckyDamage += ` ${r.text}`; }
+      else if (r.declined) luckyDamage += ` Heroic Inspiration can't improve it: the lowest die is at or above its average (kept).`;
     }
   }
   const parts = asked.map((p, i) => ({ ...p, r: rolls[i]! }));

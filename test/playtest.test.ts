@@ -9,16 +9,21 @@ import { PATHS } from "../playtest/paths.ts";
 import { dndTools } from "../src/tools.ts";
 import { memory, scene } from "./helpers.ts";
 
-test("90 seeded fights of 300 calls break no rule, and between them every tool succeeds and every rule path is played", async () => {
-  const done = new Set<string>();
-  for (let seed = 1; seed <= 90; seed++) {
+/** the most fights the gate plays before it calls a tool or rule path unplayable (about 200 is enough today: a new rule rarely needs more than a move for it) */
+const CAP = 400;
+
+test("seeded fights of 300 calls break no rule, and between them every tool succeeds and every rule path is played", async () => {
+  // fights from seed 1 up, until every tool and every rule path has been played (a failure names the seed and step that replay it); the cap says a path
+  // no fight reaches. Deterministic: the same seeds in the same order every time
+  const done = new Set<string>(), tools = Object.keys(dndTools(() => memory(scene()).session)), wanted = () => [...tools, ...Object.keys(PATHS)].filter((k) => !done.has(k));
+  let played = 0;
+  for (let seed = 1; seed <= CAP && (seed <= 60 || wanted().length); seed++) {
     const f = await fight(seed, 300);
     assert.equal(f.failure, undefined, JSON.stringify(f.failure));
     for (const k of [...Object.keys(f.succeeded), ...Object.keys(f.paths)]) done.add(k);
+    played = seed;
   }
-  const missed = Object.keys(dndTools(() => memory(scene()).session)).filter((k) => !done.has(k));
-  assert.deepEqual(missed, [], "tools no fight managed to use");
-  assert.deepEqual(Object.keys(PATHS).filter((k) => !done.has(k)), [], "rule paths no fight played");
+  assert.deepEqual(wanted(), [], `tools and rule paths no fight of ${played} played`);
 });
 
 test("a seed replays the same fight, every answer and the last scene", async () => {

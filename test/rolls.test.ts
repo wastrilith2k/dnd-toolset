@@ -116,3 +116,55 @@ test("a monster's listed save ability is its action: Fire Breath and a full Mult
   assert.equal((await b.call("attack", { attacker: "Orc", attack: "Claw", target: "Tomas" })).error, undefined);
   assert.match(String((await b.call("save", { ...breath, source: "Fire Breath" })).error), /action/);
 });
+
+// from the review
+test("an ability that replaces one attack of the Attack action counts as that attack, not the whole action", async () => {
+  const fighter = () => startTurn(set(fight(), "pc", { attacksPerAction: 2, uses: [{ name: "Breath Weapon", left: 2, max: 2, back: "long", replaces: true }], attacks: [{ name: "Rapier", toHit: 40, damage: [{ dice: "1d8", type: "piercing" }] }] }), "pc", seeded(1));
+  const a = play(fighter(), seeded(5));
+  const breath = { targets: ["Orc"], ability: "dex", dc: 40, by: "Tomas", source: "Breath Weapon", damage: [{ dice: "2d6", type: "fire" }] };
+  assert.equal((await a.call("save", breath)).error, undefined);
+  assert.equal((await a.call("attack", stab)).error, undefined, "the other attack of the two");
+  assert.match(String((await a.call("attack", stab)).error), /attack/, "two in all");
+  const b = play(fighter(), seeded(5));
+  await b.call("attack", stab);
+  assert.equal((await b.call("save", breath)).error, undefined, "an attack, then the breath in its place");
+  assert.equal(c(b.m.scene, "pc").uses![0]!.left, 1);
+  const dragon = play(startTurn(set(fight(), "orc", { attacksPerAction: 3, recharge: [{ name: "Sleep Breath", min: 5, replaces: true }], attacks: [{ name: "Claw", toHit: 40, damage: [{ dice: "1d6", type: "slashing" }] }] }), "orc", seeded(1)), seeded(5));
+  assert.equal((await dragon.call("save", { ...breath, by: "Orc", source: "Sleep Breath", targets: ["Tomas"] })).error, undefined);
+  assert.equal((await dragon.call("attack", { attacker: "Orc", attack: "Claw", target: "Tomas" })).error, undefined);
+  assert.equal((await dragon.call("attack", { attacker: "Orc", attack: "Claw", target: "Tomas" })).error, undefined);
+  assert.match(String((await dragon.call("attack", { attacker: "Orc", attack: "Claw", target: "Tomas" })).error), /attack/);
+});
+
+test("Halfling Luck works on a player's own d20 (the tool rolls the reroll) and under Reliable Talent", async () => {
+  const own = play(set(fight(), "pc", { traits: ["Halfling Luck"], hp: 0, dying: true, deathSaves: { success: 0, fail: 0 }, conditions: ["Unconscious"] }), faces([15, 20]));
+  const out = await own.call("death_save", { who: "Tomas", d20: [1] });
+  assert.match(String(out.text), /Halfling Luck/);
+  assert.equal(c(own.m.scene, "pc").deathSaves!.fail, 0, "the 15 stands");
+  const talent = play(set(fight(), "pc", { traits: ["Halfling Luck", "Reliable Talent"], skills: { Stealth: 5 } }), faces([1, 20], [18, 20]));
+  assert.match(String((await talent.call("check", { who: "Tomas", ability: "dex", skill: "Stealth", dc: 10 })).text), /Halfling Luck/);
+});
+
+test("Heroic Inspiration on a damage die isn't spent when the lowest die can't be improved", async () => {
+  const { m, call } = play(set(fight(), "pc", { heroic: true, attacks: [{ name: "Rapier", toHit: 40, damage: [{ dice: "1d8", type: "piercing" }] }] }), faces([15, 20], [8, 8]));
+  const out = await call("attack", { ...stab, heroicDamage: true });
+  assert.equal((out.damage as { parts: { amount: number }[] }).parts[0]!.amount, 8);
+  assert.match(String(out.text), /can't improve/);
+  assert.equal(c(m.scene, "pc").heroic, true);
+});
+
+test("Savage Attacker is for a weapon, not an Unarmed Strike; a legendary save needs a creature that can act; Initiative shows its reroll", async () => {
+  const fist = startTurn(set(fight(), "pc", { traits: ["Savage Attacker"], attacks: [{ name: "Unarmed Strike", toHit: 40, damage: [{ dice: "1d4", type: "bludgeoning" }] }] }), "pc", seeded(1));
+  const a = play(fist, faces([15, 20], [2, 4]));
+  assert.doesNotMatch(String((await a.call("attack", { attacker: "Tomas", attack: "Unarmed Strike", target: "Orc" })).text), /Savage Attacker/);
+  const stunned = play(startTurn(set(set(fight(), "goblin", { legendaryActions: 2, conditions: ["Stunned"] }), "orc", {}), "pc", seeded(1)), seeded(5));
+  assert.match(String((await stunned.call("save", { targets: ["Tomas"], ability: "dex", dc: 40, by: "Goblin", source: "a gout", damage: [{ dice: "1d6", type: "fire" }], legendaryAction: true })).error), /can't act|Stunned/);
+  const init = play(set(fight(), "pc", { traits: ["Halfling Luck"], initiative: 3 }), faces([1, 20], [18, 20], [5, 20], [5, 20]));
+  assert.match(String((await init.call("initiative", { who: ["Tomas"] })).text), /Halfling Luck/);
+});
+
+test("the model is told that crit range, Halfling Luck, Savage Attacker and once-a-turn dice are the tool's", () => {
+  const tools = dndTools(() => memory(fight()).session);
+  assert.match(tools.attack.description, /Improved Critical|Savage Attacker|Halfling Luck/);
+  assert.match(JSON.stringify(tools.attack.inputSchema.toJSONSchema()), /heroicDamage/);
+});

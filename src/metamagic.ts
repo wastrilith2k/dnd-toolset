@@ -95,15 +95,18 @@ export function rollEmpowered(exprs: string[], rng: Rng, n = 0, only?: boolean[]
 
 /** Heroic Inspiration on a damage die: the lowest die of the first n of rolls (positive dice, in exprs) rolled again, the new roll standing. Returns
  * the rolls with it changed, and what was done */
-export function rerollLowest(exprs: string[], rolls: { total: number; text: string; dice: number[] }[], rng: Rng, n: number): { rolls: { total: number; text: string; dice: number[] }[]; text: string } {
+export function rerollLowest(exprs: string[], rolls: { total: number; text: string; dice: number[] }[], rng: Rng, n: number): { rolls: { total: number; text: string; dice: number[] }[]; text: string; declined?: true } {
+  const floorOf = (p: number) => Number(/min(\d+)/i.exec(exprs[p] ?? "")?.[1] ?? 0); // Great Weapon Fighting's 2d6min3
   const pool = exprs.slice(0, n).flatMap((e, p) => {
     const groups = [...e.matchAll(/([+-]?)\s*(\d*)d(\d+)/gi)].flatMap((m) => Array.from({ length: Number(m[2] || 1) }, () => ({ plus: m[1] !== "-", sides: Number(m[3]) })));
     return (rolls[p]?.dice ?? []).map((face, i) => ({ p, i, face, sides: groups[i]?.sides ?? 0, plus: groups[i]?.plus ?? false }));
-  }).filter((d) => d.plus && d.sides > 1).sort((a, b) => a.face - b.face);
+  }).filter((d) => d.plus && d.sides > 1).sort((a, b) => Math.max(a.face, floorOf(a.p)) - Math.max(b.face, floorOf(b.p)));
   const low = pool[0];
   if (!low) return { rolls, text: "" };
+  // a die at or above its average can't be improved: Heroic Inspiration isn't spent
+  if (Math.max(low.face, floorOf(low.p)) * 2 >= low.sides + 1) return { rolls, text: "", declined: true };
   const now = Math.floor(rng() * low.sides) + 1, out = rolls.map((r) => ({ ...r, dice: [...r.dice] }));
-  out[low.p]!.total += now - low.face;
+  out[low.p]!.total += Math.max(now, floorOf(low.p)) - Math.max(low.face, floorOf(low.p));
   out[low.p]!.dice[low.i] = now;
   out[low.p]!.text += `; Heroic Inspiration: ${low.face}→${now} = ${out[low.p]!.total}`;
   return { rolls: out, text: `Heroic Inspiration rerolls the ${low.face}: ${now}.` };

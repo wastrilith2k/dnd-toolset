@@ -83,7 +83,7 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   if (own && "error" in own) return own;
   const aura = bearing(s, c).filter((l) => l.mods?.saveAll).map((l) => ({ name: l.name, n: l.mods!.saveAll! })), plus = aura.reduce((n, x) => n + x.n, 0);
   fx.notes.push(...aura.map((x) => `${x.name}: +${x.n}`));
-  const first = roll(d20Expr(plus - 2 * exh, m.mode, fx.dice), own || rng), lk = own ? { d: first, text: "" } : luck(c, first, rng), d0 = lk.d, failed = d0.kept[0] !== 20 && (d0.kept[0] === 1 || d0.total < 10);
+  const first = roll(d20Expr(plus - 2 * exh, m.mode, fx.dice), own || rng), lk = luck(c, first, rng), d0 = lk.d, failed = d0.kept[0] !== 20 && (d0.kept[0] === 1 || d0.total < 10);
   const h = failed ? heroic(c, input.heroic, d0, rng, (k, t) => k === 20 || (k !== 1 && t >= 10)) : { d: d0, text: "" };
   let d = h.d, nat = d.kept[0]!;
   const why = [...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`].filter(Boolean).join("; ");

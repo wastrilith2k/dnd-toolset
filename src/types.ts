@@ -74,7 +74,7 @@ export interface Combatant {
   /** whose turn its last legendary action followed (one after each other creature's turn) */
   legendaryTurn?: string;
   /** its Recharge abilities by name ("Fire Breath"): min, the lowest d6 that brings it back (Recharge 5-6: 5); spent, used and not yet back */
-  recharge?: { name: string; min: number; spent?: true }[];
+  recharge?: { name: string; min: number; spent?: true; /** it replaces one attack of the Attack action (a dragon's Sleep Breath) */ replaces?: true }[];
   /** Exhaustion's level: -2 per level on its d20 Tests */
   exhaustion?: number;
   /** Sneak Attack's dice ("3d6"), a Rogue's */
@@ -119,7 +119,7 @@ export interface Combatant {
   /** a Monk's Focus Points: all back on a Short or Long Rest (focus.ts) */
   focus?: { left: number; max: number };
   /** limited uses by feature, ability or spell name (a pool's left is its points); back: when they return (uses.ts). Only those listed are tracked */
-  uses?: { name: string; left: number; max: number; back?: "short" | "long" | "short-one"; /** a spell's uses: the level they cast it at (its lowest when unset) */ level?: number }[];
+  uses?: { name: string; left: number; max: number; back?: "short" | "long" | "short-one"; /** a spell's uses: the level they cast it at (its lowest when unset) */ level?: number; /** it replaces one attack of the Attack action (a Breath Weapon), not the whole action */ replaces?: true }[];
   /** abilities of its uses paid as an attack or a save whose other half may still come (uses.ts spendHalf); cleared at every turn start */
   halves?: { name: string; from: "attack" | "save" }[];
   /** its spell slots by level (pact: Pact Magic's, back on a Short Rest): when set, casting spends them (slots.ts) */

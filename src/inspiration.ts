@@ -46,10 +46,12 @@ export function heroic(c: Combatant, asked: boolean | undefined, d: RollResult, 
 }
 
 /** Halfling Luck: c's natural 1 on a d20 Test rerolled, the new roll standing (c has the trait "Halfling Luck"). The die showing the 1 is rolled again and
- * the roll kept as its mode keeps it (Reliable Talent's floor too). ponytail: a player who rolls their own d20 rolls the reroll themselves */
+ * the roll kept as its mode keeps it (Reliable Talent's floor too). The raw die decides, not the kept total. ponytail: the tool rolls the new die, even
+ * for a player who rolled their own */
 export function luck(c: Combatant, d: RollResult, rng: Rng): { d: RollResult; text: string } {
-  if (!has(c.traits, "halfling luck") || d.kept[0] !== 1) return { d, text: "" };
-  const was = d20s(d), i = Math.max(0, was.indexOf(1)), floor = Number(/min(\d+)/i.exec(d.expression)?.[1] ?? 0);
+  const raw = d20s(d), shown = d.mode === "adv" ? Math.max(...raw) : d.mode === "dis" ? Math.min(...raw) : raw[0];
+  if (!has(c.traits, "halfling luck") || shown !== 1) return { d, text: "" };
+  const was = raw, i = Math.max(0, was.indexOf(1)), floor = Number(/min(\d+)/i.exec(d.expression)?.[1] ?? 0);
   const r = Math.floor(rng() * 20) + 1, now = [...was];
   now[i] = r;
   const keep = Math.max(floor, d.mode === "adv" ? Math.max(...now) : d.mode === "dis" ? Math.min(...now) : now[i]!), total = d.total - d.kept[0]! + keep;

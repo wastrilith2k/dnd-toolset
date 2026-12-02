@@ -38,6 +38,8 @@ export function mover(random: () => number) {
       return { tool: "react", input: { reaction, ...(reaction === "Parry" ? { ac: 2 } : {}), ...(reaction === "Shield" ? flag(0.1, "free") : {}) } };
     }
     // follow-ups a player makes and a random one hardly ever does: what the last call opened up, and the setups some rules need
+    // the Dragon's Fire Breath on its own turn is its action
+    if (turn?.id === "dragon" && chance(0.12)) return { tool: "save", input: { targets: targets(), ability: "dex", dc: int(8, 19), by: "Dragon", source: "Fire Breath", damage: [{ dice: "6d6", type: "fire" }] } };
     // the Dragon's legendary action at the end of another creature's turn, as a save (a Tail Sweep)
     if (turn && turn.id !== "dragon" && chance(0.08)) return { tool: "save", input: { targets: targets(), ability: "dex", dc: int(8, 19), by: "Dragon", source: "Tail Sweep", damage: [{ dice: "1d6", type: "bludgeoning" }], legendaryAction: true } };
     // a Barbarian on its turn rages, and rages again (the Bonus Action that extends it) while it lasts

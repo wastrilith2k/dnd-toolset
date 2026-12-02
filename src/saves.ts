@@ -10,7 +10,8 @@ import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, endConcentration, rollDice } from "./lasting.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
-import { pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
+import { eitherOnly, hasted, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
+import { countAttack } from "./attack.ts";
 import { castSlot } from "./slots.ts";
 import { spendAbility, spendCounter, spendHalf, spendUse, usesOf } from "./uses.ts";
 import { spendFocus } from "./focus.ts";
@@ -52,7 +53,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
       cov && `${o.cover} cover: +${cov}`, bonus === undefined && `no ${a} save in the scene: +0`].filter(Boolean).join("; ");
     const own = o.d20 && playerFaces(o.d20, m.mode, `${on.name}'s ${a} save`, m.note, rng);
     if (own && "error" in own) return own;
-    const first = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus, m.mode, fx.dice), own || rng), lk = own ? { d: first, text: "" } : luck(on, first, rng), d0 = lk.d;
+    const first = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus, m.mode, fx.dice), own || rng), lk = luck(on, first, rng), d0 = lk.d;
     const h = d0.total < dc && !o.moot ? heroic(on, o.heroic, d0, rng, (_, t) => t >= dc) : { d: d0, text: "" }, d = h.d;
     // no player's die is spent when the stated stakes are the same either way (moot)
     const bi = d.total >= dc || o.moot ? { total: d.total, text: "" } : inspired(on, o.inspired, d.total, rng), saved = bi.total >= dc;
@@ -155,6 +156,8 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   if (charge) charge.spent = true;
   if (input.legendaryAction) {
     if (!by) return { error: "legendaryAction needs by: the creature taking it." };
+    const stuck = cantAct(by);
+    if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't take a legendary action.` };
     const lg = takeLegendary(s, by);
     if (lg) return lg;
   }
@@ -206,8 +209,12 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
         // attack-and-save ability is the first's action
         const listed = !def && !input.spell && !divine && (!!usesOf(by, ability) || (by.recharge ?? []).some((r) => r.name.trim().toLowerCase() === ability.toLowerCase()));
         if (listed && !(own as { paid?: true }).paid && !input.legendaryAction) {
-          const acted = takeAction(s, by, ability, asked.extraAction);
-          if (acted) return acted;
+          const replaces = usesOf(by, ability)?.replaces || (by.recharge ?? []).find((r) => r.name.trim().toLowerCase() === ability.toLowerCase())?.replaces;
+          const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction; // (Slow: one attack an Attack action)
+          const turn = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined;
+          // an ability that replaces one attack is one attack of the Attack action; any other takes the action
+          const acted = replaces && turn && per ? countAttack(turn, by, per, asked.extraAction, eitherOnly(s, by), hasted(s, by)) : replaces ? undefined : takeAction(s, by, ability, asked.extraAction);
+          if (acted && "error" in acted) return acted;
         }
         if ((own.text || own.paid) && !def && input.concentration) castOwn ??= 0; // paid and concentrated on, even when every target saves
       }
