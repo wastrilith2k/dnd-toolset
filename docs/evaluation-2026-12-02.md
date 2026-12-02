@@ -13,6 +13,6 @@ Each row says where it is fixed. A finding stays open until its item is merged.
 | E5 | Rage never ends by itself (end of next turn, extended by an attack roll, a forcing save or a Bonus Action), and its damage follows "an attack using Strength", not "melee" | C11 (merged) |
 | E6 | Faerie Fire doesn't take away the Invisible condition's benefit | C11 (merged) |
 | E7 | The action economy counts only attacks and spells: save-based and breath legendary actions, Fire Breath then a full Multiattack | C12 (merged) |
-| E8 | Knocking out (reduce to 1 HP, Unconscious); Revivify and raising the dead; stabilizing without a check (Spare the Dying); removing Exhaustion before a rest; Harm's HP-maximum reduction | C13 |
-| E9 | A model can pass its own `d20` for a monster | C13 |
-| E10 | No document lists which SRD class features, spells and stat-block actions are built, generic or excluded | C13 |
+| E8 | Knocking out (reduce to 1 HP, Unconscious); Revivify and raising the dead; stabilizing without a check (Spare the Dying); removing Exhaustion before a rest; Harm's HP-maximum reduction | C13 (merged) |
+| E9 | A model can pass its own `d20` for a monster | C13 (merged) |
+| E10 | No document lists which SRD class features, spells and stat-block actions are built, generic or excluded | C13 (merged) |

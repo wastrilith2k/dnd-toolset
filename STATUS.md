@@ -9,10 +9,10 @@ dev: npm ci && npm test (Node 22.18+); npm run typecheck; npm run playtest
 Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the AI SDK shape.
 
 ## Now
-- The completion run (`docs/completion.md`): C1 to C12 are on main: rules gaps, the turn's actions, spell slots, limited uses, a seeded playtest in `npm test`, a docs audit, and the built rules checked against the SRD 5.2.1 text (`docs/srd-audit.md`), and reactions as tools. An independent evaluation (`docs/evaluation-2026-12-02.md`) found it not yet complete: C13 closes the rest.
+- The completion run (`docs/completion.md`, C1 to C13) is on main: rules gaps, the turn's actions, spell slots, limited uses, a seeded playtest in `npm test`, a docs audit, the built rules checked against the SRD 5.2.1 text (`docs/srd-audit.md`), and the independent evaluation's findings (`docs/evaluation-2026-12-02.md`): reactions as tools, a generic lasting effect, Haste/Rage/Faerie Fire, crit range and reroll traits, legendary saves, knock-out, a `restore` tool, a `player` marker. `docs/coverage/` says rule by rule what is a tool, generic, the app's, excluded or still a gap.
 
 ## Next
-- The owner reviews the questions and guesses in `docs/completion.md`.
+- The owner reviews the questions and guesses in `docs/completion.md`, and decides how many of the 78 gaps in `docs/coverage/index.md` count as "complete" (Q26).
 - Left out on purpose (say if wanted): distances and positions (so Repelling Blast), magic items beyond healing potions, narration and judgement features, a model-driven playtest of adventures.
 - Adoption (parked): solo-adventuring's `dnd-toolset-attack` needs its pin moved past 4564858 and its combat tested against the action and Bonus Action limits; its first deploy is not a plain pull (`docs/deploy-dnd-toolset.md` on that branch).
 

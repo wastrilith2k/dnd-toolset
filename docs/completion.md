@@ -20,7 +20,7 @@
 | C10 | **Reactions as tools** (`docs/evaluation-2026-12-02.md`, E1): `hold` on `attack`, a `react` tool | merged 2026-12-02 (approved on the second pass) |
 | C11 | **Generic lasting effects and the buffs done wrong** (E2, E3, E5, E6): Haste, Rage's clock and Strength test, Faerie Fire against Invisible, an `effect` that takes any mods | merged 2026-12-02 (approved on the second pass) |
 | C12 | **What the tool rolls that the model can't change** (E4, E7): a crit range, reroll traits, once-a-turn rider dice, the turn's action for save-based and breath actions and legendary actions | merged 2026-12-02 (approved on the second pass) |
-| C13 | **Knock-out, revive, remove Exhaustion, a `player` marker for `d20`, and the coverage table** (E8, E9, E10) | in review |
+| C13 | **Knock-out, revive, remove Exhaustion, a `player` marker for `d20`, and the coverage table** (E8, E9, E10) | merged 2026-12-02 (approved on the second pass) |
 
 **Not on the list** (see Q3): distances and positions, magic items and potion effects beyond healing, class features that are narration or judgement, and moving any app onto the library.
 
