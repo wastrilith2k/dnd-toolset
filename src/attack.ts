@@ -7,12 +7,12 @@ import type { Rng } from "./dice.ts";
 import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
 import { acOf, againstOf, armored, bearing, checkActs, endLasting, entry, reveal, rollDice } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
-import { FREE, metaName, payMeta, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
+import { FREE, metaName, payMeta, rerollLowest, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { bonusStrike, eitherOnly, hasted, pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { spendHalf, spendUse } from "./uses.ts";
 import { beginTurn, defended, find, land, names, retaliate } from "./scene.ts";
-import { heroic, inspired } from "./inspiration.ts";
+import { heroic, inspired, luck } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
 import { ATTACK_SPELLS, castAt, castAttack, concentrate, hitRider } from "./spells.ts";
 import type { Thrown } from "./saves.ts";
@@ -70,7 +70,7 @@ export const CUNNING: Record<string, { name: string; cost: number; save?: "con" 
  * at level 2 adds 1d6, Scorching Ray's rays). metamagic: the attacker's Metamagic on a spell attack (metamagic.ts: Empowered, Seeking, Transmuted,
  * with transmute: the new damage type; Seeking's point is spent only on a miss) */
 export type Cunning = "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure";
-export interface AttackInput { /** the attacker is within 5 ft of the target (left out: a melee attack is) */ within5?: boolean; level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean; free?: boolean }
+export interface AttackInput { /** reroll the lowest die of the hit's weapon damage with Heroic Inspiration */ heroicDamage?: boolean; /** the attacker is within 5 ft of the target (left out: a melee attack is) */ within5?: boolean; level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean; free?: boolean }
 
 export interface AttackResult {
   attacker: string;
@@ -259,13 +259,15 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     }
   }
   // an ability with its own uses (a monster's X/Day attack, a cantrip so listed): a spell of level 1 or higher paid above (castSlot)
+  let theSaveActed = false; // its save already took the action: this attack is the same action
   if (!running && !input.free && !(atk.spell && (input.level ?? cast.def?.level ?? 0) > 0)) {
     // (an ability whose save paid already, the other half, spends nothing)
     const own = spendHalf(by, atk.name, "attack");
     if ("error" in own) return own;
     slotted += own.text;
+    theSaveActed = !!own.paid && turn.acted === atk.name;
   }
-  const counted = counts ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by), hasted(s, by)) : { text: "" };
+  const counted = counts && !theSaveActed ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by), hasted(s, by)) : { text: "" };
   if ("error" in counted) return counted;
   const count = counted.text + nick + slotted;
   if (legendary && tracked) { by.legendarySpent = (by.legendarySpent ?? 0) + 1; by.legendaryTurn = s.turn!.actor; }
@@ -319,8 +321,11 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const why = [m.note, ...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`, armor.note, cov && `${input.cover} cover: AC +${cov}`].filter(Boolean).join("; ");
   const faced = input.d20 && playerFaces(input.d20, m.mode, `${by.name}'s attack roll`, m.note, rng); // the player's faces, in the order rolled
   if (faced && "error" in faced) return faced;
-  const d0 = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), faced || rng), missed = d0.kept[0] === 1 || (d0.kept[0] !== 20 && d0.total < ac);
-  let h = missed ? heroic(by, input.heroic, d0, rng, (k, t) => k === 20 || (k !== 1 && t >= ac)) : { d: d0, text: "" };
+  // a Critical Hit hits whatever the AC: on a 20, or on the weapon and Unarmed Strike rolls Improved Critical (19) and Superior Critical (18) allow
+  const range = atk.spell ? 20 : has(by.traits, "superior critical") ? 18 : has(by.traits, "improved critical") ? 19 : 20;
+  const first = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), faced || rng), lk = faced ? { d: first, text: "" } : luck(by, first, rng), d0 = lk.d;
+  const missed = d0.kept[0] === 1 || (d0.kept[0]! < range && d0.total < ac);
+  let h = missed ? heroic(by, input.heroic, d0, rng, (k, t) => k >= range || (k !== 1 && t >= ac)) : { d: d0, text: "" };
   // Seeking Spell: a spell attack that still misses rerolls its d20 (the new roll stands), paying its point then
   if (meta?.late.includes("seeking") && (h.d.kept[0] === 1 || (h.d.kept[0] !== 20 && h.d.total < ac))) {
     const sk = payMeta(by, "seeking"), again = roll(d20Expr(atk.toHit - 2 * exh, m.mode, fx.dice), rng);
@@ -328,8 +333,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     h = { d: again, text: `${h.text}; ${sk}: ${again.text}` };
   }
   const d = h.d;
-  const nat = d.kept[0]!, bi = nat === 1 || nat === 20 || d.total >= ac ? { total: d.total, text: "" } : inspired(by, input.inspired, d.total, rng);
-  const total = bi.total, hit = nat === 20 || (nat !== 1 && total >= ac), crit = nat === 20 || (hit && cond.crit), rolled = d0.text + h.text + bi.text;
+  const nat = d.kept[0]!, bi = nat === 1 || nat >= range || d.total >= ac ? { total: d.total, text: "" } : inspired(by, input.inspired, d.total, rng);
+  const total = bi.total, hit = nat >= range || (nat !== 1 && total >= ac), crit = nat >= range || (hit && cond.crit), rolled = d0.text + lk.text + h.text + bi.text;
   // Invisibility ends right after its bearer's attack roll (the roll had its Advantage)
   // so does what this roll spends: Vicious Mockery's Disadvantage on the attacker, Guiding Bolt's Advantage against the target
   const spentFx = (s.lasting ?? []).filter((l) => (l.next === "attack" && l.on === by.id) || (l.next === "against" && l.on === on.id));
@@ -351,12 +356,34 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const strong = atk.ability ? atk.ability === "str" : atk.finesse ? (by.checks?.str ?? 0) >= (by.checks?.dex ?? 0) : !atk.ranged && !atk.spell;
   const extra = atk.spell ? [] : bearing(s, by).filter((l) => l.mods?.damage && (l.mods.damage.strength ? strong : melee || !l.mods.damage.melee) && !(l.mods.damage.weapon && bare))
     .map((l) => ({ dice: l.mods!.damage!.dice, type: l.mods!.damage!.type ?? atk.damage[0]!.type, label: l.name })); // Rage, Enlarge, Divine Favor
-  const asked = [...atk.damage.map((p, i) => ({ ...p, dice: i ? p.dice : p.dice + lose, label: atk.name })), ...marks.map((mk) => ({ dice: mk.die, type: mk.type, label: mk.spell })), ...extra]
+  // extra dice a creature deals once a turn on a weapon hit (Colossus Slayer: when the target is missing HP)
+  const onceKey = (o: { name: string }) => `${by.id}:${o.name}`;
+  const rider = atk.spell || bare ? [] : (by.onceDice ?? []).filter((o) => !(turn.once ?? []).includes(onceKey(o)) && (!o.hurtOnly || on.hp < on.maxHp));
+  if (rider.length) turn.once = [...(turn.once ?? []), ...rider.map(onceKey)];
+  const asked = [...atk.damage.map((p, i) => ({ ...p, dice: i ? p.dice : p.dice + lose, label: atk.name })), ...marks.map((mk) => ({ dice: mk.die, type: mk.type, label: mk.spell })), ...extra,
+    ...rider.map((o) => ({ dice: o.dice, type: o.type ?? atk.damage[0]!.type, label: o.name }))]
     .map((p) => ({ ...p, type: transmuteTo ? transmuted(p.type, transmuteTo) : p.type }));
   // Empowered Spell's point is paid now that it hit (a held hit pays when its damage is rolled); the mark's and other extra dice aren't the spell's
   const paid = meta?.late.includes("empowered") ? payMeta(by, "empowered") : "";
   if (paid) once("empowered");
-  const rolls = rollEmpowered(asked.map((p) => (crit ? doubled(p.dice) : p.dice)), rng, meta?.has("empowered") ? meta.cha : 0, asked.map((_, i) => i < atk.damage.length));
+  const exprs = asked.map((p) => (crit ? doubled(p.dice) : p.dice));
+  let rolls = rollEmpowered(exprs, rng, meta?.has("empowered") ? meta.cha : 0, asked.map((_, i) => i < atk.damage.length));
+  // Savage Attacker: once a turn on a weapon hit, the weapon's damage dice rolled twice and the better total used
+  let luckyDamage = "";
+  if (!atk.spell && has(by.traits, "savage attacker") && !(turn.savage ?? []).includes(by.id)) {
+    turn.savage = [...(turn.savage ?? []), by.id];
+    const again = rollEmpowered(exprs.slice(0, atk.damage.length), rng), sum = (xs: { total: number }[]) => xs.reduce((n, x) => n + x.total, 0);
+    if (sum(again) > sum(rolls.slice(0, atk.damage.length))) { rolls = [...again, ...rolls.slice(atk.damage.length)]; luckyDamage = ` Savage Attacker: the second roll is better (${sum(again)}).`; }
+    else luckyDamage = ` Savage Attacker: the first roll stands (${sum(rolls.slice(0, atk.damage.length))}).`;
+  }
+  // Heroic Inspiration on a damage die: the lowest of the weapon's dice rolled again
+  if (input.heroicDamage) {
+    if (!by.heroic) luckyDamage += ` ${by.name} has no Heroic Inspiration.`;
+    else {
+      const r = rerollLowest(exprs, rolls, rng, atk.damage.length);
+      if (r.text) { delete by.heroic; rolls = r.rolls; luckyDamage += ` ${r.text}`; }
+    }
+  }
   const parts = asked.map((p, i) => ({ ...p, r: rolls[i]! }));
   // Sneak Attack: once per turn (the turn it is made on, an opportunity attack's included), a Finesse or Ranged weapon, Advantage or an ally by
   // the target without Disadvantage; not spent on a blow that drops the target by itself
@@ -380,7 +407,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (input.hold) { // ponytail: no mastery, Cleave or smite on a held hit (a foe's, on a PC who can react); a spell's rider lands with it (pending.ts)
     s.pending = { melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
-      text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}${paid && ` ${paid}.`}` } };
+      text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}${luckyDamage}${paid && ` ${paid}.`}` } };
   }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit });
   // Fire Shield: a melee attack roll from within 5 ft makes the shield erupt on the attacker
@@ -398,8 +425,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
       mastery = ` Cleave: ${by.name} can make one more ${atk.name} attack roll on a second creature within 5 ft of ${on.name} (attack with cleave: true).`;
     }
   }
-  const head = [h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ");
+  const head = [lk.text.slice(2), h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ");
   const text = `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${head && ` (${head})`}. Damage: ${dice}. ` +
-    `${l.text}${retort}${mastery}${beamText}${paid && ` ${paid}.`}`;
+    `${l.text}${retort}${mastery}${beamText}${luckyDamage}${paid && ` ${paid}.`}`;
   return { scene: s, result: { ...base, damage: { parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text } };
 }

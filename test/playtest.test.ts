@@ -9,9 +9,9 @@ import { PATHS } from "../playtest/paths.ts";
 import { dndTools } from "../src/tools.ts";
 import { memory, scene } from "./helpers.ts";
 
-test("60 seeded fights of 300 calls break no rule, and between them every tool succeeds and every rule path is played", async () => {
+test("90 seeded fights of 300 calls break no rule, and between them every tool succeeds and every rule path is played", async () => {
   const done = new Set<string>();
-  for (let seed = 1; seed <= 60; seed++) {
+  for (let seed = 1; seed <= 90; seed++) {
     const f = await fight(seed, 300);
     assert.equal(f.failure, undefined, JSON.stringify(f.failure));
     for (const k of [...Object.keys(f.succeeded), ...Object.keys(f.paths)]) done.add(k);

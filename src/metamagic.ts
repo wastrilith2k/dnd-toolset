@@ -76,7 +76,7 @@ export const transmuted = (type: string, to: string | undefined) => (to && TRANS
 
 /** each damage expression rolled, then Empowered Spell's n dice rerolled across all of them (lowest first; only a die under its average, which a
  * reroll that must stand can only improve; positive dice groups only; only[i] false: part i's dice stay, a Hex's die isn't the spell's). Without n it's rollPart for each. text: the roll, with the rerolls shown */
-export function rollEmpowered(exprs: string[], rng: Rng, n = 0, only?: boolean[]): { total: number; text: string }[] {
+export function rollEmpowered(exprs: string[], rng: Rng, n = 0, only?: boolean[]): { total: number; text: string; dice: number[] }[] {
   const rolls = exprs.map((e) => {
     const r: { total: number; text: string; dice?: number[] } = rollPart(e, rng), groups = [...e.matchAll(/([+-]?)\s*(\d*)d(\d+)/gi)].flatMap((m) => Array.from({ length: Number(m[2] || 1) }, () => ({ plus: m[1] !== "-", sides: Number(m[3]) })));
     return { r, dice: r.dice ?? [], groups, swapped: [] as string[] };
@@ -90,5 +90,21 @@ export function rollEmpowered(exprs: string[], rng: Rng, n = 0, only?: boolean[]
       x.swapped.push(`${d.face}→${now}`);
     }
   }
-  return rolls.map((x) => ({ total: x.r.total, text: x.swapped.length ? `${x.r.text}; Empowered: ${x.swapped.join(", ")} = ${x.r.total}` : x.r.text }));
+  return rolls.map((x) => ({ total: x.r.total, text: x.swapped.length ? `${x.r.text}; Empowered: ${x.swapped.join(", ")} = ${x.r.total}` : x.r.text, dice: x.dice }));
+}
+
+/** Heroic Inspiration on a damage die: the lowest die of the first n of rolls (positive dice, in exprs) rolled again, the new roll standing. Returns
+ * the rolls with it changed, and what was done */
+export function rerollLowest(exprs: string[], rolls: { total: number; text: string; dice: number[] }[], rng: Rng, n: number): { rolls: { total: number; text: string; dice: number[] }[]; text: string } {
+  const pool = exprs.slice(0, n).flatMap((e, p) => {
+    const groups = [...e.matchAll(/([+-]?)\s*(\d*)d(\d+)/gi)].flatMap((m) => Array.from({ length: Number(m[2] || 1) }, () => ({ plus: m[1] !== "-", sides: Number(m[3]) })));
+    return (rolls[p]?.dice ?? []).map((face, i) => ({ p, i, face, sides: groups[i]?.sides ?? 0, plus: groups[i]?.plus ?? false }));
+  }).filter((d) => d.plus && d.sides > 1).sort((a, b) => a.face - b.face);
+  const low = pool[0];
+  if (!low) return { rolls, text: "" };
+  const now = Math.floor(rng() * low.sides) + 1, out = rolls.map((r) => ({ ...r, dice: [...r.dice] }));
+  out[low.p]!.total += now - low.face;
+  out[low.p]!.dice[low.i] = now;
+  out[low.p]!.text += `; Heroic Inspiration: ${low.face}→${now} = ${out[low.p]!.total}`;
+  return { rolls: out, text: `Heroic Inspiration rerolls the ${low.face}: ${now}.` };
 }

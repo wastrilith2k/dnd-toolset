@@ -8,7 +8,7 @@ import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { revive } from "./death.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
-import { takeAction, takeBonus, takeMagic } from "./economy.ts";
+import { takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { spendCounter, spendUse } from "./uses.ts";
 import { castSlot } from "./slots.ts";
 import { spendMeta } from "./metamagic.ts";
@@ -288,7 +288,7 @@ function customDef(name: string, c: CustomEffect): Def | { error: string } {
 /** caster's curated effect (EFFECTS, by name) on targets (the caster when none). level: the slot level (its lowest by default), or Rage's
  * Barbarian level; dc: a save spell's DC; mod: the caster's spellcasting ability modifier (Heroism's temp HP each turn); skill: Guidance's */
 /** metamagic: the caster's Metamagic on a spell (metamagic.ts: Distant and Subtle are spent and said, with no distances here) */
-export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; /** a name the table doesn't know: its mods */ custom?: CustomEffect; /** Careful Spell's creatures */ careful?: string[]; extraAction?: boolean; free?: boolean; /** Patient Defense's Dodge: its Bonus Action paid, no action (not a tool input) */ noAction?: boolean }
+export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; /** a legendary action of the caster's */ legendaryAction?: boolean; /** a name the table doesn't know: its mods */ custom?: CustomEffect; /** Careful Spell's creatures */ careful?: string[]; extraAction?: boolean; free?: boolean; /** Patient Defense's Dodge: its Bonus Action paid, no action (not a tool input) */ noAction?: boolean }
 export interface EffectResult { name: string; caster: string; on: string[]; text: string }
 
 /** caster's effect, applied: a save spell's targets save (saveThrow) and a failure takes it; a concentration spell (or Rage) ends the caster's
@@ -302,6 +302,10 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (made && "error" in made) return made;
   const def = known ?? made;
   if (!def) return { error: `${input.name} isn't an effect this tool knows: ${Object.values(EFFECTS).map((d) => d.name).join(", ")}. A save spell's lasting condition goes through save (by, concentration, repeat).` };
+  if (input.legendaryAction) {
+    const lg = takeLegendary(s, by);
+    if (lg) return lg;
+  }
   const level = input.level ?? Math.max(1, def.level), stuck = cantAct(by);
   if (def.level && (!Number.isInteger(level) || level < def.level || level > 9)) return { error: `${def.name} takes a level ${def.level} or higher slot.` };
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };

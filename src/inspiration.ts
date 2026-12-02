@@ -7,7 +7,7 @@ import { takeBonus } from "./economy.ts";
 import { spendUse } from "./uses.ts";
 import { d20s, roll } from "./dice.ts";
 import type { RollResult, Rng } from "./dice.ts";
-import { cantAct, title } from "./conditions.ts";
+import { cantAct, has, title } from "./conditions.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
@@ -43,6 +43,17 @@ export function heroic(c: Combatant, asked: boolean | undefined, d: RollResult, 
   const total = d.total - d.kept[0]! + keep;
   return { d: { ...d, total, dice: [...now, ...d.dice.slice(was.length)], kept: [keep, ...d.kept.slice(1)] },
     text: `; Heroic Inspiration rerolls the ${was[i]}: ${r}${was.length === 2 || keep !== r ? ` (keep ${keep})` : ""} = ${total}` };
+}
+
+/** Halfling Luck: c's natural 1 on a d20 Test rerolled, the new roll standing (c has the trait "Halfling Luck"). The die showing the 1 is rolled again and
+ * the roll kept as its mode keeps it (Reliable Talent's floor too). ponytail: a player who rolls their own d20 rolls the reroll themselves */
+export function luck(c: Combatant, d: RollResult, rng: Rng): { d: RollResult; text: string } {
+  if (!has(c.traits, "halfling luck") || d.kept[0] !== 1) return { d, text: "" };
+  const was = d20s(d), i = Math.max(0, was.indexOf(1)), floor = Number(/min(\d+)/i.exec(d.expression)?.[1] ?? 0);
+  const r = Math.floor(rng() * 20) + 1, now = [...was];
+  now[i] = r;
+  const keep = Math.max(floor, d.mode === "adv" ? Math.max(...now) : d.mode === "dis" ? Math.min(...now) : now[i]!), total = d.total - d.kept[0]! + keep;
+  return { d: { ...d, total, dice: [...now, ...d.dice.slice(was.length)], kept: [keep, ...d.kept.slice(1)] }, text: `; Halfling Luck rerolls the 1: ${r}${was.length === 2 ? ` (keep ${keep})` : ""} = ${total}` };
 }
 
 /** a Bard's Bardic Inspiration on another creature: its die by the Bard's level (it replaces one the creature already holds from it) */

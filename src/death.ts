@@ -5,7 +5,7 @@
 import { d20Expr, d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { exhaustion, fold, has } from "./conditions.ts";
-import { heroic, inspired } from "./inspiration.ts";
+import { heroic, inspired, luck } from "./inspiration.ts";
 import { spendCounter } from "./uses.ts";
 import { bearing, endConcentration, release, rollDice } from "./lasting.ts";
 import { find, names } from "./scene.ts";
@@ -83,11 +83,11 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   if (own && "error" in own) return own;
   const aura = bearing(s, c).filter((l) => l.mods?.saveAll).map((l) => ({ name: l.name, n: l.mods!.saveAll! })), plus = aura.reduce((n, x) => n + x.n, 0);
   fx.notes.push(...aura.map((x) => `${x.name}: +${x.n}`));
-  const d0 = roll(d20Expr(plus - 2 * exh, m.mode, fx.dice), own || rng), failed = d0.kept[0] !== 20 && (d0.kept[0] === 1 || d0.total < 10);
+  const first = roll(d20Expr(plus - 2 * exh, m.mode, fx.dice), own || rng), lk = own ? { d: first, text: "" } : luck(c, first, rng), d0 = lk.d, failed = d0.kept[0] !== 20 && (d0.kept[0] === 1 || d0.total < 10);
   const h = failed ? heroic(c, input.heroic, d0, rng, (k, t) => k === 20 || (k !== 1 && t >= 10)) : { d: d0, text: "" };
   let d = h.d, nat = d.kept[0]!;
   const why = [...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`].filter(Boolean).join("; ");
-  let head = `${c.name}'s death save: ${d0.text}${h.text}${why && ` (${why})`}`;
+  let head = `${c.name}'s death save: ${d0.text}${lk.text}${h.text}${why && ` (${why})`}`;
   c.dying = true;
   const base = { who: c.name, d20: d20s(d), total: d.total };
   const noHeal = bearing(s, c).find((l) => l.noHeal), block = nat === 20 ? noHeal : undefined; // Chill Touch: no HP back, a success instead

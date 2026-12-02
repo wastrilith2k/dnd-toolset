@@ -58,6 +58,7 @@ const attackInput = z.object({
   flurry: z.boolean().optional().describe("true: one of Flurry of Blows' Unarmed Strikes, after the focus tool's flurry"),
   martialArts: z.boolean().optional().describe("true: a Monk's Unarmed Strike as its Bonus Action (Martial Arts)"),
   within5: z.boolean().optional().describe("Whether the attacker is within 5 ft of the target (it decides Prone, and the Critical Hit on a Paralyzed or Unconscious one). Left out: yes for a melee weapon or a touch spell the tool knows, no for a ranged attack or any other spell; say so when that is wrong"),
+  heroicDamage: z.boolean().optional().describe("true: the attacker rerolls the lowest die of this hit's weapon damage with its Heroic Inspiration (the new roll stands)"),
   legendaryAction: z.boolean().optional().describe("true: a legendary action's attack, at the end of another creature's turn (it spends one legendary action, not the reaction)"),
   extraAction: z.boolean().optional().describe("true: Action Surge (once a turn) pays for this attack's action: another Attack action once the first one's attacks are made, the Attack action after a spell, or a spell attack after the Attack action"),
   inspired: z.boolean().optional().describe("true: the player uses their Bardic Inspiration die if this roll misses"),
@@ -75,7 +76,9 @@ const attackInput = z.object({
   free,
 });
 
+const legendary = z.boolean().optional().describe("true: one of by's legendary actions, at the end of another creature's turn (one after each, one use)");
 const saveInput = z.object({
+  legendaryAction: legendary,
   targets: z.array(who("A creature that saves")).min(1).describe("Every creature that makes this save (everyone in the area)"),
   ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]).optional().describe("The saving throw's ability (a spell the tool knows by name has its own)"),
   dc: z.number().int().min(1).max(40).describe("The save's DC (a spell's: its caster's spell save DC)"),
@@ -131,6 +134,7 @@ const customInput = z.object({
 }).strict();
 
 const effectInput = z.object({
+  legendaryAction: legendary,
   custom: customInput.optional().describe("For a spell or feature the table doesn't list (Stoneskin, Protection from Energy, Aid, Magic Weapon, Fire Shield, Death Ward, Beacon of Hope): its mods. name is then its own name; the tool records and applies them as for the table's effects, and spends the slot, concentration and Bonus Action as the SRD spell costs (you say which). Not for a name the table knows"),
   caster: who("Who casts the spell or uses the feature"),
   careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the targets that automatically succeed (up to the caster's CHA modifier, at least 1)"),

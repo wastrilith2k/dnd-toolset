@@ -90,6 +90,8 @@ export interface Combatant {
   /** the slot level a concentration spell was cast with, when attack or save cast it: its later calls are at that level. It counts only while
    * concentrating names that spell (castAt, spells.ts), so a stale one means nothing */
   concentratingAt?: { spell: string; level: number; /** the damage type its caster chose (Spirit Guardians) */ type?: string };
+  /** extra damage on a weapon hit, once a turn each (Colossus Slayer: hurtOnly, the target is missing HP); doubled on a critical hit */
+  onceDice?: { name: string; dice: string; type?: string; hurtOnly?: boolean }[];
   /** healed by Prayer of Healing since its last Long Rest (heal.ts) */
   prayed?: true;
   /** the Metamagic that lasts as long as that concentration does: Extended (Advantage on the saves to keep it), Heightened's target (an id:
@@ -216,6 +218,9 @@ export interface Turn {
   stunned?: true;
   /** Haste's extra action used this turn; the actor made an attack roll, forced a save or extended its Rage (Rage's clock) */
   hasted?: true;
+  /** the attackers who used Savage Attacker this turn; the once-a-turn extra dice used (by id and name) */
+  savage?: string[];
+  once?: string[];
   engaged?: true;
   /** the creatures dropped to 0 HP on this turn (Hex moves from one only on a later turn) */
   felled?: string[];

@@ -38,6 +38,8 @@ export function mover(random: () => number) {
       return { tool: "react", input: { reaction, ...(reaction === "Parry" ? { ac: 2 } : {}), ...(reaction === "Shield" ? flag(0.1, "free") : {}) } };
     }
     // follow-ups a player makes and a random one hardly ever does: what the last call opened up, and the setups some rules need
+    // the Dragon's legendary action at the end of another creature's turn, as a save (a Tail Sweep)
+    if (turn && turn.id !== "dragon" && chance(0.08)) return { tool: "save", input: { targets: targets(), ability: "dex", dc: int(8, 19), by: "Dragon", source: "Tail Sweep", damage: [{ dice: "1d6", type: "bludgeoning" }], legendaryAction: true } };
     // a Barbarian on its turn rages, and rages again (the Bonus Action that extends it) while it lasts
     if (turn?.traits?.some((k) => k === "Relentless Rage") && chance(0.3)) return { tool: "effect", input: { caster: turn.name, name: "Rage", level: 9 } };
     const cleave = s.turn?.cleave;
@@ -74,7 +76,7 @@ export function mover(random: () => number) {
         ...maybe(0.2, "mode", () => pick(["advantage", "disadvantage", "both"])), ...flag(0.07, "cleave"), ...flag(0.1, "reaction"), ...flag(0.12, "offhand"),
         ...flag(0.07, "flurry"), ...flag(0.07, "martialArts"), ...flag(0.15, "extraAction"), ...flag(0.3, "ally"), ...maybe(0.1, "cunning", () => pick(Object.keys(CUNNING))),
         ...maybe(0.04, "cunningAlso", () => pick(Object.keys(CUNNING))), ...(by.metamagic ? meta(0.25) : {}), ...maybe(0.15, "level", () => int(1, 5)), ...flag(0.05, "free"),
-        ...flag(0.08, "legendaryAction"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])),
+        ...flag(0.08, "legendaryAction"), ...flag(0.1, "heroicDamage"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])),
       };
       return { tool: "attack", input: chance(0.08) ? { ...input, hold: true } : input };
     }
@@ -87,6 +89,7 @@ export function mover(random: () => number) {
           ...maybe(0.1, "until", () => pick(["start", "end"])), ...maybe(0.1, "rounds", () => int(1, 12)), ...flag(0.1, "hurtEnds") }),
         ...maybe(0.2, "level", () => int(1, 5)), ...(by.metamagic ? meta(0.2) : {}), ...maybe(0.1, "careful", () => [any().name]), ...flag(0.1, "cast"), ...flag(0.07, "free"),
         ...flag(0.15, "extraAction"), ...maybe(0.08, "indomitable", () => [any().name]), ...maybe(0.08, "heroic", () => [any().name]), ...maybe(0.08, "inspired", () => [any().name]),
+        ...flag(0.04, "legendaryAction"),
       } };
     }
     if (slice(9)) {

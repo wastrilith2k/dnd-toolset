@@ -19,7 +19,7 @@
 | C9 | **SRD check, spells and stat blocks** | merged 2026-12-01 (approved on the second pass) |
 | C10 | **Reactions as tools** (`docs/evaluation-2026-12-02.md`, E1): `hold` on `attack`, a `react` tool | merged 2026-12-02 (approved on the second pass) |
 | C11 | **Generic lasting effects and the buffs done wrong** (E2, E3, E5, E6): Haste, Rage's clock and Strength test, Faerie Fire against Invisible, an `effect` that takes any mods | merged 2026-12-02 (approved on the second pass) |
-| C12 | **What the tool rolls that the model can't change** (E4, E7): a crit range, reroll traits, once-a-turn rider dice, the turn's action for save-based and breath actions and legendary actions | next |
+| C12 | **What the tool rolls that the model can't change** (E4, E7): a crit range, reroll traits, once-a-turn rider dice, the turn's action for save-based and breath actions and legendary actions | in review |
 | C13 | **Knock-out, revive, remove Exhaustion, a `player` marker for `d20`, and the coverage table** (E8, E9, E10) | next |
 
 **Not on the list** (see Q3): distances and positions, magic items and potion effects beyond healing, class features that are narration or judgement, and moving any app onto the library.
@@ -40,7 +40,7 @@
 | Q10 | Sorcerous Restoration is a choice in the rules. Apply it automatically? | **Yes:** a Short Rest applies it whenever points are missing and it is listed with a use | Ask for a flag on `rest` |
 | Q11 | The new rules checks apply to apps that opt into nothing: `inspire` takes the Bard's Bonus Action on a tracked turn, and Hide on a counted turn takes the action. Acceptable? | **Yes:** both are the rules, and only tracked turns are affected | Ask for them to be gated on listed uses |
 | Q12 | May a creature that can't act (or is dead) still force a save? | **Only for effects that outlive it** (a death burst, a lingering aura). Spells, concentration, Channel Divinity, table features and grapples need a creature that can act. A monster's own ability while it is Stunned is the app's to refuse | Ask for a flag that marks lingering effects, refusing the rest |
-| Q13 | The playtest gate adds about 12 s to `npm test`. Keep it there? | **Yes:** tests and eval gates are mandatory in your instructions; 60 fights is the fewest that plays every rule path | Move it to its own script |
+| Q13 | The playtest gate adds about 17 s to `npm test`. Keep it there? | **Yes:** tests and eval gates are mandatory in your instructions; 90 fights (it was 60) is what plays every rule path now | Move it to its own script |
 | Q14 | Twinned Spell was built to the 2014 rule (cost: the spell's level; a second creature for any one-target spell). SRD 5.2.1 says 1 point, one effective level higher, only for spells that gain a target from a higher slot. Which one? | **The SRD 5.2.1 text**, the library's stated source. Shield of Faith, Mage Armor and attack spells can no longer be Twinned | Say if your table plays the 2014 version |
 | Q15 | That error means "tests pass" didn't show the rules are right: the tests said the same wrong thing. Add an item to check the rules against the source text? | **Yes, as C7.** It is within "complete" (Q2), and the official PDF can be read locally | Say to drop it or narrow it |
 | Q16 | To check the rules I fetched the official SRD 5.2.1 PDF from dndbeyond and read it as text. Keep a copy in the repo? | **No.** The PDF and its text stay in the job's temporary folder; `docs/srd-audit.md` records each finding | Ask for the PDF or a link in `docs/` |

@@ -13,12 +13,12 @@ const slots = () => [{ level: 1, left: 4, max: 4 }, { level: 2, left: 3, max: 3 
 
 export const table = (): Scene => ({
   combatants: [
-    base("fighter", "Brann", { level: 11, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 3, indomitable: 2, heroic: true,
+    base("fighter", "Brann", { traits: ["Improved Critical", "Savage Attacker"], level: 11, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 3, indomitable: 2, heroic: true,
       hitDice: [{ die: 10, left: 11, max: 11 }], uses: [use("Action Surge", 1, "short"), use("Second Wind", 3, "short-one")],
       attacks: [hit("Longsword", "1d8+4", "slashing", { mastery: "Sap" }), hit("Dagger", "1d4+4", "piercing", { mastery: "Nick", light: true, finesse: true }),
         hit("Shortsword", "1d6+4", "piercing", { mastery: "Vex", light: true, finesse: true }), hit("Greataxe", "1d12+4", "slashing", { mastery: "Cleave", light: false }),
         hit("Maul", "2d6+4", "bludgeoning", { mastery: "Topple" })] }),
-    base("rogue", "Vesh", { level: 14, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 1, sneak: "7d6", traits: ["Cunning Action", "Evasion", "Reliable Talent", "Uncanny Dodge"],
+    base("rogue", "Vesh", { level: 14, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 1, sneak: "7d6", traits: ["Cunning Action", "Evasion", "Reliable Talent", "Uncanny Dodge", "Halfling Luck"],
       skills: { Stealth: 12 }, attacks: [hit("Rapier", "1d8+4", "piercing", { finesse: true }), hit("Shortbow", "1d6+4", "piercing", { ranged: true, mastery: "Slow" })] }),
     base("wizard", "Orla", { level: 9, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 1, slots: slots(), arcane: { level: 9 }, concentrating: undefined,
       sorcery: { left: 9, max: 9 }, metamagic: ["Careful", "Distant", "Empowered", "Extended", "Heightened", "Quickened", "Seeking", "Subtle", "Transmuted", "Twinned"],
@@ -28,7 +28,7 @@ export const table = (): Scene => ({
         spell("Vampiric Touch", "3d6", "necrotic", { ranged: false }), spell("Spiritual Weapon", "1d8+3", "force", { ranged: false }), hit("Staff", "1d6", "bludgeoning")] }),
     base("monk", "Ito", { level: 13, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 2, focus: { left: 13, max: 13 }, traits: ["Martial Arts", "Deflect Attacks", "Evasion"],
       attacks: [hit("Unarmed Strike", "1d10+4", "bludgeoning"), hit("Spear", "1d6+4", "piercing", { light: true })] }),
-    base("druid", "Fen", { level: 8, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 1, wild: { level: 8, left: 3 }, slots: slots(), size: "Medium",
+    base("druid", "Fen", { onceDice: [{ name: "Colossus Slayer", dice: "1d8", hurtOnly: true }], level: 8, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 1, wild: { level: 8, left: 3 }, slots: slots(), size: "Medium",
       attacks: [hit("Quarterstaff", "1d6+2", "bludgeoning")] }),
     base("paladin", "Ada", { level: 7, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 2, slots: slots().slice(0, 2),
       uses: [use("Lay on Hands", 35), use("Channel Divinity", 2, "short-one"), use("Divine Smite", 1), use("Hunter's Mark", 2), use("Rage", 2, "short-one"), use("Bardic Inspiration", 3)],

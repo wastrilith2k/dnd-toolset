@@ -8,11 +8,11 @@ import type { Rng } from "./dice.ts";
 import { COVER, cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, endConcentration, rollDice } from "./lasting.ts";
-import { heroic, inspired } from "./inspiration.ts";
+import { heroic, inspired, luck } from "./inspiration.ts";
 import { defended, find, land, names } from "./scene.ts";
-import { pair, paired, takeBonus, takeMagic } from "./economy.ts";
+import { pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
-import { spendAbility, spendCounter, spendHalf, spendUse } from "./uses.ts";
+import { spendAbility, spendCounter, spendHalf, spendUse, usesOf } from "./uses.ts";
 import { spendFocus } from "./focus.ts";
 import { rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { castAt, castSave, failRider, spellThrow, winRider } from "./spells.ts";
@@ -52,10 +52,11 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
       cov && `${o.cover} cover: +${cov}`, bonus === undefined && `no ${a} save in the scene: +0`].filter(Boolean).join("; ");
     const own = o.d20 && playerFaces(o.d20, m.mode, `${on.name}'s ${a} save`, m.note, rng);
     if (own && "error" in own) return own;
-    const d0 = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus, m.mode, fx.dice), own || rng), h = d0.total < dc && !o.moot ? heroic(on, o.heroic, d0, rng, (_, t) => t >= dc) : { d: d0, text: "" }, d = h.d;
+    const first = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus, m.mode, fx.dice), own || rng), lk = own ? { d: first, text: "" } : luck(on, first, rng), d0 = lk.d;
+    const h = d0.total < dc && !o.moot ? heroic(on, o.heroic, d0, rng, (_, t) => t >= dc) : { d: d0, text: "" }, d = h.d;
     // no player's die is spent when the stated stakes are the same either way (moot)
     const bi = d.total >= dc || o.moot ? { total: d.total, text: "" } : inspired(on, o.inspired, d.total, rng), saved = bi.total >= dc;
-    r = { saved, d20: d20s(d), total: bi.total, text: `${on.name} ${a} save ${d0.text}${h.text}${bi.text} vs DC ${dc}${why && ` (${why})`}: ${saved ? "success" : "fail"}` };
+    r = { saved, d20: d20s(d), total: bi.total, text: `${on.name} ${a} save ${d0.text}${lk.text}${h.text}${bi.text} vs DC ${dc}${why && ` (${why})`}: ${saved ? "success" : "fail"}` };
     // Indomitable: the failed save rerolled with its Fighter level added, and the new roll stands
     // ponytail: the tool rolls the new d20, even for a player who rolled their own
     if (!saved && o.indomitable && !o.moot && (on.indomitable ?? 0) > 0 && on.level) {
@@ -89,6 +90,8 @@ export interface SaveInput {
   extraAction?: boolean;
   /** a feature or an item casts it: no slot spent (slots.ts) */
   free?: boolean;
+  /** a legendary action of by's (economy.ts), as attack's */
+  legendaryAction?: boolean;
 }
 /** one target's save: damage: its share before and after its defenses; conditions: the ones a failure gave it (none when immune or already in them) */
 export interface TargetSave {
@@ -150,6 +153,11 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   const charge = by && input.source && s.turn?.tracked ? by.recharge?.find((r) => r.name.trim().toLowerCase() === input.source!.trim().toLowerCase()) : undefined; // tracked turns only
   if (charge?.spent) return { error: `${charge.name} hasn't recharged: it comes back on a ${charge.min}+ on the d6 at the start of ${by!.name}'s turn.` };
   if (charge) charge.spent = true;
+  if (input.legendaryAction) {
+    if (!by) return { error: "legendaryAction needs by: the creature taking it." };
+    const lg = takeLegendary(s, by);
+    if (lg) return lg;
+  }
   if ((input.metamagic?.length || input.careful?.length) && !by) return { error: "Metamagic needs by: the Sorcerer who casts it." };
   const meta = by ? spendMeta(by, input.metamagic, "save", { damage: !!input.damage?.length, transmute: input.transmute,
     types: (input.damage ?? []).map((p) => p.type), grows: def ? !!def.more : true }) : undefined; // ponytail: whether a spell the table doesn't know can be Twinned is the app's to know
@@ -194,6 +202,13 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
         const own: { error: string } | { text: string; paid?: true } = divine ? spendUse(by, "Channel Divinity") : def ? spendAbility(by, ability) : spendHalf(by, ability, "save");
         if ("error" in own) return own;
         slotted += own.text.trim();
+        // a monster's listed ability (uses, Recharge) is its action: Fire Breath and a full Multiattack don't share a turn. The second half of an
+        // attack-and-save ability is the first's action
+        const listed = !def && !input.spell && !divine && (!!usesOf(by, ability) || (by.recharge ?? []).some((r) => r.name.trim().toLowerCase() === ability.toLowerCase()));
+        if (listed && !(own as { paid?: true }).paid && !input.legendaryAction) {
+          const acted = takeAction(s, by, ability, asked.extraAction);
+          if (acted) return acted;
+        }
         if ((own.text || own.paid) && !def && input.concentration) castOwn ??= 0; // paid and concentrated on, even when every target saves
       }
       if (!going && def?.conc) by.concentratingAt = { spell: def.name, level, ...(request.damageType ? { type: request.damageType.trim().toLowerCase() } : {}) };

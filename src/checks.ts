@@ -6,7 +6,7 @@
 import { d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
-import { heroic, inspired } from "./inspiration.ts";
+import { heroic, inspired, luck } from "./inspiration.ts";
 import { takeAction } from "./economy.ts";
 import { bearing, endLasting } from "./lasting.ts";
 import { find, names } from "./scene.ts";
@@ -79,10 +79,10 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   const r = checkRoll(s, c, input.ability, skill, input.mode), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
   const own = input.d20 && playerFaces(input.d20, r.m.mode, what, r.m.note, rng);
   if (own && "error" in own) return own;
-  const d0 = roll(r.expr, own || rng), h = dc !== undefined && d0.total < dc ? heroic(c, input.heroic, d0, rng, (_, t) => t >= dc!) : { d: d0, text: "" }, d = h.d;
+  const first = roll(r.expr, own || rng), lk = own ? { d: first, text: "" } : luck(c, first, rng), d0 = lk.d, h = dc !== undefined && d0.total < dc ? heroic(c, input.heroic, d0, rng, (_, t) => t >= dc!) : { d: d0, text: "" }, d = h.d;
   const bi = dc === undefined || d.total >= dc ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng);
   const success = dc === undefined ? undefined : bi.total >= dc;
-  let text = `${what}: ${d0.text}${h.text}${bi.text}${dc !== undefined ? ` vs DC ${dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
+  let text = `${what}: ${d0.text}${lk.text}${h.text}${bi.text}${dc !== undefined ? ` vs DC ${dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
   if (success && ends) {
     const held = (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, ends));
     text += held.map((l) => ` ${l.name} ends on ${c.name}.`).join("") + endLasting(s, (l) => held.includes(l));
@@ -118,7 +118,7 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
     const r = checkRoll(s, { ...c, checks: { ...c.checks, dex: c.initiative ?? c.checks?.dex } } as Combatant, "dex", undefined, undefined, extra);
     const faces = input.rolls?.find((x) => find(s, x.who) === c)?.d20, own = faces && playerFaces(faces, r.m.mode, `${c.name}'s Initiative`, r.m.note, rng);
     if (own && "error" in own) return own;
-    const d = roll(r.expr, own || rng);
+    const d = luck(c, roll(r.expr, own || rng), rng).d; // (Halfling Luck)
     rolled.push({ c, total: d.total, bonus: c.initiative ?? c.checks?.dex ?? 0, text: `${c.name} ${d.text}${r.note && ` (${r.note.replace(/no DEX check bonus/, "no Initiative bonus")})`}` });
   }
   const order = [...rolled].sort((a, b) => b.total - a.total || b.bonus - a.bonus);

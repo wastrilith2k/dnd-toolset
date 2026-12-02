@@ -52,6 +52,19 @@ function surge(s: Scene, by: Combatant): { error: string } | undefined {
   return undefined;
 }
 
+/** a legendary action of by's taken (mutates s): its own checks and its use, as attack's. Counted on a tracked turn only */
+export function takeLegendary(s: Scene, by: Combatant): { error: string } | undefined {
+  if (!by.legendaryActions) return { error: `${by.name} has no legendary actions.` };
+  const t = s.turn;
+  if (!t?.tracked) return undefined;
+  if (t.actor === by.id) return { error: `A legendary action comes at the end of another creature's turn, not ${by.name}'s own.` };
+  if (by.legendaryTurn === t.actor) return { error: `${by.name} has taken a legendary action after this turn already: one after each other creature's turn.` };
+  if (by.legendaryActions - (by.legendarySpent ?? 0) < 1) return { error: `${by.name} has no legendary action left this round: they come back at the start of its turn.` };
+  by.legendarySpent = (by.legendarySpent ?? 0) + 1;
+  by.legendaryTurn = t.actor;
+  return undefined;
+}
+
 /** by is under Haste: one more action each turn, for one attack, Dash, Disengage, Hide or Utilize */
 export const hasted = (s: Scene, by: Combatant) => bearing(s, by).some((l) => l.mods?.haste);
 
