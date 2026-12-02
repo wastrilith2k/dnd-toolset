@@ -97,6 +97,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
       if (c.tempHp) { delete c.tempHp; more += ` Its temporary HP end.`; }
       if (c.exhaustion) { c.exhaustion -= 1; if (!c.exhaustion) delete c.exhaustion; more += ` Exhaustion ${c.exhaustion ?? 0}.`; }
       if (c.deathSaves) c.deathSaves = { success: 0, fail: 0 };
+      for (const l of s.lasting ?? []) if (l.by === c.id) delete l.lethargy; // a rest is no Haste ending: no lethargy
       more += endConcentration(s, c, " (the Long Rest)");
       lines.push(`${parts.join(" ")}.${more}`);
     } else {

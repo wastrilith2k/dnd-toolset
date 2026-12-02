@@ -5,6 +5,7 @@
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay, title } from "./conditions.ts";
+import { revive } from "./death.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
 import { takeAction, takeBonus, takeMagic } from "./economy.ts";
@@ -270,6 +271,8 @@ const DICE = /^[+-]?\d{1,2}(d\d{1,3})?([+-]\d{1,2}(d\d{1,3})?)*$/;
 function customDef(name: string, c: CustomEffect): Def | { error: string } {
   const bad = [c.attack, c.save, c.damage?.dice, c.retaliate?.dice].filter((x) => x !== undefined).find((x) => !DICE.test(x!));
   if (bad) return { error: `"${bad.slice(0, 20)}" isn't dice for a mod: give "+1d4", "-1d4", "+2" or "2d8".` };
+  const many = [c.attack, c.save, c.damage?.dice, c.retaliate?.dice].filter((x) => x !== undefined).find((x) => [...x!.matchAll(/(\d+)d\d+/g)].reduce((n, m) => n + Number(m[1]), 0) > 10);
+  if (many) return { error: `"${many.slice(0, 20)}" has more than 10 dice: a mod is a few dice (Fire Shield's 2d8, Bless's 1d4).` };
   const mods: Mods = {
     ...(c.attack ? { attack: c.attack } : {}), ...(c.save ? { save: c.save } : {}), ...(c.ac ? { ac: c.ac } : {}), ...(c.acMin ? { acMin: c.acMin } : {}),
     ...(c.resist?.length ? { resist: c.resist.map((x) => x.trim().toLowerCase()) } : {}), ...(c.immune?.length ? { immune: c.immune.map((x) => x.trim().toLowerCase()) } : {}),
@@ -304,6 +307,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
   const rage = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
   if ((def.level || def.cantrip) && rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
+  if (def.conc && !def.noSpells && rage) return { error: `${by.name} is in a ${rage.name}: it can't concentrate.` };
   if (def.name === "Guidance" && !input.skill?.trim()) return { error: "Guidance needs the skill it helps (skill)." };
   if (def.save && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc).` };
   if (def.save && !input.targets?.length) return { error: `Name the creatures ${def.name} targets.` };
@@ -341,7 +345,10 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     const acted = def.name === "Dodge" && !input.noAction ? takeAction(s, by, def.name, input.extraAction) : undefined;
     if (acted) return acted;
     const running = (s.lasting ?? []).some((l) => l.by === by.id && l.on === by.id && l.name === def.name); // Rage while raging: no second use
-    if (def.rage && running && s.turn?.actor === by.id) s.turn.engaged = true; // the Bonus Action that extends a Rage
+    if (def.rage && running) { // the Bonus Action that extends a Rage: it goes on as it was (its 10 minutes keep counting)
+      if (s.turn?.actor === by.id) s.turn.engaged = true;
+      return { scene: s, result: { name: def.name, caster: by.name, on: [by.name], text: `${by.name} extends its Rage (a Bonus Action).` } };
+    }
     const own = input.free || running ? { text: "" } : spendUse(by, def.name);
     if ("error" in own) return own;
     slotted = own.text.trim();
@@ -392,7 +399,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
       ...(def.maxHp ? { maxHp: def.maxHp } : {}), ...(def.ward ? { ward: true as const } : {}), ...(def.retaliate ? { retaliate: def.retaliate } : {}), ...(mods?.haste ? { lethargy: true as const } : {}),
       ...(def.rage ? { rage: { fresh: true as const, left: 100 } } : {}),
     }];
-    if (def.maxHp) { on.maxHp += def.maxHp; on.hp += def.maxHp; } // Aid: the maximum and the current HP rise together
+    if (def.maxHp) { const was = on.hp; on.maxHp += def.maxHp; on.hp += def.maxHp; if (was <= 0) revive(on); } // Aid: the maximum and the current HP rise together, a dying creature wakes
     if (given.length) on.conditions = [...(on.conditions ?? []), ...given];
     took.push(on);
   }
@@ -402,7 +409,8 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     else delete by.concMeta;
   }
   const what = [...describe(mods), ...(def.temp ? [(input.mod ?? 0) > 0 ? `${input.mod} temporary HP at the start of each of its turns` : "no temporary HP (no mod given)"] : []), ...(def.conditions ? [def.conditions.join(" and ")] : []), ...(def.repeat && def.save ? [`a ${def.save.toUpperCase()} save at the end of each of its turns ends it`] : []),
-    ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed; a spell it casts with a Somatic component fails 25% of the time (roll that yourself: the tools don't know components)"] : []), ...(def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
+    ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.maxHp ? [`HP maximum and current HP +${def.maxHp} while it lasts`] : []), ...(def.ward ? ["the first drop to 0 HP leaves 1 HP, and it ends"] : []), ...(def.retaliate ? [`a melee attacker within 5 ft who hits it takes ${def.retaliate.dice} ${def.retaliate.type}`] : []),
+    ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed; a spell it casts with a Somatic component fails 25% of the time (roll that yourself: the tools don't know components)"] : []), ...(def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
   lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}: ${what.join("; ")}.` : `${def.name} takes hold on no one.`);
   for (const on of took) { const t = checkActs(s, on); if (t) lines.push(t.trim()); }
   if (!took.includes(by)) { const t = checkActs(s, by).trim(); if (t) lines.push(t); } // the caster's Haste ended as it cast: Incapacitated

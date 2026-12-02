@@ -8,7 +8,7 @@ import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, has } from "./conditions.ts";
 import { entry, reveal } from "./lasting.ts";
-import { find, land } from "./scene.ts";
+import { find, land, retaliate } from "./scene.ts";
 import { castSlot } from "./slots.ts";
 import { usesOf } from "./uses.ts";
 import { ATTACK_SPELLS, hitRider } from "./spells.ts";
@@ -69,7 +69,8 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
     deflected = `Deflect Attacks: ${d.text} + DEX ${on.checks.dex} + level ${on.level} = ${cut} off${none ? ": no damage gets through (the Monk may spend 1 Focus Point to redirect it at a creature within 5 ft)" : ""}. `;
   }
   const l = land(s, on, parts, rng, { halve: react.kind === "halve", crit: p.crit }), rider = hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt); // a spell's (Chill Touch)
-  return { scene: s, result: { ...base, damage: { parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${deflected}${react.kind === "halve" ? "Halved, it lands" : "It lands"}: ${p.dice}. ${l.text}${rider}${shown}` } };
+  const retort = p.melee && p.near ? retaliate(s, by, on, rng) : ""; // Fire Shield
+  return { scene: s, result: { ...base, damage: { parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${deflected}${react.kind === "halve" ? "Halved, it lands" : "It lands"}: ${p.dice}. ${l.text}${rider}${retort}${shown}` } };
 }
 
 /** react's reaction: what the tool offers, by name */

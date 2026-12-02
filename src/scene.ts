@@ -1,6 +1,6 @@
 // Finding combatants and changing their HP. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { roll } from "./dice.ts";
+import { roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { hurt } from "./defenses.ts";
 import { afterDamage, kill, revive } from "./death.ts";
@@ -79,6 +79,16 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
   const broke = hurt.map((l) => ` ${l.name} ends on ${on.name} (damage).`).join("") + endLasting(s, (l) => hurt.includes(l));
   return { amount: h.halved, dealt: h.amount, dropped, ...(c.conc ? { conc: c.conc } : {}),
     text: `${h.amount} dealt${h.note}.${fort} ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${regen}${moves}${c.text}${again}${broke}` };
+}
+
+/** the retaliation of on's effects (Fire Shield) on by, who hit on with a melee attack roll from within 5 ft (mutates s): text */
+export function retaliate(s: Scene, by: Combatant, on: Combatant, rng: Rng): string {
+  let text = "";
+  for (const fs of (s.lasting ?? []).filter((x) => x.on === on.id && x.retaliate)) {
+    const back = rollPart(fs.retaliate!.dice, rng), hurt = land(s, by, [{ amount: back.total, type: fs.retaliate!.type }], rng);
+    text += ` ${fs.name}: ${back.text} ${fs.retaliate!.type} on ${by.name}. ${hurt.text}`;
+  }
+  return text;
 }
 
 /** a fresh turn for actor (an id or name), on s itself: the actor's effects (the masteries' and the lasting ones with a count) that end at its

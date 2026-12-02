@@ -2,7 +2,7 @@
 // (masteries.ts). The model never adds dice, decides a hit or applies damage, so a missed Eldritch Blast beam can't deal damage. Ported from
 // obvious_mimic_runner src/play/resolve.ts' attack path. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { d20Expr, d20s, doubled, playerFaces, roll, rollPart } from "./dice.ts";
+import { d20Expr, d20s, doubled, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
 import { acOf, againstOf, armored, bearing, checkActs, endLasting, entry, reveal, rollDice } from "./lasting.ts";
@@ -11,7 +11,7 @@ import { FREE, metaName, payMeta, rollEmpowered, spendMeta, transmuted } from ".
 import { bonusStrike, eitherOnly, hasted, pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { spendHalf, spendUse } from "./uses.ts";
-import { beginTurn, defended, find, land, names } from "./scene.ts";
+import { beginTurn, defended, find, land, names, retaliate } from "./scene.ts";
 import { heroic, inspired } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
 import { ATTACK_SPELLS, castAt, castAttack, concentrate, hitRider } from "./spells.ts";
@@ -101,13 +101,16 @@ export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?
   if (one && turn.bonus) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${turn.bonus}).` };
   // after the Magic action, the Attack action itself is Action Surge's
   const surging = !turn.attacks && !!(turn.magic || turn.acted);
+  if (surging && (!extraAction || turn.surged) && haste && !turn.hasted) { // Haste's one attack, after Hide or a spell
+    turn.hasted = true;
+    return { text: " Haste's one attack." };
+  }
   if (surging && (!extraAction || turn.surged)) return { error: `${by.name} has taken ${turn.magic ? "its Magic action" : "its action"} this turn (${turn.magic ?? turn.acted}): ${turn.surged ? "Action Surge is used" : "only Action Surge (once a turn) gives another action: extraAction: true"}.` };
   const more = !surging && !!extraAction && !turn.surged && (turn.actions ?? 1) < 2 && (turn.attacks ?? 0) >= per * (turn.actions ?? 1);
   const actions = (turn.actions ?? 1) + (more ? 1 : 0);
-  if ((turn.attacks ?? 0) >= per * actions && haste && !turn.hasted && !surging && !more) { // Haste's action: one attack
+  if ((turn.attacks ?? 0) >= per * actions && haste && !turn.hasted && !surging && !more) { // Haste's action: one attack, apart from the Attack action's
     turn.hasted = true;
-    turn.attacks = (turn.attacks ?? 0) + 1;
-    return { text: ` Attack ${turn.attacks}: Haste's one attack.` };
+    return { text: " Haste's one attack." };
   }
   if ((turn.attacks ?? 0) >= per * actions)
     return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 && !turn.surged ? " Only Action Surge (once a turn) gives another: extraAction: true." : turn.surged && actions < 2 ? " Action Surge is used." : ""}` };
@@ -375,17 +378,14 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
   if (input.hold) { // ponytail: no mastery, Cleave or smite on a held hit (a foe's, on a PC who can react); a spell's rider lands with it (pending.ts)
-    s.pending = { melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
+    s.pending = { melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
       text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}${paid && ` ${paid}.`}` } };
   }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit });
-  // Fire Shield: a melee hit from within 5 ft makes the shield erupt on the attacker
-  let retort = "";
-  if (!atk.ranged && !atk.spell && near) for (const fs of (s.lasting ?? []).filter((x) => x.on === on.id && x.retaliate)) {
-    const back = rollPart(fs.retaliate!.dice, rng), hurt = land(s, by, [{ amount: back.total, type: fs.retaliate!.type }], rng);
-    retort += ` ${fs.name}: ${back.text} ${fs.retaliate!.type} on ${by.name}. ${hurt.text}`;
-  }
+  // Fire Shield: a melee attack roll from within 5 ft makes the shield erupt on the attacker
+  const meleeRoll = !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee);
+  const retort = meleeRoll && near ? retaliate(s, by, on, rng) : "";
   if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}) }; // a smite can follow it (smite.ts)
   // Knock Out is rolled last: an Unconscious target would fail a Trip's save unrolled
   const struck = cunning ? [...wants].sort((a, b) => Number(a === "knockout") - Number(b === "knockout")).map((k) => strike(s, by, on, k, rng)).join("")

@@ -160,3 +160,75 @@ test("the model is told about custom", () => {
   assert.match(`${effect.description} ${JSON.stringify(effect.inputSchema.toJSONSchema())}`, /custom/);
   assert.match(effect.description, /Stoneskin|Aid|Magic Weapon/);
 });
+
+// from the review
+test("Fire Shield erupts on a held hit too, and on a melee spell attack", async () => {
+  const shielded = () => {
+    const s = set(fight(), "pc", { traits: ["Uncanny Dodge"] });
+    s.lasting = [{ name: "Fire Shield", by: "pc", on: "pc", mods: { resist: ["cold"] }, retaliate: { dice: "2d8", type: "fire" } }];
+    return s;
+  };
+  const held = play(shielded());
+  await held.call("attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas", hold: true });
+  assert.equal(c(held.m.scene, "orc").hp, 300);
+  const out = await held.call("react", { reaction: "none" });
+  assert.match(String(out.text), /Fire Shield/);
+  assert.ok(c(held.m.scene, "orc").hp < 300, "the attacker takes 2d8 fire");
+  const touch = play(set(shielded(), "orc", { attacks: [{ name: "Shocking Grasp", toHit: 20, spell: true, damage: [{ dice: "1d8", type: "lightning" }] }] }));
+  await touch.call("attack", { attacker: "Orc", attack: "Shocking Grasp", target: "Tomas" });
+  assert.ok(c(touch.m.scene, "orc").hp < 300, "a melee attack roll, spell or not");
+  const bow = play(set(shielded(), "orc", { attacks: [{ name: "Bow", toHit: 20, ranged: true, damage: [{ dice: "1d6", type: "piercing" }] }] }));
+  await bow.call("attack", { attacker: "Orc", attack: "Bow", target: "Tomas" });
+  assert.equal(c(bow.m.scene, "orc").hp, 300);
+});
+
+test("Haste's attack is its own: Action Surge keeps its full Attack action, in any order, and Hide or Magic before it", async () => {
+  const hasted = () => {
+    const s = startTurn(set(fight(), "pc", { attacksPerAction: 2, uses: [{ name: "Action Surge", left: 1, max: 1, back: "short" }] }), "pc", seeded(1));
+    s.lasting = [{ name: "Haste", by: "goblin", on: "pc", conc: true, mods: { ac: 2, haste: true }, lethargy: true }];
+    return s;
+  };
+  const a = play(hasted());
+  const swing = (p: ReturnType<typeof play>, more: Record<string, unknown> = {}) => p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc", ...more }).then((x) => x.error === undefined);
+  assert.deepEqual([await swing(a), await swing(a), await swing(a)], [true, true, true], "two, then Haste's one");
+  assert.deepEqual([await swing(a, { extraAction: true }), await swing(a), await swing(a)], [true, true, false], "Action Surge's two");
+  const b = play(hasted());
+  assert.equal((await b.call("hide", { who: "Tomas" })).error, undefined);
+  assert.equal(await swing(b), true, "Hide, then Haste's attack");
+  assert.equal(await swing(b), false);
+});
+
+test("a rest doesn't leave Haste's target lethargic", async () => {
+  const s = fight();
+  s.lasting = [{ name: "Haste", by: "goblin", on: "pc", conc: true, mods: { haste: true }, lethargy: true }];
+  c(s, "goblin").concentrating = "Haste";
+  const { m, call } = play(s);
+  await call("rest", { who: ["Tomas", "Goblin"], kind: "long" });
+  assert.equal(c(m.scene, "pc").conditions, undefined);
+  assert.equal(m.scene.lasting, undefined);
+});
+
+test("a custom mod's dice are bounded, Aid lifts a dying creature, and the effects describe themselves", async () => {
+  const { m, call } = play(set(fight(), "pc", { hp: 0, dying: true, deathSaves: { success: 0, fail: 1 }, conditions: ["Unconscious"] }));
+  assert.match(String((await call("effect", { caster: "Goblin", name: "Odd", custom: { attack: "+60d6" } })).error), /more than 10 dice/);
+  const aid = await call("effect", { caster: "Goblin", name: "Aid", level: 2, targets: ["Tomas"], custom: { spellLevel: 2, rounds: 4800, maxHp: 5 } });
+  assert.match(String(aid.text), /HP maximum/);
+  assert.equal(c(m.scene, "pc").hp, 5);
+  assert.equal(c(m.scene, "pc").dying, undefined);
+  const ward = await call("effect", { caster: "Goblin", name: "Death Ward", level: 4, targets: ["Tomas"], custom: { spellLevel: 4, ward: true } });
+  assert.match(String(ward.text), /first drop to 0 HP/);
+});
+
+test("extending a Rage with the Bonus Action doesn't reset its 10-minute count, and a custom concentration is refused in Rage", async () => {
+  const p = play(startTurn(fight(), "pc", seeded(1)));
+  await p.call("effect", { caster: "Tomas", name: "Rage", level: 9 });
+  const left = () => (p.m.scene.lasting ?? []).find((l) => l.name === "Rage")!.rage!.left;
+  const before = left();
+  await p.call("turn", { actor: "orc" });
+  await p.call("turn", { actor: "pc" });
+  await p.call("effect", { caster: "Tomas", name: "Rage", level: 9 });
+  await p.call("turn", { actor: "orc" });
+  assert.equal(left(), before - 1, "one turn counted");
+  const out = await p.call("effect", { caster: "Tomas", name: "Odd", custom: { concentration: true, rounds: 10, ac: 1 } });
+  assert.match(String(out.error), /Rage/);
+});
