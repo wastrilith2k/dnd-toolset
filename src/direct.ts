@@ -16,7 +16,7 @@ import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
 /** damage rolled once and dealt to each target named (a creature named twice takes it twice: two darts); source names it. Magic Missile by
  * name (source) with no damage: its darts at level (its slot), a target named for each */
 /** by: Magic Missile's caster: its casting takes the Magic action and spends the slot (free: an item or a feature pays) */
-export interface DamageInput { /** who casts Shield against Magic Missile */ shield?: string[]; targets: string[]; damage?: Damage[]; source?: string; level?: number; fall?: number; by?: string; free?: boolean; extraAction?: boolean }
+export interface DamageInput { /** targets who use Slow Fall (their Reaction) against this fall */ slowFall?: string[]; /** who casts Shield against Magic Missile */ shield?: string[]; targets: string[]; damage?: Damage[]; source?: string; level?: number; fall?: number; by?: string; free?: boolean; extraAction?: boolean }
 export interface DamageResult { source: string; amount: number; dice: string; hits: { target: string; dealt: number; hp: number; dropped: boolean }[]; text: string }
 
 /** the damage on each target through land (its defenses, concentration, death saves). A target at 0 HP that isn't dying, or dead, is skipped */
@@ -96,12 +96,24 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   let rolled: { type: string; r: { total: number; text: string } }[];
   try { rolled = damage.map((p) => ({ type: p.type.trim().toLowerCase(), r: rollPart(p.dice, rng) })); }
   catch (e) { return { error: `${(e as Error).message}: give dice as "1d4+1" or "3d6".` }; }
+  const soft: Combatant[] = [];
+  for (const x of input.slowFall ?? []) {
+    const on = find(s, x);
+    if (!fallen || !on || !ons.includes(on)) return { error: `slowFall names a target of a fall: ${x} isn't one.` };
+    if (!has(on.traits, "slow fall") || !on.level) return { error: `${on.name} needs the Slow Fall trait and its level in the scene.` };
+    const stuck = cantAct(on) ?? (s.turn?.tracked && on.reacted ? "out of its reaction" : (s.lasting ?? []).some((l) => l.on === on.id && l.noReact) ? "unable to take reactions" : undefined);
+    if (stuck) return { error: `${on.name} is ${stuck}: no Slow Fall.` };
+    if (s.turn?.tracked) on.reacted = true;
+    soft.push(on);
+  }
   const parts = rolled.map((p) => ({ type: p.type, amount: Math.max(0, p.r.total) })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
   const hits: DamageResult["hits"] = [], lines: string[] = [];
   for (const on of ons) {
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
     if (darted && bearing(s, on).some((l) => l.name.trim().toLowerCase() === "shield")) { lines.push(`${on.name}'s Shield: no damage from Magic Missile.`); continue; }
-    const l = land(s, on, parts, rng);
+    const eased = soft.includes(on) ? 5 * on.level! : 0;
+    if (eased) lines.push(`${on.name}'s Slow Fall: ${Math.min(eased, parts[0]!.amount)} less.`);
+    const l = land(s, on, eased ? parts.map((p) => ({ ...p, amount: Math.max(0, p.amount - eased) })) : parts, rng);
     hits.push({ target: on.name, dealt: l.dealt, hp: on.hp, dropped: l.dropped });
     const prone = fallen && l.dealt > 0 && !on.dead && !has(armored(s, on).immune, "prone") && !has(on.conditions, "prone");
     if (prone) on.conditions = [...(on.conditions ?? []), "Prone"];

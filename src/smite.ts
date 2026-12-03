@@ -12,6 +12,7 @@ import type { Rng } from "./dice.ts";
 import { checkActs, endConcentration, entry, reveal } from "./lasting.ts";
 import { find, land, names } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
+import { eldritchSmite } from "./eldritch.ts";
 
 /** each smite: its dice at its own level (n of die), its type and slot level, and what lasts (on: the target, dice: the burn's) */
 export const SMITES: Record<string, { name: string; n: number; die: number; type: string; level: number; after?: (on: string, dice: string) => string }> = {
@@ -31,6 +32,7 @@ export interface SmiteResult { caster: string; spell: string; level: number; tar
 export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.random): Outcome<SmiteResult> {
   const s = structuredClone(scene), by = find(s, input.caster);
   if (!by) return { error: `No combatant "${input.caster}". In the scene: ${names(s)}.` };
+  if (/^eldritch smite$/i.test(input.spell.trim())) return eldritchSmite(scene, input, rng); // an invocation, not a spell
   const k = entry(SMITES, input.spell);
   if (!k) return { error: `${input.spell} isn't a smite this tool knows: ${Object.values(SMITES).map((x) => x.name).join(", ")}.` };
   if (!Number.isInteger(input.level) || input.level < k.level || input.level > 9) return { error: `${k.name} takes a level ${k.level} or higher slot.` };

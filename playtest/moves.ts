@@ -4,7 +4,9 @@ import { CUNNING } from "../src/attack.ts";
 import { BEASTS } from "../src/beasts.ts";
 import { HEALS } from "../src/heal.ts";
 import { EFFECTS } from "../src/lasting.ts";
+import { BLOWS } from "../src/brutal.ts";
 import { METAMAGIC, TRANSMUTE } from "../src/metamagic.ts";
+import { REGAINS } from "../src/regain.ts";
 import { SAVE_SPELLS } from "../src/spells.ts";
 import type { Combatant, Scene } from "../src/types.ts";
 
@@ -86,6 +88,55 @@ export function mover(random: () => number) {
     }
     const victim = pick(reacts);
     if (turn && turn.id !== victim.id && turn.attacks?.length && !s.pending && chance(0.03)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks[0]!.name, target: victim.name, hold: true } };
+    // the class features by trait: mostly whoever has one, at the moment it can matter
+    const bearer = (trait: string) => all.find((c) => c.traits?.includes(trait))!;
+    const bard = bearer("Cutting Words"), words = (p: number) => maybe(p, "cuttingWords", () => bard.name);
+    if (chance(0.025)) {
+      const feature = pick(REGAINS), who = bearer(feature);
+      return { tool: "regain", input: { who: who.name, feature, ...(feature === "Font of Inspiration" || feature === "Wild Resurgence" ? { level: int(1, 3) } : {}), ...(feature === "Wild Resurgence" ? flag(0.4, "toSlot") : {}) } };
+    }
+    if (turn?.traits?.includes("Brutal Strike") && chance(0.2)) {
+      if (!(s.lasting ?? []).some((l) => l.on === turn.id && l.name === "Reckless Attack")) return { tool: "effect", input: { caster: turn.name, name: "Reckless Attack" } };
+      return { tool: "attack", input: { attacker: turn.name, attack: "Warhammer", target: other(turn).name, brutal: [pick(BLOWS)] } };
+    }
+    if (turn?.traits?.includes("Horde Breaker") && s.turn!.weapon && !s.turn!.horde && chance(0.2)) return { tool: "attack", input: { attacker: turn.name, attack: s.turn!.weapon, target: other(turn).name, horde: true } };
+    if (turn?.traits?.includes("Eldritch Smite")) {
+      if (s.turn!.lastHit?.by === turn.id && !s.turn!.eldritch && chance(0.6)) return { tool: "smite", input: { caster: turn.name, spell: "Eldritch Smite", level: 3 } };
+      if (!s.turn!.lastHit && chance(0.4)) return { tool: "attack", input: { attacker: turn.name, attack: "Scimitar", target: other(turn).name, mode: "advantage" } };
+    }
+    if (turn?.traits?.includes("Sorcery Incarnate") && chance(0.12)) {
+      if (!(s.lasting ?? []).some((l) => l.on === turn.id && l.name === "Innate Sorcery")) return { tool: "effect", input: { caster: turn.name, name: "Innate Sorcery" } };
+      return { tool: "attack", input: { attacker: turn.name, attack: "Fire Bolt", target: other(turn).name, metamagic: ["distant", "extended"] } };
+    }
+    if (turn?.traits?.includes("Potent Cantrip") && chance(0.05)) return { tool: "save", input: { targets: [other(turn).name], dc: 12, by: turn.name, source: "Acid Splash" } };
+    if (turn?.traits?.includes("Steady Aim") && !s.turn!.bonus && chance(0.1)) return { tool: "effect", input: { caster: turn.name, name: "Steady Aim" } };
+    if (chance(0.02)) { const who = pick([bearer("Tactical Mind"), bearer("Peerless Skill"), bearer("Dark One's Own Luck"), any()]);
+      return { tool: "check", input: { who: who.name, ability: pick(["str", "wis"] as const), dc: int(12, 22), ...(who.traits?.includes("Tactical Mind") ? flag(0.8, "tacticalMind") : {}), ...(who.traits?.includes("Peerless Skill") ? flag(0.8, "peerless") : {}), ...(who.traits?.includes("Dark One's Own Luck") ? flag(0.8, "darkLuck") : {}), ...(who === bard ? {} : words(0.4)) } }; }
+    if (chance(0.03)) {
+      const lucky = bearer("Dark One's Own Luck"), tough = bearer("Disciplined Survivor"), charm = bearer("Countercharm"), who = [...new Set([pick([lucky, tough, any()]).name, any().name])];
+      return { tool: "save", input: { targets: who, ability: "wis", dc: int(14, 22), source: "Dread Aura", conditions: ["Frightened"], ...(who.includes(lucky.name) ? { darkLuck: [lucky.name] } : {}), 
+        ...(who.includes(tough.name) && chance(0.8) ? { survivor: [tough.name] } : {}), ...maybe(0.6, "countercharm", () => charm.name) } };
+    }
+    if (turn && turn !== bard && turn.attacks?.length && chance(0.03)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks[0]!.name, target: other(turn).name, cuttingWords: bard.name, ...flag(0.4, "cutDamage") } };
+    if (turn?.traits?.includes("Peerless Skill") && chance(0.08)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks![0]!.name, target: bearer("Magic Resistance").name, peerless: true } };
+    if (chance(0.01)) { const monk = bearer("Slow Fall"); return { tool: "damage", input: { targets: [monk.name], fall: int(20, 100), slowFall: [monk.name] } }; }
+    { const saint = bearer("Preserve Life"), hurt = all.filter((c) => !c.dead && c.hp <= c.maxHp / 2);
+      if (hurt.length && chance(0.04)) return { tool: "heal", input: { spell: "Preserve Life", by: saint.name, targets: hurt.slice(0, 2).map((c) => c.name), split: hurt.slice(0, 2).map(() => int(1, 17)), ...flag(0.2, "free") } };
+      const ill = all.find((c) => c.conditions?.some((k) => ["Blinded", "Frightened", "Charmed", "Stunned", "Paralyzed", "Deafened"].includes(k)));
+      if (ill && chance(0.06)) return { tool: "heal", input: { targets: [ill.name], by: saint.name, source: "Lay on Hands", amount: 0, cure: [ill.conditions!.find((k) => ["Blinded", "Frightened", "Charmed", "Stunned", "Paralyzed", "Deafened"].includes(k))!] } };
+      const life = bearer("Disciple of Life");
+      if (turn === life && chance(0.1)) return { tool: "heal", input: { targets: [any().name], by: life.name, spell: "Cure Wounds", mod: 3, level: 1 } };
+      const hunter = bearer("Relentless Hunter");
+      if (hunter.concentrating === "Hunter's Mark" && chance(0.15)) return { tool: "damage", input: { targets: [hunter.name], damage: [{ dice: "1d6", type: "fire" }] } };
+      if (turn === hunter && !hunter.concentrating && chance(0.05)) return { tool: "mark", input: { caster: hunter.name, spell: "Hunter's Mark", target: other(hunter).name } };
+      const sly = bearer("Precise Hunter");
+      if (turn === sly && chance(0.05)) return { tool: "mark", input: { caster: sly.name, spell: "Hunter's Mark", target: other(sly).name, free: true } };
+      const marked = turn === sly ? s.marks?.find((m) => m.by === sly.id) : undefined;
+      if (marked && chance(0.3)) return { tool: "attack", input: { attacker: sly.name, attack: "Rapier", target: all.find((c) => c.id === marked.on)!.name } }; }
+    if (turn?.id === "wizard" && chance(s.turn!.beams?.["Eldritch Blast"] ? 0.4 : 0.03)) return { tool: "attack", input: { attacker: turn.name, attack: "Eldritch Blast", target: other(turn).name } };
+    { const weary = bearer("Tireless"); if (weary.exhaustion && chance(0.05)) return { tool: "rest", input: { kind: "short", who: [weary.name] } };
+      if (!weary.exhaustion && chance(0.01)) return { tool: "condition", input: { who: weary.name, add: ["Exhaustion"] } };
+      const wildheart = bearer("Persistent Rage"); if (turn === wildheart && chance(0.08)) return { tool: "effect", input: { caster: wildheart.name, name: "Rage", level: 15 } }; }
     const roll = random() * TOTAL;
     let upTo = 0;
     const slice = (width: number) => (upTo += width) > roll;

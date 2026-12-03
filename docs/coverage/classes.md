@@ -19,11 +19,11 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Extra Attack | 5060 | `tool` | `attacksPerAction: 2` [run] |
 | Fast Movement, Instinctive Pounce | 5065 | `excluded` | distances |
 | Feral Instinct | 5070 | `tool` | trait: Advantage on `initiative` |
-| Brutal Strike (forgo Advantage for 1d10, Forceful or Hamstring Blow) | 5079 | `gap` | no input gives up Reckless Attack's Advantage or adds the die |
+| Brutal Strike (forgo Advantage for 1d10, Forceful or Hamstring Blow) | 5079 | `tool` | `attack` `brutal` (`forceful`, `hamstring`) with Reckless Attack: Advantage given up, +1d10, once a turn; the push and Speed are said, the app's to move [run] |
 | Relentless Rage | 5098 | `tool` | trait: CON save DC 10 (+5 each use) leaves twice its level in HP [run] |
-| Improved Brutal Strike (Staggering, Sundering Blow; 2d10 at 17) | 5110 | `gap` | as Brutal Strike |
-| Persistent Rage: regain all Rages at Initiative | 5124 | `app` | the app resets `uses` |
-| Persistent Rage: lasts 10 minutes with no extending | 5124 | `gap` | the clock still ends a level 15 Rage that wasn't extended [run] |
+| Improved Brutal Strike (Staggering, Sundering Blow; 2d10 at 17) | 5110 | `tool` | `attack` `brutal` (`staggering`, `sundering`), two from level 17 with 2d10 [run] |
+| Persistent Rage: regain all Rages at Initiative | 5124 | `tool` | `regain` `Persistent Rage` (a listed `uses` entry of that name is spent) [run] |
+| Persistent Rage: lasts 10 minutes with no extending | 5124 | `tool` | trait: the Rage needs no extending, lasts 10 minutes, ends when Unconscious [run] |
 | Indomitable Might (a STR check's total at least the STR score) | 5142 | `deferred` | `check` has no floor on the total |
 | Primal Champion | 5158 | `app` | the sheet's numbers |
 | Berserker: Frenzy | 5171 | `generic` | `onceDice` (`{ name: "Frenzy", dice: "2d6" }`): once a turn, doubled on a crit; that it needs Rage and Reckless Attack is the model's [run] |
@@ -38,12 +38,12 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Bardic Inspiration | 5274 | `tool` | `inspire` (die by Bard level, a use, the Bonus Action); `inspired` on a failed roll adds it [run] |
 | Expertise, Jack of All Trades | 5854 | `app` | the sheet's `skills` and `checks` |
 | Font of Inspiration: uses back on a Short Rest | 5887 | `tool` | `uses` entry with `back: "short"` |
-| Font of Inspiration: a spell slot for a use | 5887 | `gap` | no tool trades a slot for a use |
-| Countercharm (reaction: reroll a failed save against Charmed or Frightened with Advantage) | 5894 | `gap` | `save` has no reroll by another creature's reaction |
+| Font of Inspiration: a spell slot for a use | 5887 | `tool` | `regain` `Font of Inspiration` with `level` [run] |
+| Countercharm (reaction: reroll a failed save against Charmed or Frightened with Advantage) | 5894 | `tool` | `save` `countercharm` (the Bard) with `conditions` naming Charmed or Frightened: the first failure is rerolled with Advantage [run] |
 | Magical Secrets, Words of Creation | 5900 | `app` | spell lists |
 | Superior Inspiration (two uses back at Initiative) | 6097 | `app` | the app sets `uses` |
-| Lore: Cutting Words (reaction: subtract the die from an attack roll, check or damage roll) | 6727 | `gap` | no roll takes a penalty die from another creature |
-| Lore: Peerless Skill (own die on a failed check or attack roll) | 6847 | `gap` | `inspired` needs a die given by `inspire`, and a Bard can't give itself one |
+| Lore: Cutting Words (reaction: subtract the die from an attack roll, check or damage roll) | 6727 | `tool` | `attack` `cuttingWords` (`cutDamage` for the damage), `check` `cuttingWords` [run] |
+| Lore: Peerless Skill (own die on a failed check or attack roll) | 6847 | `tool` | `check` or `attack` `peerless`: spent only if it succeeds [run] |
 | Lore: Bonus Proficiencies, Magical Discoveries | 6817 | `app` | the sheet |
 
 ## Cleric
@@ -60,10 +60,10 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Divine Intervention | 7628 | `generic` | the spell's own tool with `free: true`; once a Long Rest is a `uses` entry of the app's |
 | Improved Blessed Strikes | 7737 | `generic` | `onceDice` 2d8; the cantrip's temporary HP through `heal` `temp` |
 | Greater Divine Intervention | 7752 | `app` | Wish is the DM's |
-| Life: Disciple of Life (2 + slot level more HP) | 8377 | `gap` | `heal` by spell name adds only `mod` |
-| Life: Preserve Life (5 x level HP shared, no one above half) | 8417 | `gap` | `heal` `amount` with `source: "Channel Divinity"` spends the use; the half-HP cap isn't checked |
+| Life: Disciple of Life (2 + slot level more HP) | 8377 | `tool` | trait: `heal` with a table spell and its slot adds 2 + level [run] |
+| Life: Preserve Life (5 x level HP shared, no one above half) | 8417 | `tool` | `heal` `spell: "Preserve Life"` with `split` [run] |
 | Life: Blessed Healer | 8427 | `generic` | a second `heal` `amount` on the Cleric |
-| Life: Supreme Healing (dice at their maximum) | 8434 | `gap` | `heal` by spell name always rolls |
+| Life: Supreme Healing (dice at their maximum) | 8434 | `tool` | trait: `heal` takes a spell's or Channel Divinity's dice at their maximum [run] |
 
 ## Druid
 
@@ -73,7 +73,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Wild Shape | 9110 | `tool` | `wild_shape`: SRD Beasts to CR 1 by level, uses, temporary HP, the Beast's AC and attacks, no spells; `end` or 0 HP ends it [run] |
 | Wild Shape: a Beast attack's rider (a Wolf's Prone, a Constrictor Snake's grapple) | 9110 | `generic` | `condition` after the hit: the Beast table carries no riders |
 | Wild Shape: uses back (one on a Short Rest, all on a Long Rest) | 9110 | `tool` | `rest` |
-| Wild Resurgence (a slot for a use; a use for a level 1 slot) | 9235 | `gap` | no tool trades them |
+| Wild Resurgence (a slot for a use; a use for a level 1 slot) | 9235 | `tool` | `regain` `Wild Resurgence` (`level`, or `toSlot`) [run] |
 | Elemental Fury: Primal Strike | 9249 | `generic` | `onceDice` 1d8 (2d8 at 15) |
 | Elemental Fury: Potent Spellcasting | 9247 | `generic` | give `damage` with the modifier added |
 | Beast Spells (casting in Wild Shape, level 18) | 9265 | `deferred` | a spell cast in Wild Shape is always refused [run] |
@@ -91,14 +91,14 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Second Wind | 10593 | `tool` | `heal` `source: "Second Wind"` with `by` and `dice`: the Bonus Action and a use (one back on a Short Rest: `back: "short-one"`) [run] |
 | Weapon Mastery | 10614 | `tool` | `attacks[].mastery` |
 | Action Surge | 10625 | `tool` | `extraAction: true`: one more action, never a second Magic action; a `uses` entry is spent [run] |
-| Tactical Mind (1d10 on a failed check for a Second Wind use) | 10634 | `gap` | `check` has no input for it [run] |
+| Tactical Mind (1d10 on a failed check for a Second Wind use) | 10634 | `tool` | `check` `tacticalMind` [run] |
 | Extra Attack, Two and Three Extra Attacks | 10654 | `tool` | `attacksPerAction` 2, 3, 4 [run] |
 | Tactical Shift | 10659 | `excluded` | distances |
 | Indomitable | 10665 | `tool` | `indomitable` on `save` and `death_save`: reroll with the Fighter level added, a use spent [run] |
 | Tactical Master (Push, Sap or Slow in place of the weapon's mastery) | 10675 | `app` | a second `attacks` entry with that mastery |
-| Studied Attacks (a miss gives Advantage on the next attack on that creature) | 10685 | `gap` | not tracked; `mode: "advantage"` is the model's to remember |
+| Studied Attacks (a miss gives Advantage on the next attack on that creature) | 10685 | `tool` | trait: a missed `attack` gives Advantage on the next one on that creature [run] |
 | Champion: Improved Critical | 10711 | `tool` | trait: a 19 is a Critical Hit [run] |
-| Champion: Remarkable Athlete | 10717 | `gap` | no Advantage input on `initiative`; Athletics through `check` `mode` |
+| Champion: Remarkable Athlete | 10717 | `tool` | trait: Advantage on `initiative` and Strength (Athletics) `check`s [run]; the movement after a crit is the app's |
 | Champion: Additional Fighting Style | 10725 | `app` | the sheet |
 | Champion: Heroic Warrior | 10729 | `generic` | `inspire` with `heroic: true` at the start of its turn |
 | Champion: Superior Critical | 10734 | `tool` | trait: an 18 is a Critical Hit |
@@ -117,17 +117,17 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Monk's Focus: Step of the Wind | 11133 | `tool` | `focus` `use: "step_of_the_wind"`: the point and the Bonus Action; the movement is narration |
 | Focus Points back on a rest | 11109 | `tool` | `rest`, Short or Long |
 | Unarmored Movement, Acrobatic Movement | 11139 | `excluded` | distances |
-| Uncanny Metabolism (all Focus and HP back at Initiative) | 11146 | `gap` | no tool restores Focus Points off a rest; the HP are `heal` |
+| Uncanny Metabolism (all Focus and HP back at Initiative) | 11146 | `tool` | `regain` `Uncanny Metabolism` [run] |
 | Deflect Attacks | 11154 | `tool` | `attack` `hold`, then `react` `reaction: "Deflect Attacks"`: 1d10 + DEX + level off [run] |
 | Deflect Attacks: the redirect (1 Focus Point, a DEX save) | 11154 | `generic` | `save` with `damage`; the Focus Point isn't spent |
-| Slow Fall | 11190 | `gap` | `damage` `fall` takes no reduction |
+| Slow Fall | 11190 | `tool` | `damage` `fall` with `slowFall` [run] |
 | Stunning Strike | 11201 | `tool` | `save` `source: "Stunning Strike"`, `by`: a Focus Point, once a turn, Stunned or the success's rider [run] |
 | Empowered Strikes | 11212 | `app` | the sheet's damage type |
 | Evasion | 11218 | `tool` | trait: none on a success, half on a failure (DEX save for half) [run] |
 | Heightened Focus | 11234 | `tool` | in `focus` by the Monk's `level` |
 | Self-Restoration | 11252 | `generic` | `end` with the condition at the end of its turn |
 | Deflect Energy | 11261 | `tool` | `react`: any damage type at level 13 |
-| Disciplined Survivor (reroll a failed save for 1 Focus Point) | 11267 | `gap` | `save` has no input for it |
+| Disciplined Survivor (reroll a failed save for 1 Focus Point) | 11267 | `tool` | `save` `survivor`: 1 Focus Point, a failure rerolled [run]; a death save's reroll is the app's |
 | Perfect Focus | 11274 | `app` | the app sets `focus.left` at Initiative |
 | Superior Defense | 11279 | `generic` | `effect` `custom` `resist` (every type but force), `rounds: 10`; the 3 Focus Points aren't spent |
 | Body and Mind | 11292 | `app` | the sheet |
@@ -150,7 +150,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Abjure Foes | 12060 | `generic` | `save` `source: "Channel Divinity"` (WIS, Frightened, `rounds: 10`, `hurtEnds`); "one of move, action or Bonus Action" is narration |
 | Aura of Courage | 12012 | `generic` | `effect` `custom` `immune: ["frightened"]` on those in the aura |
 | Radiant Strikes | 12018 | `generic` | `effect` `custom` `damage: { dice: "1d8", type: "radiant" }`: on every weapon hit, doubled on a crit [run] |
-| Restoring Touch (Lay On Hands removes Blinded, Charmed, Deafened, Frightened, Paralyzed, Stunned) | 12025 | `gap` | `cure` takes only "Poisoned" |
+| Restoring Touch (Lay On Hands removes Blinded, Charmed, Deafened, Frightened, Paralyzed, Stunned) | 12025 | `tool` | trait: `heal` Lay on Hands `cure` takes them, 5 points each [run] |
 | Aura Expansion | 12035 | `excluded` | distances |
 | Devotion: Sacred Weapon | 12394 | `generic` | `effect` `custom` `attack: "+3"` (its CHA modifier), `rounds: 100` |
 | Devotion: Aura of Devotion | 12409 | `generic` | `effect` `custom` `immune: ["charmed"]` |
@@ -166,13 +166,13 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Deft Explorer, Roving, Expertise, Feral Senses | 12990 | `app` | the sheet; distances |
 | Extra Attack | 13028 | `tool` | `attacksPerAction: 2` [run] |
 | Tireless: temporary HP | 13048 | `generic` | `heal` `temp` with `source: "Tireless"`: a `uses` entry is spent |
-| Tireless: Exhaustion -1 on a Short Rest | 13048 | `gap` | `rest` lowers Exhaustion only on a Long Rest |
-| Relentless Hunter (damage can't break Hunter's Mark's concentration) | 13063 | `gap` | the concentration save is always rolled |
+| Tireless: Exhaustion -1 on a Short Rest | 13048 | `tool` | trait: a Short Rest (`rest`) lowers Exhaustion by 1 [run] |
+| Relentless Hunter (damage can't break Hunter's Mark's concentration) | 13063 | `tool` | trait: damage asks no concentration save for Hunter's Mark [run] |
 | Nature's Veil | 13068 | `generic` | `condition` `add: ["Invisible"]`, `by` itself, `until: "end"` |
-| Precise Hunter (Advantage against the marked creature) | 13077 | `gap` | `mode: "advantage"` is the model's to remember; the tool knows the mark |
+| Precise Hunter (Advantage against the marked creature) | 13077 | `tool` | trait: Advantage on `attack` against its own Hunter's Mark [run] |
 | Foe Slayer (Hunter's Mark's die is a d10) | 13091 | `deferred` | the mark's die is always 1d6 |
 | Hunter: Colossus Slayer | 13456 | `tool` | `onceDice` with `hurtOnly`: once a turn, only on a creature missing HP [run] |
-| Hunter: Horde Breaker | 13461 | `gap` | one more attack on another creature is refused as an attack past the count |
+| Hunter: Horde Breaker | 13461 | `tool` | `attack` `horde`; the 5 feet between the targets is the app's [run] |
 | Hunter: Hunter's Lore | 13442 | `app` | narration |
 | Hunter: Defensive Tactics | 13467 | `generic` | `mode: "disadvantage"` on the attacks it names |
 | Hunter: Superior Hunter's Prey | 13478 | `generic` | `damage` on the second creature with the mark's die |
@@ -187,7 +187,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Weapon Mastery | 13755 | `tool` | `attacks[].mastery` |
 | Cunning Action: Hide | 13773 | `tool` | `hide` with `cunning`: the Bonus Action [run] |
 | Cunning Action: Dash, Disengage | 13773 | `excluded` | distances |
-| Steady Aim | 13788 | `gap` | `mode: "advantage"` works, but its Bonus Action isn't taken and nothing checks the Speed |
+| Steady Aim | 13788 | `tool` | `effect` `Steady Aim` (trait); not having moved, and Speed 0 after, are the app's [run] |
 | Cunning Strike: Poison, Trip, Withdraw | 13824 | `tool` | `attack` `cunning`: the dice given up and the save rolled [run] |
 | Uncanny Dodge | 13838 | `tool` | `attack` `hold`, then `react` `reaction: "Uncanny Dodge"`: half [run] |
 | Evasion | 13843 | `tool` | trait [run] |
@@ -206,12 +206,12 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Innate Sorcery | 14596 | `generic` | `effect` `custom` `own: "advantage"`, `rounds: 10`, `bonusAction` (weapon attacks get it too); the DC + 1 is the model's `dc` [run] |
+| Innate Sorcery | 14596 | `tool` | `effect` `Innate Sorcery`: a Bonus Action, Advantage on spell attacks, its use spent; the DC + 1 is the model's `dc` [run] |
 | Font of Magic | 14611 | `tool` | `font_of_magic`: a slot to points, or points to a slot (Bonus Action) [run] |
 | Metamagic: Careful, Distant, Empowered, Extended, Heightened, Quickened, Seeking, Subtle, Transmuted, Twinned | 14675 | `tool` | `metamagic` on `save`, `attack`, `effect`: points spent, option applied [run] |
 | Sorcerous Restoration | 14711 | `tool` | `rest` Short: points back up to half, with a `uses` entry of that name |
-| Sorcery Incarnate: two Metamagic options on one spell | 14718 | `gap` | a second option is refused [run] |
-| Sorcery Incarnate: Innate Sorcery for 2 points | 14718 | `gap` | `effect` `custom` spends no Sorcery Points |
+| Sorcery Incarnate: two Metamagic options on one spell | 14718 | `tool` | trait: two Metamagic options while Innate Sorcery runs [run] |
+| Sorcery Incarnate: Innate Sorcery for 2 points | 14718 | `tool` | `effect` `Innate Sorcery` with no use left spends 2 Sorcery Points [run] |
 | Arcane Apotheosis (one free Metamagic a turn) | 14731 | `deferred` | the points are always spent |
 | Draconic: Draconic Resilience | 15786 | `app` | the sheet's `maxHp` and `ac` |
 | Draconic: Elemental Affinity | 15823 | `generic` | `resist` on the sheet; give `damage` with the CHA modifier added |
@@ -223,7 +223,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Rule | SRD line | Status | How |
 |---|---|---|---|
 | Pact Magic: slots back on a Short Rest | 16264 | `tool` | `slots` with `pact: true` [run] |
-| Magical Cunning (half the Pact slots back, once a Long Rest) | 16326 | `gap` | no tool restores slots off a rest |
+| Magical Cunning (half the Pact slots back, once a Long Rest) | 16326 | `tool` | `regain` `Magical Cunning` [run] |
 | Contact Patron | 16350 | `app` | narration |
 | Mystic Arcanum | 16362 | `tool` | a `uses` entry with the spell's name pays before a slot |
 | Eldritch Master | 16388 | `deferred` | as Magical Cunning |
@@ -231,7 +231,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Invocation: Armor of Shadows | 16410 | `tool` | `effect` `name: "Mage Armor"` with `free: true` |
 | Invocation: Devouring Blade, Thirsting Blade | 16429 | `tool` | `attacksPerAction` |
 | Invocation: Eldritch Mind | 16437 | `tool` | the "War Caster" trait gives the same Advantage on concentration saves |
-| Invocation: Eldritch Smite (a Pact slot: 1d8 + 1d8 a level force, Prone) | 16442 | `gap` | `smite` knows three spells; `damage` wouldn't spend the slot or double on a crit |
+| Invocation: Eldritch Smite (a Pact slot: 1d8 + 1d8 a level force, Prone) | 16442 | `tool` | `smite` `Eldritch Smite` after a melee hit; that it was the pact weapon is the caller's [run] |
 | Invocation: Fiendish Vigor | 16468 | `generic` | `heal` `amount: 12`, `temp`, `free` |
 | Invocation: Lifedrinker | 16554 | `generic` | `onceDice` 1d6; the Hit Point Die healing is `heal` |
 | Invocation: Repelling Blast, Eldritch Spear | 16659 | `excluded` | distances |
@@ -240,7 +240,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Invocation: Gift of the Protectors | 16502 | `generic` | `effect` `custom` `ward: true` on the named creature |
 | Other invocations (Ascendant Step, Devil's Sight, Gaze of Two Minds, Gift of the Depths, Lessons of the First Ones, Mask of Many Faces, Master of Myriad Forms, One with Shadows, Otherworldly Leap, Pact of the Tome, Visions of Distant Realms, Whispers of the Grave, Witch Sight) | 16393 | `app` | senses, movement, spells at will (`free: true`), narration |
 | Fiend: Dark One's Blessing | 17257 | `generic` | `heal` `amount`, `temp` when it drops a foe |
-| Fiend: Dark One's Own Luck (1d10 on a check or save) | 17196 | `gap` | no input adds a die of its own to a roll |
+| Fiend: Dark One's Own Luck (1d10 on a check or save) | 17196 | `tool` | `check` `darkLuck`, `save` `darkLuck` [run] |
 | Fiend: Fiendish Resilience | 17286 | `app` | `resist` on the sheet |
 | Fiend: Hurl Through Hell | 17290 | `generic` | `save` (CHA, 8d10 psychic, `half: false`, Incapacitated `until: "end"`) |
 
@@ -254,7 +254,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Spell Mastery | 17975 | `generic` | `free: true` on the two spells |
 | Signature Spells | 18116 | `tool` | `uses` entries with the spells' names |
 | Evoker: Evocation Savant | 19260 | `app` | the spellbook |
-| Evoker: Potent Cantrip (half damage on a miss or a successful save) | 19341 | `gap` | a table cantrip's `half: false` stands; a missed spell attack deals nothing |
+| Evoker: Potent Cantrip (half damage on a miss or a successful save) | 19341 | `tool` | trait: a missed damage cantrip (`attack`) and a saved one (`save`) deal half [run] |
 | Evoker: Sculpt Spells | 19350 | `generic` | leave the protected creatures out of `targets` |
 | Evoker: Empowered Evocation | 19458 | `generic` | give `damage` with the INT modifier added |
 | Evoker: Overchannel | 19463 | `generic` | give `damage` as a number (the maximum); its Necrotic backlash through `damage` |

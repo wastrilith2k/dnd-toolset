@@ -13,8 +13,16 @@ import type { Asked, Attack, Combatant, Effect, Mode, Scene } from "./types.ts";
 export function rollMode(s: Scene, by: string, on: string, asked: Asked = "normal", extra: { adv: string[]; dis: string[] } = { adv: [], dis: [] }): { mode: Mode; note: string } {
   const vex = (e: Effect) => e.mastery === "Vex" && e.by === by && e.on === on, sap = (e: Effect) => e.mastery === "Sap" && e.on === by;
   const v = !!s.effects?.some(vex), p = !!s.effects?.some(sap);
+  const studied = !!s.effects?.some((e) => vex(e) && e.studied);
   if (v || p) s.effects = s.effects!.filter((e) => !vex(e) && !sap(e));
-  return fold([...(v ? ["Vex: Advantage"] : []), ...extra.adv], [...(p ? ["Sap: Disadvantage"] : []), ...extra.dis], asked);
+  return fold([...(v ? [`${studied ? "Studied Attacks" : "Vex"}: Advantage`] : []), ...extra.adv], [...(p ? ["Sap: Disadvantage"] : []), ...extra.dis], asked);
+}
+
+/** Studied Attacks (the trait): after a miss, Advantage on by's next attack roll on that creature before the end of its next turn (mutates s) */
+export function study(s: Scene, by: Combatant, on: Combatant): string {
+  if (!has(by.traits, "studied attacks") || s.effects?.some((e) => e.mastery === "Vex" && e.by === by.id && e.on === on.id)) return "";
+  s.effects = [...(s.effects ?? []), { mastery: "Vex", by: by.id, on: on.id, left: 1, studied: true }];
+  return ` Studied Attacks: Advantage on ${by.name}'s next attack roll on ${on.name}.`;
 }
 
 /** Graze on a miss: the attack's ability modifier, when positive, as the weapon's damage type (part), or a note when the app didn't map mod */

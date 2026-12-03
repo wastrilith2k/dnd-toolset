@@ -9,7 +9,7 @@ dev: npm ci && npm test (Node 22.18+); npm run typecheck; npm run playtest
 Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the AI SDK shape.
 
 ## Now
-- The completion run (`docs/completion.md`, C1 to C15; C16 next, the rest deferred in `docs/coverage/deferred.md`) is on main: rules gaps, the turn's actions, spell slots, limited uses, a seeded playtest in `npm test`, a docs audit, the built rules checked against the SRD 5.2.1 text (`docs/srd-audit.md`), and the independent evaluation's findings (`docs/evaluation-2026-12-02.md`): reactions as tools, a generic lasting effect, Haste/Rage/Faerie Fire, crit range and reroll traits, legendary saves, knock-out, a `restore` tool, a `player` marker. `docs/coverage/` says rule by rule what is a tool, generic, the app's, excluded or still a gap.
+- The completion run (`docs/completion.md`, C1 to C16; the rest deferred in `docs/coverage/deferred.md`) is on main: rules gaps, the turn's actions, spell slots, limited uses, a seeded playtest in `npm test`, a docs audit, the built rules checked against the SRD 5.2.1 text (`docs/srd-audit.md`), and the independent evaluation's findings (`docs/evaluation-2026-12-02.md`): reactions as tools, a generic lasting effect, Haste/Rage/Faerie Fire, crit range and reroll traits, legendary saves, knock-out, a `restore` tool, a `player` marker. `docs/coverage/` says rule by rule what is a tool, generic, the app's, excluded or still a gap.
 
 ## Next
 - The owner reviews the questions and guesses in `docs/completion.md` (Q26 answered 2026-12-03).

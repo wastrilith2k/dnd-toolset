@@ -145,13 +145,15 @@ export interface Mark { spell: string; by: string; on: string; die: string; type
 
 /** a mastery's lasting effect: by put it on on (ids). left: how many of by's turn starts it outlasts (Vex 1: to the end of by's next turn;
  * Sap and Slow 0: to its start) */
-export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: string; left: number }
+export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: string; left: number; /** a Vex that is Studied Attacks' */ studied?: true }
 
 /** a lasting effect's changes to its bearer's rolls and defenses: attack, save: dice on its attack rolls and saves ("+1d4", "-1d4"); damage: on its
  * weapon hits (type: the weapon's when unset; melee: melee weapon attacks only); ac: added to its AC; acMin: its AC at least; base: a base AC before its DEX modifier (checks.dex; baseDex when it has none) and its shield, used while higher than its own, the bonuses adding to it (Mage Armor); against: on attack
  * rolls against it; advSaves: Advantage on those saves; advMelee: Advantage on its melee weapon attack rolls; resist: damage types it resists;
  * immune: conditions it can't have */
 export interface Mods {
+  /** a number added to an attack roll on the bearer (Sundering Blow); Advantage on its spell attacks (Innate Sorcery) */
+  plus?: number; advSpell?: true;
   attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true; /** weapons only: not an Unarmed Strike or a Beast form's attacks */ weapon?: true; /** attacks using Strength (Rage) */ strength?: true };
   /** Haste: one more action each turn (one attack, Hide, ...) and lethargy when it ends; Faerie Fire's glow: nothing from the Invisible condition */
   haste?: true; noInvisible?: true; /** it sees the Invisible; Disadvantage on those saves and checks; its weapon damage falls by this die (Reduce) */ seesInvisible?: true; disSaves?: Ability[]; disChecks?: Ability[]; shrink?: string; /** Disadvantage on all its D20 Tests (Resurrection's toll on its caster) */ d20dis?: true; ac?: number; acMin?: number; base?: number; baseDex?: number;
@@ -177,7 +179,7 @@ export interface Mods {
  * by's turn once left is below 0 (until the end of by's next turn), not at a turn's start */
 export interface Lasting {
   name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true; /** a spell's or another magical effect's save (Magic Resistance); Heightened Spell's target: Disadvantage */ magic?: true; dis?: true };
-  left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string }; endOf?: true;
+  left?: number; lapse?: "acts" | "moves" | "out"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string }; endOf?: true;
   /** a grapple's escape DC (checks.ts) */
   escape?: number;
   /** it lasts until its bearer finishes a Long Rest (Resurrection's toll) */
@@ -202,7 +204,7 @@ export interface Lasting {
   /** it ends when on takes damage (Turn Undead) */
   hurtEnds?: true;
   /** it's spent by on's next attack roll ("attack": Vicious Mockery) or by the next attack roll against on ("against": Guiding Bolt) */
-  next?: "attack" | "against";
+  next?: "attack" | "against" | "save";
   /** on can't regain HP (Chill Touch); on can't make Opportunity Attacks (Shocking Grasp) */
   noHeal?: true; noOA?: true;
   /** on can't take reactions at all (Slow) */
@@ -239,6 +241,8 @@ export interface Turn {
   hasted?: true;
   /** the actor has taken the Disengage action: no Opportunity Attacks on it for the rest of the turn */
   disengaged?: true;
+  /** once-a-turn features used: Brutal Strike, Horde Breaker, Eldritch Smite, Wild Resurgence's use; the creatures attacked and the last weapon (Horde Breaker) */
+  brutal?: true; horde?: true; eldritch?: true; resurged?: true; swung?: string[]; weapon?: string;
   /** once-a-turn damage reductions used (by creature and effect); the creature the actor's Unarmed Strike last hit; Punch and Grab used */
   warded?: string[];
   unarmed?: string;

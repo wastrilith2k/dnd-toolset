@@ -70,7 +70,7 @@ async function play(seed: number, steps: number): Promise<Fight> {
     for (const k of pathsOf(move, text, JSON.parse(before) as Scene, after)) paths[k] = (paths[k] ?? 0) + 1;
     // one slot a turn for the actor of a counted tracked turn (Font of Magic and rests move slots without casting)
     const actor = scene.turn?.tracked ? after.combatants.find((c) => c.id === scene.turn!.actor) : undefined;
-    if (actor?.attacksPerAction !== undefined && !["font_of_magic", "rest", "turn", "initiative"].includes(name)) {
+    if (actor?.attacksPerAction !== undefined && !["font_of_magic", "regain", "rest", "turn", "initiative"].includes(name) && move.input.spell !== "Eldritch Smite") { // Eldritch Smite's Pact slot is no spell
       const down = (had.get(actor.id) ?? 0) - slotsLeft(actor);
       if (down > 0) spent.set(actor.id, (spent.get(actor.id) ?? 0) + down);
       if ((spent.get(actor.id) ?? 0) > 1) problems.push(`${actor.name} spent ${spent.get(actor.id)} slots in one turn`);

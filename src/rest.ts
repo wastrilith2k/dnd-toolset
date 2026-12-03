@@ -9,6 +9,7 @@ import { find, names } from "./scene.ts";
 import { restWild } from "./wildshape.ts";
 import { restUses } from "./uses.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
+import { has } from "./conditions.ts";
 
 /** kind: short or long; who: the creatures resting; spend (a Short Rest): Hit Point Dice a rester spends, count of them, of die's size ("d10"; left
  * out: the biggest it has left first) */
@@ -115,6 +116,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
       more += endConcentration(s, c, " (the Long Rest)");
       lines.push(`${parts.join(" ")}.${more}`);
     } else {
+      if (c.exhaustion && has(c.traits, "tireless")) { c.exhaustion -= 1; lines.push(`Tireless: ${c.name}'s Exhaustion ${c.exhaustion}.`); if (!c.exhaustion) delete c.exhaustion; }
       const got = spent.get(c) ?? [];
       const rolls = got.map((d) => { const r = roll(`1d${d}`, rng).total; return { d, r, hp: Math.max(1, r + c.checks!.con!) }; });
       const sum = rolls.reduce((n, x) => n + x.hp, 0), con = c.checks?.con ?? 0;

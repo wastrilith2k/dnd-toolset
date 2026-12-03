@@ -12,6 +12,7 @@ import { spendUse } from "./uses.ts";
 import { bearing, endLasting, d20Dis } from "./lasting.ts";
 import { find, names, notPlayer } from "./scene.ts";
 import type { Ability, Asked, Combatant, Outcome, Scene } from "./types.ts";
+import { boost, boostRefused, cut, cutter } from "./boosts.ts";
 
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 const suffix = (mode: string) => (mode === "advantage" ? " adv" : mode === "disadvantage" ? " dis" : "");
@@ -19,6 +20,7 @@ const suffix = (mode: string) => (mode === "advantage" ? " adv" : mode === "disa
 /** who's check: ability, with a skill ("Athletics"); dc: the DC it's against; ends: a condition a success ends on who (escaping Grappled, an
  * effect's Restrained: the effect ends on it); mode: from circumstances only; d20: the player's own faces */
 export interface CheckInput { who: string; ability: Ability; skill?: string; dc?: number; ends?: string; mode?: Asked; d20?: number[]; inspired?: boolean; heroic?: boolean;
+  /** a feature's die on a failure (boosts.ts); the Bard whose Cutting Words answers a success */ tacticalMind?: boolean; peerless?: boolean; darkLuck?: boolean; cuttingWords?: string;
   /** the Help action to stabilize this dying creature: DC 10 Wisdom (Medicine) */ stabilize?: string; /** with stabilize: a Healer's Kit, no check (a use spent when listed) */ kit?: boolean; /** Action Surge pays for the action ends or stabilize takes */ extraAction?: boolean }
 export interface CheckResult { who: string; ability: Ability; skill?: string; d20: number[]; total: number; dc?: number; success?: boolean; text: string }
 
@@ -27,6 +29,7 @@ function checkRoll(s: Scene, c: Combatant, ability: Ability, skill: string | und
   const key = skill && Object.keys(c.skills ?? {}).find((k) => k.trim().toLowerCase() === skill.trim().toLowerCase());
   const bonus = key ? c.skills![key]! : c.checks?.[ability], adv = [...extra.adv], dis = [...extra.dis];
   for (const k of ["poisoned", "frightened"]) if (has(c.conditions, k)) dis.push(`${title(k)}: Disadvantage`);
+  if (ability === "str" && skill?.trim().toLowerCase() === "athletics" && has(c.traits, "remarkable athlete")) adv.push("Remarkable Athlete: Advantage");
   dis.push(...d20Dis(s, c));
   if (c.untrained && (ability === "str" || ability === "dex")) dis.push("Armor without training: Disadvantage");
   for (const l of bearing(s, c)) if (l.mods?.disChecks?.includes(ability)) dis.push(`${l.name}: Disadvantage`);
@@ -90,6 +93,12 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
     patient.deathSaves &&= { success: 0, fail: 0 };
     return { scene: s, result: { who: c.name, ability: input.ability, d20: [], total: 0, success: true, text: `${c.name} uses a Healer's Kit: ${patient.name} is Stable (still at 0 HP and Unconscious).${used.text}` } };
   }
+  const asked = (["tacticalMind", "peerless", "darkLuck"] as const).filter((k) => input[k]);
+  if (asked.length && dc === undefined) return { error: "A feature's die goes on a failed check: give dc." };
+  const refused = boostRefused(c, [...asked]);
+  if (refused) return refused;
+  const bard = input.cuttingWords ? cutter(s, input.cuttingWords, c) : undefined;
+  if (bard && "error" in bard) return bard;
   const helped = (s.lasting ?? []).find((l) => l.on === c.id && l.helpCheck !== undefined && (!l.helpCheck || l.helpCheck.toLowerCase() === skill?.toLowerCase()));
   const r = checkRoll(s, c, input.ability, skill, input.mode, { adv: helped ? ["Help: Advantage"] : [], dis: [] }), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
   const unplayed = input.d20 ? notPlayer(s, c) : undefined;
@@ -98,9 +107,11 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   if (own && "error" in own) return own;
   const first = roll(r.expr, own || rng), lk = luck(c, first, rng), d0 = lk.d, h = dc !== undefined && d0.total < dc ? heroic(c, input.heroic, d0, rng, (_, t) => t >= dc!) : { d: d0, text: "" }, d = h.d;
   const bi = dc === undefined || d.total >= dc ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng);
-  const success = dc === undefined ? undefined : bi.total >= dc;
+  const more = dc !== undefined && bi.total < dc ? boost(c, [...asked], bi.total, dc, rng) : { total: bi.total, text: "" };
+  const words = bard && (dc === undefined || more.total >= dc) ? cut(s, bard, rng) : undefined;
+  const total = more.total - (words?.off ?? 0), success = dc === undefined ? undefined : total >= dc;
   if (helped) endLasting(s, (l) => l === helped); // the next check uses it
-  let text = `${what}: ${d0.text}${lk.text}${h.text}${bi.text}${dc !== undefined ? ` vs DC ${dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
+  let text = `${what}: ${d0.text}${lk.text}${h.text}${bi.text}${more.text}${words ? `${words.text}: ${total}` : ""}${dc !== undefined ? ` vs DC ${dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
   if (success && ends) {
     const held = (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, ends));
     text += held.map((l) => ` ${l.name} ends on ${c.name}.`).join("") + endLasting(s, (l) => held.includes(l));
@@ -114,7 +125,7 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
       text += ` ${patient.name} is Stable (still at 0 HP and Unconscious).`;
     }
   }
-  return { scene: s, result: { who: c.name, ability: input.ability, ...(skill ? { skill } : {}), d20: d20s(d), total: bi.total, ...(dc !== undefined ? { dc, success } : {}), text } };
+  return { scene: s, result: { who: c.name, ability: input.ability, ...(skill ? { skill } : {}), d20: d20s(d), total, ...(dc !== undefined ? { dc, success } : {}), text } };
 }
 
 /** who: the creatures rolling (everyone not dead or out, by default); rolls: a player's own faces, by creature; surprised: Disadvantage on theirs */
@@ -135,7 +146,7 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
   const rolled: { c: Combatant; total: number; bonus: number; text: string }[] = [];
   for (const c of ons) {
     const stuck = cantAct(c), surprised = (input.surprised ?? []).some((x) => find(s, x) === c);
-    const extra = { adv: [...(has(c.conditions, "invisible") && !bearing(s, c).some((l) => l.mods?.noInvisible) ? ["Invisible: Advantage"] : []), ...(has(c.traits, "feral instinct") ? ["Feral Instinct: Advantage"] : [])], dis: [...(stuck ? [`${title(stuck)}: Disadvantage`] : []), ...(surprised ? ["Surprised: Disadvantage"] : [])] };
+    const extra = { adv: [...(has(c.traits, "remarkable athlete") ? ["Remarkable Athlete: Advantage"] : []), ...(has(c.conditions, "invisible") && !bearing(s, c).some((l) => l.mods?.noInvisible) ? ["Invisible: Advantage"] : []), ...(has(c.traits, "feral instinct") ? ["Feral Instinct: Advantage"] : [])], dis: [...(stuck ? [`${title(stuck)}: Disadvantage`] : []), ...(surprised ? ["Surprised: Disadvantage"] : [])] };
     const r = checkRoll(s, { ...c, checks: { ...c.checks, dex: c.initiative ?? c.checks?.dex } } as Combatant, "dex", undefined, undefined, extra);
     const faces = input.rolls?.find((x) => find(s, x.who) === c)?.d20, unplayed = faces ? notPlayer(s, c) : undefined;
     if (unplayed) return unplayed;

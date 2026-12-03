@@ -12,6 +12,7 @@ import { bearing, cureConditions, endLasting, entry, reveal } from "./lasting.ts
 import { spendAbility, spendUse, usesOf } from "./uses.ts";
 import { find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
+import { preserveLife } from "./preserve.ts";
 
 /** a healing spell or potion: dice (and the caster's spellcasting modifier with mod), level: its lowest slot (0: a potion), per: what each slot
  * level above it adds, targets: how many; temp: temporary HP; ends: the conditions it ends */
@@ -35,13 +36,15 @@ export const HEALS: Record<string, Heal> = {
  * Second Wind), amount (a number: Lay on Hands). temp: temporary HP instead (dice or amount; a temp spell is one already). source names it */
 /** by: who casts a healing spell (refused while it can't cast: Rage, Wild Shape) or uses a potion. With it, Healing Word, Mass Healing Word
  * and a potion take its Bonus Action; leave it out for a feature */
-export interface HealInput { /** take the new temporary HP even when they're fewer */ replaceTemp?: boolean; targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string; extraAction?: boolean; free?: boolean; cure?: "Poisoned" }
+export interface HealInput { /** Preserve Life: each target's share, in order */ split?: number[]; /** take the new temporary HP even when they're fewer */ replaceTemp?: boolean; targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string; extraAction?: boolean; free?: boolean; cure?: string | string[] }
 export interface HealResult { source: string; rolled: number; dice: string; healed: { target: string; amount: number; hp: number; tempHp?: number; up?: true }[]; text: string }
 
 /** the heal, rolled once for all its targets: each regains HP up to its maximum (a dying one wakes), or temporary HP that stay only when higher.
  * Refused for a dead creature, or one at 0 HP that makes no death saves (it's out) */
 export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.random): Outcome<HealResult> {
   const spell = input.spell?.trim() || undefined, dice = input.dice?.trim() || undefined, s = structuredClone(scene), h = spell ? entry(HEALS, spell) : undefined;
+  if (/^preserve life$/i.test(spell ?? "")) return preserveLife(scene, input);
+  if (input.split) return { error: "split is Preserve Life's (spell)." };
   const given = [spell, dice, input.amount].filter((x) => x !== undefined).length;
   if (given !== 1) return { error: "Give one of spell (a healing spell or potion), dice or amount." };
   if (h && input.temp && !h.temp) return { error: `${h.name} heals: it gives no temporary HP.` };
@@ -92,26 +95,33 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     if (feature === "divine spark" && ons[0] === by) return { error: "Divine Spark is pointed at another creature, never its user." };
     if (feature === "second wind" && ons[0] !== by) return { error: `Second Wind heals only ${by!.name}, who uses it.` };
   }
+  const cures = [...new Set(([] as string[]).concat(input.cure ?? []))];
   if (input.cure) {
     if (!hands) return { error: 'cure is Lay on Hands\' (source "Lay on Hands", by the Paladin).' };
     if (ons.length !== 1) return { error: "Lay on Hands cures one creature at a time." };
-    if (!has(ons[0]!.conditions, "poisoned")) return { error: `${ons[0]!.name} isn't Poisoned.` };
+    const lacks = cures.find((k) => !has(ons[0]!.conditions, k.toLowerCase()));
+    if (lacks) return { error: `${ons[0]!.name} isn't ${lacks}.` };
+    if (cures.some((k) => k !== "Poisoned") && !has(by!.traits, "restoring touch")) return { error: `Only Poisoned, without Restoring Touch (the trait).` };
   }
   if (feature) {
     if (hands && input.temp) return { error: "Lay on Hands restores Hit Points: it gives no temporary HP." };
     if (hands && input.amount === undefined) return { error: "Lay on Hands restores a number of points from its pool: give amount." };
     const turn = hands || feature === "second wind" ? takeBonus(s, by!, input.source!.trim()) : feature === "divine spark" || feature === "channel divinity" ? takeMagic(s, by!, input.source!.trim(), input.extraAction) : undefined;
     if (turn) return turn;
-    const paid = input.free ? { text: "" } : hands || feature === "second wind" ? spendUse(by!, feature, hands ? input.amount! + (input.cure ? 5 : 0) : 1)
+    const paid = input.free ? { text: "" } : hands || feature === "second wind" ? spendUse(by!, feature, hands ? input.amount! + 5 * cures.length : 1)
       : feature === "divine spark" || feature === "channel divinity" ? spendUse(by!, "Channel Divinity") : spendAbility(by!, feature);
     if ("error" in paid) return paid;
     used = paid.text;
   }
-  const cured = input.cure ? cureConditions(s, ons[0]!, ["Poisoned"]) : "";
+  const cured = cures.length ? cureConditions(s, ons[0]!, cures) : "";
   const mod = h?.mod ? (input.mod ?? 0) : 0;
   const expr = h ? `${scale(h.dice, h.per, level - h.level)}${mod ? (mod < 0 ? mod : `+${mod}`) : ""}` : dice ?? `${input.amount}`;
+  // Supreme Healing: a spell's or Channel Divinity's healing dice at their maximum
+  const spelled = !!h && h.level > 0 && !h.temp, divine = feature === "divine spark" || feature === "channel divinity";
+  const best = by && has(by.traits, "supreme healing") && (spelled || divine) ? expr.replace(/(\d*)d(\d+)/gi, "$1d$2min$2") : expr;
+  const life = by && spelled && has(by.traits, "disciple of life") ? 2 + level : 0; // Disciple of Life: a spell cast with a slot
   let r: { total: number; text: string };
-  try { r = rollPart(expr, rng); }
+  try { r = rollPart(best, rng); }
   catch (e) { return { error: `${(e as Error).message}: give dice as "1d10+5".` }; }
   const amount = Math.max(0, r.total), temp = !!(h?.temp || input.temp), source = input.source ?? h?.name ?? (temp ? "Temporary HP" : "Healing");
   const healed: HealResult["healed"] = [], lines: string[] = [];
@@ -133,11 +143,11 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
       continue;
     }
     const was = on.hp, up = was <= 0 && amount > 0;
-    on.hp = Math.min(on.maxHp, was + amount);
+    on.hp = Math.min(on.maxHp, was + amount + life);
     if (up) revive(on);
     const woke = on.hp > was ? endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out") : ""; // any healing ends a knock-out
     healed.push({ target: on.name, amount: on.hp - was, hp: on.hp, ...(up ? { up: true as const } : {}) });
-    lines.push(`${on.name} regains ${on.hp - was} HP: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended}${woke}`);
+    lines.push(`${on.name} regains ${on.hp - was} HP${life ? ` (Disciple of Life +${life})` : ""}: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended}${woke}`);
   }
   const shown = h && mod === 0 && h.mod && input.mod === undefined ? " (no mod given: +0)" : "";
   return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}${hidden}${h?.slow ? " It takes 10 minutes to cast (not in a fight). Each also gains a Short Rest's benefits: call rest (short) for them." : ""}` } };

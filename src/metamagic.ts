@@ -3,7 +3,7 @@
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import type { Combatant } from "./types.ts";
+import type { Combatant, Scene } from "./types.ts";
 
 /** an option's Sorcery Point cost */
 const COST: Record<string, number> = {
@@ -35,17 +35,20 @@ export interface Meta {
   text: string;
 }
 
+/** Sorcery Incarnate while Innate Sorcery is active */
+export const incarnate = (s: Scene, by: Combatant) => !!by.traits?.some((t) => t.trim().toLowerCase() === "sorcery incarnate") && (s.lasting ?? []).some((l) => l.on === by.id && l.name === "Innate Sorcery");
+
 /** by's Metamagic on a cast (mutates by: its Sorcery Points spent). where: the tool it's on; damage: the spell deals damage (Empowered and Transmuted need it); types: its damage types (Transmuted needs one of the six that
  * isn't the new type); transmute: Transmuted's new damage type; grows: false when a higher-level slot gives the spell no further creature (Twinned refuses it);
  * late: Empowered's and Seeking's points are paid when they take effect (an attack: a hit, a miss), but must be there now */
-export function spendMeta(by: Combatant, asked: string[] | undefined, where: MetaWhere, o: { damage?: boolean; transmute?: string; types?: string[]; grows?: boolean; late?: boolean } = {}): Meta | { error: string } | undefined {
+export function spendMeta(by: Combatant, asked: string[] | undefined, where: MetaWhere, o: { damage?: boolean; transmute?: string; types?: string[]; grows?: boolean; late?: boolean; /** Sorcery Incarnate: two options */ two?: boolean } = {}): Meta | { error: string } | undefined {
   const names = [...new Set((asked ?? []).map((x) => x.trim().toLowerCase().replace(/\s+spell$/, "")).filter(Boolean))];
   if (!names.length) return o.transmute ? { error: "transmute names Transmuted Spell's new damage type: ask for the transmuted option in metamagic." } : undefined;
   const odd = names.find((k) => !(k in COST));
   if (odd) return { error: `No Metamagic option "${odd.slice(0, 30)}": ${METAMAGIC.map(title).join(", ")}.` };
   const wrong = names.find((k) => !WHERE[where].includes(k));
   if (wrong) return { error: `${title(wrong)} doesn't go on ${where === "save" ? "a save" : where === "attack" ? "an attack" : "an effect"}: ${WHERE[where].map(title).join(", ")}.` };
-  if (names.filter((k) => !FREE.includes(k)).length > 1) return { error: "One Metamagic option per spell (Empowered Spell and Seeking Spell can join another)." };
+  if (names.filter((k) => !FREE.includes(k)).length > (o.two ? 2 : 1)) return { error: `${o.two ? "Two Metamagic options" : "One Metamagic option"} per spell (Empowered Spell and Seeking Spell can join).` };
   const known = (by.metamagic ?? []).map((x) => x.trim().toLowerCase().replace(/\s+spell$/, ""));
   const unknown = names.find((k) => !known.includes(k));
   if (unknown) return { error: `${by.name} doesn't know ${title(unknown)}${known.length ? `: its Metamagic is ${known.map(title).join(", ")}` : " (it has no Metamagic)"}.` };

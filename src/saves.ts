@@ -7,7 +7,7 @@ import { d20Expr, d20s, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { kill } from "./death.ts";
-import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollDice } from "./lasting.ts";
+import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollDice, endLasting } from "./lasting.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { defended, find, land, names, notPlayer, drain } from "./scene.ts";
 import { eitherOnly, hasted, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
@@ -15,9 +15,10 @@ import { countAttack } from "./attack.ts";
 import { castSlot } from "./slots.ts";
 import { spendAbility, spendCounter, spendHalf, spendUse, usesOf } from "./uses.ts";
 import { spendFocus } from "./focus.ts";
-import { rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
+import { rollEmpowered, spendMeta, transmuted, incarnate } from "./metamagic.ts";
 import { castAt, castSave, failRider, spellThrow, winRider } from "./spells.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
+import { boost, boostRefused } from "./boosts.ts";
 
 const AUTO_FAIL = ["paralyzed", "petrified", "stunned", "unconscious"];
 
@@ -29,10 +30,31 @@ export interface Thrown { saved: boolean; d20: number[]; total?: number; auto?: 
  * Plant); succeeds: it succeeds unrolled, and why (Sleep on an elf); keep: Legendary Resistance isn't spent (failing changes nothing);
  * indomitable: a failure is rerolled with its level added (Indomitable, while it has a use); moot: the save's stated stakes (damage,
  * conditions) are the same either way, so a player's die (Heroic, Bardic, Indomitable) isn't spent on it */
-export interface ThrowOpts { moot?: boolean; heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean; careful?: boolean; /** the conditions a failure would give, or this save would end (Fey Ancestry and the rest) */ against?: string[] }
+export interface ThrowOpts { moot?: boolean; heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean; careful?: boolean; /** a failure rerolled or added to: Dark One's Own Luck, Disciplined Survivor, a Bard's Countercharm */ darkLuck?: boolean; survivor?: boolean; charm?: Combatant; /** the conditions a failure would give, or this save would end (Fey Ancestry and the rest) */ against?: string[] }
 
 /** the traits that give Advantage on saves against one condition */
 const RESILIENT: [string, string][] = [["poisoned", "Dwarven Resilience"], ["charmed", "Fey Ancestry"], ["frightened", "Brave"]];
+
+/** a save rolled again with its own modifiers: more added to it; advantage: one more source of it */
+type Reroll = (more: number, advantage?: string) => Thrown & { total: number };
+
+/** a failed, rolled save turned around: Dark One's Own Luck's die, then Disciplined Survivor's reroll (a Focus Point), then a Bard's Countercharm
+ * (its Reaction: a reroll with Advantage against Charmed or Frightened). mutates the uses. ponytail: not on death saves or the saves the library rolls
+ * by itself (repeats, concentration), and a reroll's d20 is the tool's, even for a player who rolled their own */
+function rescued(s: Scene, on: Combatant, dc: number, was: Thrown, rng: Rng, o: ThrowOpts, reroll: Reroll): Thrown {
+  let r = was;
+  if (o.darkLuck) {
+    const x = boost(on, ["darkLuck"], r.total!, dc, rng);
+    r = { ...r, saved: x.total >= dc, total: x.total, text: `${r.text}${x.text}, ${x.total >= dc ? "success" : "fail"}` };
+  }
+  const again = (label: string, advantage?: string) => { const x = reroll(0, advantage); r = { ...x, text: `${r.text}; ${label}: ${x.text}` }; };
+  if (!r.saved && o.survivor && (on.focus?.left ?? 0) > 0) { on.focus!.left -= 1; again(`Disciplined Survivor (${on.focus!.left} Focus left)`); }
+  if (!r.saved && o.charm && !(s.turn?.tracked && o.charm.reacted) && o.against?.some((x) => /^(charmed|frightened)$/i.test(x.trim()))) {
+    if (s.turn?.tracked) o.charm.reacted = true;
+    again(`${o.charm.name}'s Countercharm`, "Countercharm: Advantage");
+  }
+  return r;
+}
 
 /** on's save against dc (mutates on: a Legendary Resistance use). Paralyzed, Petrified, Stunned and Unconscious fail STR and DEX saves unrolled;
  * Restrained: Disadvantage on DEX saves; Magic Resistance: Advantage on a spell's; Danger Sense: Advantage on DEX saves unless it can't act;
@@ -41,7 +63,7 @@ const RESILIENT: [string, string][] = [["poisoned", "Dwarven Resilience"], ["cha
  * failure that changes something (resolveSave's keep); a DM may keep it for a bigger save, add a choice when an app asks */
 export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number, rng: Rng, o: ThrowOpts = {}): Thrown | { error: string } {
   const a = ability.toUpperCase(), cond = ability === "str" || ability === "dex" ? AUTO_FAIL.find((k) => has(on.conditions, k)) : undefined, auto = o.careful ? undefined : cond ? title(cond) : o.fails; // Careful Spell beats an automatic failure
-  let r: Thrown;
+  let r: Thrown, reroll: Reroll | undefined;
   if (auto) r = { saved: false, d20: [], auto, text: `${on.name} ${a} save vs DC ${dc}: fails automatically (${auto})` };
   else if (o.succeeds) r = { saved: true, d20: [], text: `${on.name} ${a} save vs DC ${dc}: succeeds automatically (${o.succeeds})` };
   else {
@@ -64,14 +86,20 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
     // no player's die is spent when the stated stakes are the same either way (moot)
     const bi = d.total >= dc || o.moot ? { total: d.total, text: "" } : inspired(on, o.inspired, d.total, rng), saved = bi.total >= dc;
     r = { saved, d20: d20s(d), total: bi.total, text: `${on.name} ${a} save ${d0.text}${lk.text}${h.text}${bi.text} vs DC ${dc}${why && ` (${why})`}: ${saved ? "success" : "fail"}` };
+    reroll = (more, advantage) => {
+      const x = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus + more, advantage ? fold([...adv, advantage], dis, o.mode).mode : m.mode, fx.dice), rng);
+      return { saved: x.total >= dc, d20: d20s(x), total: x.total, text: `${x.text}, ${x.total >= dc ? "success" : "fail"}` };
+    };
     // Indomitable: the failed save rerolled with its Fighter level added, and the new roll stands
     // ponytail: the tool rolls the new d20, even for a player who rolled their own
     if (!saved && o.indomitable && !o.moot && (on.indomitable ?? 0) > 0 && on.level) {
       spendCounter(on, "indomitable");
-      const again = roll(d20Expr((bonus ?? 0) - 2 * exh + cov + plus + on.level, m.mode, fx.dice), rng), ok = again.total >= dc;
-      r = { saved: ok, d20: d20s(again), total: again.total, text: `${r.text}; Indomitable (+${on.level}, ${on.indomitable} left): ${again.text}, ${ok ? "success" : "fail"}` };
+      const again = reroll(on.level);
+      r = { ...again, text: `${r.text}; Indomitable (+${on.level}, ${on.indomitable} left): ${again.text}` };
     }
   }
+  if (!auto && !o.succeeds) endLasting(s, (l) => l.on === on.id && l.next === "save"); // Staggering Blow: only the next one
+  if (!r.saved && !o.moot && reroll) r = rescued(s, on, dc, r, rng, o, reroll);
   if (!r.saved && !o.keep && (on.legendary ?? 0) > 0) {
     spendCounter(on, "legendary");
     r = { ...r, saved: true, legendary: true, text: `${r.text}; Legendary Resistance: success instead (${on.legendary} left)` };
@@ -99,6 +127,8 @@ export interface SaveInput {
   free?: boolean;
   /** a legendary action of by's (economy.ts), as attack's */
   legendaryAction?: boolean;
+  /** creatures who add Dark One's Own Luck, or reroll with Disciplined Survivor, if they fail; the Bard whose Countercharm answers */
+  darkLuck?: string[]; survivor?: string[]; countercharm?: string;
   /** Counterspell: what the countered creature was casting with (its action by default) */
   countered?: "action" | "bonus" | "reaction";
   /** the damage taken lowers the HP maximum, whether or not the save succeeds (Draining Kiss; for the Wight's Life Drain give half: false); a damage type: that type's only */
@@ -184,7 +214,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     if (lg) return lg;
   }
   if ((input.metamagic?.length || input.careful?.length) && !by) return { error: "Metamagic needs by: the Sorcerer who casts it." };
-  const meta = by ? spendMeta(by, input.metamagic, "save", { damage: !!input.damage?.length, transmute: input.transmute,
+  const meta = by ? spendMeta(by, input.metamagic, "save", { two: incarnate(s, by), damage: !!input.damage?.length, transmute: input.transmute,
     types: (input.damage ?? []).map((p) => p.type), grows: def ? !!def.more : true }) : undefined; // ponytail: whether a spell the table doesn't know can be Twinned is the app's to know
   if (meta && "error" in meta) return meta;
   if (meta?.has("quickened") && def?.reaction) return { error: `Quickened Spell changes a casting time of an action: ${def.name} is a reaction.` };
@@ -275,7 +305,8 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     rolled = rolls.map((r, i) => ({ type: types[i]!, r }));
   }
   catch (e) { return { error: `${(e as Error).message}: give dice as "8d6" or "2d10+4".` }; }
-  const half = input.half ?? true, parts = rolled.map((p) => ({ type: p.type, amount: p.r.total })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
+  const potent = def?.level === 0 && !!input.damage?.length && has(by?.traits, "potent cantrip"); // half on a success
+  const half = potent || (input.half ?? true), parts = rolled.map((p) => ({ type: p.type, amount: p.r.total })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
   const saves: TargetSave[] = [], lines: string[] = [turnStart.trim(), cast.text.trim(), slotted, meta?.text, focused,meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
   // a concentration spell's later call (a creature entering the Web) continues it; another spell replaces it
   if (input.concentration && by!.concentrating && by!.concentrating.trim().toLowerCase() !== input.source!.trim().toLowerCase())
@@ -287,6 +318,21 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     if (Object.keys(keep).length) by.concMeta = { spell: def?.name ?? input.source!, ...keep };
     else delete by.concMeta;
   }
+  const pickers = (list: string[] | undefined) => (list ?? []).map((x) => find(s, x));
+  const lucky = pickers(input.darkLuck), tough = pickers(input.survivor);
+  for (const [list, asked] of [[lucky, input.darkLuck], [tough, input.survivor]] as const) {
+    const at = list.findIndex((x) => !x || !ons.includes(x));
+    if (at >= 0) return { error: `"${asked![at]}" isn't among the targets.` };
+  }
+  for (const x of lucky) { const no = boostRefused(x!, ["darkLuck"]); if (no) return no; }
+  for (const x of tough) if (!has(x!.traits, "disciplined survivor") || !x!.focus?.left) return { error: `${x!.name} needs the Disciplined Survivor trait and a Focus Point.` };
+  const charm = input.countercharm ? find(s, input.countercharm) : undefined;
+  if (input.countercharm) {
+    if (!charm || !has(charm.traits, "countercharm")) return { error: `${charm?.name ?? input.countercharm} has no Countercharm (the trait).` };
+    const mute = cantAct(charm) ?? (s.turn?.tracked && charm.reacted ? "out of its reaction" : (s.lasting ?? []).some((l) => l.on === charm.id && l.noReact) ? "unable to take reactions" : undefined);
+    if (mute) return { error: `${charm.name} is ${mute}: no Countercharm.` };
+    if (!wants.some((k) => k === "Charmed" || k === "Frightened")) return { error: "Countercharm answers a save against being Charmed or Frightened: name it in conditions." };
+  }
   let held = false;
   for (const on of ons) {
     const pressed = (meta?.has("heightened") && on === first) || marked === on.id;
@@ -297,7 +343,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     // a rider that would change something (Moonbeam's only a shape-shifted creature)
     const rides = !!def?.fail && (def.fail !== "revert" || !!(s.lasting ?? []).some((l) => l.on === on.id && l.was));
     const lands = tired || wants.some((k) => !has(armored(s, on, by).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
-    const t = saveThrow(s, on, input.ability, input.dc, rng, { against: wants, spell: magic, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !rides && hurts(share(false)) === hurts(share(true)),
+    const t = saveThrow(s, on, input.ability, input.dc, rng, { darkLuck: lucky.includes(on), survivor: tough.includes(on), charm, against: wants, spell: magic, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !rides && hurts(share(false)) === hurts(share(true)),
       moot: (parts.length > 0 || wants.length > 0 || tired) && !lands && !rides && hurts(share(false)) === hurts(share(true)),
       inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), heroic: (input.heroic ?? []).some((x) => find(s, x) === on),
       ...(care ? { succeeds: "Careful Spell", careful: true } : {}), ...spellThrow(def, on), ...(pressed ? { dis: ["Heightened Spell: Disadvantage", ...(spellThrow(def, on).dis ?? [])] } : {}) });

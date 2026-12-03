@@ -13,6 +13,7 @@ import { castSlot } from "./slots.ts";
 import { spendUse, usesOf } from "./uses.ts";
 import { ATTACK_SPELLS, hitRider } from "./spells.ts";
 import type { Outcome, Scene } from "./types.ts";
+import { study } from "./masteries.ts";
 
 /** ac: more AC against it; name: the reaction's (Shield), which keeps the AC on the target until the start of its next turn */
 export type Reacted = { kind: "none" } | { kind: "halve" } | { kind: "resist"; why: string } | { kind: "reduce"; dice: string; why: string } | { kind: "ac"; ac: number; name?: string; free?: boolean } | { kind: "deflect" };
@@ -51,7 +52,7 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
     shown += reveal(s, on); // a spell cast (Shield) ends the caster's Invisibility
   }
   if (react.kind === "ac" && !p.crit && p.total < p.ac + plus)
-    return { scene: s, result: { ...base, ac: p.ac + plus, hit: false, hp: on.hp, dropped: false, text: `With +${plus} AC: ${p.total} vs AC ${p.ac + plus}, a miss.${shown}` } };
+    return { scene: s, result: { ...base, ac: p.ac + plus, hit: false, hp: on.hp, dropped: false, text: `With +${plus} AC: ${p.total} vs AC ${p.ac + plus}, a miss.${shown}${study(s, find(s, p.by)!, on)}` } };
   let reduced = "";
   // a reaction that takes dice off the damage (Stone's Endurance, a stat block's own)
   let cut0 = p.parts;

@@ -13,6 +13,8 @@ import { resolveInspire } from "./inspiration.ts";
 import { resolveEffect, resolveEnd } from "./lasting.ts";
 import { ACTS, resolveAct } from "./act.ts";
 import { resolveRoll } from "./roll.ts";
+import { REGAINS, resolveRegain } from "./regain.ts";
+import { BLOWS } from "./brutal.ts";
 import { resolveReaction } from "./pending.ts";
 import { RESTORE_SPELLS, resolveRestore } from "./restore.ts";
 import { placeMark } from "./marks.ts";
@@ -50,6 +52,11 @@ const transmute = z.string().optional().describe("With the transmuted option: th
 const known = (t: Record<string, { name: string }>) => Object.values(t).map((x) => x.name).join(", ");
 
 const attackInput = z.object({
+  brutal: z.array(z.enum(BLOWS)).max(2).optional().describe("Brutal Strike (the trait), after Reckless Attack: the roll gives up its Advantage; a hit adds 1d10 (2d10 at 17) and this effect (two from level 17; staggering and sundering need Improved Brutal Strike)"),
+  cuttingWords: z.string().optional().describe("A Bard with Cutting Words uses its Reaction and a Bardic Inspiration die against this attack: off the roll if it would hit, or with cutDamage off the damage"),
+  cutDamage: z.boolean().optional().describe("With cuttingWords: the die comes off the damage instead of the roll"),
+  peerless: z.boolean().optional().describe("Peerless Skill (the trait): on a miss, the attacker's own Bardic Inspiration die is added; spent only if it then hits"),
+  horde: z.boolean().optional().describe("Horde Breaker (the trait): one more attack this turn with the same weapon on a creature not attacked this turn"),
   attacker: who("Who attacks"),
   knockOut: z.boolean().optional().describe("true: a melee attack that would reduce the target to 0 HP leaves it at 1 HP and Unconscious instead (Knocking Out a Creature)"),
   hold: z.boolean().optional().describe("true when the target can still react (Shield, Uncanny Dodge, Deflect Attacks, Parry, Stone's Endurance, Superior Hunter's Defense, or any reaction among its traits): a hit's damage is rolled but waits; then call react. Not for a hit with no reaction to wait for. A held hit carries no weapon mastery or Cunning Strike (a smite can follow it once react lands it), and a Sneak Attack it used stays used even if Shield turns it into a miss"),
@@ -82,6 +89,9 @@ const attackInput = z.object({
 
 const legendary = z.boolean().optional().describe("true: one of by's legendary actions, at the end of another creature's turn (one after each, one use)");
 const saveInput = z.object({
+  darkLuck: z.array(z.string()).optional().describe("Targets who add Dark One's Own Luck's 1d10 if they fail"),
+  survivor: z.array(z.string()).optional().describe("Targets who spend a Focus Point to reroll a failure (Disciplined Survivor)"),
+  countercharm: z.string().optional().describe("A Bard with Countercharm uses its Reaction: the first target to fail against Charmed or Frightened (conditions) rerolls with Advantage"),
   lowersMax: z.union([z.boolean(), z.enum(["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"])]).optional()
     .describe('The damage each target takes lowers its HP maximum, on a success too: true, or the one damage type that counts ("necrotic"). A Wight\'s Life Drain: with half false. Harm does it by itself'),
   countered: z.enum(["action", "bonus", "reaction"]).optional().describe("Counterspell: what the countered creature was casting with (action when left out): it is wasted"),
@@ -147,7 +157,7 @@ const effectInput = z.object({
   caster: who("Who casts the spell or uses the feature"),
   careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the targets that automatically succeed (up to the caster's CHA modifier, at least 1)"),
   name: z.string().describe('The effect: "Bless", "Bane", "Shield of Faith", "Faerie Fire", "Haste", "Heroism", "Blur", "Mage Armor", "Barkskin", "Hold Person", "Hold Monster", ' +
-    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection", "See Invisibility", "Resistance" (the cantrip), "Reduce", "Power Word Stun"'),
+    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection", "See Invisibility", "Resistance" (the cantrip), "Reduce", "Power Word Stun", "Steady Aim", "Innate Sorcery"'),
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
   level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level"),
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter). Power Word Stun needs it. For Enlarge or Reduce, give it only for an unwilling target, which then makes a CON save"),
@@ -172,6 +182,13 @@ const restoreInput = z.object({
 const rollInput = z.object({
   dice: z.string().describe('The dice: "1d10", "1d6", "2d8+3"'),
   reason: z.string().optional().describe('What it is for: "Confusion", "Prismatic Spray, the Orc\'s ray"'),
+});
+
+const regainInput = z.object({
+  who: z.string().describe("Who uses the feature"),
+  feature: z.enum(REGAINS).describe("The trait: Font of Inspiration (a slot for a Bardic Inspiration use), Wild Resurgence (a slot for a Wild Shape use when none is left, or with toSlot a use for a level 1 slot), Magical Cunning (half the Pact slots back), Uncanny Metabolism (all Focus Points and some HP), Persistent Rage (every Rage use)"),
+  level: z.number().int().min(1).max(9).optional().describe("The spell slot spent (Font of Inspiration, Wild Resurgence)"),
+  toSlot: z.boolean().optional().describe("Wild Resurgence: spend a Wild Shape use for a level 1 slot"),
 });
 
 const actInput = z.object({
@@ -201,7 +218,7 @@ const endInput = z.object({
 
 const smiteInput = z.object({
   caster: who("Who smites"),
-  spell: z.string().describe('"Divine Smite", "Searing Smite" or "Shining Smite"'),
+  spell: z.string().describe('"Divine Smite", "Searing Smite", "Shining Smite", or a Warlock\'s "Eldritch Smite" (level: the Pact slot spent)'),
   level: z.number().int().min(1).max(9).describe("The spell slot's level"),
   target: who("The creature just hit (defaults to it)").optional(),
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC: Searing Smite's burn then runs by itself each turn"),
@@ -212,6 +229,10 @@ const turnInput = z.object({ actor: who("Whose turn starts; left out, the next i
 const d20 = (what: string) => z.array(z.number().int().min(1).max(20)).min(1).max(2).describe(`The player's own d20 for their character's ${what}: the face before any bonus, both with Advantage or Disadvantage`);
 
 const checkInput = z.object({
+  tacticalMind: z.boolean().optional().describe("Tactical Mind (the trait): on a failure, 1d10 more for a Second Wind use, kept if it still fails (give dc)"),
+  peerless: z.boolean().optional().describe("Peerless Skill: on a failure, the Bard's own Bardic Inspiration die, spent only if it succeeds (give dc)"),
+  darkLuck: z.boolean().optional().describe("Dark One's Own Luck: on a failure, 1d10 more (give dc)"),
+  cuttingWords: z.string().optional().describe("A Bard with Cutting Words uses its Reaction to take its Bardic Inspiration die off this check if it succeeds"),
   who: who("Who makes the check"),
   ability: ability.describe("The check's ability"),
   skill: z.string().optional().describe('The skill, if any: "Athletics", "Stealth", "Perception"'),
@@ -233,6 +254,7 @@ const initiativeInput = z.object({
 });
 
 const damageInput = z.object({
+  slowFall: z.array(z.string()).optional().describe("With fall: targets who use Slow Fall (their Reaction): 5 x their level less"),
   targets: z.array(who("A creature hit")).min(1).describe("Each creature the damage hits; name one twice for two hits (two Magic Missile darts)"),
   damage: z.array(z.object({ dice: z.string().describe('"1d4+1", "3d6", "10"'), type: z.string().describe('"force"') })).optional()
     .describe("The damage (left out for Magic Missile: the tool knows its darts)"),
@@ -263,9 +285,12 @@ const deathInput = z.object({
   mode: mode("death save"),
 });
 
+const CURES = ["Poisoned", "Blinded", "Charmed", "Deafened", "Frightened", "Paralyzed", "Stunned"] as const;
+
 const healInput = z.object({
   targets: z.array(who("A creature healed")).min(1),
-  cure: z.enum(["Poisoned"]).optional().describe('With source "Lay on Hands" (by the Paladin): 5 more points from the pool end the Poisoned condition (amount may be 0)'),
+  cure: z.union([z.enum(CURES), z.array(z.enum(CURES))]).optional().describe('With source "Lay on Hands" (by the Paladin): 5 more points from the pool for each condition ended (amount may be 0). Poisoned; with Restoring Touch also Blinded, Charmed, Deafened, Frightened, Paralyzed, Stunned'),
+  split: z.array(z.number().int().min(0)).optional().describe('With spell "Preserve Life" (by the Cleric): each target\'s share of 5 x Cleric level HP, in order'),
   extraAction: surge,
   free,
   by: who("Who casts the healing spell, uses the feature (Second Wind, Lay on Hands, Divine Spark) or gives the potion: give it, or nothing of theirs is spent").optional(),
@@ -406,6 +431,10 @@ const ROLL =
   "Roll dice that no other tool rolls: a table's die (Confusion's d10, Blink's d6, Prismatic Spray's d8) or any other the rules ask for. Never roll one " +
   "yourself; use the right tool instead when one covers the roll (attack, save, check, damage, heal). An {error} changed nothing.";
 
+const REGAIN =
+  "Bring a resource back with a class feature, off a rest: Font of Inspiration, Wild Resurgence, Magical Cunning, Uncanny Metabolism or Persistent Rage. " +
+  "The tool checks and spends what it costs; never edit uses, slots or points yourself. An {error} changed nothing.";
+
 const INITIATIVE =
   "Roll Initiative for the fight: each creature's DEX check (Invisible: Advantage, Incapacitated: Disadvantage). The order becomes the " +
   "scene's, and the turn tool with no actor follows it. Never roll Initiative yourself. An {error} changed nothing.";
@@ -480,6 +509,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     attack: bind(ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
     restore: bind(RESTORE, restoreInput, (i, s) => resolveRestore(s, i)),
     roll: bind(ROLL, rollInput, (i, s, rng) => resolveRoll(s, i, rng)),
+    regain: bind(REGAIN, regainInput, (i, s, rng) => resolveRegain(s, i, rng)),
     act: bind(ACT, actInput, (i, s, rng) => resolveAct(s, i, rng)),
     react: bind(REACT, reactInput, (i, s, rng) => resolveReaction(s, i, rng)),
     mark: bind(MARK, markInput, (i, s) => placeMark(s, { ...i, by: i.caster })),

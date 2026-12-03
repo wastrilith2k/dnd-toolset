@@ -10,9 +10,9 @@ import { revive } from "./death.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
 import { takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
-import { spendCounter, spendUse } from "./uses.ts";
+import { spendCounter, spendUse, usesOf } from "./uses.ts";
 import { castSlot } from "./slots.ts";
-import { spendMeta } from "./metamagic.ts";
+import { spendMeta, incarnate } from "./metamagic.ts";
 import { beginTurn, find, names } from "./scene.ts";
 import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.ts";
 
@@ -23,6 +23,7 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
  * target (a combatant whose type is set and isn't it is refused) */
 interface Def {
   name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string, mod?: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
+  /** a feature's effect needs the trait; next: it is spent by the next attack roll */ trait?: string; next?: "attack";
   unarmored?: true; /** its casting time, or its use, is a Bonus Action */ bonus?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; /** an unwilling creature's save, rolled when dc is given */ unwilling?: Ability; /** a Rage's clock */ rage?: true; /** the die damage of a chosen type falls by (Resistance); it takes hold only at this many HP or fewer, else Speed 0 (Power Word Stun); a save at the end of each of its turns ends it, with no first save */ reducing?: string; hpAtMost?: number; repeatSave?: Ability; /** a custom effect's: HP maximum, Death Ward, retaliation */ maxHp?: number; ward?: true; retaliate?: { dice: string; type: string }; noReact?: true;
 }
 
@@ -54,6 +55,9 @@ export const EFFECTS: Record<string, Def> = {
   "reduce": { name: "Reduce", level: 2, conc: true, unwilling: "con", targets: 1, mods: { shrink: "1d4", disSaves: ["str"], disChecks: ["str"] } },
   // no save to resist it: it goes by Hit Points; the Stunned creature saves at the end of each of its turns
   "power word stun": { name: "Power Word Stun", level: 8, targets: 1, conditions: ["Stunned"], hpAtMost: 150, repeatSave: "con" },
+  // ponytail: Steady Aim's "hasn't moved" and Speed 0 are the app's; Innate Sorcery's +1 to the save DC is in the dc the caller gives
+  "steady aim": { name: "Steady Aim", level: 0, bonus: true, targets: "self", left: 0, mods: { own: "advantage" }, next: "attack", trait: "Steady Aim" },
+  "innate sorcery": { name: "Innate Sorcery", level: 0, bonus: true, targets: "self", left: 9, mods: { advSpell: true } },
   "dodge": { name: "Dodge", level: 0, mods: { against: "disadvantage", advSaves: ["dex"] }, targets: "self", left: 0, lapse: "moves" },
   "rage": { name: "Rage", level: 0, bonus: true, mods: (l) => ({ resist: ["bludgeoning", "piercing", "slashing"], damage: { dice: `+${l >= 16 ? 4 : l >= 9 ? 3 : 2}`, strength: true }, advSaves: ["str"], advChecks: ["str"] }),
     targets: "self", lapse: "acts", noSpells: true, rage: true },
@@ -69,7 +73,7 @@ const norm = (n: string) => n.trim().toLowerCase().replace(/’/g, "'");
 /** a table's entry by a model's name: its own keys only ("constructor" and "__proto__" are no effects) */
 export const entry = <T>(t: Record<string, T>, name: string): T | undefined => { const k = norm(name); return Object.hasOwn(t, k) ? t[k] : undefined; };
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
-const lapsed = (c: Combatant, l: Lasting) => !!l.lapse && (!!cantAct(c) || (l.lapse === "moves" && (has(c.conditions, "grappled") || has(c.conditions, "restrained"))));
+const lapsed = (c: Combatant, l: Lasting) => l.lapse === "out" ? c.hp <= 0 || has(c.conditions, "unconscious") : !!l.lapse && (!!cantAct(c) || (l.lapse === "moves" && (has(c.conditions, "grappled") || has(c.conditions, "restrained"))));
 
 /** an Aura of Protection is inactive while its Paladin can't act, or is out */
 const dormant = (s: Scene, l: Lasting) => {
@@ -213,7 +217,7 @@ export function endConcentration(s: Scene, c: Combatant, why = ""): string {
 /** c lets go (mutates s), once it can't act or has dropped: the grapples it holds, its Wild Shape, its Rage and the Undead it turned */
 export function release(s: Scene, c: Combatant): string {
   const held = (s.lasting ?? []).filter((l) => l.by === c.id && l.on !== c.id && has(l.conditions, "grappled"));
-  return held.map((l) => ` ${c.name} lets go of ${s.combatants.find((x) => x.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => held.includes(l) || (l.on === c.id && (!!l.was || l.name === "Rage")) || (l.by === c.id && norm(l.name) === "turn undead"));
+  return held.map((l) => ` ${c.name} lets go of ${s.combatants.find((x) => x.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => held.includes(l) || (l.on === c.id && (!!l.was || (l.name === "Rage" && (l.lapse !== "out" || lapsed(c, l))))) || (l.by === c.id && norm(l.name) === "turn undead"));
 }
 
 /** when c can no longer act (an Incapacitating condition): its concentration ends and it lets go (release).
@@ -234,6 +238,7 @@ export function concentrationSave(s: Scene, c: Combatant, dealt: number, rng: Rn
   const spell = c.concentrating;
   if (!spell) return { text: "" };
   if (c.hp <= 0) return { text: endConcentration(s, c, " (0 HP)") };
+  if (spell === "Hunter's Mark" && has(c.traits, "relentless hunter")) return { text: "" }; // damage can't break it
   const sum = dealt + (prior?.dealt ?? 0), dc = concDc(sum);
   if (prior?.conc) {
     const kept = prior.conc.total === undefined || prior.conc.total >= dc, raised = ` Concentration (${spell}): the hit's ${sum} damage raises the DC to ${dc}, above the save's ${prior.conc.total}`;
@@ -336,6 +341,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if ((def.level || def.cantrip) && by.untrained) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   if ((def.level || def.cantrip) && rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
   if (def.conc && !def.noSpells && rage) return { error: `${by.name} is in a ${rage.name}: it can't concentrate.` };
+  if (def.trait && !has(by.traits, def.trait.toLowerCase())) return { error: `${by.name} has no ${def.trait} (the trait).` };
   if (def.name === "Guidance" && !input.skill?.trim()) return { error: "Guidance needs the skill it helps (skill)." };
   if (def.reducing && !WARDABLE.includes(input.damageType?.trim().toLowerCase() ?? "")) return { error: `${def.name} is against one damage type: give damageType (${WARDABLE.join(", ")}).` };
   if (def.repeatSave && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc): the creature saves against it at the end of its turns.` };
@@ -351,7 +357,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     ons.push(on);
   }
   if (def.targets === "self" && (ons.length !== 1 || ons[0] !== by)) return { error: `${def.name} is on ${by.name} only.` };
-  const meta = def.level || def.cantrip ? spendMeta(by, input.metamagic, "effect", { grows: !!def.more }) : input.metamagic?.length ? { error: `Metamagic changes a spell: ${def.name} isn't one.` } : undefined;
+  const meta = def.level || def.cantrip ? spendMeta(by, input.metamagic, "effect", { grows: !!def.more, two: incarnate(s, by) }) : input.metamagic?.length ? { error: `Metamagic changes a spell: ${def.name} isn't one.` } : undefined;
   if (meta && "error" in meta) return meta;
   const forced = ["careful", "heightened"].find((k) => meta?.has(k));
   const unwilling = def.unwilling && input.dc !== undefined; // Enlarge on a creature that doesn't want it
@@ -379,7 +385,10 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
       if (s.turn?.actor === by.id) s.turn.engaged = true;
       return { scene: s, result: { name: def.name, caster: by.name, on: [by.name], text: `${by.name} extends its Rage (a Bonus Action).` } };
     }
-    const own = input.free || running ? { text: "" } : spendUse(by, def.name);
+    // Sorcery Incarnate: with no use of Innate Sorcery left, 2 Sorcery Points activate it
+    const dry = def.name === "Innate Sorcery" && usesOf(by, def.name)?.left === 0 && has(by.traits, "sorcery incarnate") && (by.sorcery?.left ?? 0) >= 2;
+    if (dry && !input.free) by.sorcery!.left -= 2;
+    const own = input.free || running ? { text: "" } : dry ? { text: ` Sorcery Incarnate: 2 Sorcery Points (${by.sorcery!.left} left).` } : spendUse(by, def.name);
     if ("error" in own) return own;
     slotted = own.text.trim();
   }
@@ -425,10 +434,10 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     s.lasting = [...(s.lasting ?? []), {
       name: def.name, by: by.id, on: on.id, ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(held.length ? { conditions: held } : {}),
       ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, magic: true as const, ...(on === heightened ? { dis: true as const } : {}), ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
-      ...(def.left !== undefined ? { left: meta?.has("extended") ? Math.min(2 * def.left + 1, 14399) : def.left } : {}), ...(def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
+      ...(def.left !== undefined ? { left: meta?.has("extended") ? Math.min(2 * def.left + 1, 14399) : def.left } : {}), ...(def.next ? { next: def.next } : {}), ...(def.rage && has(by.traits, "persistent rage") ? { lapse: "out" as const, left: 99 } : def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
       ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}), ...(def.noReact ? { noReact: true as const } : {}),
       ...(def.maxHp ? { maxHp: def.maxHp } : {}), ...(def.ward ? { ward: true as const } : {}), ...(def.retaliate ? { retaliate: def.retaliate } : {}), ...(mods?.haste ? { lethargy: true as const } : {}),
-      ...(def.rage ? { rage: { fresh: true as const, left: 100 } } : {}),
+      ...(def.rage && !has(by.traits, "persistent rage") ? { rage: { fresh: true as const, left: 100 } } : {}), // Persistent Rage needs no extending
       ...(def.reducing ? { reduce: { dice: def.reducing, type: input.damageType!.trim().toLowerCase() } } : {}), ...(def.repeatSave ? { repeat: { ability: def.repeatSave, dc: input.dc!, magic: true as const } } : {}),
     }];
     if (def.maxHp) { const was = on.hp; on.maxHp += def.maxHp; if (!has(on.traits, "swarm")) on.hp += def.maxHp; if (was <= 0) revive(on); endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out"); } // Aid: the maximum and the current HP rise together, a dying creature wakes
