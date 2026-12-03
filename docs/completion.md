@@ -25,6 +25,7 @@
 | C15 | **Roll modifiers**: seeing Invisible, Great Weapon and Two-Weapon Fighting, Advantage that belongs to a creature, armor training, damage-die mods, a bare die, Life Drain, Swarm | merged 2026-12-03 (approved on the third pass) |
 | C16 | **Class features and resource trades**: Brutal Strike, Tactical Mind, Horde Breaker, Potent Cantrip, the Life domain's healing, Restoring Touch, Eldritch Smite, resources off a rest, reactions on others' rolls | merged 2026-12-03 (approved on the third pass) |
 | C17 | **Features of level 17 and higher, and the epic boons** (14 deferred rows; plan `docs/plans/2026-12-03-c17-high-level.md`): Indomitable Might, Beast Spells, Survivor, Foe Slayer, Elusive, Stroke of Luck, Supreme Sneak, Arcane Apotheosis, Eldritch Master, the Boons of Combat Prowess, Fate, Irresistible Offense and Spell Recall | merged 2026-12-03 (approved on the second pass) |
+| C18 | **Wards and a readied spell** (4 deferred rows; plan `docs/plans/2026-12-03-c18-wards.md`): Mirror Image, Sanctuary, Warding Bond, and a spell cast with the Ready action, held with Concentration and released by its own tool | built, in review |
 
 **Not on the list** (see Q3): distances and positions, magic items and potion effects beyond healing, class features that are narration or judgement, and moving any app onto the library.
 
@@ -70,3 +71,12 @@
 | Q36 | A slot the Boon of Spell Recall keeps still counts as the turn's one spell slot? | **Yes** | Ask for it not to count |
 | Q37 | Heroic Rally heals by itself at every Bloodied turn start, with no input? | **Yes:** it has no cost and no choice | Ask for an input |
 | Q38 | Supreme Sneak is Thief 9 in the SRD 5.2.1, never a level 17 feature (the deferred row said 17). Build it in C17 anyway? | **Built**, the row reworded | Nothing to change |
+| Q39 | A readied spell is released by calling the spell's ordinary tool, which finds it held (no `readied` flag, no `release` tool). Implicit enough for a model? | **Yes:** one less thing to remember, and a forgotten flag can't spend a second slot | **Costly:** it is the contract apps and prompts learn, and `Lasting.held` is stored in app scenes. Ask for a flag or a tool |
+| Q40 | A hit that a Mirror Image duplicate takes reports `hit: false` (plus `mirror`). Or `hit: true` with no damage? | **`hit: false`:** an app reading `hit` must not apply a hit to the creature | Somewhat costly (a result field apps read). Ask for `hit: true` |
+| Q41 | Sanctuary's "choose a new target" is named with the attack (`instead`) and used only if the save fails. Or a second call once the save is seen? | **With the attack:** the same choice, one call, nothing to re-roll | Ask for a pending state |
+| Q42 | A save spell or Magic Missile turned by Sanctuary is lost on that creature, with no new target | **Lost** (one of the two outcomes the SRD allows) | Ask for `instead` on `save` and `damage` |
+| Q43 | "Lose the attack or spell": is the slot spent, and does a lost attack count against Extra Attack? | **Yes to both** | Ask for either to be given back |
+| Q44 | Does a legendary creature spend Legendary Resistance to get through Sanctuary? | **Never** by itself | Ask for an input |
+| Q45 | Warding Bond's share is untyped (the caster's Resistance to the damage's type doesn't halve it), and a chain of bonds passes it on | **Yes to both**, from "the same amount of damage" and "each time it takes damage" | Ask for the type to carry, or for one hop only |
+| Q46 | A readied Eldritch Blast with two or more beams, or Scorching Ray, can't be released off the caster's turn (an older ceiling of `attack`: an off-turn attack keeps no beam count) | **Left as a ceiling**, said in `act`'s description | Ask for the beam count to be kept on the held spell |
+| Q47 | Mirror Image is rolled before the target may cast Shield (`hold`) | **Yes:** a Shield is never spent on a hit a duplicate took | Ask for it to be rolled in `react` |

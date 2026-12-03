@@ -21,6 +21,7 @@ import { might, stroke, strokeRefused } from "./capstones.ts";
 import { castAt, castSave, failRider, spellThrow, winRider } from "./spells.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
 import { boost, boostRefused } from "./boosts.ts";
+import { sanctuary, unward } from "./wards.ts";
 
 const AUTO_FAIL = ["paralyzed", "petrified", "stunned", "unconscious"];
 
@@ -365,6 +366,12 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   for (const on of ons) {
     const pressed = (meta?.has("heightened") && on === first) || marked === on.id;
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
+    // Sanctuary (wards.ts): a damaging spell aimed at the warded creature asks its caster's WIS save first; an area never does. ponytail: the
+    // aimed spells are the table's own with targets (a damaging spell it doesn't know doesn't ask: an `aimed` flag would), and a failure loses
+    // the spell on that creature with no new target (`instead` here, as attack has)
+    const ward = by && def?.targets && !def.feature && parts.length ? sanctuary(s, by, on, rng) : undefined;
+    if (ward && !ward.saved) { lines.push(`${ward.text} ${def!.name} is lost on ${on.name}.`); continue; }
+    if (ward) lines.push(ward.text);
     const evasion = input.ability === "dex" && half && has(on.traits, "evasion") && !cantAct(on);
     const care = careful.has(on), share = (saved: boolean) => (saved ? (half && !evasion && !care ? "half" : "none") : evasion ? "half" : "all");
     const hurts = (x: string) => (x === "none" || !parts.length ? 0 : defended(armored(s, on), parts, x === "half", undefined, pierces(by)).amount);
@@ -413,6 +420,8 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     saves.push(out);
     lines.push(line);
   }
+  const freed = by && saves.some((x) => (x.damage?.dealt ?? 0) > 0) ? unward(s, by).trim() : ""; // dealing damage ends a Sanctuary on the dealer
+  if (freed) lines.push(freed);
   // a spell with nothing to hold on anyone (Wall of Fire, Heat Metal) is concentrated on all the same
   if (input.concentration && (held || castOwn !== undefined || !wants.length)) {
     if (castOwn !== undefined && by!.concentrating && by!.concentrating !== input.source) endConcentration(s, by!);

@@ -65,7 +65,7 @@ How to read the statuses here:
 | Magic Missile | 28725 | `tool` | `damage` `source: "Magic Missile"`: darts by `level`, `shield` for those who answer with Shield [run] |
 | Protection from Evil and Good | 30008 | `tool` | `effect` by name: Disadvantage for those types, no Charmed or Frightened from them |
 | Ray of Sickness | 30134 | `tool` | `attack` by name: Poisoned until the end of the caster's next turn |
-| Sanctuary | 30375 | `deferred` | nothing makes an attacker save before it targets the warded creature |
+| Sanctuary | 30375 | `tool` | `effect` `Sanctuary` (`dc`): `attack` rolls the attacker's WIS save first (`instead`: the new target; else the attack is lost), `save` (the table's aimed damage spells) and `damage` (Magic Missile) too; it ends on the bearer's attack roll, spell or damage dealt [run] |
 | Searing Smite | 30479 | `tool` | `smite`: the burn and its CON save run in `turn` [run] |
 | Shield | 30657 | `tool` | `react` `reaction: "Shield"` on a held hit; `damage` `shield` against Magic Missile [run] |
 | Shield of Faith | 30674 | `tool` | `effect` by name: +2 AC, the Bonus Action |
@@ -97,7 +97,7 @@ How to read the statuses here:
 | Lesser Restoration | 28466 | `tool` | `restore` by name with `remove`. [run] |
 | Magic Weapon | 28773 | `generic` | `custom` `attack: "+1"`, `damage: { dice: "+1" }` [run] |
 | Mind Spike | 29061 | `tool` | `save` by name |
-| Mirror Image | 29146 | `deferred` | nothing redirects an attack to a duplicate (a d6 for each) |
+| Mirror Image | 29146 | `tool` | `effect` `Mirror Image`: on every hit `attack` rolls a d6 for each duplicate, and on a 3+ one takes it (`hit: false`, `mirror`); not against a Blinded attacker, Blindsight or Truesight [run] |
 | Moonbeam | 29247 | `tool` | `save` by name: a failure ends a shape-shift |
 | Phantasmal Force | 29356 | `generic` | `save` (INT); the 2d8 each turn is `damage`; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Prayer of Healing | 29685 | `tool` | `heal` by name: once between Long Rests; its Short Rest is `rest` [run] |
@@ -111,7 +111,7 @@ How to read the statuses here:
 | Spike Growth | 31007 | `generic` | `damage` 2d4 a 5 ft moved; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Spiritual Weapon | 31052 | `tool` | `attack` by name: concentration, the Bonus Action [run] |
 | Suggestion, Enthrall | 31175 | `generic` | `save` (WIS); the rest is narration |
-| Warding Bond | 32152 | `deferred` | nothing shares the warded creature's damage with the caster |
+| Warding Bond | 32152 | `tool` | `effect` `Warding Bond` (another creature): +1 AC and saves, Resistance to all damage, and every damage application deals the same amount to its caster; it ends when the caster drops to 0 HP or it is cast again on either; the 60 feet are the caller's [run] |
 | Web | 32208 | `tool` | `save` by name: Restrained on concentration |
 | Gust of Wind, Levitate, Misty Step, Spider Climb | 27763 | `excluded` | distances and positions |
 | Alter Self, Animal Messenger, Arcane Lock, Arcanist's Magic Aura, Augury, Continual Flame, Darkvision, Detect Thoughts, Find Steed, Find Traps, Gentle Repose, Knock, Locate Animals or Plants, Locate Object, Magic Mouth, Pass without Trace, Rope Trick, Zone of Truth | 23928 | `excluded` | narration and utility (a steed is a combatant of the app's) |

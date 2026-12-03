@@ -45,6 +45,11 @@ export function broken(s: Scene): string[] {
     const on = by.get(l.on), caster = by.get(l.by);
     if (!on || !caster) { bad.push(`${l.name}: on or by someone not in the scene`); continue; }
     if (l.conc && caster.concentrating !== l.name) bad.push(`${l.name} on ${on.name} needs ${caster.name}'s concentration, which is ${caster.concentrating ?? "on nothing"}`);
+    // C18: Mirror Image has 1 to 3 duplicates while it lasts; a Warding Bond is between two creatures, its caster alive; a readied spell is held
+    // by its own caster, with concentration, until its next turn
+    if (l.images !== undefined && !between(l.images, 1, 3)) bad.push(`${l.name} on ${on.name} with ${l.images} duplicates`);
+    if (l.name === "Warding Bond" && l.mods?.resist?.includes("all") && (on === caster || caster.dead)) bad.push(`Warding Bond on ${on.name} by ${caster.name}, who is ${on === caster ? "its own target" : "dead"}`);
+    if (l.held && (on !== caster || !l.conc || l.left === undefined || !between(l.held.level, 0, 9))) bad.push(`${l.name} held by ${caster.name}: on ${on.name}, conc ${l.conc}, left ${l.left}, level ${l.held.level}`);
     for (const k of l.conditions ?? []) if (!(on.conditions ?? []).some((x) => x.toLowerCase() === k.toLowerCase())) bad.push(`${l.name} holds ${k} on ${on.name}, who doesn't have it`);
   }
   for (const m of s.marks ?? []) if (by.get(m.by)?.concentrating !== m.spell) bad.push(`${m.spell} on ${m.on} without ${m.by}'s concentration`);

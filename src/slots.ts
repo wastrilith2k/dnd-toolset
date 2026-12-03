@@ -6,6 +6,7 @@ import { cantAct, title } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { spellRule, takeBonus, takeSlot } from "./economy.ts";
 import { find, names } from "./scene.ts";
+import { releaseHeld } from "./ready.ts";
 import { spendUse, usesOf } from "./uses.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
@@ -18,6 +19,8 @@ const list = (c: Combatant) => (c.slots ?? []).map((x) => `${x.left}/${x.max} le
  * slot without casting a spell, never come here, and roll nothing */
 export function castSlot(s: Scene, by: Combatant, what: string, level: number, rng: Rng, free?: boolean, lowest?: number, quick?: boolean): { error: string } | { text: string } {
   if (by.untrained && (level > 0 || lowest !== undefined)) return { error: `${by.name} wears armor without training: it can't cast spells.` };
+  const out = releaseHeld(s, by, what, level); // a readied spell's release: its Reaction, no slot, and no new casting for the turn's rules
+  if (out) return out;
   const rule = spellRule(s, by, what, level, quick); // a free casting is still a casting
   if (rule) return rule;
   if (free || level < 1) return { text: "" };

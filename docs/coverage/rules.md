@@ -37,7 +37,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Influence | 1355 | `generic` | `check` with the skill; the attitude is narration |
 | Magic action: one a turn | 1361 | `tool` | counted in `save`, `attack`, `effect`, `heal`, `damage` (Magic Missile), `restore` [run] |
 | Ready: a readied attack | 1366 | `generic` | `attack` with `reaction: true` (it spends the reaction) |
-| Ready: a readied spell held with Concentration | 1366 | `deferred` | nothing holds a spell cast now and released later; the slot and concentration are the model's |
+| Ready: a readied spell held with Concentration | 1366 | `tool` | `act` `Ready` with `spell` (and `level`): the slot now, held with Concentration until the caster's next turn; the spell's own tool releases it for the Reaction; the trigger is the model's [run] |
 | Search, Study, Utilize | 1371 | `generic` | `check` with the skill |
 | Dash, Disengage, Help, Ready, Search, Study, Utilize take the turn's action | 1392 | `tool` | `act`: each takes the turn's action (or the Bonus Action a feature grants); Disengage stops Opportunity Attacks, Help gives its Advantage; a readied trigger is the model's [run] |
 | Bonus Action: one a turn | 1407 | `tool` | every tracked turn; taken by `inspire`, `smite`, `mark`, `focus`, `wild_shape`, `font_of_magic`, `heal`, `effect`, `attack` (`offhand`, `martialArts`), `hide` (`cunning`) [run] |

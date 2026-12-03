@@ -6,6 +6,7 @@ import { cantAct, has, title } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { takeAction, takeBonus, takeMagic } from "./economy.ts";
 import { bearing } from "./lasting.ts";
+import { readySpell } from "./ready.ts";
 import { beginTurn, find, names } from "./scene.ts";
 import { spendUse, usesOf } from "./uses.ts";
 import type { Outcome, Scene } from "./types.ts";
@@ -21,13 +22,17 @@ const OWN_TOOL = ["rage", "action surge", "second wind", "lay on hands", "channe
 
 /** who's action (ACTS). bonus: as a Bonus Action, with feature (or Cunning Action for Dash and Disengage); feature: what grants a Bonus Action or a
  * Reaction (a trait, or an entry in uses, which it spends); target: Help's enemy (the next attack roll on it by another creature has Advantage);
- * ally and skill: Help's check. ponytail: a readied action's trigger is the app's (it takes its reaction later); who is the helper's ally too */
-export interface ActInput { who: string; action: string; bonus?: boolean; feature?: string; target?: string; ally?: string; skill?: string; extraAction?: boolean; free?: boolean }
+ * ally and skill: Help's check. ponytail: a readied action's trigger is the app's (it takes its reaction later); who is the helper's ally too.
+ * spell (with level, its slot): Ready's spell, cast now and held (ready.ts): the spell's own tool releases it */
+export interface ActInput { spell?: string; level?: number; who: string; action: string; bonus?: boolean; feature?: string; target?: string; ally?: string; skill?: string; extraAction?: boolean; free?: boolean }
 
 export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random): Outcome<{ who: string; action: string; text: string }> {
   const s = structuredClone(scene), c = find(s, input.who), action = ACTS.find((a) => a.toLowerCase() === input.action.trim().toLowerCase());
   if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
   if (!action) return { error: `"${input.action.slice(0, 30)}" isn't an action this tool counts: ${ACTS.join(", ")}. Attacks, spells, Dodge, Hide, grapples and checks have their own tools.` };
+  const spell = input.spell?.trim() || undefined;
+  if ((spell || input.level !== undefined) && (action !== "Ready" || input.bonus)) return { error: 'spell and level ready a spell: they go with the Ready action itself (action: "Ready", not a Bonus Action).' };
+  if (input.level !== undefined && !spell) return { error: "level is the readied spell's slot: name the spell (spell)." };
   const stuck = cantAct(c);
   if (stuck) return { error: `${c.name} is ${title(stuck)}: it can't act.` };
   if (s.turn?.tracked && s.turn.actor !== c.id && action !== "Reaction") return { error: `It's not ${c.name}'s turn: ${action} is taken on its own turn.` };
@@ -88,6 +93,11 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
     s.lasting = [...(s.lasting ?? []), { name: "Help (check)", by: c.id, on: ally.id, helpCheck: input.skill?.trim() || "", left: 0 }];
     more += ` ${ally.name}'s next ${input.skill?.trim() || "ability"} check before ${c.name}'s next turn has Advantage.`;
   }
-  if (action === "Ready") more = " It acts with its Reaction when its trigger comes, before its next turn.";
+  if (action === "Ready" && spell) {
+    const held = readySpell(s, c, spell, input.level, input.free, rng);
+    if ("error" in held) return held;
+    more = held.text;
+  }
+  else if (action === "Ready") more = " It acts with its Reaction when its trigger comes, before its next turn.";
   return { scene: s, result: { who: c.name, action: what, text: `${c.name} uses ${how}: ${what}.${more}${used}` } };
 }

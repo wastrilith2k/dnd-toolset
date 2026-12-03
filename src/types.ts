@@ -154,8 +154,8 @@ export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: strin
 
 /** a lasting effect's changes to its bearer's rolls and defenses: attack, save: dice on its attack rolls and saves ("+1d4", "-1d4"); damage: on its
  * weapon hits (type: the weapon's when unset; melee: melee weapon attacks only); ac: added to its AC; acMin: its AC at least; base: a base AC before its DEX modifier (checks.dex; baseDex when it has none) and its shield, used while higher than its own, the bonuses adding to it (Mage Armor); against: on attack
- * rolls against it; advSaves: Advantage on those saves; advMelee: Advantage on its melee weapon attack rolls; resist: damage types it resists;
- * immune: conditions it can't have */
+ * rolls against it; advSaves: Advantage on those saves; advMelee: Advantage on its melee weapon attack rolls; resist: damage types it resists
+ * ("all": every damage, untyped too: Warding Bond); immune: conditions it can't have */
 export interface Mods {
   /** a number added to an attack roll on the bearer (Sundering Blow); Advantage on its spell attacks (Innate Sorcery) */
   plus?: number; advSpell?: true;
@@ -222,6 +222,13 @@ export interface Lasting {
   was?: Partial<Pick<Combatant, "ac" | "size" | "attacks" | "attacksPerAction" | "saves" | "checks" | "recharge">>;
   /** a spell's area holds it (Web, Entangle): the caster keeps concentrating with no one in it */
   area?: true;
+  /** Mirror Image's duplicates left (wards.ts): a hit rolls a d6 for each */
+  images?: number;
+  /** Sanctuary's save DC (wards.ts): a creature that targets on with an attack roll or a damaging spell makes a WIS save against it first */
+  sanctuary?: number;
+  /** a spell cast with the Ready action and held by its caster's concentration (ready.ts): the slot level it was cast with; keep: the spell is
+   * itself a concentration spell of the save or attack tables, so its release goes on under the same concentration */
+  held?: { level: number; keep?: true };
 }
 
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam

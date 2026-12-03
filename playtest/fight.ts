@@ -67,6 +67,10 @@ async function play(seed: number, steps: number): Promise<Fight> {
     if (typeof text !== "string" || !text.trim() || /undefined|NaN|\[object/.test(text)) return fail(`bad text: ${String(text)}`);
     const after = read(), problems = broken(after);
     if (scene.pending && !after.pending && name !== "react") problems.push(`a held hit vanished in a ${name} call: only react lands one`);
+    // C18: a Warding Bond ends when its caster drops to 0 HP; releasing a readied spell spends no slot of its caster's (Ready spent it)
+    const hpOf = (x: Scene, id: string) => x.combatants.find((c) => c.id === id)?.hp ?? 0;
+    for (const l of after.lasting ?? []) if (l.name === "Warding Bond" && l.mods?.resist?.includes("all") && hpOf(scene, l.by) > 0 && hpOf(after, l.by) <= 0) problems.push(`Warding Bond on ${l.on} outlived its caster ${l.by}'s drop to 0 HP`);
+    for (const l of scene.lasting ?? []) if (l.held && /readied, is released/.test(text) && !(after.lasting ?? []).some((x) => x.held && x.by === l.by) && slotsLeft(after.combatants.find((c) => c.id === l.by)!) < (had.get(l.by) ?? 0)) problems.push(`${l.by} released ${l.name}, readied, and spent a slot`);
     for (const k of pathsOf(move, text, JSON.parse(before) as Scene, after)) paths[k] = (paths[k] ?? 0) + 1;
     // one slot a turn for the actor of a counted tracked turn (Font of Magic and rests move slots without casting)
     const actor = scene.turn?.tracked ? after.combatants.find((c) => c.id === scene.turn!.actor) : undefined;

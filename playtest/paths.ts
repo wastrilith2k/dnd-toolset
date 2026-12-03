@@ -128,6 +128,17 @@ export const PATHS: Record<string, Seen> = {
   "Resistance ignored": says(/Resistance ignored: /),
   "Overwhelming Strike": says(/Overwhelming Strike \d/),
   "Spell Recall kept a slot": says(/Boon of Spell Recall [^.]*slot isn't expended/),
+  // C18: the wards and a readied spell
+  "a duplicate takes a hit": says(/a duplicate is hit instead of/),
+  "Mirror Image ends with its last duplicate": says(/\(0 left\)\. Mirror Image ends/),
+  "Sanctuary's save": says(/Sanctuary: [^.]* save/),
+  "an attack lost to Sanctuary": says(/is lost: no attack roll/),
+  "an attack turned to another target": says(/attacks \S+ instead\. /),
+  "a spell lost to Sanctuary": (c) => (c.tool === "save" || c.tool === "damage") && /Sanctuary: [^.]*fail\. [^.]* is lost on/.test(c.text),
+  "Sanctuary ends on dealing damage": (c) => (c.tool === "save" || c.tool === "damage") && /Sanctuary ends on/.test(c.text),
+  "Warding Bond's share": says(/Warding Bond: \S+ takes the same \d/),
+  "a spell readied": (c) => c.tool === "act" && c.after.lasting?.some((l) => l.held) === true && !c.before.lasting?.some((l) => l.held),
+  "a readied spell released": says(/readied, is released/),
 };
 
 export const pathsOf = (move: Move, text: string, before: Scene, after: Scene): string[] => {

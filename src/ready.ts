@@ -1,0 +1,89 @@
+// A spell cast with the Ready action (2024): cast now (its slot spent), held with Concentration until the start of the caster's next turn, and
+// released with its Reaction. The hold is a Lasting on the caster (held); the spell's own tool releases it, because every casting passes takeMagic
+// (economy.ts) and castSlot (slots.ts), which find it held. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
+// (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import type { Rng } from "./dice.ts";
+import { HEALS } from "./heal.ts";
+import { EFFECTS, bearing, checkActs, endConcentration, entry, reveal } from "./lasting.ts";
+import { MARK_SPELLS } from "./marks.ts";
+import { RESTORES } from "./restore.ts";
+import { beginTurn } from "./scene.ts";
+import { castSlot } from "./slots.ts";
+import { SMITES } from "./smite.ts";
+import { ATTACK_SPELLS, SAVE_SPELLS } from "./spells.ts";
+import type { Combatant, Lasting, Scene } from "./types.ts";
+
+const norm = (n: string) => n.trim().toLowerCase().replace(/’/g, "'");
+const BONUS = "is cast as a Bonus Action", REACTION = "is cast as a Reaction", NOT = "isn't a spell";
+
+/** a spell as the tables know it: its own name, its lowest slot (0: a cantrip; unset: unknown), why it can't be readied, and keep: a concentration
+ * spell of the save or attack tables. ponytail: the casting time is checked only for the spells the tables know (a casting-time column would do
+ * the rest); one they don't know is readied as named, at the level given */
+function known(c: Combatant, spell: string): { name: string; level?: number; why?: string; keep?: boolean } {
+  const save = entry(SAVE_SPELLS, spell), attack = entry(ATTACK_SPELLS, spell), effect = entry(EFFECTS, spell), heal = entry(HEALS, spell), restore = entry(RESTORES, spell);
+  if (save) return { name: save.name, level: save.level, why: save.feature ? NOT : save.reaction ? REACTION : undefined, keep: !!save.conc };
+  if (attack) return { name: attack.name, level: attack.level, why: attack.name === "Spiritual Weapon" ? BONUS : undefined, keep: !!attack.conc };
+  if (effect) return { name: effect.name, level: effect.level, why: !effect.level && !effect.cantrip ? NOT : effect.bonus ? BONUS : undefined };
+  if (heal) return { name: heal.name, level: heal.level, why: !heal.level ? NOT : heal.bonus ? BONUS : heal.slow ? "takes 10 minutes to cast" : undefined };
+  if (restore) return { name: restore.name, level: restore.level, why: restore.bonus ? BONUS : restore.slow ? "takes 1 hour to cast" : undefined };
+  const quick = entry(MARK_SPELLS, spell) ?? entry(SMITES, spell);
+  if (quick) return { name: quick.name, why: BONUS };
+  if (norm(spell) === "shield") return { name: "Shield", why: REACTION };
+  const direct = ({ "magic missile": { name: "Magic Missile", level: 1 }, "power word kill": { name: "Power Word Kill", level: 9 } } as Record<string, { name: string; level: number }>)[norm(spell)]; // the damage tool's
+  if (direct) return direct;
+  const own = c.attacks?.find((a) => norm(a.name) === norm(spell));
+  return own ? { name: own.name, why: own.spell ? undefined : `${NOT} (a readied attack is attack with reaction: true when its trigger comes)` } : { name: spell.trim() };
+}
+
+/** the spell by holds, readied, under this name */
+export const holding = (s: Scene, by: Combatant, what: string): Lasting | undefined =>
+  (s.lasting ?? []).find((l) => !!l.held && l.by === by.id && l.on === by.id && norm(l.name) === norm(what));
+
+/** c readies spell (mutates s), its Ready action already taken: the slot now (asked, else the spell's lowest; a cantrip none), its earlier
+ * concentration ended, and the spell held: a Lasting on c with held, conc and left 0, so broken concentration, another concentration spell or
+ * the start of c's next turn ends it through the code that ends any effect. ponytail: the trigger is the model's or the app's (as a readied
+ * action's); no Metamagic at Ready (at release it is whatever the releasing tool allows, paid then: `metamagic` on act would move it); a spell
+ * the tables don't know keeps no level (repeat level at release) */
+export function readySpell(s: Scene, c: Combatant, spell: string, asked: number | undefined, free: boolean | undefined, rng: Rng): { error: string } | { text: string } {
+  const k = known(c, spell), level = asked ?? k.level ?? 0;
+  if (k.why) return { error: `${k.name} ${k.why}: only a spell with a casting time of an action can be readied.` };
+  if (c.untrained) return { error: `${c.name} wears armor without training: it can't cast spells.` };
+  const mute = (s.lasting ?? []).find((l) => l.on === c.id && l.noSpells);
+  if (mute) return { error: `${c.name} is in a ${mute.name}: it can't cast spells.` };
+  if (k.level === 0 && asked) return { error: `${k.name} is a cantrip: it takes no slot.` };
+  if (k.level && (level < k.level || level > 9)) return { error: `${k.name} takes a level ${k.level} to 9 slot.` };
+  const began = s.turn?.actor !== c.id && !s.turn?.tracked ? beginTurn(s, c.id, rng) : ""; // untracked: this is its turn, as an effect's casting starts it
+  // the earlier concentration ends first (a spell it already held too: this is a new casting, not that one's release)
+  const ended = endConcentration(s, c, ` (holding ${k.name} replaces it)`), shown = reveal(s, c);
+  const slot = castSlot(s, c, k.name, level, rng, free, k.level);
+  if ("error" in slot) return slot;
+  s.lasting = [...(s.lasting ?? []), { name: k.name, by: c.id, on: c.id, conc: true, left: 0, held: { level, ...(k.keep ? { keep: true as const } : {}) } }];
+  c.concentrating = k.name;
+  delete c.concMeta;
+  if (k.level && level) c.concentratingAt = { spell: k.name, level }; // attack and save read the level a table spell was cast with
+  else delete c.concentratingAt;
+  return { text: ` ${c.name} holds ${k.name}${level ? ` (level ${level})` : ""} with Concentration until the start of its next turn: its own tool releases it (the Reaction, nothing else), else it is lost.${slot.text}${ended}${shown}${began}${checkActs(s, c)}` };
+}
+
+/** by casts what while holding it readied (mutates s): the hold is released for its Reaction, and the caller spends no slot and takes no action.
+ * undefined: by holds no such spell. level: the slot the call asks for (0: none asked, or a concentration spell already running), refused when
+ * it isn't the held one. A concentration spell of the save or attack tables (keep) goes on under the concentration that held it; any other
+ * release ends the hold's concentration (effect starts its own). Whether by can still cast (a Rage or a form begun since) is the releasing
+ * tool's own refusal. ponytail: a release is recognised by the spell's name, so a second casting of
+ * the same spell while one is held (Quickened, the same turn) is taken as the release: a `readied` flag on the tools would tell them apart */
+export function releaseHeld(s: Scene, by: Combatant, what: string, level: number): { error: string } | { text: string } | undefined {
+  const l = holding(s, by, what);
+  if (!l) return undefined;
+  const at = l.held!.level;
+  if (level > 0 && level !== at) return { error: `${by.name} holds ${l.name}, readied ${at ? `at level ${at}` : "as a cantrip"}: release it ${at ? `at level ${at}` : "with no level"}, not ${level}.` };
+  const mute = bearing(s, by).find((x) => x.noReact);
+  if (mute) return { error: `${by.name} can't take reactions (${mute.name}): ${l.name}, readied, can't be released.` };
+  if (s.turn?.tracked) {
+    if (by.reacted) return { error: `${by.name} has used its reaction this round: ${l.name}, readied, can't be released.` };
+    by.reacted = true;
+  }
+  s.lasting = s.lasting!.filter((x) => x !== l);
+  if (!s.lasting.length) delete s.lasting;
+  if (!l.held!.keep) { delete by.concentrating; delete by.concentratingAt; delete by.concMeta; }
+  return { text: ` ${l.name}, readied, is released: ${by.name}'s Reaction.` };
+}

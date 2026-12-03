@@ -39,6 +39,7 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
   - Per-turn limits (Eldritch Blast's beams, Cleave, Sneak Attack, the smite) live in `scene.turn`.
   - Effects that run to the start or the end of someone's next turn (Vex, Sap, Slow) live in `scene.effects`. Each one counts down on its author's turn starts.
   - Spells' and features' lasting effects live in `scene.lasting`, one per creature they're on, with their mods copied in (an app can add its own). Those with a count (`left`: Dodge, Shield, Divine Favor) count down on their author's turn starts; a concentration spell's last until its concentration ends.
+  - A spell cast with the Ready action is a Lasting on its caster (`held`, with `conc` and `left: 0`), so whatever ends an effect ends the hold; the spell's own tool releases it, because every casting passes `takeMagic` and `castSlot`, which find it held (`src/ready.ts`).
   - The app calls `nextTurn(scene, actorId, rng)` (or `startTurn`, which rolls nothing) from its initiative tool. That turn is tracked: an attack by anyone else is off-turn (an opportunity attack), so the model needn't say so.
   - Without `startTurn`, an attack by a different actor starts that actor's turn, unless the model marks it `reaction`. This is a fallback; it misses a turn with no attack in it.
 
@@ -95,5 +96,6 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 
 The completion run (2026-12-01) is tracked in `docs/completion.md`.
 Features of level 17 and higher and the epic boons (C17, built 2026-12-03, plan `docs/plans/2026-12-03-c17-high-level.md`): `Combatant.scores` (an ability score, set only where a rule reads one: `str` for Indomitable Might, `str` or `dex` for Overwhelming Strike), `Combatant.prowess`, `Turn.apotheosis`; `capstones.ts` and `boons.ts`; `strokeOfLuck`, `prowess`, `fate` on the rolls; `castSlot` takes the Rng (the Boon of Spell Recall's d4); `land` takes the dealer (`by`: Overcome Defenses).
+Wards and a readied spell (C18, built 2026-12-03, plan `docs/plans/2026-12-03-c18-wards.md`): `Lasting.images`, `Lasting.sanctuary`, `Lasting.held`; `Mods.resist` may hold `"all"`; `wards.ts` (Mirror Image's d6s and Sanctuary's save in `attack`, the save in `save` and `damage`, Warding Bond's share last in `land`) and `ready.ts` (`act` `Ready` with `spell`); `attack` takes `instead` and answers `mirror` and `sanctuary`.
 Spell slots (opt-in), Arcane Recovery and Font of Magic: done 2026-12-01 (plan `docs/plans/2026-12-01-c3-spell-slots.md`).
 Limited-use features (opt-in), Cunning Action, Hide and Dodge as actions: done 2026-12-01 (plan `docs/plans/2026-12-01-c4-limited-uses.md`).

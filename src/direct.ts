@@ -11,6 +11,7 @@ import { armored, bearing, charmedBy, checkActs, reveal, endLasting } from "./la
 import { usesOf } from "./uses.ts";
 import { find, land, names } from "./scene.ts";
 import { darts } from "./spells.ts";
+import { sanctuary, unward } from "./wards.ts";
 import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
 
 /** damage rolled once and dealt to each target named (a creature named twice takes it twice: two darts); source names it. Magic Missile by
@@ -107,9 +108,16 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     soft.push(on);
   }
   const parts = rolled.map((p) => ({ type: p.type, amount: Math.max(0, p.r.total) })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
-  const hits: DamageResult["hits"] = [], lines: string[] = [];
+  const hits: DamageResult["hits"] = [], lines: string[] = [], turned = new Map<string, boolean>();
   for (const on of ons) {
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
+    // Sanctuary (wards.ts): Magic Missile's caster saves once for each warded creature its darts name; a failure loses them on it
+    if (darted && dealer && !turned.has(on.id)) {
+      const ward = sanctuary(s, dealer, on, rng);
+      turned.set(on.id, !!ward && !ward.saved);
+      if (ward) lines.push(ward.saved ? ward.text : `${ward.text} Magic Missile is lost on ${on.name}.`);
+    }
+    if (turned.get(on.id)) continue;
     if (darted && bearing(s, on).some((l) => l.name.trim().toLowerCase() === "shield")) { lines.push(`${on.name}'s Shield: no damage from Magic Missile.`); continue; }
     const eased = soft.includes(on) ? 5 * on.level! : 0;
     if (eased) lines.push(`${on.name}'s Slow Fall: ${Math.min(eased, parts[0]!.amount)} less.`);
@@ -119,8 +127,9 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (prone) on.conditions = [...(on.conditions ?? []), "Prone"];
     lines.push(l.text + (prone ? ` ${on.name} lands Prone.` : ""));
   }
+  const freed = dealer && hits.some((h) => h.dealt > 0) ? unward(s, dealer) : ""; // dealing damage ends a Sanctuary on the dealer
   const source = missile ? "Magic Missile" : input.source ?? (fallen ? `A ${input.fall}-foot fall` : "Damage");
-  return { scene: s, result: { source, amount: parts.reduce((n, p) => n + p.amount, 0), dice, hits, text: `${source}: ${dice}.${shields} ${lines.join(" ")}${slotted}` } };
+  return { scene: s, result: { source, amount: parts.reduce((n, p) => n + p.amount, 0), dice, hits, text: `${source}: ${dice}.${shields} ${lines.join(" ")}${slotted}${freed}` } };
 }
 
 /** conditions put on who. by and until: they last until the start or the end of by's next turn (Stunning Strike: the Monk's start), as an effect

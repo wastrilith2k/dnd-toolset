@@ -62,6 +62,7 @@ const attackInput = z.object({
   hold: z.boolean().optional().describe("true when the target can still react (Shield, Uncanny Dodge, Deflect Attacks, Parry, Stone's Endurance, Superior Hunter's Defense, or any reaction among its traits): a hit's damage is rolled but waits; then call react. Not for a hit with no reaction to wait for. A held hit carries no weapon mastery or Cunning Strike (a smite can follow it once react lands it), and a Sneak Attack it used stays used even if Shield turns it into a miss"),
   attack: z.string().describe('The attack\'s name as the attacker\'s attacks list it, e.g. "Rapier", "Eldritch Blast"'),
   target: who("Who is attacked"),
+  instead: who("Who is attacked instead if the target is under Sanctuary and the attacker fails its WIS save (the tool rolls it); left out, the attack is lost").optional(),
   mode: mode("attack roll (the Help action, an unseen attacker)"),
   cleave: z.boolean().optional().describe("true: Cleave's extra attack, when the last hit's result offered it"),
   reaction: z.boolean().optional().describe("true: an opportunity attack or other attack off the attacker's turn"),
@@ -165,10 +166,10 @@ const effectInput = z.object({
   caster: who("Who casts the spell or uses the feature"),
   careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the targets that automatically succeed (up to the caster's CHA modifier, at least 1)"),
   name: z.string().describe('The effect: "Bless", "Bane", "Shield of Faith", "Faerie Fire", "Haste", "Heroism", "Blur", "Mage Armor", "Barkskin", "Hold Person", "Hold Monster", ' +
-    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection", "See Invisibility", "Resistance" (the cantrip), "Reduce", "Power Word Stun", "Steady Aim", "Innate Sorcery"'),
+    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection", "See Invisibility", "Resistance" (the cantrip), "Reduce", "Power Word Stun", "Steady Aim", "Innate Sorcery", "Mirror Image", "Sanctuary" (dc), "Warding Bond" (another creature)'),
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
   level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level"),
-  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter). Power Word Stun needs it. For Enlarge or Reduce, give it only for an unwilling target, which then makes a CON save"),
+  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter). Power Word Stun and Sanctuary need it. For Enlarge or Reduce, give it only for an unwilling target, which then makes a CON save"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn; Aura of Protection: the Paladin's CHA). Mage Armor reads the target's own DEX: leave mod out unless the tool says the target has none, then give the target's DEX modifier"),
   skill: z.string().optional().describe("Guidance's skill"),
   extraAction: surge,
@@ -200,6 +201,8 @@ const regainInput = z.object({
 });
 
 const actInput = z.object({
+  spell: z.string().optional().describe('With Ready: the spell readied, cast now and held ("Fireball", "Hold Person", "Fire Bolt"). Its casting time must be an action'),
+  level: slot.optional().describe("With spell: the slot it is cast with (left out: its lowest for a spell the tools know by name; none for a cantrip)"),
   who: who("Who acts"),
   action: z.string().describe(`The action: ${ACTS.join(", ")}`),
   bonus: z.boolean().optional().describe("true: taken as a Bonus Action (Cunning Action's Dash or Disengage, or the feature named)"),
@@ -387,6 +390,8 @@ const ATTACK =
   "Elusive (no Advantage against it), the Boon of Irresistible Offense (Resistance to Bludgeoning, Piercing and Slashing ignored; its ability score added on a 20) and the Boon of Spell Recall's 1d4 for the slot are the tool's by the trait: never apply them. " +
   "What answers the roll after it is seen is asked beforehand and spent only when it changes the result: strokeOfLuck, prowess (Peerless Aim), fate (a Boon of Fate, with fatePenalty against a hit). " +
   "An attack off the attacker's turn spends its reaction (one a round, back on its turn); a Recharge attack waits for its recharge. " +
+  "Mirror Image and Sanctuary on the target are the tool's: on a hit it rolls a d6 for each duplicate, and a hit a duplicate takes reads hit: false with mirror (no damage: never apply any); against Sanctuary it rolls the attacker's WIS save first, and a failure attacks instead (when given) or loses the attack (sanctuary: lost, no roll). Never roll either yourself. " +
+  "A readied spell attack (act Ready with spell) is released by this call with the spell's name: the tool finds it held and spends the Reaction, no slot. " +
   "A spell attack spends the caster's slot or its listed uses of the spell, whichever the scene has; for a leveled spell the tool doesn't know by name give level, even its lowest, or no slot is spent. " +
   TURN_COSTS + "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
 
@@ -399,6 +404,7 @@ const SAVE =
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
   "tool's other save spells go through effect). With by and source naming a Recharge ability (Fire Breath), the tool spends it and rolls its " +
   "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it (Arcane Apotheosis's free option included). Indomitable Might's Strength score as a STR save's least total is the tool's; strokeOfLuck and fate (fateOn with several targets) are asked beforehand and spent only when they change the result. With by, a spell spends the caster's slot or listed uses, and an ability listed in uses (a monster's X/Day, Turn Undead's Channel Divinity) spends one. For a leveled spell the tool doesn't know by name, give spell: true and its level, or no slot is spent. " +
+  "A damaging spell the tool knows that is aimed at a creature under Sanctuary (Sacred Flame, Inflict Wounds, Disintegrate) rolls its caster's WIS save first, and is lost on that creature on a failure; an area never asks. A spell readied with act (Ready, spell) is released by this call as usual, with by: its Reaction, no slot, no action. " +
   TURN_COSTS + "Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
   "An {error} changed nothing.";
 
@@ -406,7 +412,9 @@ const EFFECT =
   "A spell or feature that lasts, on creatures: Bless, Bane, Shield of Faith, Faerie Fire, Haste, Heroism, Blur, Mage Armor, Barkskin, Hold Person, Hold " +
   "Monster, Hideous Laughter, Invisibility, Greater Invisibility, Enlarge, Divine Favor, Protection from Evil and Good, Slow, the Dodge action, Rage, Reckless Attack, " +
   "See Invisibility, Resistance (damageType), Reduce (dc for an unwilling target), Power Word Stun (dc; it goes by the target's HP), " +
-  "a Paladin's Aura of Protection (mod: its CHA modifier; targets: the creatures within 10 ft; end it when the Paladin can't act). Any other spell or feature that lasts " +
+  "a Paladin's Aura of Protection (mod: its CHA modifier; targets: the creatures within 10 ft; end it when the Paladin can't act), " +
+  "Mirror Image (attack rolls the d6s on each hit: never roll them), Sanctuary (give dc; attack, save and damage roll the attacker's WIS save themselves; for a damaging spell with no attack roll that the save tool doesn't know, roll save (WIS) for its caster first), " +
+  "Warding Bond (on another creature: +1 AC and saves, Resistance to all damage, and its caster takes the same damage by itself: never apply it; end it when they are more than 60 feet apart). Any other spell or feature that lasts " +
   "(Stoneskin, Protection from Energy, Aid, Magic Weapon, Fire Shield, Death Ward) goes through custom, with its mods: the tool applies them like the table's. Haste gives its extra action and its lethargy; a Rage ends unless an attack roll, a forced save or the Bonus Action (effect Rage again) extends it each turn. The tool " +
   "rolls a save spell's saves, records the effect, and from then on attack and save apply it themselves (Bless's d4, Shield of Faith's AC, " +
   "Faerie Fire's Advantage, Hold Person's Paralyzed). It keeps the caster's concentration: a new concentration spell ends the old one, and " +
@@ -442,6 +450,7 @@ const RESTORE =
 const ACT =
   "An action with no tool of its own: Dash, Disengage (no Opportunity Attacks on it for the rest of the turn), Help (target: the next attack roll on it by another " +
   "creature has Advantage; ally and skill: that ally's next check does), Ready, Search, Study, Utilize, Influence, Magic (a magic item or a magic ability with no tool). " +
+  "Ready with spell (and level) casts the spell now: its slot is spent and the caster concentrates on holding it until the start of its next turn (its earlier concentration ends). To release it, call the spell's own tool as usual before then (attack, save, effect, damage, heal, restore, with the caster): it takes the Reaction and nothing else. Not released, it is lost. A spell with two or more beams or rays can't be released off the caster's turn. " +
   "bonus: true takes it as a Bonus Action (Cunning Action, or the feature named). Bonus Action or Reaction with a feature spends one on a trait the tools don't resolve. " +
   "Call it for every such action, so the turn's economy stays true. " + TURN_COSTS + "An {error} changed nothing.";
 
@@ -460,7 +469,7 @@ const INITIATIVE =
 const DAMAGE =
   "Damage with no attack roll and no save: Magic Missile's darts (source and level: the tool knows their dice), Power Word Kill (source, by, one target: 100 HP or fewer dies, else 12d12), a fall (fall: its feet), a trap, a hit's extra damage the attack didn't roll. Rolled once " +
   "and dealt to each creature named (twice for two hits), through its resistances, concentration and death saves. A save's damage goes " +
-  "through save, an attack's through attack. Magic Missile cast by a creature takes by, with source and no damage: it is the Magic action and spends its slot. Never apply damage yourself. " + TURN_COSTS + "An {error} changed nothing.";
+  "through save, an attack's through attack. Magic Missile cast by a creature takes by, with source and no damage: it is the Magic action and spends its slot; against a creature under Sanctuary the tool rolls the caster's WIS save, and the darts on it are lost on a failure. Damage dealt with by ends a Sanctuary on the dealer. A Warding Bond's share to its caster is the tool's. Never apply damage yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const CONDITION =
   "Put conditions on a creature directly: a hit's Grappled or Prone (Stunning Strike goes through save, which rolls it and spends its Focus Point). Immunities " +

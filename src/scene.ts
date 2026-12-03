@@ -10,6 +10,7 @@ import type { Thrown } from "./saves.ts";
 import { has } from "./conditions.ts";
 import { pierces } from "./boons.ts";
 import { rally } from "./capstones.ts";
+import { bonded } from "./wards.ts";
 import type { Combatant, Scene } from "./types.ts";
 
 const key = (s: string) => s.trim().toLowerCase();
@@ -103,8 +104,9 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
   if (h.amount > 0 && on.regenerate?.stop && parts.some((p) => p.amount > 0 && has(on.regenerate!.stop, p.type.trim().toLowerCase()))) on.regenOff = true; // (a smite's part too)
   const hurt = h.amount > 0 ? (s.lasting ?? []).filter((l) => l.on === on.id && l.hurtEnds) : [];
   const broke = hurt.map((l) => ` ${l.name} ends on ${on.name} (damage).`).join("") + endLasting(s, (l) => hurt.includes(l));
+  const shared = bonded(s, on, h.amount, dropped, rng); // Warding Bond, last: its caster takes the same amount (wards.ts)
   return { amount: h.halved, dealt: h.amount, dropped, ...(c.conc ? { conc: c.conc } : {}),
-    text: `${h.amount} dealt${h.note}.${eased}${fort} ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${regen}${moves}${c.text}${again}${broke}` };
+    text: `${h.amount} dealt${h.note}.${eased}${fort} ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${regen}${moves}${c.text}${again}${broke}${shared}` };
 }
 
 /** c's own d20 from the model, refused for a creature that isn't a player once the scene marks any (`player`): the tool rolls the rest's dice */

@@ -4,6 +4,7 @@
 import { has } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { bearing } from "./lasting.ts";
+import { holding } from "./ready.ts";
 import { beginTurn } from "./scene.ts";
 import { spendUse } from "./uses.ts";
 import type { Combatant, Scene } from "./types.ts";
@@ -30,6 +31,7 @@ const counted = (s: Scene, by: Combatant) => !!s.turn?.tracked && s.turn.actor =
 /** the Magic action taken for what (mutates s): one a turn, as Action Surge's action can't be it. After an Attack action it needs extra: Action
  * Surge (once a turn) */
 export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean): { error: string } | undefined {
+  if (holding(s, by, what)) return undefined; // a readied spell's release: its Reaction, no action (ready.ts)
   if (!counted(s, by)) return undefined;
   const t = s.turn!;
   if (t.magic) return { error: `${by.name} has taken its Magic action this turn (${t.magic}): Action Surge's extra action can't be the Magic action.` };
