@@ -22,6 +22,8 @@ import type { Blow } from "./brutal.ts";
 import { boost, boostRefused, cut, cutter } from "./boosts.ts";
 import { fate, fateHolder, overwhelm, pierces } from "./boons.ts";
 import { stroke, strokeRefused } from "./capstones.ts";
+import { holding } from "./ready.ts";
+import { mirrored, sanctuary } from "./wards.ts";
 
 /** Potent Cantrip (the trait): whether this attack is a damage cantrip that deals half on a miss */
 const potent = (by: Combatant, atk: Attack, level: number) => !!atk.spell && level === 0 && !!atk.damage.length && has(by.traits, "potent cantrip");
@@ -82,7 +84,8 @@ export const CUNNING: Record<string, { name: string; cost: number; save?: "con" 
  * at level 2 adds 1d6, Scorching Ray's rays). metamagic: the attacker's Metamagic on a spell attack (metamagic.ts: Empowered, Seeking, Transmuted,
  * with transmute: the new damage type; Seeking's point is spent only on a miss) */
 export type Cunning = "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure" | "stealth";
-export interface AttackInput { /** Stroke of Luck: a miss's d20 becomes a 20 (capstones.ts); prowess: the Boon of Combat Prowess's Peerless Aim, a miss is a hit, once until the attacker's next turn starts; fate: the Boon of Fate's holder, its 2d4 a bonus on a miss or with fatePenalty a penalty on a hit (boons.ts) */ strokeOfLuck?: boolean; prowess?: boolean; fate?: string; fatePenalty?: boolean;
+export interface AttackInput { /** who is attacked instead if the attacker fails Sanctuary's save (wards.ts); left out, the attack is lost */ instead?: string;
+  /** Stroke of Luck: a miss's d20 becomes a 20 (capstones.ts); prowess: the Boon of Combat Prowess's Peerless Aim, a miss is a hit, once until the attacker's next turn starts; fate: the Boon of Fate's holder, its 2d4 a bonus on a miss or with fatePenalty a penalty on a hit (boons.ts) */ strokeOfLuck?: boolean; prowess?: boolean; fate?: string; fatePenalty?: boolean;
   /** Brutal Strike's effects (brutal.ts) */ brutal?: Blow[]; /** the Bard whose Cutting Words answers: off the roll, or with cutDamage off the damage */ cuttingWords?: string; cutDamage?: boolean;
   /** Peerless Skill: the Bard's own die on a miss */ peerless?: boolean; /** Horde Breaker: one more attack with the same weapon on a creature not attacked this turn */ horde?: boolean; /** a melee attack that would reduce the target to 0 HP knocks it out instead (1 HP, Unconscious) */ knockOut?: boolean; /** reroll the lowest die of the hit's weapon damage with Heroic Inspiration */ heroicDamage?: boolean; /** the attacker is within 5 ft of the target (left out: a melee attack is) */ within5?: boolean; level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean; free?: boolean }
 
@@ -102,6 +105,10 @@ export interface AttackResult {
   damage?: { parts: { type: string; amount: number }[]; dealt: number };
   /** hold: the hit's damage waits on scene.pending */
   pending?: true;
+  /** Mirror Image: a duplicate took the hit (hit is false, no damage): the d6s rolled and the duplicates left */
+  mirror?: { d6: number[]; left: number };
+  /** Sanctuary on the target named: the attacker's save was made, the attack went to `instead`, or it was lost (no attack roll) */
+  sanctuary?: "saved" | "redirected" | "lost";
   hp: number;
   dropped: boolean;
   text: string;
@@ -155,6 +162,21 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // a dying creature (a PC, an ally making death saves) can be attacked: the app counts the failures, the conditions make it Advantage and a crit
   if (on.dead) return { error: `${on.name} is dead: choose another target.` };
   if (!inPlay(on)) return { error: `${on.name} is at 0 HP: choose another target.` };
+  // Sanctuary (wards.ts), at targeting: the attacker's WIS save, before anything of the attack is spent. A failure with instead is this whole
+  // call again on the new target (one attack counted; a warded new target asks its own save); without it the attack is lost further down, once
+  // what it costs is spent. ponytail: the save's d20 is rolled before the call's later refusals, so a refused call rolls it again
+  const other = input.instead === undefined ? undefined : find(s, input.instead);
+  if (input.instead !== undefined) {
+    if (!other) return { error: `No combatant "${input.instead}" (instead). In the scene: ${names(s)}.` };
+    if (other === on || other === by) return { error: `instead names a creature other than the ${other === on ? "target" : "attacker"}: who is attacked if ${by.name} fails Sanctuary's save.` };
+    if (!inPlay(other)) return { error: `${other.name} is ${other.dead ? "dead" : "at 0 HP"}: instead names a creature that can be attacked.` };
+  }
+  const ward = sanctuary(s, by, on, rng);
+  if (ward && !ward.saved && other) {
+    const r = resolveAttack(s, { ...input, target: other.id, instead: undefined }, rng);
+    return "error" in r ? r : { scene: r.scene, result: { ...r.result, sanctuary: r.result.sanctuary === "lost" ? "lost" : "redirected", text: `${ward.text} ${by.name} attacks ${other.name} instead. ${r.result.text}` } };
+  }
+  const lost = !!ward && !ward.saved;
   // within 5 ft (the Prone and Critical Hit rules): as the call says; else a melee weapon, or a melee spell attack the table knows. A spell attack
   // it doesn't know is taken as ranged
   const near = input.within5 ?? (!found.ranged && (!found.spell || !!entry(ATTACK_SPELLS, found.name)?.melee));
@@ -237,9 +259,11 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     if (by.legendaryTurn === s.turn!.actor) return { error: `${by.name} has taken a legendary action after this turn already: one after each other creature's turn.` };
     if (left < 1) return { error: `${by.name} has no legendary action left this round: they come back at the start of its turn.` };
   }
-  if (off && !legendary && tracked && by.reacted) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
-  if (off && !legendary && s.turn?.disengaged && s.turn.actor === on.id) return { error: `${on.name} took the Disengage action: its movement provokes no Opportunity Attacks for the rest of this turn.` };
-  const noOA = off && !legendary ? bearing(s, by).find((l) => l.noOA || l.noReact) : undefined; // ponytail: every reaction attack counts as an opportunity attack
+  const hold = atk.spell ? holding(s, by, atk.name) : undefined, readied = !!hold; // a readied spell's release isn't an Opportunity Attack
+  // (the second half of a readied Ice Knife is the same Reaction as its first)
+  if (off && !legendary && tracked && by.reacted && !(hold?.held!.half && hold.held!.half !== "both")) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
+  if (off && !legendary && !readied && s.turn?.disengaged && s.turn.actor === on.id) return { error: `${on.name} took the Disengage action: its movement provokes no Opportunity Attacks for the rest of this turn.` };
+  const noOA = off && !legendary ? bearing(s, by).find((l) => (l.noOA && !readied) || l.noReact) : undefined; // ponytail: every reaction attack counts as an opportunity attack
   if (noOA?.noReact) return { error: `${by.name} can't take reactions (${noOA.name}).` };
   if (noOA) return { error: `${by.name} can't make Opportunity Attacks until the start of its next turn (${noOA.name}).` };
   const charge = tracked ? by.recharge?.find((r) => r.name.trim().toLowerCase() === atk.name.toLowerCase()) : undefined;
@@ -297,7 +321,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
       const slot = castSlot(s, by, atk.name, going ? 0 : level, rng, input.free, cast.def?.level, quick);
       if ("error" in slot) return slot;
       slotted = slot.text;
-      if (!off && cast.def?.burst) pair(s, by, cast.def.name, "attack", level);
+      if ((!off || readied) && cast.def?.burst) pair(s, by, cast.def.name, "attack", level);
     }
   }
   // an ability with its own uses (a monster's X/Day attack, a cantrip so listed): a spell of level 1 or higher paid above (castSlot)
@@ -342,6 +366,11 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     beam = { n: used + 1, of };
     // what this casting has chosen (Empowered and Seeking join it once paid, below)
     turn.beamMeta = { ...turn.beamMeta, [atk.name]: { names: [...(carried?.names ?? []), ...(meta?.names.filter((k) => !FREE.includes(k)) ?? [])], ...(transmuteTo ? { transmute: transmuteTo } : {}), level: carried?.level ?? input.level ?? cast.def?.level ?? 0 } };
+  }
+  if (lost) { // Sanctuary: the attack or spell is lost with what it cost, and no attack roll is made
+    const cast_ = atk.spell ? reveal(s, by) : ""; // a spell was cast; a weapon attack made no attack roll, so its Hidden or Invisibility stays (board D16)
+    return { scene: s, result: { attacker: by.name, attack: atk.name, target: on.name, d20: [], total: 0, ac: acOf(s, on).ac, hit: false, crit: false, beam, sanctuary: "lost", hp: on.hp, dropped: false,
+      text: `${ward!.text} ${by.name}'s ${atk.name} on ${on.name} is lost: no attack roll.${beam ? ` Beam ${beam.n} of ${beam.of}.` : ""}${count}${cast_}${began}${spent}${meta?.text ? ` ${meta.text}` : ""}` } };
   }
   const once = (k: string) => { if (beam) turn.beamMeta![atk.name]!.names.push(k); };
   if (meta?.has("extended") && cast.def && !cast.def.conc) return { error: `Extended Spell is for a spell with a duration of 1 minute or longer: ${cast.def.name} has none.` };
@@ -415,9 +444,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // a Stealth Attack leaves the Hide action's Invisible ("Hidden") in place through the roll (an Invisibility spell still ends); unhid ends it
   // after all, on a miss or when its Sneak Attack didn't pay the die. (An early return added after the roll must call unhid too: board.md D15)
   const seen = reveal(s, by, stealth ? "Hidden" : undefined) + endLasting(s, (l) => spentFx.includes(l));
-  let beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + conc + began + spent + (meta?.text ? ` ${meta.text}` : "");
+  let beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + conc + began + spent + (meta?.text ? ` ${meta.text}` : "") + (ward ? ` ${ward.text}` : "");
   const unhid = () => { beamText += reveal(s, by); };
-  const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total, ac, hit, crit, beam };
+  const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total, ac, hit, crit, beam, ...(ward ? { sanctuary: "saved" as const } : {}) };
   if (!hit) {
     unhid();
     const g = graze(atk), miss = `Miss: ${total} vs AC ${ac} (${rolled}${why && `; ${why}`}).${study(s, by, on)}`;
@@ -431,6 +460,15 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     return { scene: s, result: { ...base, damage: { parts: [g.part], dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${miss} Graze: ${g.part.amount} ${g.part.type}. ${l.text}${beamText}` } };
   }
 
+  // Mirror Image (wards.ts): "each time a creature hits you with an attack roll", so once hit is final and before anything a hit spends or rolls
+  // (Sneak Attack, Empowered Spell, the once-a-turn dice) and before a hit is held. A duplicate's hit is neither a hit on the creature nor a miss:
+  // no damage, no Graze, no Potent Cantrip
+  const dup = mirrored(s, by, on, rng);
+  if (dup?.left !== undefined) {
+    unhid(); // an attack roll was made, and no Sneak Attack paid for a Stealth Attack (board D15)
+    return { scene: s, result: { ...base, hit: false, crit: false, mirror: { d6: dup.d6, left: dup.left }, hp: on.hp, dropped: false, text: `Hit: ${total} vs AC ${ac} (${rolled}${why && `; ${why}`}), but${dup.text}${beamText}` } };
+  }
+  if (dup) beamText += dup.text;
   const marks = (s.marks ?? []).filter((mk) => mk.by === by.id && mk.on === on.id);
   // Cleave's attack and the off-hand attack add no ability modifier unless it is negative: the first part's dice carry it, so take it back off
   const lose = (input.cleave || (input.offhand && !has(by.traits, "two-weapon fighting"))) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : ""; // Two-Weapon Fighting keeps it

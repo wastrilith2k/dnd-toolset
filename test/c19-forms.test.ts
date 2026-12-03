@@ -9,7 +9,7 @@ import { seeded } from "../src/dice.ts";
 import type { Rng } from "../src/dice.ts";
 import { startTurn } from "../src/scene.ts";
 import type { Form, Scene } from "../src/types.ts";
-import { c, play, set } from "./features-helpers.ts";
+import { c, play, set, uses } from "./features-helpers.ts";
 import { faces, scene } from "./helpers.ts";
 
 const BAT = BEASTS["Giant Bat"]!, WOLF = BEASTS["Wolf"]!, BEAR = BEASTS["Brown Bear"]!;
@@ -292,7 +292,7 @@ test("Legendary Resistance and limited uses go with the stat block and come back
   const start = set(table(), "orc", { legendary: 3, uses: [{ name: "Fire Breath", left: 1, max: 2 }] });
   const { s, out } = await run(start, [poly("Orc"), ["save", { targets: ["Orc"], ability: "dex", dc: 30, conditions: ["Prone"] }]], seeded(3));
   fine(out);
-  assert.deepEqual([c(s, "orc").legendary, c(s, "orc").uses, c(s, "orc").conditions], [undefined, undefined, ["Prone"]]);
+  assert.deepEqual([c(s, "orc").legendary, c(s, "orc").uses, c(s, "orc").conditions], [undefined, [{ name: "Fire Breath", left: 0, max: 0, away: true }], ["Prone"]]);
   const back = c((await run(s, [["end", { who: "Tomas" }]])).s, "orc");
   assert.deepEqual([back.legendary, back.uses, back.conditions], [3, [{ name: "Fire Breath", left: 1, max: 2 }], ["Prone"]]);
 });
@@ -339,4 +339,80 @@ test("an effect's Resistance survives the swap; the creature's own goes with its
   assert.deepEqual([c(s, "goblin").tempHp, c(s, "goblin").resist], [BAT.hp - 5 - 10, undefined]);
   const back = await run(s, [["end", { who: "Tomas" }], hit("cold")]);
   assert.deepEqual([c(back.s, "goblin").hp, c(back.s, "goblin").resist], [25, ["cold"]]);
+});
+
+// the review of 394232d, and what C18 brought (Warding Bond, a readied spell, Sanctuary, Mirror Image)
+
+test("in a form a creature's own limited uses aren't the form's: Action Surge, Rage, Second Wind, Lay on Hands and its own action are refused, and come back unspent", async () => {
+  const own = [uses("Rage", 1, 2), uses("Action Surge", 1, 1), uses("Second Wind", 1, 1), uses("Lay on Hands", 10, 10), uses("Fire Breath", 1, 1)];
+  const start = set(table(), "goblin", { uses: structuredClone(own), attacksPerAction: 2 });
+  // (the Goblin's own tracked turn: its one attack is counted, so a second needs Action Surge)
+  const { s, out } = await run(startTurn((await run(start, [poly("Goblin")])).s, "goblin", seeded(1)), [["roll", { dice: "1d4" }],
+    ["attack", { attacker: "Goblin", attack: "Bite", target: "Orc" }],
+    ["attack", { attacker: "Goblin", attack: "Bite", target: "Orc", extraAction: true }],
+    ["effect", { caster: "Goblin", name: "Rage" }],
+    ["heal", { by: "Goblin", targets: ["Goblin"], source: "Second Wind", dice: "1d10+5" }],
+    ["heal", { by: "Goblin", targets: ["Goblin"], source: "Lay on Hands", amount: 5 }],
+    ["save", { by: "Goblin", source: "Fire Breath", ability: "dex", dc: 13, targets: ["Orc"], damage: [{ dice: "2d6", type: "fire" }] }]], seeded(7));
+  fine(out.slice(0, 2));
+  for (const o of out.slice(2)) assert.match(String(o.error), /is in another form: .* is its true form's/);
+  assert.deepEqual(forms(s).length, 1);
+  assert.equal((s.lasting ?? []).some((l) => l.name === "Rage"), false);
+  assert.deepEqual(c((await run(s, [["end", { who: "Tomas" }]])).s, "goblin").uses, own);
+});
+
+test("Animal Shapes and Shapechange take no dc: willing creatures only", async () => {
+  const { s, out } = await run(set(table(), "pc", { cr: 10 }), [["effect", { caster: "Tomas", name: "Animal Shapes", targets: ["Orc"], form: "Wolf", dc: 15 }], ["effect", { caster: "Tomas", name: "Shapechange", form: "Wolf", dc: 15 }]]);
+  assert.match(String(out[0]!.error), /willing creatures only/);
+  assert.match(String(out[1]!.error), /its caster only/);
+  assert.deepEqual([forms(s).length, slot(s, 8), slot(s, 9)], [0, 1, 1]);
+});
+
+test("transforming again takes a different form", async () => {
+  const shapes = (form: string): [string, object] => ["effect", { caster: "Tomas", name: "Animal Shapes", targets: ["Goblin"], form }];
+  const { s, out } = await run(table(), [shapes("Wolf"), shapes("wolf"), shapes("Giant Bat")]);
+  assert.match(String(out[1]!.error), /already a Wolf/);
+  assert.deepEqual([out[2]!.error, forms(s)[0]!.form], [undefined, "Giant Bat"]);
+});
+
+test("temporary HP replaced by none end Polymorph, as damage does", async () => {
+  const { s, out } = await run(table(), [poly("Goblin"), ["heal", { targets: ["Goblin"], temp: true, amount: 0, replaceTemp: true }]]);
+  fine(out);
+  assert.match(String(out[1]!.text), /Polymorph ends on Goblin \(no temporary HP left\)/);
+  assert.deepEqual([forms(s).length, c(s, "goblin").ac, c(s, "goblin").tempHp], [0, 13, undefined]);
+});
+
+test("Warding Bond on a polymorphed creature: its Resistance stays, and the form ends before the caster takes its share", async () => {
+  const start = set(table(), "goblin", { hp: 30, maxHp: 30 });
+  const hit = (n: number): [string, object] => ["damage", { targets: ["Goblin"], damage: [{ dice: String(n), type: "fire" }] }];
+  const { s, out } = await run(start, [["effect", { caster: "Orc", name: "Warding Bond", targets: ["Goblin"], free: true }], poly("Goblin"), hit(10), hit(40)]);
+  fine(out);
+  assert.deepEqual([c(s, "goblin").hp, c(s, "goblin").tempHp, c(s, "orc").hp, forms(s).length], [30 - (20 - (BAT.hp - 5)), undefined, 15 - 5 - 20 < 0 ? 0 : 15 - 5 - 20, 0]);
+  assert.match(String(out[3]!.text), /Polymorph ends on Goblin \(no temporary HP left\)\..*Warding Bond: Orc takes the same 20/);
+});
+
+test("a spell held readied when its caster is polymorphed: the hold and its concentration stay, the release is refused, and a Beast readies no spell", async () => {
+  const start = set(table(), "pc", { slots: [{ level: 3, left: 1, max: 1 }] });
+  const { s, out } = await run(start, [["act", { who: "Tomas", action: "Ready", spell: "Fireball", level: 3 }], ["effect", { caster: "Orc", name: "Polymorph", targets: ["Tomas"], form: "Giant Bat", free: true }],
+    ["save", { by: "Tomas", source: "Fireball", dc: 15, targets: ["Orc"] }], ["act", { who: "Tomas", action: "Ready", spell: "Fire Bolt", extraAction: true }]]);
+  fine(out.slice(0, 2));
+  assert.match(String(out[2]!.error), /is in a Polymorph: it can't cast spells/);
+  assert.match(String(out[3]!.error), /can't cast spells/);
+  assert.deepEqual([c(s, "pc").concentrating, (s.lasting ?? []).filter((l) => l.held).length, forms(s).length], ["Fireball", 1, 1]);
+});
+
+test("Sanctuary and Mirror Image stay on a creature that takes a form, and its Bite ends its Sanctuary", async () => {
+  const start = set(set(table(), "pc", { slots: [{ level: 2, left: 1, max: 1 }] }), "orc", { attacks: [{ name: "Greataxe", toHit: 5, damage: [{ dice: "1d12+3", type: "slashing" }] }] });
+  const cast: [string, object][] = [["effect", { caster: "Tomas", name: "Mirror Image" }], ["effect", { caster: "Goblin", name: "Sanctuary", targets: ["Tomas"], dc: 30, free: true }],
+    ["effect", { caster: "Goblin", name: "Polymorph", targets: ["Tomas"], form: "Giant Bat", free: true }]];
+  // Sanctuary: the Orc's WIS save (a 2) fails against DC 30, and its attack is lost
+  const lost = await run(start, [...cast, ["attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas" }]], faces([2, 20]));
+  fine(lost.out);
+  assert.deepEqual([lost.out[3]!.hit, c(lost.s, "pc").tempHp], [false, BAT.hp]);
+  assert.match(String(lost.out[3]!.text), /Sanctuary: .*is lost/);
+  // the Beast's own attack ends its Sanctuary; then a hit on it rolls Mirror Image's d6s, and a duplicate takes it
+  const bit = await run(start, [...cast, ["attack", { attacker: "Tomas", attack: "Bite", target: "Orc" }], ["attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas" }]], faces([15, 20], [3, 6], [19, 20], [5, 6], [1, 6], [1, 6]));
+  fine(bit.out);
+  assert.match(String(bit.out[3]!.text), /Sanctuary ends on Tomas/);
+  assert.deepEqual([bit.out[4]!.hit, c(bit.s, "pc").tempHp, (bit.s.lasting ?? []).find((l) => l.images)?.images, forms(bit.s).length], [false, BAT.hp, 2, 1]);
 });

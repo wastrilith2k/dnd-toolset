@@ -9,7 +9,7 @@ import { BLOWS } from "../src/brutal.ts";
 import { METAMAGIC, TRANSMUTE } from "../src/metamagic.ts";
 import { REGAINS } from "../src/regain.ts";
 import { SAVE_SPELLS } from "../src/spells.ts";
-import type { Combatant, Scene } from "../src/types.ts";
+import type { Combatant, Lasting, Scene } from "../src/types.ts";
 import { table } from "./party.ts";
 
 /** who has a trait at home: a spell's form takes its bearer's traits away for a while (forms.ts) */
@@ -19,6 +19,8 @@ export type Move = { tool: string; input: Record<string, unknown> };
 
 /** the widths of the slices below, added up: a slice past it would never be played (fight.ts checks every tool succeeded somewhere) */
 const TOTAL = 106;
+/** the spells the player readies (C18): any caster's, then the Wizard's own spell attacks */
+const READY = ["Fireball", "Hold Person", "Web", "Cure Wounds", "Mirror Image", "Magic Missile", "Fire Bolt", "Guiding Bolt", "Vampiric Touch"];
 
 export function mover(random: () => number) {
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!;
@@ -58,6 +60,33 @@ export function mover(random: () => number) {
     if (chance(0.01)) return { tool: "damage", input: { targets: [any().name], source: "Power Word Kill", by: actor().name, ...flag(0.5, "free") } };
     if (turn?.id === "fighter" && turn.attacks && chance(0.08)) return chance(0.5) ? { tool: "attack", input: { attacker: turn.name, attack: "Unarmed Strike", target: other(turn).name } } : { tool: "grapple", input: { attacker: turn.name, target: s.turn?.unarmed ? all.find((c) => c.id === s.turn!.unarmed)!.name : other(turn).name, punch: true } };
     { const down = all.find((x) => x.hp <= 0 && !x.dead && x.deathSaves && !x.stable); if (down && chance(0.05)) return { tool: "check", input: { who: actor().name, ability: "wis", stabilize: down.name, kit: true, ...flag(0.5, "extraAction") } }; }
+    // C18: a readied spell is released by its own tool, mostly on another creature's turn; a caster readies one on its own
+    const named = (id: string) => all.find((c) => c.id === id)!;
+    const release = (l: Lasting): Move => {
+      const by = named(l.by), n = l.name, level = maybe(0.1, "level", () => int(1, 4));
+      if (by.attacks?.some((a) => a.name === n)) return { tool: "attack", input: { attacker: by.name, attack: n, target: other(by).name, ...level } };
+      if (Object.values(SAVE_SPELLS).some((x) => x.name === n)) return { tool: "save", input: { targets: targets(), dc: 14, source: n, by: by.name, ...level } };
+      if (Object.values(HEALS).some((x) => x.name === n)) return { tool: "heal", input: { spell: n, by: by.name, targets: [any().name], mod: 3, ...level } };
+      if (n === "Magic Missile") { const on = other(by).name; return { tool: "damage", input: { targets: Array.from({ length: 2 + l.held!.level }, () => on), source: n, by: by.name, level: l.held!.level } }; }
+      return { tool: "effect", input: { caster: by.name, name: n, ...(n === "Mirror Image" ? {} : { targets: [other(by).name], dc: 14 }), ...level } };
+    };
+    const hold = (s.lasting ?? []).find((l) => l.held);
+    if (hold && chance(hold.by === turn?.id ? 0.15 : 0.5)) return release(hold);
+    if (turn?.slots && !s.turn!.acted && !s.turn!.magic && !s.turn!.attacks && chance(0.06))
+      return { tool: "act", input: { who: turn.name, action: "Ready", spell: pick(turn.id === "wizard" ? READY : READY.slice(0, 6)), ...maybe(0.15, "level", () => int(1, 4)), ...flag(0.05, "free") } };
+    // C18: the wards, cast by whoever's turn it is, then what each answers: a hit on the mirrored, an attack on the warded, damage on the bonded
+    if (turn?.slots && chance(0.04)) {
+      const name = pick(["Mirror Image", "Sanctuary", "Warding Bond"]);
+      return { tool: "effect", input: { caster: turn.name, name, ...(name === "Mirror Image" ? {} : { targets: [chance(0.15) ? turn.name : other(turn).name] }), ...maybe(0.9, "dc", () => int(12, 20)), ...flag(0.3, "free") } };
+    }
+    { const image = (s.lasting ?? []).find((l) => l.images), ward = (s.lasting ?? []).find((l) => l.sanctuary !== undefined), bond = (s.lasting ?? []).find((l) => l.name === "Warding Bond");
+      if (turn && image && image.on !== turn.id && turn.attacks?.length && chance(0.3)) return { tool: "attack", input: { attacker: turn.name, attack: pick(turn.attacks).name, target: named(image.on).name, mode: "advantage", ...flag(0.2, "hold") } };
+      if (turn && ward && ward.on !== turn.id && turn.attacks?.length && chance(0.3)) return { tool: "attack", input: { attacker: turn.name, attack: pick(turn.attacks).name, target: named(ward.on).name, ...maybe(0.5, "instead", () => any().name) } };
+      if (ward && chance(0.15)) { const by = pick(all.filter((c) => c.id !== ward.on)), on = named(ward.on).name;
+        return chance(0.3) ? { tool: "damage", input: { targets: [on, on, by.name], source: "Magic Missile", by: by.name, ...flag(0.7, "free") } }
+          : { tool: "save", input: { targets: [on], dc: 14, source: pick(["Sacred Flame", "Inflict Wounds", "Inflict Wounds", "Fireball"]), by: by.name, ...flag(0.7, "free") } }; }
+      if (ward && chance(0.05)) { const by = named(ward.on); return { tool: "damage", input: { targets: [other(by).name], damage: [{ dice: "1d6", type: "fire" }], by: by.name } }; }
+      if (bond && chance(0.2)) return { tool: "damage", input: { targets: [named(bond.on).name], damage: [{ dice: `${int(1, 6)}d6`, type: pick(["fire", "slashing", "psychic"]) }] } }; }
     // the actions with no tool of their own, mostly by whoever's turn it is
     if (chance(0.04)) {
       const by = actor(), action = pick(["Dash", "Disengage", "Help", "Help", "Ready", "Search", "Utilize", "Magic", "Bonus Action", "Reaction"]), trait = by.traits?.length ? pick(by.traits) : undefined;
@@ -67,7 +96,14 @@ export function mover(random: () => number) {
     // the Dragon's Fire Breath on its own turn is its action
     if (turn?.id === "dragon" && chance(0.12)) return { tool: "save", input: { targets: targets(), ability: "dex", dc: int(8, 19), by: "Dragon", source: "Fire Breath", damage: [{ dice: "6d6", type: "fire" }] } };
     // the Dragon's legendary action at the end of another creature's turn, as a save (a Tail Sweep)
+    { const dragon = all.find((c) => c.id === "dragon")!; // and as an attack (rare by the random flag alone since the form spells share the calls)
+      if (turn && turn !== dragon && dragon.legendaryActions && dragon.attacks?.length && chance(0.03)) return { tool: "attack", input: { attacker: "Dragon", attack: dragon.attacks[0]!.name, target: turn.name, legendaryAction: true } }; }
     if (turn && turn.id !== "dragon" && chance(0.08)) return { tool: "save", input: { targets: targets(), ability: "dex", dc: int(8, 19), by: "Dragon", source: "Tail Sweep", damage: [{ dice: "1d6", type: "bludgeoning" }], legendaryAction: true } };
+    // (rare since the form spells share the calls) a Rage that nothing extended ends with the turn; the Champion's own death save
+    if (turn && (s.lasting ?? []).some((l) => l.on === turn.id && l.name === "Rage") && chance(0.04)) return { tool: "turn", input: {} };
+    { const eased = (s.lasting ?? []).find((l) => l.reduce); // the Resistance cantrip's d4 off damage of its type
+      if (eased && chance(0.2)) return { tool: "damage", input: { targets: [all.find((c) => c.id === eased.on)!.name], damage: [{ dice: "2d6", type: eased.reduce!.type }] } }; }
+    { const defier = all.find((c) => c.dying && c.traits?.includes("Survivor")); if (defier && chance(0.3)) return { tool: "death_save", input: { who: defier.name } }; }
     // a Barbarian on its turn rages, and rages again (the Bonus Action that extends it) while it lasts
     if (turn?.traits?.some((k) => k === "Relentless Rage") && chance(0.3)) return { tool: "effect", input: { caster: turn.name, name: "Rage", level: 9 } };
     const cleave = s.turn?.cleave;
@@ -175,7 +211,7 @@ export function mover(random: () => number) {
         ...maybe(0.2, "mode", () => pick(["advantage", "disadvantage", "both"])), ...flag(0.07, "cleave"), ...flag(0.1, "reaction"), ...flag(0.12, "offhand"),
         ...flag(0.07, "flurry"), ...flag(0.07, "martialArts"), ...flag(0.15, "extraAction"), ...flag(0.3, "ally"), ...maybe(0.1, "cunning", () => pick(Object.keys(CUNNING))),
         ...maybe(0.04, "cunningAlso", () => pick(Object.keys(CUNNING))), ...(by.metamagic ? meta(0.25) : {}), ...maybe(0.15, "level", () => int(1, 5)), ...flag(0.05, "free"),
-        ...flag(0.08, "legendaryAction"), ...flag(0.1, "heroicDamage"), ...flag(0.1, "knockOut"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])), ...answers(by),
+        ...flag(0.08, "legendaryAction"), ...flag(0.1, "heroicDamage"), ...flag(0.1, "knockOut"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])), ...answers(by), ...maybe(0.04, "instead", () => any().name),
       };
       return { tool: "attack", input: chance(0.08) ? { ...input, hold: true } : input };
     }
@@ -226,7 +262,7 @@ export function mover(random: () => number) {
     if (slice(3)) { // the shape-changing spells, free half the time (the party's slots stop at level 4)
       const by = actor(), name = pick(["Polymorph", "Polymorph", "Animal Shapes", "Animal Shapes", "True Polymorph", "Shapechange"]), form = () => pick(shapes);
       return { tool: "effect", input: { caster: by.name, name, ...(name === "Shapechange" ? {} : { targets: name === "Animal Shapes" ? targets() : [any().name] }),
-        form: name === "Animal Shapes" && chance(0.3) ? [form(), form()] : form(), ...maybe(0.5, "dc", () => int(8, 19)), ...flag(0.5, "free"), ...flag(0.1, "extraAction") } };
+        form: name === "Animal Shapes" && chance(0.3) ? [form(), form()] : form(), ...maybe(name === "Polymorph" || name === "True Polymorph" ? 0.5 : 0.05, "dc", () => int(8, 19)), ...flag(0.5, "free"), ...flag(0.1, "extraAction") } };
     }
     if (slice(3)) return { tool: "wild_shape", input: { who: holding((c) => c.wild).name, beast: pick(beasts) } };
     if (slice(2)) return { tool: "font_of_magic", input: { who: holding((c) => c.sorcery).name, to: pick(["points", "slot"]), level: int(1, 5) } };

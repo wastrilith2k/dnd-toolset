@@ -7,13 +7,13 @@ import type { Combatant } from "./types.ts";
 export type Target = Pick<Combatant, "resist" | "vuln" | "immune" | "conditions">;
 const PHYSICAL = ["bludgeoning", "piercing", "slashing"];
 
-/** one damage type's amount on a target: Immunity makes it 0; else Resistance (the type, or Petrified: all damage) halves it, rounding down,
+/** one damage type's amount on a target: Immunity makes it 0; else Resistance (the type, "all" (Warding Bond), or Petrified: all damage) halves it, rounding down,
  * then Vulnerability doubles it. Each counts once, however many sources. note: what applied ("resisted: fire"), or "". pierce: the dealer's
  * Bludgeoning, Piercing and Slashing damage ignores Resistance, whatever gives it (the Boon of Irresistible Offense); Immunity and Vulnerability stay */
 export function adjust(amount: number, type: string, { resist, vuln, immune, conditions }: Target, pierce = false): { amount: number; note: string } {
   const t = type.trim().toLowerCase(), on = (l?: string[]) => !!t && !!l?.some((x) => x.toLowerCase() === t), n = Math.max(0, amount);
   if (on(immune)) return { amount: 0, note: `immune: ${t}` };
-  const would = on(resist) || !!conditions?.some((c) => c.toLowerCase() === "petrified"), skip = pierce && would && PHYSICAL.includes(t), res = would && !skip, vul = on(vuln);
+  const would = on(resist) || !!resist?.some((x) => x.toLowerCase() === "all") || !!conditions?.some((c) => c.toLowerCase() === "petrified"), skip = pierce && would && PHYSICAL.includes(t), res = would && !skip, vul = on(vuln);
   const why = [skip ? "Resistance ignored" : res ? "resisted" : "", vul ? "vulnerable" : ""].filter(Boolean).join(", ");
   return { amount: (res ? Math.floor(n / 2) : n) * (vul ? 2 : 1), note: why && `${why}: ${t || "untyped"}` };
 }

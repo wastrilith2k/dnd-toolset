@@ -8,9 +8,11 @@ import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { revive } from "./death.ts";
 import { takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
+import { heldLevel } from "./ready.ts";
 import { bearing, cureConditions, endLasting, entry, reveal } from "./lasting.ts";
 import { spendAbility, spendUse, usesOf } from "./uses.ts";
 import { find, names } from "./scene.ts";
+import { afterHurt } from "./forms.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 import { preserveLife } from "./preserve.ts";
 
@@ -50,7 +52,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   if (h && input.temp && !h.temp) return { error: `${h.name} heals: it gives no temporary HP.` };
   if (spell && !h) return { error: `${spell} isn't a heal this tool knows: ${Object.values(HEALS).map((x) => x.name).join(", ")}. Give its dice instead.` };
   if (input.amount !== undefined && (!Number.isInteger(input.amount) || input.amount < 0)) return { error: "amount is a whole number, 0 or more." };
-  const level = input.level ?? h?.level ?? 0;
+  const level = input.level ?? (h ? heldLevel(s, input.by, h.name) : undefined) ?? h?.level ?? 0;
   if (h?.level && (!Number.isInteger(level) || level < h.level || level > 9)) return { error: `${h.name} takes a level ${h.level} or higher slot.` };
   if (!input.targets.length) return { error: "Name at least one creature to heal." };
   const by = input.by ? find(s, input.by) : undefined;
@@ -133,7 +135,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
       const keep = !input.replaceTemp && (on.tempHp ?? 0) >= amount; // they don't stack: the creature picks (by default, the more)
       if (!keep) on.tempHp = amount;
       healed.push({ target: on.name, amount: keep ? 0 : amount, hp: on.hp, tempHp: on.tempHp ?? 0 });
-      lines.push(keep ? `${on.name} keeps its ${on.tempHp ?? 0} temporary HP (more than ${amount}).` : `${on.name} has ${amount} temporary HP.`);
+      lines.push((keep ? `${on.name} keeps its ${on.tempHp ?? 0} temporary HP (more than ${amount}).` : `${on.name} has ${amount} temporary HP.`) + afterHurt(s, on));
       continue;
     }
     const ended = cureConditions(s, on, h?.ends ?? []); // Heal's: they end whether or not it regains HP

@@ -11,6 +11,7 @@ import { fate, fateHolder } from "./boons.ts";
 import { stroke, strokeRefused } from "./capstones.ts";
 import { bearing, d20Dis, endConcentration, endLasting, release, rollDice } from "./lasting.ts";
 import { find, names, notPlayer } from "./scene.ts";
+import { unbond } from "./wards.ts";
 import type { Asked, Combatant, Outcome, Scene } from "./types.ts";
 
 const NONE = { success: 0, fail: 0 };
@@ -27,7 +28,7 @@ function dies(c: Combatant): void {
 /** c dies of something other than damage (Exhaustion 6; mutates s): dies, its concentration ends and its grapples let go. text */
 export function kill(s: Scene, c: Combatant): string {
   dies(c);
-  return endConcentration(s, c, " (dead)") + release(s, c);
+  return endConcentration(s, c, " (dead)") + release(s, c) + unbond(s, c);
 }
 
 /** c back up from 0 HP (mutates c, after its HP rose): no longer dying or Stable, the tally reset, its Unconscious gone, leaving it Prone (unless

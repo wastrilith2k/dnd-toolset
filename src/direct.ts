@@ -6,11 +6,13 @@ import type { Rng } from "./dice.ts";
 import { cantAct, exhaustion, has, inPlay, title } from "./conditions.ts";
 import { takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
+import { heldLevel } from "./ready.ts";
 import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, reveal, endLasting } from "./lasting.ts";
 import { usesOf } from "./uses.ts";
 import { find, land, names } from "./scene.ts";
 import { darts } from "./spells.ts";
+import { sanctuary, unward } from "./wards.ts";
 import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
 
 /** damage rolled once and dealt to each target named (a creature named twice takes it twice: two darts); source names it. Magic Missile by
@@ -25,7 +27,8 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   if (!input.targets.length) return { error: "Name at least one creature the damage hits." };
   const kill_ = /^power word kill$/i.test(input.source?.trim() ?? "");
   if (kill_ && (!input.by || input.targets.length !== 1 || input.damage?.length)) return { error: "Power Word Kill takes its caster (by) and one target, and no damage: the tool goes by the target's HP." };
-  const missile = darts(input.source, input.damage, input.targets, input.level);
+  const mmLevel = input.level ?? heldLevel(s, input.by, "Magic Missile"); // readied: released at its own level
+  const missile = darts(input.source, input.damage, input.targets, mmLevel);
   if (missile && "error" in missile) return missile;
   // a fall: 1d6 Bludgeoning a 10 ft, at most 20d6; it lands Prone unless it took none
   if (input.fall !== undefined && input.damage?.length) return { error: "Give fall or damage, not both." };
@@ -75,6 +78,9 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     const slot = castSlot(s, caster, "Power Word Kill", input.level ?? 9, rng, input.free, 9);
     if ("error" in slot) return slot;
     slotted = slot.text + reveal(s, caster);
+    const turned = sanctuary(s, caster, on, rng); // a damaging spell (it deals 12d12 above 100 HP): the caster's WIS save, or it is lost
+    if (turned && !turned.saved) return { scene: s, result: { source: "Power Word Kill", amount: 0, dice: "", hits: [], text: `Power Word Kill: ${turned.text} Power Word Kill is lost on ${on.name}.${slotted}` } };
+    if (turned) slotted += ` ${turned.text}`;
     if (inPlay(on) && on.hp <= 100) {
       const ward = (s.lasting ?? []).find((l) => l.on === on.id && l.ward); // Death Ward negates an effect that would kill without damage
       const end = ward ? ` ${ward.name} negates it, and ends.${endLasting(s, (l) => l === ward)}` : ` ${on.name} dies.${kill(s, on)}`;
@@ -89,7 +95,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (mute) return { error: `${by.name} is in a ${mute.name}: it can't cast spells.` };
     const acted = takeMagic(s, by, "Magic Missile", input.extraAction);
     if (acted) return acted;
-    const slot = castSlot(s, by, "Magic Missile", input.level ?? 1, rng, input.free, 1);
+    const slot = castSlot(s, by, "Magic Missile", mmLevel ?? 1, rng, input.free, 1);
     if ("error" in slot) return slot;
     slotted = slot.text + reveal(s, by); // casting it ends the caster's Invisibility
   }
@@ -107,9 +113,16 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     soft.push(on);
   }
   const parts = rolled.map((p) => ({ type: p.type, amount: Math.max(0, p.r.total) })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
-  const hits: DamageResult["hits"] = [], lines: string[] = [];
+  const hits: DamageResult["hits"] = [], lines: string[] = [], turned = new Map<string, boolean>();
   for (const on of ons) {
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
+    // Sanctuary (wards.ts): Magic Missile's caster saves once for each warded creature its darts name; a failure loses them on it
+    if (darted && dealer && !turned.has(on.id)) {
+      const ward = sanctuary(s, dealer, on, rng);
+      turned.set(on.id, !!ward && !ward.saved);
+      if (ward) lines.push(ward.saved ? ward.text : `${ward.text} Magic Missile is lost on ${on.name}.`);
+    }
+    if (turned.get(on.id)) continue;
     if (darted && bearing(s, on).some((l) => l.name.trim().toLowerCase() === "shield")) { lines.push(`${on.name}'s Shield: no damage from Magic Missile.`); continue; }
     const eased = soft.includes(on) ? 5 * on.level! : 0;
     if (eased) lines.push(`${on.name}'s Slow Fall: ${Math.min(eased, parts[0]!.amount)} less.`);
@@ -119,8 +132,9 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (prone) on.conditions = [...(on.conditions ?? []), "Prone"];
     lines.push(l.text + (prone ? ` ${on.name} lands Prone.` : ""));
   }
+  const freed = dealer && hits.some((h) => h.dealt > 0) ? unward(s, dealer) : ""; // dealing damage ends a Sanctuary on the dealer
   const source = missile ? "Magic Missile" : input.source ?? (fallen ? `A ${input.fall}-foot fall` : "Damage");
-  return { scene: s, result: { source, amount: parts.reduce((n, p) => n + p.amount, 0), dice, hits, text: `${source}: ${dice}.${shields} ${lines.join(" ")}${slotted}` } };
+  return { scene: s, result: { source, amount: parts.reduce((n, p) => n + p.amount, 0), dice, hits, text: `${source}: ${dice}.${shields} ${lines.join(" ")}${slotted}${freed}` } };
 }
 
 /** conditions put on who. by and until: they last until the start or the end of by's next turn (Stunning Strike: the Monk's start), as an effect

@@ -4,6 +4,7 @@
 import { has } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { bearing } from "./lasting.ts";
+import { dropHeld, holding } from "./ready.ts";
 import { beginTurn } from "./scene.ts";
 import { spendUse } from "./uses.ts";
 import type { Combatant, Scene } from "./types.ts";
@@ -30,6 +31,7 @@ const counted = (s: Scene, by: Combatant) => !!s.turn?.tracked && s.turn.actor =
 /** the Magic action taken for what (mutates s): one a turn, as Action Surge's action can't be it. After an Attack action it needs extra: Action
  * Surge (once a turn) */
 export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean): { error: string } | undefined {
+  if (holding(s, by, what)) return undefined; // a readied spell's release: its Reaction, no action (ready.ts)
   if (!counted(s, by)) return undefined;
   const t = s.turn!;
   if (t.magic) return { error: `${by.name} has taken its Magic action this turn (${t.magic}): Action Surge's extra action can't be the Magic action.` };
@@ -88,6 +90,12 @@ export function takeAction(s: Scene, by: Combatant, what: string, extra?: boolea
 /** a spell made as an attack and a save (Ice Knife and its burst) is one casting: whether this half's other half already paid for it (mutates s,
  * using it up). Else the caller takes the casting's action and slot, then pairs this half (pair) */
 export function paired(s: Scene, by: Combatant, name: string, half: "attack" | "save", level?: number): boolean | { error: string } {
+  const h = holding(s, by, name)?.held!.half ? holding(s, by, name)! : undefined; // readied (ready.ts): the hold keeps the pairing, on any turn
+  if (h && h.held!.half !== "both" && h.held!.half !== half) {
+    if (level !== undefined && level !== h.held!.level) return { error: `${name}'s attack and burst are one casting, at the same slot level: ${h.held!.level}, not ${level}.` };
+    dropHeld(s, by, h);
+    return true;
+  }
   const p = s.turn?.paired;
   if (!p || p.by !== by.id || p.name !== name || p.half === half) return false;
   if (level !== undefined && level !== p.level) return { error: `${name}'s attack and burst are one casting, at the same slot level: ${p.level}, not ${level}.` };
@@ -95,6 +103,8 @@ export function paired(s: Scene, by: Combatant, name: string, half: "attack" | "
   return true;
 }
 export const pair = (s: Scene, by: Combatant, name: string, half: "attack" | "save", level: number, rng?: Rng): string => {
+  const h = holding(s, by, name);
+  if (h?.held!.half === "both") { h.held!.half = half; return ""; } // a readied release: the other half is still held
   const began = s.turn ? "" : beginTurn(s, by.id, rng); // untracked, before any turn: the caster's turn starts, as its attack would start it
   if (s.turn!.actor === by.id) s.turn!.paired = { name, half, by: by.id, level };
   return began;

@@ -17,6 +17,10 @@
 //   and X/Day spells in uses aren't kept); rebuilding from scores and proficiency lists would.
 // - anatomy, speech, melded gear, "seen the creature", the components: the app's. Concentration's hour isn't counted; permanent is the caller's
 //   word that it passed; "on later turns" isn't checked. Leaving Animal Shapes with end takes no Bonus Action (as Wild Shape's).
+// - a hit held for a reaction (pending.ts) keeps the AC it was rolled against when a form begins or ends before it resolves; re-reading the AC
+//   at resolvePending would fix it.
+// - a spell held readied (ready.ts) stays held, with its concentration, when its caster takes a form that bars spells, but can't be released
+//   there (the releasing tool's own "can't cast spells"), so it is lost at the caster's next turn; a release that isn't a casting would let it go.
 // - cr stays the creature's own in a form: a second transformation is limited by the original's CR, not the form's.
 // - a form in Scene.forms is checked for its CR, type and size, not for being an SRD stat block: the app's data.
 import { BEASTS } from "./beasts.ts";
@@ -25,6 +29,7 @@ import { HIGH_BEASTS } from "./beasts-high.ts";
 import { has, inPlay, title } from "./conditions.ts";
 import { takeMagic } from "./economy.ts";
 import { endLasting } from "./lasting.ts";
+import { usesOf } from "./uses.ts";
 import { beginTurn, find } from "./scene.ts";
 import type { Combatant, Form, FormKept, Lasting, Scene, Size } from "./types.ts";
 
@@ -90,6 +95,11 @@ function wear(on: Combatant, form: Form, shape: Shape, own: Partial<Combatant>, 
     if (spells.length) on.attacks = [...(on.attacks ?? []), ...spells];
   }
   if (own.attacksPerAction !== undefined && on.attacksPerAction === undefined) on.attacksPerAction = 1; // a counted creature stays counted (economy.ts)
+  // a tracked feature stays tracked: "The target's game statistics are replaced by the stat block", so the uses its own stat block lists (Action
+  // Surge, Rage, Second Wind, Lay on Hands, a Breath Weapon) aren't the form's. Each is listed as away, which spendUse refuses, or the tools would
+  // take "not listed" for "the app's to count" and give the feature free. (A trait-gated feature is refused by the trait being gone.)
+  const away = (own.uses ?? []).filter((u) => !usesOf(on, u.name)).map((u) => ({ name: u.name, left: 0, max: 0, away: true as const }));
+  if (away.length) on.uses = [...(on.uses ?? []), ...away];
 }
 
 /** the form's line for the text: "Giant Bat (AC 13; Bite +5 (1d6+3 piercing))" */
@@ -133,7 +143,7 @@ export const reshapes = (s: Scene, by: Combatant, spell: string, targets: string
 
 /** the form spell's part of an effect call, before anything is spent (mutates s only when it finishes the call): an {error}; the call finished
  * ({text, on}: permanent, or transforming again); or each target's form, for resolveEffect to cast and shift */
-export function shapes(s: Scene, by: Combatant, ons: Combatant[], def: { name: string; shape?: true }, input: { form?: string | string[]; permanent?: boolean; extraAction?: boolean }): { error: string } | { text: string; on: string[] } | Map<Combatant, Form> {
+export function shapes(s: Scene, by: Combatant, ons: Combatant[], def: { name: string; shape?: true; unwilling?: unknown }, input: { form?: string | string[]; permanent?: boolean; extraAction?: boolean; dc?: number }): { error: string } | { text: string; on: string[] } | Map<Combatant, Form> {
   const shape = def.shape ? SHAPES[def.name] : undefined;
   if (!shape) return { error: `${input.form !== undefined ? "form" : "permanent"} is for Polymorph, Animal Shapes, Shapechange and True Polymorph (permanent: True Polymorph only): ${def.name} takes neither.` };
   if (input.permanent) { // "if you maintain Concentration on this spell for the full duration, the spell lasts until dispelled"
@@ -147,6 +157,8 @@ export function shapes(s: Scene, by: Combatant, ons: Combatant[], def: { name: s
     const on = held.map((l) => find(s, l.on)?.name ?? l.on);
     return { text: `True Polymorph${on.length ? ` on ${on.join(", ")}` : ""} now lasts until dispelled: ${by.name} no longer concentrates on it, and only end (Dispel Magic), death or Moonbeam ends it.`, on };
   }
+  // "Choose any number of willing creatures" (Animal Shapes); Shapechange is its caster's own
+  if (input.dc !== undefined && !def.unwilling) return { error: `${def.name} has no save: it takes ${def.name === "Shapechange" ? "its caster" : "willing creatures"} only, so an unwilling creature isn't transformed. Leave dc out.` };
   const asked = input.form === undefined ? [] : Array.isArray(input.form) ? input.form : [input.form];
   if (!asked.length) return { error: `${def.name} needs the form (form): the name of ${shape.beast ? "an SRD Beast (or a Beast in the scene's forms)" : "a creature in the scene's forms, or an SRD Beast"}.` };
   if (asked.length !== 1 && asked.length !== ons.length) return { error: `form is one form for every target, or a form for each target in targets' order: ${asked.length} forms for ${ons.length} target${ons.length === 1 ? "" : "s"}.` };
@@ -178,6 +190,8 @@ export function shapes(s: Scene, by: Combatant, ons: Combatant[], def: { name: s
   // transforming again: "On later turns, you can take a Magic action to transform the targets again" (Animal Shapes); "until you take a Magic
   // action to shape-shift into a different eligible form" (Shapechange). No slot; the temporary HP are the first form's
   if (!reshapes(s, by, def.name, ons.map((on) => on.id))) return chosen;
+  const same = ons.find((on) => key(formOf(s, on)?.form) === key(chosen.get(on)!.name));
+  if (same) return { error: `${same.name} is already a ${chosen.get(same)!.name}: transforming again takes a different form.` };
   const refused = takeMagic(s, by, def.name, input.extraAction);
   if (refused) return refused;
   const began = s.turn?.actor !== by.id && !s.turn?.tracked ? beginTurn(s, by.id).trim() : "", lines: string[] = [];
@@ -191,6 +205,7 @@ export function shapes(s: Scene, by: Combatant, ons: Combatant[], def: { name: s
 
 /** after damage on on (mutates s): a form that ends at 0 temporary HP (Polymorph) ends, and any spell's form ends once its bearer is out of play
  * (dead, or at 0 HP with no death saves: "You revert to your true form if you die"). text */
+// (heal calls it too: temporary HP replaced by none end Polymorph as damage does)
 export function afterHurt(s: Scene, on: Combatant): string {
   const gone = (s.lasting ?? []).filter((l) => l.on === on.id && !!l.form && ((l.tempEnds && !on.tempHp) || !inPlay(on)));
   if (!gone.length) return "";

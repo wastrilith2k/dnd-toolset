@@ -34,6 +34,7 @@ export const spendAbility = (c: Combatant, name: string): { error: string } | { 
 export function spendUse(c: Combatant, name: string, n = 1): { error: string } | { text: string } {
   const u = usesOf(c, name);
   if (!u) return { text: "" };
+  if (u.away) return { error: `${c.name} is in another form: ${u.name} is its true form's (the spell replaced its game statistics), not this form's.` };
   if (u.left < n) return { error: `${c.name} has ${u.left} of ${u.max} ${u.name} left${n > 1 ? `, not ${n}` : ""} (a rest brings it back).` };
   u.left -= n;
   return { text: ` ${u.name}: ${u.left} of ${u.max} left.` };

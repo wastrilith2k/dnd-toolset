@@ -1,19 +1,13 @@
 # Deferred: rules with a fixed answer that are not being built now
 
-The owner's call (2026-12-03, completion.md Q26): build the gaps an ordinary fight meets and the small ones (C14 to C16), and write the rest down. C17 (2026-12-03) then built the features of level 17 and higher and the epic boons, and C19 the shape-changing spells (Polymorph, Animal Shapes, Shapechange, True Polymorph). Each row here has status `deferred` in its coverage table. Until one is built, the rule is the model's or the app's; the last column says how to run it with what the tools have. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+The owner's call (2026-12-03, completion.md Q26): build the gaps an ordinary fight meets and the small ones (C14 to C16), and write the rest down. C17 (2026-12-03) then built the features of level 17 and higher and the epic boons, C18 (2026-12-03) Mirror Image, Sanctuary, Warding Bond and a spell cast with the Ready action, and C19 (2026-12-03) the shape-changing spells (Polymorph, Animal Shapes, Shapechange, True Polymorph): nothing is left to defer, and no coverage row has status `deferred`. A rule deferred later gets a row here. Each row here has status `deferred` in its coverage table. Until one is built, the rule is the model's or the app's; the last column says how to run it with what the tools have. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 
 ## Why these
 
 | Group | Why not now |
 |---|---|
-| Redirecting or sharing an attack or its damage | needs state the Scene doesn't have (duplicates, a ward that redirects targeting, a bond between two creatures) |
-| A readied spell | a spell cast now and released later: a slot, concentration and a trigger the app judges |
 
 ## The rows, and how to run each meanwhile
 
 | Rule | Meanwhile |
 |---|---|
-| Mirror Image | the model rolls a d6 for each duplicate (`roll`) before an `attack`, and doesn't call `attack` when a duplicate takes the hit |
-| Sanctuary | before targeting the warded creature, `save` (WIS) for the attacker; on a failure choose another target |
-| Warding Bond | `effect` `custom` for the +1 AC and saves and the Resistance; after damage, `damage` the same amount on the caster |
-| Ready: a readied spell | `effect` `custom` with `concentration` holds it; cast it as the reaction later with `free: true` and spend the slot yourself |

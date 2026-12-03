@@ -132,7 +132,7 @@ export interface Combatant {
   /** a Monk's Focus Points: all back on a Short or Long Rest (focus.ts) */
   focus?: { left: number; max: number };
   /** limited uses by feature, ability or spell name (a pool's left is its points); back: when they return (uses.ts). Only those listed are tracked */
-  uses?: { name: string; left: number; max: number; back?: "short" | "long" | "short-one"; /** a spell's uses: the level they cast it at (its lowest when unset) */ level?: number; /** it replaces one attack of the Attack action (a Breath Weapon), not the whole action */ replaces?: true }[];
+  uses?: { name: string; left: number; max: number; back?: "short" | "long" | "short-one"; /** a spell's uses: the level they cast it at (its lowest when unset) */ level?: number; /** it replaces one attack of the Attack action (a Breath Weapon), not the whole action */ replaces?: true; /** the feature is its true form's: a spell's form replaced the stat block that has it (forms.ts), so it can't be used */ away?: true }[];
   /** abilities of its uses paid as an attack or a save whose other half may still come (uses.ts spendHalf); cleared at every turn start */
   halves?: { name: string; from: "attack" | "save" }[];
   /** its spell slots by level (pact: Pact Magic's, back on a Short Rest): when set, casting spends them (slots.ts) */
@@ -157,8 +157,8 @@ export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: strin
 
 /** a lasting effect's changes to its bearer's rolls and defenses: attack, save: dice on its attack rolls and saves ("+1d4", "-1d4"); damage: on its
  * weapon hits (type: the weapon's when unset; melee: melee weapon attacks only); ac: added to its AC; acMin: its AC at least; base: a base AC before its DEX modifier (checks.dex; baseDex when it has none) and its shield, used while higher than its own, the bonuses adding to it (Mage Armor); against: on attack
- * rolls against it; advSaves: Advantage on those saves; advMelee: Advantage on its melee weapon attack rolls; resist: damage types it resists;
- * immune: conditions it can't have */
+ * rolls against it; advSaves: Advantage on those saves; advMelee: Advantage on its melee weapon attack rolls; resist: damage types it resists
+ * ("all": every damage, untyped too: Warding Bond); immune: conditions it can't have */
 export interface Mods {
   /** a number added to an attack roll on the bearer (Sundering Blow); Advantage on its spell attacks (Innate Sorcery) */
   plus?: number; advSpell?: true;
@@ -230,6 +230,13 @@ export interface Lasting {
   tempEnds?: true;
   /** a spell's area holds it (Web, Entangle): the caster keeps concentrating with no one in it */
   area?: true;
+  /** Mirror Image's duplicates left (wards.ts): a hit rolls a d6 for each */
+  images?: number;
+  /** Sanctuary's save DC (wards.ts): a creature that targets on with an attack roll or a damaging spell makes a WIS save against it first */
+  sanctuary?: number;
+  /** a spell cast with the Ready action and held by its caster's concentration (ready.ts): the slot level it was cast with; keep: the spell is
+   * itself a concentration spell of the save or attack tables, so its release goes on under the same concentration */
+  held?: { level: number; keep?: true; /** a spell made as an attack and a save (Ice Knife): "both" halves still held, else the half released: the other one comes free */ half?: "both" | "attack" | "save" };
 }
 
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam

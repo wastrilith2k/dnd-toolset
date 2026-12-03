@@ -15,6 +15,8 @@ import { castSlot } from "./slots.ts";
 import { apotheosis, spendMeta, incarnate } from "./metamagic.ts";
 import { reshapes, shapes, shift, unshift } from "./forms.ts";
 import { beginTurn, find, names } from "./scene.ts";
+import { holding } from "./ready.ts";
+import { BOND, rebond } from "./wards.ts";
 import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.ts";
 
 /** a curated effect. level: its lowest slot (0: a feature or an action, whose level input is its class level); save: the ability a target saves
@@ -26,6 +28,7 @@ interface Def {
   name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string, mod?: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
   /** a feature's effect needs the trait (or lists its uses); next: it is spent by the next attack roll; thisTurn: on its user's own turn, gone when the next one starts */ trait?: string; next?: "attack"; thisTurn?: true;
   unarmored?: true; /** its casting time, or its use, is a Bonus Action */ bonus?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; /** an unwilling creature's save, rolled when dc is given */ unwilling?: Ability; /** a Rage's clock */ rage?: true; /** the die damage of a chosen type falls by (Resistance); it takes hold only at this many HP or fewer, else Speed 0 (Power Word Stun); a save at the end of each of its turns ends it, with no first save */ reducing?: string; hpAtMost?: number; repeatSave?: Ability; /** a custom effect's: HP maximum, Death Ward, retaliation */ maxHp?: number; ward?: true; retaliate?: { dice: string; type: string }; noReact?: true;
+  /** Mirror Image's duplicates; wards: Sanctuary, which needs dc (wards.ts) */ images?: number; wards?: true;
   /** a spell that replaces its target's stat block with a form's (forms.ts SHAPES) */ shape?: true;
 }
 
@@ -53,6 +56,10 @@ export const EFFECTS: Record<string, Def> = {
   "guidance": { name: "Guidance", level: 0, cantrip: true, conc: true, mods: (_, skill) => ({ check: { dice: "+1d4", ...(skill ? { skill } : {}) } }), targets: 1 },
   "divine favor": { name: "Divine Favor", level: 1, bonus: true, mods: { damage: { dice: "1d4", type: "radiant", weapon: true } }, targets: "self", left: 9 },
   "see invisibility": { name: "See Invisibility", level: 2, mods: { seesInvisible: true }, targets: "self", left: 599 },
+  // the wards (wards.ts): attack rolls Mirror Image's d6s; attack, save and damage roll Sanctuary's save; land shares Warding Bond's damage
+  "mirror image": { name: "Mirror Image", level: 2, targets: "self", left: 9, images: 3 },
+  "sanctuary": { name: "Sanctuary", level: 1, bonus: true, targets: 1, left: 9, attackEnds: true, wards: true },
+  "warding bond": { name: BOND, level: 2, targets: 1, left: 599, mods: { ac: 1, saveAll: 1, resist: ["all"] } },
   "resistance": { name: "Resistance", level: 0, cantrip: true, conc: true, targets: 1, reducing: "1d4" },
   "reduce": { name: "Reduce", level: 2, conc: true, unwilling: "con", targets: 1, mods: { shrink: "1d4", disSaves: ["str"], disChecks: ["str"] } },
   // no save to resist it: it goes by Hit Points; the Stunned creature saves at the end of each of its turns
@@ -347,7 +354,8 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     const lg = takeLegendary(s, by);
     if (lg) return lg;
   }
-  const level = input.level ?? Math.max(1, def.level), stuck = cantAct(by);
+  // (a spell held readied is released at the level it was readied with)
+  const level = input.level ?? (holding(s, by, def.name)?.held!.level || Math.max(1, def.level)), stuck = cantAct(by);
   if (def.level && (!Number.isInteger(level) || level < def.level || level > 9)) return { error: `${def.name} takes a level ${def.level} or higher slot.` };
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
   // transforming a form spell's bearers again is a Magic action, not a casting: a caster in its own Animal Shapes can still do it
@@ -360,6 +368,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (def.name === "Guidance" && !input.skill?.trim()) return { error: "Guidance needs the skill it helps (skill)." };
   if (def.reducing && !WARDABLE.includes(input.damageType?.trim().toLowerCase() ?? "")) return { error: `${def.name} is against one damage type: give damageType (${WARDABLE.join(", ")}).` };
   if (def.repeatSave && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc): the creature saves against it at the end of its turns.` };
+  if (def.wards && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc): a creature that targets the warded one saves against it.` };
   if (def.save && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc).` };
   if (def.save && !input.targets?.length) return { error: `Name the creatures ${def.name} targets.` };
   if (def.level && made && !Number.isInteger(def.level)) return { error: "spellLevel is a whole number, 1 to 9." };
@@ -372,6 +381,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     ons.push(on);
   }
   if (def.targets === "self" && (ons.length !== 1 || ons[0] !== by)) return { error: `${def.name} is on ${by.name} only.` };
+  if (def.name === BOND && ons.includes(by)) return { error: `${BOND} is on another creature, never its caster: name it in targets.` };
   // a form spell (forms.ts): each target's form checked before anything is spent; permanent and transforming again finish the call here
   const forms = def.shape || input.form !== undefined || input.permanent ? shapes(s, by, ons, def, input) : undefined;
   if (forms && !(forms instanceof Map)) return "error" in forms ? forms : { scene: s, result: { name: def.name, caster: by.name, on: forms.on, text: forms.text } };
@@ -424,7 +434,8 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   const began = s.turn?.actor !== by.id && !s.turn?.tracked ? beginTurn(s, by.id).trim() : "";
   const mods = typeof def.mods === "function" ? def.mods(level, input.skill?.trim(), input.mod) : def.mods, lines: string[] = [], took: Combatant[] = [];
   let text = (def.conc || def.noSpells) && by.concentrating ? endConcentration(s, by, ` (${def.name} replaces it)`).trim() : "";
-  const old = endLasting(s, (l) => l.by === by.id && l.name === def.name && ons.some((o) => o.id === l.on)); // Barkskin twice: one each
+  const old = (def.name === BOND ? rebond(s, ons) : "") // cast again on either creature of a bond: that bond ends
+    + endLasting(s, (l) => l.by === by.id && l.name === def.name && ons.some((o) => o.id === l.on)); // Barkskin twice: one each
   const shown = def.level || def.cantrip ? reveal(s, by) : ""; // casting a spell ends the caster's Invisibility
   for (const on of ons) {
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
@@ -455,6 +466,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
       ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, magic: true as const, ...(on === heightened ? { dis: true as const } : {}), ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
       ...(def.left !== undefined ? { left: meta?.has("extended") ? Math.min(2 * def.left + 1, 14399) : def.left } : {}), ...(def.next ? { next: def.next } : {}), ...(def.thisTurn ? { thisTurn: true as const } : {}), ...(def.rage && has(by.traits, "persistent rage") ? { lapse: "out" as const, left: 99 } : def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
       ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}), ...(def.noReact ? { noReact: true as const } : {}),
+      ...(def.images ? { images: def.images } : {}), ...(def.wards ? { sanctuary: input.dc! } : {}),
       ...(def.maxHp ? { maxHp: def.maxHp } : {}), ...(def.ward ? { ward: true as const } : {}), ...(def.retaliate ? { retaliate: def.retaliate } : {}), ...(mods?.haste ? { lethargy: true as const } : {}),
       ...(def.rage && !has(by.traits, "persistent rage") ? { rage: { fresh: true as const, left: 100 } } : {}), // Persistent Rage needs no extending
       ...(def.reducing ? { reduce: { dice: def.reducing, type: input.damageType!.trim().toLowerCase() } } : {}), ...(def.repeatSave ? { repeat: { ability: def.repeatSave, dc: input.dc!, magic: true as const } } : {}),
@@ -470,7 +482,10 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     else delete by.concMeta;
   }
   const what = [...describe(mods), ...(def.temp ? [(input.mod ?? 0) > 0 ? `${input.mod} temporary HP at the start of each of its turns` : "no temporary HP (no mod given)"] : []), ...(def.conditions ? [def.conditions.join(" and ")] : []), ...(def.repeat && def.save ? [`a ${def.save.toUpperCase()} save at the end of each of its turns ends it`] : []),
-    ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.maxHp ? [`HP maximum and current HP +${def.maxHp} while it lasts`] : []), ...(def.ward ? ["the first drop to 0 HP leaves 1 HP, and it ends"] : []), ...(def.reducing ? [`${input.damageType!.trim()} damage it takes falls by ${def.reducing}, once a turn`] : []), ...(def.repeatSave ? [`a ${def.repeatSave.toUpperCase()} save at the end of each of its turns ends it`] : []), ...(def.retaliate ? [`a melee attacker within 5 ft who hits it takes ${def.retaliate.dice} ${def.retaliate.type}`] : []),
+    ...(def.images ? [`${def.images} duplicates: attack rolls a d6 for each on every hit against it, and on a 3 or higher a duplicate is hit instead`] : []),
+    ...(def.wards ? [`a creature that targets it with an attack roll or a damaging spell first makes a DC ${input.dc} WIS save (attack, save and damage roll it; for a damaging spell they don't know, roll save for its caster first) or loses the attack or spell; it ends once the bearer makes an attack roll, casts a spell or deals damage`] : []),
+    ...(def.name === BOND ? [`+1 on saves; each time it takes damage ${by.name} takes the same amount (the tools apply it); it ends if ${by.name} drops to 0 HP, and end it yourself when they are more than 60 feet apart`] : []),
+    ...(def.attackEnds && !def.wards ? ["it ends once the bearer makes an attack roll"] : []), ...(def.maxHp ? [`HP maximum and current HP +${def.maxHp} while it lasts`] : []), ...(def.ward ? ["the first drop to 0 HP leaves 1 HP, and it ends"] : []), ...(def.reducing ? [`${input.damageType!.trim()} damage it takes falls by ${def.reducing}, once a turn`] : []), ...(def.repeatSave ? [`a ${def.repeatSave.toUpperCase()} save at the end of each of its turns ends it`] : []), ...(def.retaliate ? [`a melee attacker within 5 ft who hits it takes ${def.retaliate.dice} ${def.retaliate.type}`] : []),
     ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed; a spell it casts with a Somatic component fails 25% of the time (roll that yourself: the tools don't know components)"] : []), ...(def.thisTurn ? ["this turn only"] : def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
   lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}${what.length ? `: ${what.join("; ")}` : " (recorded)"}.` : `${def.name} takes hold on no one.`);
   for (const on of took) { const t = checkActs(s, on); if (t) lines.push(t.trim()); }

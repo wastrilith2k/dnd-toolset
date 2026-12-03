@@ -14,8 +14,8 @@ const BEAST_STATS = new Set(Object.values(ALL_BEASTS).map((b) => `${b.ac} ${JSON
 // keys the tools add to or take off a creature in ordinary play: not part of "its own stat block came back whole"
 const COMES_AND_GOES = new Set(["regenOff", "legendarySpent", "legendaryTurn", "legendaryMax", "indomitableMax"]);
 const statKeys = (c: Combatant) => Object.keys(c).filter((k) => !KEPT.has(k) && !COMES_AND_GOES.has(k) && (c as unknown as Record<string, unknown>)[k] !== undefined).sort().join(" ");
-/** a creature's traits at home: a spell's form takes them away for a while, and what it did with one before (a mark's die, Peerless Aim) stands */
-const traitsOf = (id: string) => home.combatants.find((x) => x.id === id)?.traits ?? [];
+/** a creature's traits, and under a spell's form those it has at home: the form takes them away for a while, and what it did with one before (a mark's die, Peerless Aim) stands */
+const traitsOf = (s: Scene, id: string) => ((s.lasting ?? []).some((l) => l.on === id && !!l.form) ? home.combatants : s.combatants).find((x) => x.id === id)?.traits ?? [];
 const between = (x: number, lo: number, hi: number) => Number.isFinite(x) && x >= lo && x <= hi;
 
 /** the broken rules in s, [] when none */
@@ -32,7 +32,7 @@ export function broken(s: Scene): string[] {
     if (c.wild && !between(c.wild.left, 0, wildUses(c.wild.level))) say(c, `Wild Shape uses ${c.wild.left}`);
     if (c.exhaustion !== undefined && !between(c.exhaustion, 0, 6)) say(c, `Exhaustion ${c.exhaustion}`);
     if ((c.legendarySpent ?? 0) > (c.legendaryActions ?? 0)) say(c, "more legendary actions spent than it has");
-    if (c.prowess && !traitsOf(c.id).includes("Boon of Combat Prowess")) say(c, "Peerless Aim used without the boon");
+    if (c.prowess && !traitsOf(s, c.id).includes("Boon of Combat Prowess")) say(c, "Peerless Aim used without the boon");
     const conditions = (c.conditions ?? []).map((k) => k.toLowerCase());
     if (c.deathSaves && c.hp === 0 && !c.dead && !conditions.includes("unconscious") && !(c.immune ?? []).includes("unconscious")) say(c, "at 0 HP and not Unconscious");
     if (new Set(conditions).size !== conditions.length) say(c, `a condition twice: ${c.conditions}`);
@@ -51,6 +51,8 @@ export function broken(s: Scene): string[] {
     if (form && !inPlay(c)) say(c, `out of play, still in its ${form.form ?? "Beast"} form`);
     if (form?.tempEnds && !c.tempHp) say(c, `in ${form.name}'s form with no temporary HP`);
     if ((s.lasting ?? []).filter((l) => l.on === c.id && l.was).length > 1) say(c, "in two forms at once");
+    if (!form?.form && c.uses?.some((u) => u.away)) say(c, "out of a spell's form with a use still marked away");
+    if (form?.form && (form.was?.uses ?? []).some((u) => !c.uses?.some((x) => x.name === u.name))) say(c, "in a spell's form with one of its own uses unlisted (free to use)");
     if (!form && statKeys(c) !== statKeys(own)) say(c, `out of a form, its stat block's keys are "${statKeys(c)}", not "${statKeys(own)}"`);
     if (!form && (c.ac !== own.ac || JSON.stringify(c.attacks) !== JSON.stringify(own.attacks) || c.attacksPerAction !== own.attacksPerAction || JSON.stringify(c.saves) !== JSON.stringify(own.saves)))
       say(c, "out of a form, its own statistics didn't come back");
@@ -59,11 +61,16 @@ export function broken(s: Scene): string[] {
     const on = by.get(l.on), caster = by.get(l.by);
     if (!on || !caster) { bad.push(`${l.name}: on or by someone not in the scene`); continue; }
     if (l.conc && caster.concentrating !== l.name) bad.push(`${l.name} on ${on.name} needs ${caster.name}'s concentration, which is ${caster.concentrating ?? "on nothing"}`);
+    // C18: Mirror Image has 1 to 3 duplicates while it lasts; a Warding Bond is between two creatures, its caster alive; a readied spell is held
+    // by its own caster, with concentration, until its next turn
+    if (l.images !== undefined && !between(l.images, 1, 3)) bad.push(`${l.name} on ${on.name} with ${l.images} duplicates`);
+    if (l.name === "Warding Bond" && l.mods?.resist?.includes("all") && (on === caster || caster.dead)) bad.push(`Warding Bond on ${on.name} by ${caster.name}, who is ${on === caster ? "its own target" : "dead"}`);
+    if (l.held && (on !== caster || !l.conc || l.left === undefined || !between(l.held.level, 0, 9))) bad.push(`${l.name} held by ${caster.name}: on ${on.name}, conc ${l.conc}, left ${l.left}, level ${l.held.level}`);
     for (const k of l.conditions ?? []) if (!(on.conditions ?? []).some((x) => x.toLowerCase() === k.toLowerCase())) bad.push(`${l.name} holds ${k} on ${on.name}, who doesn't have it`);
   }
   for (const m of s.marks ?? []) if (by.get(m.by)?.concentrating !== m.spell) bad.push(`${m.spell} on ${m.on} without ${m.by}'s concentration`);
   // Foe Slayer: Hunter's Mark's die is a d10 for its holder, a d6 for anyone else
-  for (const m of s.marks ?? []) if (m.spell === "Hunter's Mark" && (m.die === "1d10") !== traitsOf(m.by).includes("Foe Slayer")) bad.push(`Hunter's Mark by ${m.by} with a ${m.die}`);
+  for (const m of s.marks ?? []) if (m.spell === "Hunter's Mark" && (m.die === "1d10") !== traitsOf(s, m.by).includes("Foe Slayer")) bad.push(`Hunter's Mark by ${m.by} with a ${m.die}`);
   // Beast Spells: a Wild Shape bars spells below Druid level 18 only
   for (const l of s.lasting ?? []) if (l.was && l.name === "Wild Shape" && !!l.noSpells !== ((by.get(l.on)?.wild?.level ?? 0) < 18)) bad.push(`Wild Shape on ${l.on}: noSpells ${!!l.noSpells} at Druid level ${by.get(l.on)?.wild?.level}`);
   const t = s.turn, actor = t && by.get(t.actor);

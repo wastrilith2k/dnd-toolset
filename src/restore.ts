@@ -8,12 +8,13 @@ import { takeBonus, takeMagic } from "./economy.ts";
 import { cureConditions, endLasting, entry, reveal } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import { castSlot } from "./slots.ts";
+import { heldLevel } from "./ready.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 type Kind = "stable" | "revive" | "lesser" | "greater";
 /** level: the spell's (0: a cantrip); minutes: how long a creature may have been dead; hp: what it returns with ("all": its maximum); penalty: the -4
  * to D20 Tests; bonus: its casting time is a Bonus Action; slow: its casting time is 1 hour */
-const RESTORES: Record<string, { name: string; level: number; kind: Kind; minutes?: number; hp?: number | "all"; penalty?: number; undead?: true; bonus?: true; slow?: true }> = {
+export const RESTORES: Record<string, { name: string; level: number; kind: Kind; minutes?: number; hp?: number | "all"; penalty?: number; undead?: true; bonus?: true; slow?: true }> = {
   "spare the dying": { name: "Spare the Dying", level: 0, kind: "stable" },
   "revivify": { name: "Revivify", level: 3, kind: "revive", minutes: 1, hp: 1 },
   "raise dead": { name: "Raise Dead", level: 5, kind: "revive", minutes: 10 * 24 * 60, hp: 1, penalty: 4, undead: true, slow: true },
@@ -38,7 +39,7 @@ export function resolveRestore(scene: Scene, input: RestoreInput, rng: Rng = Mat
   if (by.untrained) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   const mute = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
   if (mute) return { error: `${by.name} is in a ${mute.name}: it can't cast spells.` };
-  const level = input.level ?? sp.level;
+  const level = input.level ?? heldLevel(s, input.caster, sp.name) ?? sp.level;
   if (sp.level && (!Number.isInteger(level) || level < sp.level || level > 9)) return { error: `${sp.name} takes a level ${sp.level} or higher slot.` };
   let text = "";
   switch (sp.kind) {
