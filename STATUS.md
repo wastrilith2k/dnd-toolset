@@ -9,12 +9,12 @@ dev: npm ci && npm test (Node 22.18+); npm run typecheck; npm run playtest
 Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the AI SDK shape.
 
 ## Now
-- The completion run (`docs/completion.md`, C1 to C17; the rest deferred in `docs/coverage/deferred.md`) is on main, and C18 (Mirror Image, Sanctuary, Warding Bond, a readied spell) is built and in review on its branch: rules gaps, the turn's actions, spell slots, limited uses, a seeded playtest in `npm test`, a docs audit, the built rules checked against the SRD 5.2.1 text (`docs/srd-audit.md`), and the independent evaluation's findings (`docs/evaluation-2026-12-02.md`): reactions as tools, a generic lasting effect, Haste/Rage/Faerie Fire, crit range and reroll traits, legendary saves, knock-out, a `restore` tool, a `player` marker. `docs/coverage/` says rule by rule what is a tool, generic, the app's, excluded or still a gap.
+- The completion run (`docs/completion.md`, C1 to C18; the rest deferred in `docs/coverage/deferred.md`) is on main: rules gaps, the turn's actions, spell slots, limited uses, a seeded playtest in `npm test`, a docs audit, the built rules checked against the SRD 5.2.1 text (`docs/srd-audit.md`), and the independent evaluation's findings (`docs/evaluation-2026-12-02.md`): reactions as tools, a generic lasting effect, Haste/Rage/Faerie Fire, crit range and reroll traits, legendary saves, knock-out, a `restore` tool, a `player` marker. `docs/coverage/` says rule by rule what is a tool, generic, the app's, excluded or still a gap.
 
 ## Next
 - C17's 12 guesses are Q27 to Q38 in `docs/completion.md`.
-- C18's 9 guesses are Q39 to Q47 in `docs/completion.md`; it merges on its review's approval.
-- C19 (shape-changing spells, the 3 rows still deferred): planned, being built.
+- C18's 9 guesses are Q39 to Q47 in `docs/completion.md`.
+- C19 (shape-changing spells, the 3 rows still deferred): built on its branch, in review.
 - The owner reviews the questions and guesses in `docs/completion.md` (Q26 answered 2026-12-03).
 - Left out on purpose (say if wanted): distances and positions (so Repelling Blast), magic items beyond healing potions, narration and judgement features, a model-driven playtest of adventures.
 - Adoption (parked): solo-adventuring's `dnd-toolset-attack` needs its pin moved past 4564858 and its combat tested against the action and Bonus Action limits; its first deploy is not a plain pull (`docs/deploy-dnd-toolset.md` on that branch).
