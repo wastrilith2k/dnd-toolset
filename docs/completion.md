@@ -22,7 +22,7 @@
 | C12 | **What the tool rolls that the model can't change** (E4, E7): a crit range, reroll traits, once-a-turn rider dice, the turn's action for save-based and breath actions and legendary actions | merged 2026-12-02 (approved on the second pass) |
 | C13 | **Knock-out, revive, remove Exhaustion, a `player` marker for `d20`, and the coverage table** (E8, E9, E10) | merged 2026-12-02 (approved on the second pass) |
 | C14 | **Counted actions and reactions** (coverage gaps): Dash, Disengage, Help, Ready and the other actions with no tool, a monster's Bonus Action, reactions beyond `react`'s four (Counterspell, a monster's own), concentration on a spell with no condition or modifier | merged 2026-12-03 (approved on the second pass) |
-| C15 | **Roll modifiers**: seeing Invisible, Great Weapon and Two-Weapon Fighting, Advantage that belongs to a creature, armor training, damage-die mods, a bare die, Life Drain, Swarm | in review |
+| C15 | **Roll modifiers**: seeing Invisible, Great Weapon and Two-Weapon Fighting, Advantage that belongs to a creature, armor training, damage-die mods, a bare die, Life Drain, Swarm | merged 2026-12-03 (approved on the third pass) |
 | C16 | **Class features and resource trades**: Brutal Strike, Tactical Mind, Horde Breaker, Potent Cantrip, the Life domain's healing, Restoring Touch, Eldritch Smite, resources off a rest, reactions on others' rolls | next |
 
 **Not on the list** (see Q3): distances and positions, magic items and potion effects beyond healing, class features that are narration or judgement, and moving any app onto the library.
