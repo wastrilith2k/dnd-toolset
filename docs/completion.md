@@ -24,7 +24,7 @@
 | C14 | **Counted actions and reactions** (coverage gaps): Dash, Disengage, Help, Ready and the other actions with no tool, a monster's Bonus Action, reactions beyond `react`'s four (Counterspell, a monster's own), concentration on a spell with no condition or modifier | merged 2026-12-03 (approved on the second pass) |
 | C15 | **Roll modifiers**: seeing Invisible, Great Weapon and Two-Weapon Fighting, Advantage that belongs to a creature, armor training, damage-die mods, a bare die, Life Drain, Swarm | merged 2026-12-03 (approved on the third pass) |
 | C16 | **Class features and resource trades**: Brutal Strike, Tactical Mind, Horde Breaker, Potent Cantrip, the Life domain's healing, Restoring Touch, Eldritch Smite, resources off a rest, reactions on others' rolls | merged 2026-12-03 (approved on the third pass) |
-| C17 | **Features of level 17 and higher, and the epic boons** (14 deferred rows; plan `docs/plans/2026-12-03-c17-high-level.md`): Indomitable Might, Beast Spells, Survivor, Foe Slayer, Elusive, Stroke of Luck, Supreme Sneak, Arcane Apotheosis, Eldritch Master, the Boons of Combat Prowess, Fate, Irresistible Offense and Spell Recall | built, in review |
+| C17 | **Features of level 17 and higher, and the epic boons** (14 deferred rows; plan `docs/plans/2026-12-03-c17-high-level.md`): Indomitable Might, Beast Spells, Survivor, Foe Slayer, Elusive, Stroke of Luck, Supreme Sneak, Arcane Apotheosis, Eldritch Master, the Boons of Combat Prowess, Fate, Irresistible Offense and Spell Recall | merged 2026-12-03 (approved on the second pass) |
 
 **Not on the list** (see Q3): distances and positions, magic items and potion effects beyond healing, class features that are narration or judgement, and moving any app onto the library.
 
