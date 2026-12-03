@@ -52,7 +52,7 @@ const known = (t: Record<string, { name: string }>) => Object.values(t).map((x) 
 const attackInput = z.object({
   attacker: who("Who attacks"),
   knockOut: z.boolean().optional().describe("true: a melee attack that would reduce the target to 0 HP leaves it at 1 HP and Unconscious instead (Knocking Out a Creature)"),
-  hold: z.boolean().optional().describe("true when the target can still react (Shield, Uncanny Dodge, Deflect Attacks, Parry, Stone's Endurance, Superior Hunter's Defense, or any reaction among its traits): a hit's damage is rolled but waits; then call react. Not for a hit with no reaction to wait for. A held hit carries no weapon mastery, Cunning Strike or smite, and a Sneak Attack it used stays used even if Shield turns it into a miss"),
+  hold: z.boolean().optional().describe("true when the target can still react (Shield, Uncanny Dodge, Deflect Attacks, Parry, Stone's Endurance, Superior Hunter's Defense, or any reaction among its traits): a hit's damage is rolled but waits; then call react. Not for a hit with no reaction to wait for. A held hit carries no weapon mastery or Cunning Strike (a smite can follow it once react lands it), and a Sneak Attack it used stays used even if Shield turns it into a miss"),
   attack: z.string().describe('The attack\'s name as the attacker\'s attacks list it, e.g. "Rapier", "Eldritch Blast"'),
   target: who("Who is attacked"),
   mode: mode("attack roll (the Help action, an unseen attacker)"),

@@ -87,7 +87,7 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   if (guard) { s.lasting = (s.lasting ?? []).filter((x) => x !== guard); if (!s.lasting.length) delete s.lasting; }
   // the attacker's own turn's hit, landed: a smite or Punch and Grab follows it as it would an unheld one
   if (s.turn?.actor === by.id) {
-    if (p.melee) s.turn.lastHit = { by: by.id, on: on.id, crit: p.crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}), ...(p.knockOut ? { knockOut: true } : {}) };
+    if (p.smitable) s.turn.lastHit = { ...(p.great ? { great: true as const } : {}), by: by.id, on: on.id, crit: p.crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}), ...(p.knockOut ? { knockOut: true } : {}) };
     if (!p.outside && /unarmed strike/i.test(p.attack)) s.turn.unarmed = on.id;
   }
   const retort = (p.melee && p.near ? retaliate(s, by, on, rng) : "") + drain(s, on, l.dealt, parts, by.attacks?.find((x) => x.name === p.attack)?.lowersMax); // Fire Shield; Life Drain

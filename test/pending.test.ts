@@ -35,7 +35,7 @@ test("hold: the hit's damage is rolled, not applied; the scene keeps it pending;
   assert.equal(r.result.pending, true);
   assert.equal(r.result.damage, undefined);
   assert.equal(c(r.scene, "pc").hp, 30);
-  assert.deepEqual(r.scene.pending, { melee: true, near: true, by: "orc", on: "pc", attack: "Greataxe", d20: [15], total: 20, ac: 15, crit: false, parts: [{ type: "slashing", amount: 7 }], dice: "Greataxe 1d12+3 = [4] + 3 = 7 slashing" });
+  assert.deepEqual(r.scene.pending, { smitable: true, melee: true, near: true, by: "orc", on: "pc", attack: "Greataxe", d20: [15], total: 20, ac: 15, crit: false, parts: [{ type: "slashing", amount: 7 }], dice: "Greataxe 1d12+3 = [4] + 3 = 7 slashing" });
   assert.match(r.result.text, /^Hit: 20 vs AC 15\. Damage rolled, not applied yet: Greataxe 1d12\+3 = \[4\] \+ 3 = 7 slashing\. It waits for Tomas's reaction\.$/);
   assert.equal(ok(resolveAttack(armed(), { ...axe, hold: true }, faces([2, 20]))).scene.pending, undefined);
 });

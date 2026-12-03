@@ -140,3 +140,19 @@ test("a knocked out creature that then drops and rolls a natural 20 on its death
   assert.equal(out.up, true);
   assert.equal(p.m.scene.lasting?.length ?? 0, 0);
 });
+
+test("no Divine Smite after a held melee spell hit; Great Weapon Fighting floors the smite's dice too", async () => {
+  const grasp = play(startTurn(set(fight(), "pc", { attacks: [{ name: "Shocking Grasp", toHit: 40, spell: true, damage: [{ dice: "1d8", type: "lightning" }] }] }), "pc", seeded(1)));
+  await grasp.call("attack", { attacker: "Tomas", attack: "Shocking Grasp", target: "Orc", hold: true });
+  await grasp.call("react", { reaction: "none" });
+  assert.match(String((await grasp.call("smite", { caster: "Tomas", spell: "Divine Smite", level: 1 })).error), /melee weapon hit/);
+  for (const hold of [false, true]) {
+    const p = play(startTurn(set(fight(), "pc", { traits: ["Great Weapon Fighting"] }), "pc", seeded(1)), faces([15, 20], [4, 6], [4, 6], [4, 4], [1, 8], [2, 8]));
+    await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc", ...(hold ? { hold } : {}) });
+    if (hold) await p.call("react", { reaction: "none" });
+    const out = await p.call("smite", { caster: "Tomas", spell: "Divine Smite", level: 1 });
+    assert.equal(out.error, undefined);
+    assert.match(String(out.text), /1→3, 2→3/, String(hold));
+  }
+  assert.doesNotMatch(String(dndTools(() => memory(fight()).session).attack.inputSchema.toJSONSchema().properties!.hold && JSON.stringify(dndTools(() => memory(fight()).session).attack.inputSchema.toJSONSchema())), /Cunning Strike or smite/);
+});

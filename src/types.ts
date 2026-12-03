@@ -222,7 +222,7 @@ export interface Lasting {
  * none: Legendary Resistance kept it) */
 export interface Turn {
   actor: string; tracked?: true; beams?: Record<string, number>; cleave?: { from: string[]; attack: string } | "used";
-  sneak?: string[]; smite?: true; lastHit?: { by: string; on: string; crit: boolean; dealt: number; conc?: { total?: number }; /** the hit knocked its target out: a smite after it does too */ knockOut?: boolean };
+  sneak?: string[]; smite?: true; lastHit?: { great?: true; by: string; on: string; crit: boolean; dealt: number; conc?: { total?: number }; /** the hit knocked its target out: a smite after it does too */ knockOut?: boolean };
   /** the actor's Attack-action attacks this turn, the Attack actions it has taken (Action Surge: 2), its off-hand attack (attacksPerAction set) */
   attacks?: number; actions?: number; offhand?: true;
   /** a beam attack's beams this turn, set by its first (Scorching Ray at its slot: later rays needn't repeat level) */
@@ -270,7 +270,7 @@ export interface Turn {
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */
-export interface PendingHit { /** a Bonus Action's or Flurry's strike: Punch and Grab can't follow it */ outside?: true; /** the attacker chose to knock the target out instead of reducing it to 0 HP */ knockOut?: boolean; /** a melee attack roll (Parry, Fire Shield) */ melee?: boolean; /** from within 5 ft (Fire Shield) */ near?: boolean; by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
+export interface PendingHit { /** a melee weapon or Unarmed Strike hit: a smite follows it once it lands */ smitable?: true; /** Great Weapon Fighting's attack: a smite's dice are floored too */ great?: true; /** a Bonus Action's or Flurry's strike: Punch and Grab can't follow it */ outside?: true; /** the attacker chose to knock the target out instead of reducing it to 0 HP */ knockOut?: boolean; /** a melee attack roll (Parry, Fire Shield) */ melee?: boolean; /** from within 5 ft (Fire Shield) */ near?: boolean; by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
 
 /** order: the initiative order (ids, highest first), round: the current round (the turn tool's next actor and its count) */
 export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; lasting?: Lasting[]; turn?: Turn; pending?: PendingHit; order?: string[]; round?: number }
