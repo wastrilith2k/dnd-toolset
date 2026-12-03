@@ -51,6 +51,10 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
     s.lasting = [...(s.lasting ?? []), { name: react.name, by: on.id, on: on.id, mods: { ac: react.ac }, left: 0 }];
     shown += reveal(s, on); // a spell cast (Shield) ends the caster's Invisibility
   }
+  if (react.kind === "ac" && !p.crit && p.total < p.ac + plus && p.potent) {
+    const parts = p.parts.slice(0, p.potent), l = land(s, on, parts, rng, { halve: true });
+    return { scene: s, result: { ...base, ac: p.ac + plus, hit: false, damage: { parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `With +${plus} AC: ${p.total} vs AC ${p.ac + plus}, a miss.${shown} Potent Cantrip, half: ${l.text}${study(s, by, on)}` } };
+  }
   if (react.kind === "ac" && !p.crit && p.total < p.ac + plus)
     return { scene: s, result: { ...base, ac: p.ac + plus, hit: false, hp: on.hp, dropped: false, text: `With +${plus} AC: ${p.total} vs AC ${p.ac + plus}, a miss.${shown}${study(s, find(s, p.by)!, on)}` } };
   let reduced = "";

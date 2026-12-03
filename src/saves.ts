@@ -30,7 +30,7 @@ export interface Thrown { saved: boolean; d20: number[]; total?: number; auto?: 
  * Plant); succeeds: it succeeds unrolled, and why (Sleep on an elf); keep: Legendary Resistance isn't spent (failing changes nothing);
  * indomitable: a failure is rerolled with its level added (Indomitable, while it has a use); moot: the save's stated stakes (damage,
  * conditions) are the same either way, so a player's die (Heroic, Bardic, Indomitable) isn't spent on it */
-export interface ThrowOpts { moot?: boolean; heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean; careful?: boolean; /** a failure rerolled or added to: Dark One's Own Luck, Disciplined Survivor, a Bard's Countercharm */ darkLuck?: boolean; survivor?: boolean; charm?: Combatant; /** the conditions a failure would give, or this save would end (Fey Ancestry and the rest) */ against?: string[] }
+export interface ThrowOpts { moot?: boolean; heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean; careful?: boolean; /** a failure rerolled or added to: Dark One's Own Luck, Disciplined Survivor, a Bard's Countercharm */ darkLuck?: boolean; survivor?: boolean; charm?: { bard: Combatant; sung?: true }; /** the conditions a failure would give, or this save would end (Fey Ancestry and the rest) */ against?: string[] }
 
 /** the traits that give Advantage on saves against one condition */
 const RESILIENT: [string, string][] = [["poisoned", "Dwarven Resilience"], ["charmed", "Fey Ancestry"], ["frightened", "Brave"]];
@@ -49,9 +49,10 @@ function rescued(s: Scene, on: Combatant, dc: number, was: Thrown, rng: Rng, o: 
   }
   const again = (label: string, advantage?: string) => { const x = reroll(0, advantage); r = { ...x, text: `${r.text}; ${label}: ${x.text}` }; };
   if (!r.saved && o.survivor && (on.focus?.left ?? 0) > 0) { on.focus!.left -= 1; again(`Disciplined Survivor (${on.focus!.left} Focus left)`); }
-  if (!r.saved && o.charm && !(s.turn?.tracked && o.charm.reacted) && o.against?.some((x) => /^(charmed|frightened)$/i.test(x.trim()))) {
-    if (s.turn?.tracked) o.charm.reacted = true;
-    again(`${o.charm.name}'s Countercharm`, "Countercharm: Advantage");
+  if (!r.saved && o.charm && !o.charm.sung && o.against?.some((x) => /^(charmed|frightened)$/i.test(x.trim()))) {
+    o.charm.sung = true; // one Reaction, one reroll
+    if (s.turn?.tracked) o.charm.bard.reacted = true;
+    again(`${o.charm.bard.name}'s Countercharm`, "Countercharm: Advantage");
   }
   return r;
 }
@@ -98,7 +99,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
       r = { ...again, text: `${r.text}; Indomitable (+${on.level}, ${on.indomitable} left): ${again.text}` };
     }
   }
-  if (!auto && !o.succeeds) endLasting(s, (l) => l.on === on.id && l.next === "save"); // Staggering Blow: only the next one
+  endLasting(s, (l) => l.on === on.id && l.next === "save"); // Staggering Blow: only the next one, rolled or not
   if (!r.saved && !o.moot && reroll) r = rescued(s, on, dc, r, rng, o, reroll);
   if (!r.saved && !o.keep && (on.legendary ?? 0) > 0) {
     spendCounter(on, "legendary");
@@ -333,6 +334,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     if (mute) return { error: `${charm.name} is ${mute}: no Countercharm.` };
     if (!wants.some((k) => k === "Charmed" || k === "Frightened")) return { error: "Countercharm answers a save against being Charmed or Frightened: name it in conditions." };
   }
+  const song = charm && { bard: charm };
   let held = false;
   for (const on of ons) {
     const pressed = (meta?.has("heightened") && on === first) || marked === on.id;
@@ -343,7 +345,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     // a rider that would change something (Moonbeam's only a shape-shifted creature)
     const rides = !!def?.fail && (def.fail !== "revert" || !!(s.lasting ?? []).some((l) => l.on === on.id && l.was));
     const lands = tired || wants.some((k) => !has(armored(s, on, by).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
-    const t = saveThrow(s, on, input.ability, input.dc, rng, { darkLuck: lucky.includes(on), survivor: tough.includes(on), charm, against: wants, spell: magic, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !rides && hurts(share(false)) === hurts(share(true)),
+    const t = saveThrow(s, on, input.ability, input.dc, rng, { darkLuck: lucky.includes(on), survivor: tough.includes(on), charm: song, against: wants, spell: magic, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !rides && hurts(share(false)) === hurts(share(true)),
       moot: (parts.length > 0 || wants.length > 0 || tired) && !lands && !rides && hurts(share(false)) === hurts(share(true)),
       inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), heroic: (input.heroic ?? []).some((x) => find(s, x) === on),
       ...(care ? { succeeds: "Careful Spell", careful: true } : {}), ...spellThrow(def, on), ...(pressed ? { dis: ["Heightened Spell: Disadvantage", ...(spellThrow(def, on).dis ?? [])] } : {}) });

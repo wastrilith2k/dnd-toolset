@@ -10,7 +10,7 @@ const used = (s: Parameters<typeof c>[0], name: string) => c(s, "pc").uses!.find
 
 test("Disciple of Life adds 2 + the slot level; Supreme Healing takes the dice at their maximum", async () => {
   const cleric = (traits: string[]) => set(set(fight(), "pc", { traits }), "orc", { hp: 1 });
-  const cure = { targets: ["Orc"], spell: "Cure Wounds", by: "Tomas", level: 1, mod: 3, free: true };
+  const cure = { targets: ["Orc"], spell: "Cure Wounds", by: "Tomas", level: 1, mod: 3 };
   const life = play(cleric(["Disciple of Life"]), faces([4, 8], [4, 8]));
   await life.call("heal", cure);
   assert.equal(c(life.m.scene, "orc").hp, 1 + 11 + 3);

@@ -468,7 +468,7 @@ const HEAL =
 
 const SMITE =
   "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +
-  "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn, as a Bonus Action. The tool spends the caster's slot or listed uses when the scene has them (else spend it yourself). Never roll it by hand. " + TURN_COSTS + "An {error} changed nothing.";
+  "hit was a critical hit (Divine Smite: 1d8 more on a Fiend or an Undead). One a turn, as a Bonus Action. A Warlock's Eldritch Smite (the trait) is no spell: it spends a Pact slot, takes no Bonus Action, has its own once a turn, and adds 1d8 + 1d8 a slot level Force and Prone. The tool spends the caster's slot or listed uses when the scene has them (else spend it yourself). Never roll it by hand. " + TURN_COSTS + "An {error} changed nothing.";
 
 const GRAPPLE =
   "Grapple a creature (an Unarmed Strike's option, one of the Attack action's attacks): it makes a STR or DEX save (its better one) against " +

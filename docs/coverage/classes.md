@@ -39,7 +39,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Expertise, Jack of All Trades | 5854 | `app` | the sheet's `skills` and `checks` |
 | Font of Inspiration: uses back on a Short Rest | 5887 | `tool` | `uses` entry with `back: "short"` |
 | Font of Inspiration: a spell slot for a use | 5887 | `tool` | `regain` `Font of Inspiration` with `level` [run] |
-| Countercharm (reaction: reroll a failed save against Charmed or Frightened with Advantage) | 5894 | `tool` | `save` `countercharm` (the Bard) with `conditions` naming Charmed or Frightened: the first failure is rerolled with Advantage [run] |
+| Countercharm (reaction: reroll a failed save against Charmed or Frightened with Advantage) | 5894 | `tool` | `save` `countercharm` (the Bard) with `conditions` naming Charmed or Frightened: the first failure is rerolled with Advantage, one a call [run] |
 | Magical Secrets, Words of Creation | 5900 | `app` | spell lists |
 | Superior Inspiration (two uses back at Initiative) | 6097 | `app` | the app sets `uses` |
 | Lore: Cutting Words (reaction: subtract the die from an attack roll, check or damage roll) | 6727 | `tool` | `attack` `cuttingWords` (`cutDamage` for the damage), `check` `cuttingWords` [run] |
@@ -60,7 +60,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Divine Intervention | 7628 | `generic` | the spell's own tool with `free: true`; once a Long Rest is a `uses` entry of the app's |
 | Improved Blessed Strikes | 7737 | `generic` | `onceDice` 2d8; the cantrip's temporary HP through `heal` `temp` |
 | Greater Divine Intervention | 7752 | `app` | Wish is the DM's |
-| Life: Disciple of Life (2 + slot level more HP) | 8377 | `tool` | trait: `heal` with a table spell and its slot adds 2 + level [run] |
+| Life: Disciple of Life (2 + slot level more HP) | 8377 | `tool` | trait: `heal` with a table spell and its slot (not `free`) adds 2 + level [run] |
 | Life: Preserve Life (5 x level HP shared, no one above half) | 8417 | `tool` | `heal` `spell: "Preserve Life"` with `split` [run] |
 | Life: Blessed Healer | 8427 | `generic` | a second `heal` `amount` on the Cleric |
 | Life: Supreme Healing (dice at their maximum) | 8434 | `tool` | trait: `heal` takes a spell's or Channel Divinity's dice at their maximum [run] |
@@ -172,7 +172,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Precise Hunter (Advantage against the marked creature) | 13077 | `tool` | trait: Advantage on `attack` against its own Hunter's Mark [run] |
 | Foe Slayer (Hunter's Mark's die is a d10) | 13091 | `deferred` | the mark's die is always 1d6 |
 | Hunter: Colossus Slayer | 13456 | `tool` | `onceDice` with `hurtOnly`: once a turn, only on a creature missing HP [run] |
-| Hunter: Horde Breaker | 13461 | `tool` | `attack` `horde`; the 5 feet between the targets is the app's [run] |
+| Hunter: Horde Breaker | 13461 | `tool` | `attack` `horde` (a weapon attack, on a creature no attack roll of its targeted this turn); the 5 feet between the targets is the app's [run] |
 | Hunter: Hunter's Lore | 13442 | `app` | narration |
 | Hunter: Defensive Tactics | 13467 | `generic` | `mode: "disadvantage"` on the attacks it names |
 | Hunter: Superior Hunter's Prey | 13478 | `generic` | `damage` on the second creature with the mark's die |
@@ -187,7 +187,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Weapon Mastery | 13755 | `tool` | `attacks[].mastery` |
 | Cunning Action: Hide | 13773 | `tool` | `hide` with `cunning`: the Bonus Action [run] |
 | Cunning Action: Dash, Disengage | 13773 | `excluded` | distances |
-| Steady Aim | 13788 | `tool` | `effect` `Steady Aim` (trait); not having moved, and Speed 0 after, are the app's [run] |
+| Steady Aim | 13788 | `tool` | `effect` `Steady Aim` (trait) on its own turn, gone when the next turn starts; not having moved, and Speed 0 after, are the app's [run] |
 | Cunning Strike: Poison, Trip, Withdraw | 13824 | `tool` | `attack` `cunning`: the dice given up and the save rolled [run] |
 | Uncanny Dodge | 13838 | `tool` | `attack` `hold`, then `react` `reaction: "Uncanny Dodge"`: half [run] |
 | Evasion | 13843 | `tool` | trait [run] |
@@ -206,7 +206,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Innate Sorcery | 14596 | `tool` | `effect` `Innate Sorcery`: a Bonus Action, Advantage on spell attacks, its use spent; the DC + 1 is the model's `dc` [run] |
+| Innate Sorcery | 14596 | `tool` | `effect` `Innate Sorcery` (the trait, or `uses` listing it): a Bonus Action, Advantage on spell attacks, its use spent; the DC + 1 is the model's `dc` [run] |
 | Font of Magic | 14611 | `tool` | `font_of_magic`: a slot to points, or points to a slot (Bonus Action) [run] |
 | Metamagic: Careful, Distant, Empowered, Extended, Heightened, Quickened, Seeking, Subtle, Transmuted, Twinned | 14675 | `tool` | `metamagic` on `save`, `attack`, `effect`: points spent, option applied [run] |
 | Sorcerous Restoration | 14711 | `tool` | `rest` Short: points back up to half, with a `uses` entry of that name |

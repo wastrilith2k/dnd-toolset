@@ -21,13 +21,8 @@ import { blows, brutalDice, brutalRefused } from "./brutal.ts";
 import type { Blow } from "./brutal.ts";
 import { boost, boostRefused, cut, cutter } from "./boosts.ts";
 
-/** Potent Cantrip (the trait): a missed damage cantrip still deals half its damage (mutates s) */
-function potent(s: Scene, by: Combatant, on: Combatant, atk: Attack, level: number, rng: Rng): string {
-  if (!atk.spell || level !== 0 || !atk.damage.length || !has(by.traits, "potent cantrip")) return "";
-  const parts = atk.damage.map((p) => ({ type: p.type, r: rollPart(p.dice, rng) }));
-  const l = land(s, on, parts.map((p) => ({ type: p.type, amount: p.r.total })), rng, { halve: true });
-  return ` Potent Cantrip, half: ${parts.map((p) => `${p.r.text} ${p.type}`).join(", ")}. ${l.text}`;
-}
+/** Potent Cantrip (the trait): whether this attack is a damage cantrip that deals half on a miss */
+const potent = (by: Combatant, atk: Attack, level: number) => !!atk.spell && level === 0 && !!atk.damage.length && has(by.traits, "potent cantrip");
 
 /** a Cunning Strike after the hit's damage (asked; done: its Sneak Attack paid the die): DC 8 + DEX (checks.dex) + Proficiency Bonus. Poison: a
  * CON save or Poisoned for 1 minute, the save again at the end of each of its turns; Trip: a DEX save or Prone (Large or smaller); Withdraw: told
@@ -242,13 +237,13 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const per = tracked ? (slowed ? 1 : by.attacksPerAction) : undefined, counts = !!per && !off && !atk.spell && !input.cleave && !input.offhand && !input.flurry && !input.martialArts && !input.horde;
   if (input.horde) {
     if (!has(by.traits, "horde breaker")) return { error: `${by.name} has no Horde Breaker (the trait).` };
-    if (off || atk.spell || input.cleave || input.offhand) return { error: "Horde Breaker is one more weapon attack on the Ranger's own turn, by itself." };
+    if (off || atk.spell || /unarmed strike/i.test(atk.name) || input.cleave || input.offhand) return { error: "Horde Breaker is one more weapon attack on the Ranger's own turn, by itself." };
     if (turn.horde) return { error: "Horde Breaker is once a turn." };
     if (turn.weapon !== atk.name) return { error: `Horde Breaker's attack is with the weapon just used${turn.weapon ? ` (${turn.weapon})` : ": none yet this turn"}.` };
     if (turn.swung?.includes(on.id)) return { error: `Horde Breaker's attack is on a creature not attacked this turn, not ${on.name}.` };
     turn.horde = true; // ponytail: that it stands within 5 ft of the first target is the app's
   }
-  if (!off && !atk.spell && has(by.traits, "horde breaker")) { turn.swung = [...(turn.swung ?? []), on.id]; turn.weapon = atk.name; }
+  if (!off && has(by.traits, "horde breaker")) { turn.swung = [...(turn.swung ?? []), on.id]; if (!atk.spell && !/unarmed strike/i.test(atk.name)) turn.weapon = atk.name; }
   if ([input.offhand, input.flurry, input.martialArts].filter(Boolean).length > 1) return { error: "One of offhand, flurry or martialArts: each is its own attack." };
   const unarmed = /unarmed strike/i.test(atk.name);
   if ((input.flurry || input.martialArts) && !unarmed) return { error: `${input.flurry ? "Flurry of Blows" : "Martial Arts' Bonus Action strike"} is an Unarmed Strike, not ${atk.name}.` };
@@ -393,7 +388,12 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + conc + began + spent + (meta?.text ? ` ${meta.text}` : "");
   const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total, ac, hit, crit, beam };
   if (!hit) {
-    const g = graze(atk), miss = `Miss: ${total} vs AC ${ac} (${rolled}${why && `; ${why}`}).${study(s, by, on)}${potent(s, by, on, atk, input.level ?? cast.def?.level ?? 0, rng)}`;
+    const g = graze(atk), miss = `Miss: ${total} vs AC ${ac} (${rolled}${why && `; ${why}`}).${study(s, by, on)}`;
+    if (potent(by, atk, input.level ?? cast.def?.level ?? 0)) {
+      const rolled = atk.damage.map((p) => ({ type: transmuteTo ? transmuted(p.type, transmuteTo) : p.type, r: rollPart(p.dice, rng) })), parts = rolled.map((p) => ({ type: p.type, amount: p.r.total }));
+      const l = land(s, on, parts, rng, { halve: true });
+      return { scene: s, result: { ...base, damage: { parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${miss} Potent Cantrip, half: ${rolled.map((p) => `${p.r.text} ${p.type}`).join(", ")}. ${l.text}${beamText}` } };
+    }
     if (!g.part) return { scene: s, result: { ...base, hp: on.hp, dropped: false, text: `${miss}${g.note}${beamText}` } };
     const l = land(s, on, [g.part], rng);
     return { scene: s, result: { ...base, damage: { parts: [g.part], dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${miss} Graze: ${g.part.amount} ${g.part.type}. ${l.text}${beamText}` } };
@@ -454,12 +454,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     let left = cut;
     rolls = rolls.map((x) => { const took = Math.min(left, Math.max(0, x.total)); left -= took; return took ? { ...x, total: x.total - took, text: `${x.text}, ${l.name} -${took} = ${x.total - took}` } : x; });
   }
-  // Cutting Words on the damage roll
+  // Cutting Words on the damage roll: its die now, off the dice once they're all rolled (Sneak Attack's too)
   const dulled = bard && input.cutDamage ? cut(s, bard, rng) : undefined;
-  if (dulled) {
-    let left = dulled.off;
-    rolls = rolls.map((x) => { const took = Math.min(left, Math.max(0, x.total)); left -= took; return took ? { ...x, total: x.total - took, text: `${x.text}${dulled.text}: ${x.total - took}` } : x; });
-  }
   const parts = asked.map((p, i) => ({ ...p, r: rolls[i]! }));
   // Sneak Attack: once per turn (the turn it is made on, an opportunity attack's included), a Finesse or Ranged weapon, Advantage or an ally by
   // the target without Disadvantage; not spent on a blow that drops the target by itself
@@ -470,7 +466,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const used = s.turn ?? (s.turn = { actor: "" }), type = atk.damage[0]!.type, dfn = armored(s, on), lands = defended(dfn, [{ amount: 100, type }]).amount > 0; // not on an immunity (a probe Resistance can't halve to nothing)
   // against Undead Fortitude a blow that drops it may not keep it down: Sneak Attack raises the save's DC, so it isn't held back
   const fortitude = has(on.traits, "undead fortitude") && !crit && type.trim().toLowerCase() !== "radiant";
-  if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && (fortitude || defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount < on.hp + (on.tempHp ?? 0))) {
+  if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && (fortitude || defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount - (dulled?.off ?? 0) < on.hp + (on.tempHp ?? 0))) {
     // Cunning Strike: its dice come off before the roll (all of them, when there are just enough). Not on a held hit: its effect would come after a
     // reaction it can't wait for
     const n = /^\s*(\d+)d6\s*$/.exec(by.sneak!);
@@ -479,9 +475,19 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     if (!sneak.startsWith("0d")) parts.push({ dice: sneak, type, label: "Sneak Attack", r: roll(crit ? doubled(sneak) : sneak, rng) });
     used.sneak = [...(used.sneak ?? []), by.id];
   }
+  if (dulled) {
+    let left = dulled.off, said = dulled.text;
+    for (const p of parts) {
+      const took = Math.min(left, Math.max(0, p.r.total));
+      if (!took) continue;
+      p.r = { ...p.r, total: p.r.total - took, text: `${p.r.text}${said}: ${p.r.total - took}` };
+      left -= took;
+      said = "; Cutting Words' rest";
+    }
+  }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
   if (input.hold) { // ponytail: no mastery or Cleave on a held hit (a foe's, on a PC who can react); a spell's rider lands with it (pending.ts)
-    s.pending = { ...(input.knockOut ? { knockOut: true } : {}), ...(melee ? { smitable: true as const } : {}), ...(great ? { great: true as const } : {}), ...(outside ? { outside: true as const } : {}), melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
+    s.pending = { ...(input.knockOut ? { knockOut: true } : {}), ...(potent(by, atk, input.level ?? cast.def?.level ?? 0) ? { potent: atk.damage.length } : {}), ...(melee ? { smitable: true as const } : {}), ...(great ? { great: true as const } : {}), ...(outside ? { outside: true as const } : {}), melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
       text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}${luckyDamage}${paid && ` ${paid}.`}` } };
   }

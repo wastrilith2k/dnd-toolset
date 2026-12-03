@@ -25,17 +25,18 @@ export const brutalDice = (by: Combatant) => `${(by.level ?? 0) >= 17 ? 2 : 1}d1
 
 /** the chosen effects on a hit target (mutates s). ponytail: the push, the Speed cut and "no Opportunity Attacks" are said, the app's to move */
 export function blows(s: Scene, by: Combatant, on: Combatant, asked: Blow[]): string {
-  const add = (l: Omit<NonNullable<Scene["lasting"]>[number], "by" | "on" | "left">) => {
-    s.lasting = [...(s.lasting ?? []).filter((x) => !(x.name === l.name && x.on === on.id)), { ...l, by: by.id, on: on.id, left: 0 }];
+  const add = (l: Omit<NonNullable<Scene["lasting"]>[number], "by" | "on">) => {
+    s.lasting = [...(s.lasting ?? []).filter((x) => !(x.name === l.name && x.on === on.id)), { ...l, by: by.id, on: on.id }];
   };
   return asked.map((b) => {
     if (b === "forceful") return ` Forceful Blow: ${on.name} is pushed 15 ft; ${by.name} can move half its Speed toward it without Opportunity Attacks.`;
     if (b === "hamstring") return ` Hamstring Blow: ${on.name}'s Speed is 15 ft less until the start of ${by.name}'s next turn.`;
     if (b === "staggering") {
-      add({ name: "Staggering Blow", mods: { disSaves: SAVES }, next: "save" });
+      add({ name: "Staggering Blow", mods: { disSaves: SAVES }, next: "save" }); // no count: it waits for that save
+      add({ name: "Staggering Blow (no Opportunity Attacks)", noOA: true, left: 0 });
       return ` Staggering Blow: Disadvantage on ${on.name}'s next saving throw; it can't make Opportunity Attacks until the start of ${by.name}'s next turn.`;
     }
-    add({ name: "Sundering Blow", mods: { plus: 5 }, next: "against", allyOnly: true });
+    add({ name: "Sundering Blow", mods: { plus: 5 }, next: "against", allyOnly: true, left: 0 });
     return ` Sundering Blow: the next attack roll on ${on.name} by another creature gains +5.`;
   }).join("");
 }

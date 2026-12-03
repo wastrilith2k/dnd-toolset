@@ -205,6 +205,8 @@ export interface Lasting {
   hurtEnds?: true;
   /** it's spent by on's next attack roll ("attack": Vicious Mockery) or by the next attack roll against on ("against": Guiding Bolt) */
   next?: "attack" | "against" | "save";
+  /** it lasts no longer than the turn it was made on (Steady Aim) */
+  thisTurn?: true;
   /** on can't regain HP (Chill Touch); on can't make Opportunity Attacks (Shocking Grasp) */
   noHeal?: true; noOA?: true;
   /** on can't take reactions at all (Slow) */
@@ -274,7 +276,7 @@ export interface Turn {
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */
-export interface PendingHit { /** a melee weapon or Unarmed Strike hit: a smite follows it once it lands */ smitable?: true; /** Great Weapon Fighting's attack: a smite's dice are floored too */ great?: true; /** a Bonus Action's or Flurry's strike: Punch and Grab can't follow it */ outside?: true; /** the attacker chose to knock the target out instead of reducing it to 0 HP */ knockOut?: boolean; /** a melee attack roll (Parry, Fire Shield) */ melee?: boolean; /** from within 5 ft (Fire Shield) */ near?: boolean; by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
+export interface PendingHit { /** Potent Cantrip: how many of parts are the cantrip's own dice, half of which land if it turns into a miss */ potent?: number; /** a melee weapon or Unarmed Strike hit: a smite follows it once it lands */ smitable?: true; /** Great Weapon Fighting's attack: a smite's dice are floored too */ great?: true; /** a Bonus Action's or Flurry's strike: Punch and Grab can't follow it */ outside?: true; /** the attacker chose to knock the target out instead of reducing it to 0 HP */ knockOut?: boolean; /** a melee attack roll (Parry, Fire Shield) */ melee?: boolean; /** from within 5 ft (Fire Shield) */ near?: boolean; by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
 
 /** order: the initiative order (ids, highest first), round: the current round (the turn tool's next actor and its count) */
 export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; lasting?: Lasting[]; turn?: Turn; pending?: PendingHit; order?: string[]; round?: number }

@@ -58,5 +58,5 @@ export function cut(s: Scene, bard: Combatant, rng: Rng): { off: number; text: s
   const r = roll(inspirationDie(bard.level ?? 1), rng);
   if (s.turn?.tracked) bard.reacted = true;
   const spent = spendUse(bard, "Bardic Inspiration");
-  return { off: r.total, text: `; ${bard.name}'s Cutting Words -${r.text}${"text" in spent ? ` (${spent.text.trim().replace(/\.$/, "")})` : ""}` };
+  return { off: r.total, text: `; ${bard.name}'s Cutting Words -${r.text}${"text" in spent && spent.text ? ` (${spent.text.trim().replace(/\.$/, "")})` : ""}` };
 }

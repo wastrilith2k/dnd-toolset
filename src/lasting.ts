@@ -23,7 +23,7 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
  * target (a combatant whose type is set and isn't it is refused) */
 interface Def {
   name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string, mod?: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
-  /** a feature's effect needs the trait; next: it is spent by the next attack roll */ trait?: string; next?: "attack";
+  /** a feature's effect needs the trait (or lists its uses); next: it is spent by the next attack roll; thisTurn: on its user's own turn, gone when the next one starts */ trait?: string; next?: "attack"; thisTurn?: true;
   unarmored?: true; /** its casting time, or its use, is a Bonus Action */ bonus?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; /** an unwilling creature's save, rolled when dc is given */ unwilling?: Ability; /** a Rage's clock */ rage?: true; /** the die damage of a chosen type falls by (Resistance); it takes hold only at this many HP or fewer, else Speed 0 (Power Word Stun); a save at the end of each of its turns ends it, with no first save */ reducing?: string; hpAtMost?: number; repeatSave?: Ability; /** a custom effect's: HP maximum, Death Ward, retaliation */ maxHp?: number; ward?: true; retaliate?: { dice: string; type: string }; noReact?: true;
 }
 
@@ -56,8 +56,8 @@ export const EFFECTS: Record<string, Def> = {
   // no save to resist it: it goes by Hit Points; the Stunned creature saves at the end of each of its turns
   "power word stun": { name: "Power Word Stun", level: 8, targets: 1, conditions: ["Stunned"], hpAtMost: 150, repeatSave: "con" },
   // ponytail: Steady Aim's "hasn't moved" and Speed 0 are the app's; Innate Sorcery's +1 to the save DC is in the dc the caller gives
-  "steady aim": { name: "Steady Aim", level: 0, bonus: true, targets: "self", left: 0, mods: { own: "advantage" }, next: "attack", trait: "Steady Aim" },
-  "innate sorcery": { name: "Innate Sorcery", level: 0, bonus: true, targets: "self", left: 9, mods: { advSpell: true } },
+  "steady aim": { name: "Steady Aim", level: 0, bonus: true, targets: "self", left: 0, mods: { own: "advantage" }, next: "attack", trait: "Steady Aim", thisTurn: true },
+  "innate sorcery": { name: "Innate Sorcery", level: 0, bonus: true, targets: "self", left: 9, mods: { advSpell: true }, trait: "Innate Sorcery" },
   "dodge": { name: "Dodge", level: 0, mods: { against: "disadvantage", advSaves: ["dex"] }, targets: "self", left: 0, lapse: "moves" },
   "rage": { name: "Rage", level: 0, bonus: true, mods: (l) => ({ resist: ["bludgeoning", "piercing", "slashing"], damage: { dice: `+${l >= 16 ? 4 : l >= 9 ? 3 : 2}`, strength: true }, advSaves: ["str"], advChecks: ["str"] }),
     targets: "self", lapse: "acts", noSpells: true, rage: true },
@@ -269,6 +269,7 @@ function describe(m: Mods = {}): string[] {
     m.attack && m.attack === m.save ? `${m.attack} on attack rolls and saves` : "", m.attack !== m.save && m.attack ? `${m.attack} on attack rolls` : "",
     m.attack !== m.save && m.save ? `${m.save} on saves` : "", m.ac ? `AC ${sgn(m.ac)}` : "", m.acMin ? `AC at least ${m.acMin}` : "", m.base ? `base AC ${m.base} + its DEX modifier` : "",
     m.against ? `attack rolls against it ${m.foes ? `by ${m.foes.join(", ")} ` : ""}have ${title(m.against)}` : "", m.advSaves ? `Advantage on ${m.advSaves.map((a) => a.toUpperCase()).join(" and ")} saves` : "",
+    m.advSpell ? "Advantage on its spell attack rolls" : "", m.own ? `${title(m.own)} on its attack rolls` : "",
     m.advMelee ? "Advantage on its melee attack rolls" : "", m.damage ? `${m.damage.dice.startsWith("+") ? m.damage.dice : `+${m.damage.dice}`}${m.damage.type ? ` ${m.damage.type}` : ""} on ${m.damage.melee ? "melee " : m.damage.strength ? "Strength " : ""}weapon hits` : "",
     m.resist ? `Resistance to ${m.resist.join(", ")} damage` : "", m.immune ? `immune to ${m.immune.map(title).join(", ")}` : "",
     m.seesInvisible ? "it sees the Invisible" : "", m.shrink ? `its weapon damage falls by ${m.shrink} (at least 1)` : "", m.disSaves ? `Disadvantage on ${m.disSaves.map((a) => a.toUpperCase()).join(" and ")} saves` : "", m.disChecks ? `Disadvantage on ${m.disChecks.map((a) => a.toUpperCase()).join(" and ")} checks` : "",
@@ -341,7 +342,8 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if ((def.level || def.cantrip) && by.untrained) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   if ((def.level || def.cantrip) && rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
   if (def.conc && !def.noSpells && rage) return { error: `${by.name} is in a ${rage.name}: it can't concentrate.` };
-  if (def.trait && !has(by.traits, def.trait.toLowerCase())) return { error: `${by.name} has no ${def.trait} (the trait).` };
+  if (def.thisTurn && s.turn && s.turn.actor !== by.id) return { error: `${def.name} is taken on ${by.name}'s own turn.` };
+  if (def.trait && !has(by.traits, def.trait.toLowerCase()) && !usesOf(by, def.trait)) return { error: `${by.name} has no ${def.trait} (the trait).` };
   if (def.name === "Guidance" && !input.skill?.trim()) return { error: "Guidance needs the skill it helps (skill)." };
   if (def.reducing && !WARDABLE.includes(input.damageType?.trim().toLowerCase() ?? "")) return { error: `${def.name} is against one damage type: give damageType (${WARDABLE.join(", ")}).` };
   if (def.repeatSave && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc): the creature saves against it at the end of its turns.` };
@@ -388,7 +390,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     // Sorcery Incarnate: with no use of Innate Sorcery left, 2 Sorcery Points activate it
     const dry = def.name === "Innate Sorcery" && usesOf(by, def.name)?.left === 0 && has(by.traits, "sorcery incarnate") && (by.sorcery?.left ?? 0) >= 2;
     if (dry && !input.free) by.sorcery!.left -= 2;
-    const own = input.free || running ? { text: "" } : dry ? { text: ` Sorcery Incarnate: 2 Sorcery Points (${by.sorcery!.left} left).` } : spendUse(by, def.name);
+    const own = input.free ? { text: "" } : dry ? { text: ` Sorcery Incarnate: 2 Sorcery Points (${by.sorcery!.left} left).` } : spendUse(by, def.name);
     if ("error" in own) return own;
     slotted = own.text.trim();
   }
@@ -434,7 +436,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     s.lasting = [...(s.lasting ?? []), {
       name: def.name, by: by.id, on: on.id, ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(held.length ? { conditions: held } : {}),
       ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, magic: true as const, ...(on === heightened ? { dis: true as const } : {}), ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
-      ...(def.left !== undefined ? { left: meta?.has("extended") ? Math.min(2 * def.left + 1, 14399) : def.left } : {}), ...(def.next ? { next: def.next } : {}), ...(def.rage && has(by.traits, "persistent rage") ? { lapse: "out" as const, left: 99 } : def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
+      ...(def.left !== undefined ? { left: meta?.has("extended") ? Math.min(2 * def.left + 1, 14399) : def.left } : {}), ...(def.next ? { next: def.next } : {}), ...(def.thisTurn ? { thisTurn: true as const } : {}), ...(def.rage && has(by.traits, "persistent rage") ? { lapse: "out" as const, left: 99 } : def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
       ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}), ...(def.noReact ? { noReact: true as const } : {}),
       ...(def.maxHp ? { maxHp: def.maxHp } : {}), ...(def.ward ? { ward: true as const } : {}), ...(def.retaliate ? { retaliate: def.retaliate } : {}), ...(mods?.haste ? { lethargy: true as const } : {}),
       ...(def.rage && !has(by.traits, "persistent rage") ? { rage: { fresh: true as const, left: 100 } } : {}), // Persistent Rage needs no extending

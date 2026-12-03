@@ -73,7 +73,8 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
   }
   // Relentless Rage: a raging creature dropped to 0 (not killed outright) makes a CON save, DC 10 and 5 more for each use since its last rest,
   // and stays up at twice its level. ponytail: its level is the character's (a multiclass Barbarian's is lower)
-  const outright = !!on.deathSaves && lost - before >= on.maxHp, raging = bearing(s, on).some((l) => l.name === "Rage"); // not while it lapses (Incapacitated)
+  const outright = !!on.deathSaves && lost - before >= on.maxHp, raging = bearing(s, on).some((l) => l.name === "Rage") // not while it lapses (Incapacitated)
+    || !!s.lasting?.some((l) => l.on === on.id && l.name === "Rage" && l.lapse === "out"); // Persistent Rage lapses at 0 HP itself: it was running when the blow landed
   if (dropped && !outright && raging && on.level && has(on.traits, "relentless rage")) {
     const dc = 10 + 5 * (on.relentless ?? 0), t = saveThrow(s, on, "con", dc, rng) as Thrown;
     on.relentless = (on.relentless ?? 0) + 1;
@@ -145,6 +146,7 @@ export function beginTurn(s: Scene, actor: string, rng?: Rng): string {
     charged += ` ${r.name}: recharge ${d.text}, ${back ? "back" : `not back (it needs ${r.min}+)`}.`;
   }
   s.turn = { actor: id };
+  if (s.lasting?.some((l) => l.thisTurn)) s.lasting = s.lasting.filter((l) => !l.thisTurn);
   for (const c of s.combatants) delete c.halves; // an ability's second half comes with its first, not a turn later
   return charged + countDown(s, id) + (who ? regenerate(s, who) : "");
 }
