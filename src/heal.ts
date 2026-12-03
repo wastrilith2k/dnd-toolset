@@ -119,7 +119,8 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   // Supreme Healing: a spell's or Channel Divinity's healing dice at their maximum
   const spelled = !!h && h.level > 0 && !h.temp, divine = feature === "divine spark" || feature === "channel divinity";
   const best = by && has(by.traits, "supreme healing") && (spelled || divine) ? expr.replace(/(\d*)d(\d+)/gi, "$1d$2min$2") : expr;
-  const life = by && spelled && !input.free && has(by.traits, "disciple of life") ? 2 + level : 0; // Disciple of Life: a spell cast with a slot
+  const paid = !!by && !input.free && (/slot spent/.test(slot.text) || (!by.slots && !usesOf(by, h?.name ?? ""))); // not paid by the spell's own uses
+  const life = by && paid && spelled && has(by.traits, "disciple of life") ? 2 + level : 0; // Disciple of Life: a spell cast with a slot
   let r: { total: number; text: string };
   try { r = rollPart(best, rng); }
   catch (e) { return { error: `${(e as Error).message}: give dice as "1d10+5".` }; }

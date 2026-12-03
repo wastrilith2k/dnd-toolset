@@ -96,3 +96,15 @@ test("Cutting Words on damage takes Sneak Attack's dice too", async () => {
   assert.equal(c(p.m.scene, "orc").hp, 200 - (7 + 18 - 12));
   assert.doesNotMatch(String(out.text), /\(\)/);
 });
+
+test("Steady Aim in untracked play starts the Rogue's turn; Disciple of Life needs a slot spent, not the spell's own uses", async () => {
+  const p = play(set(fight(), "pc", { traits: ["Steady Aim"] }));
+  await p.call("attack", { attacker: "Orc", attack: "Greataxe", target: "Goblin" });
+  const aim = await p.call("effect", { caster: "Tomas", name: "Steady Aim" });
+  assert.equal(aim.error, undefined);
+  assert.match(String(aim.text), /this turn only/);
+  assert.equal(dice(await p.call("attack", { attacker: "Tomas", attack: "Dagger", target: "Orc" })), 2);
+  const own = play(set(set(fight(), "pc", { traits: ["Disciple of Life"], uses: [uses("Cure Wounds", 1, 1)] }), "orc", { hp: 1 }), faces([4, 8], [4, 8]));
+  await own.call("heal", { targets: ["Orc"], spell: "Cure Wounds", by: "Tomas", level: 1, mod: 3 });
+  assert.equal(c(own.m.scene, "orc").hp, 1 + 11);
+});
