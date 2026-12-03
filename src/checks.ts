@@ -78,7 +78,8 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
     const acted = takeAction(s, c, patient ? "Help (stabilize)" : `ending ${title(ends!)}`, input.extraAction);
     if (acted) return acted;
   }
-  const r = checkRoll(s, c, input.ability, skill, input.mode), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
+  const helped = (s.lasting ?? []).find((l) => l.on === c.id && l.helpCheck !== undefined && (!l.helpCheck || l.helpCheck.toLowerCase() === skill?.toLowerCase()));
+  const r = checkRoll(s, c, input.ability, skill, input.mode, { adv: helped ? ["Help: Advantage"] : [], dis: [] }), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
   const unplayed = input.d20 ? notPlayer(s, c) : undefined;
   if (unplayed) return unplayed;
   const own = input.d20 && playerFaces(input.d20, r.m.mode, what, r.m.note, rng);
@@ -86,6 +87,7 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   const first = roll(r.expr, own || rng), lk = luck(c, first, rng), d0 = lk.d, h = dc !== undefined && d0.total < dc ? heroic(c, input.heroic, d0, rng, (_, t) => t >= dc!) : { d: d0, text: "" }, d = h.d;
   const bi = dc === undefined || d.total >= dc ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng);
   const success = dc === undefined ? undefined : bi.total >= dc;
+  if (helped) endLasting(s, (l) => l === helped); // the next check uses it
   let text = `${what}: ${d0.text}${lk.text}${h.text}${bi.text}${dc !== undefined ? ` vs DC ${dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
   if (success && ends) {
     const held = (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, ends));

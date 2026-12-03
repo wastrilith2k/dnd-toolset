@@ -12,6 +12,8 @@ The tools (`dndTools`), each in detail below:
 - Unarmed Strike's options: `grapple`, `shove`. Actions: `hide`.
 - Class features: `focus` (a Monk's Focus Points), `wild_shape` (a Druid's Beast form), `font_of_magic` (a Sorcerer's points and slots).
 - What is built, generic, the app's, excluded or still a gap, rule by rule: `docs/coverage/`.
+- Other actions: `act` (Dash, Disengage, Help, Ready, Search, Study, Utilize, Influence, Magic; a feature's Bonus Action or Reaction).
+- `act` counts them: the turn's action (Haste's extra one takes Dash, Disengage or Utilize; `extraAction`: Action Surge), or with `bonus` the Bonus Action (`feature` or Cunning Action). Disengage (Patient Defense's and Step of the Wind's too) refuses Opportunity Attacks on the creature for the rest of its turn. Help: `target` gives the next attack roll on it by another creature Advantage; `ally` and `skill` that ally's next check. `react` also takes Stone's Endurance, Superior Hunter's Defense, and any reaction named in the target's traits with `ac`, `reduce` or `resist`. Counterspell is a save spell by name. A spell with nothing to hold on anyone (Wall of Fire, Fly) is concentrated on through `save` with `concentration` or `effect` `custom` with `concentration`.
 - Restoring spells: `restore` (Spare the Dying, Revivify, Raise Dead, Resurrection, Lesser and Greater Restoration).
 - Reactions: `attack` with `hold` waits for the target's reaction; `react` lands it (Shield, Uncanny Dodge, Deflect Attacks, Parry, or none).
 - Rests: `rest` (Short, with Hit Point Dice, or Long).

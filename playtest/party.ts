@@ -13,7 +13,7 @@ const slots = () => [{ level: 1, left: 4, max: 4 }, { level: 2, left: 3, max: 3 
 
 export const table = (): Scene => ({
   combatants: [
-    base("fighter", "Brann", { traits: ["Improved Critical", "Savage Attacker"], level: 11, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 3, indomitable: 2, heroic: true,
+    base("fighter", "Brann", { traits: ["Improved Critical", "Savage Attacker", "Stone's Endurance"], checks: { str: 4, con: 3 }, level: 11, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 3, indomitable: 2, heroic: true,
       hitDice: [{ die: 10, left: 11, max: 11 }], uses: [use("Action Surge", 1, "short"), use("Second Wind", 3, "short-one")],
       attacks: [hit("Longsword", "1d8+4", "slashing", { mastery: "Sap" }), hit("Dagger", "1d4+4", "piercing", { mastery: "Nick", light: true, finesse: true }),
         hit("Shortsword", "1d6+4", "piercing", { mastery: "Vex", light: true, finesse: true }), hit("Greataxe", "1d12+4", "slashing", { mastery: "Cleave", light: false }),
@@ -33,7 +33,7 @@ export const table = (): Scene => ({
     base("paladin", "Ada", { level: 7, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 2, slots: slots().slice(0, 2),
       uses: [use("Lay on Hands", 35), use("Channel Divinity", 2, "short-one"), use("Divine Smite", 1), use("Hunter's Mark", 2), use("Rage", 2, "short-one"), use("Bardic Inspiration", 3)],
       traits: ["Relentless Rage", "Danger Sense", "Feral Instinct"], attacks: [hit("Warhammer", "1d8+4", "bludgeoning", { mastery: "Push" }), hit("Javelin", "1d6+4", "piercing", { ranged: true, mastery: "Graze" })] }),
-    base("goblin", "Goblin", { ac: 13, hp: 40, maxHp: 40, size: "Small", traits: ["Pack Tactics", "Parry"], attacks: [hit("Scimitar", "1d6+2", "slashing")] }),
+    base("goblin", "Goblin", { ac: 13, hp: 40, maxHp: 40, size: "Small", traits: ["Pack Tactics", "Parry", "Shield Wall", "Nimble Escape"], attacks: [hit("Scimitar", "1d6+2", "slashing")] }),
     base("troll", "Troll", { ac: 15, hp: 90, maxHp: 90, size: "Large", attacksPerAction: 3, regenerate: { hp: 10, stop: ["acid", "fire"], zero: true }, attacks: [hit("Rend", "2d6+4", "slashing")] }),
     base("dragon", "Dragon", { attacksPerAction: 2, ac: 18, hp: 200, maxHp: 200, size: "Huge", legendary: 3, legendaryActions: 3, recharge: [{ name: "Fire Breath", min: 5 }], resist: ["cold"], immune: ["poison", "poisoned"],
       traits: ["Magic Resistance"], uses: [use("Gore", 2), use("Wing Buffet", 1)], attacks: [hit("Bite", "2d10+6", "piercing"), hit("Gore", "2d8+6", "piercing")] }),

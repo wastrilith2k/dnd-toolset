@@ -16,9 +16,9 @@ Part of the [coverage table](index.md): the status key is there. The library hol
 | Multiattack | 43949 | `tool` | `attacksPerAction`: the attacks counted on its tracked turn [run] |
 | A Multiattack that mixes attacks with another ability | 43949 | `app` | the count is one number: which attacks it may mix is the model's reading |
 | Spellcasting: At Will and X/Day spells | 43957 | `tool` | `uses` entries with the spell's name (At Will: `free: true`); the spell's own tool |
-| Bonus Actions | 43980 | `gap` | a monster's own Bonus Action ability (Nimble Escape, a Bonus Action teleport or heal) through `save` or `condition` isn't counted against the turn's one |
+| Bonus Actions | 43980 | `tool` | `act` `bonus` or `action: "Bonus Action"` with the stat block's trait as `feature`: the turn's Bonus Action (and its listed uses); what it does is its own tool's or the model's [run] |
 | Reactions | 43989 | `tool` | one a round; `react` knows Parry and Shield, an off-turn `attack` spends it [run] |
-| A reaction with its own text (Protective Magic's Counterspell, a redirect, a riposte with a save) | 43989 | `gap` | a reaction that isn't an attack or one of `react`'s four isn't spent by any tool |
+| A reaction with its own text (Protective Magic's Counterspell, a redirect, a riposte with a save) | 43989 | `tool` | `act` `action: "Reaction"` spends it; on a held hit `react` with the trait and `ac`, `reduce` or `resist`; Counterspell is `save` by name [run] |
 | Legendary Actions: one after another creature's turn, a count a round | 43993 | `tool` | `legendaryAction: true` on `attack`, `save`, `effect`; back at the start of its turn [run] |
 | Legendary Resistance | 44090 | `tool` | `legendary`: a failed save becomes a success, a use spent; kept when failing would change nothing [run] |
 | Legendary Resistance and Legendary Actions "in Lair" | 44090 | `app` | the app sets the higher numbers when the fight is in the lair |

@@ -28,7 +28,7 @@ interface SaveSpell {
   // burst: the save half of a spell that also makes an attack (Ice Knife): one casting
   burst?: true;
   until?: "start"; rounds?: number; repeat?: true; hurtEnds?: true; conc?: true; noCover?: true; dis?: string; fails?: string; reaction?: true;
-  fail?: "mock" | "flee" | "push" | "dust" | "revert" | "drain"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
+  fail?: "mock" | "flee" | "push" | "dust" | "revert" | "drain" | "counter"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
   // area: the spell stays with no one held in it; types: the damage types its caster chooses between (the first by default)
   area?: true; types?: string[];
 }
@@ -44,6 +44,7 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
   "burning hands": { name: "Burning Hands", level: 1, ability: "dex", damage: [d("3d6", "fire", "1d6")] },
   "dissonant whispers": { name: "Dissonant Whispers", level: 1, ability: "wis", damage: [d("3d6", "psychic", "1d6")], targets: 1, fail: "flee" },
   "entangle": { name: "Entangle", level: 1, ability: "str", conditions: ["Restrained"], holds: "conc", conc: true, area: true },
+  "counterspell": { name: "Counterspell", level: 3, ability: "con", targets: 1, reaction: true, fail: "counter" },
   "hellish rebuke": { name: "Hellish Rebuke", level: 1, ability: "dex", damage: [d("2d10", "fire", "1d10")], targets: 1, reaction: true },
   "ice knife": { name: "Ice Knife", level: 1, ability: "dex", damage: [d("2d6", "cold", "1d6")], half: false, burst: true },
   "inflict wounds": { name: "Inflict Wounds", level: 1, ability: "con", damage: [d("2d10", "necrotic", "1d10")], targets: 1 },
@@ -209,6 +210,8 @@ export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | 
       on.hp = Math.min(on.hp, on.maxHp);
       return ` ${on.name}'s HP maximum falls by ${loss} to ${on.maxHp}.`;
     }
+    case "counter":
+      return ` ${on.name}'s spell dissipates with no effect: the action it took is wasted, but its slot isn't expended (don't cast it).`;
     case "revert": // Moonbeam: a shape-shifted creature reverts. ponytail: it may shape-shift again at once (no positions to say it left the beam)
       return endLasting(s, (l) => l.on === on.id && !!l.was);
     case "dust":

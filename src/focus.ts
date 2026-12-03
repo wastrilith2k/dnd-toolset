@@ -48,6 +48,7 @@ export function resolveFocus(scene: Scene, input: FocusInput, rng: Rng = Math.ra
     s.turn.flurry = strikes;
     text = `${name}: ${c.name} makes ${strikes} Unarmed Strikes (attack with flurry: true).`;
   } else if (input.use === "patient_defense") {
+    if (s.turn?.actor === c.id) s.turn.disengaged = true;
     text = `${name}: ${c.name} takes the Disengage action${pays ? " and the Dodge action" : ""}.`;
     if (pays) {
       const dodge = resolveEffect(s, { caster: c.id, name: "Dodge", noAction: true }, rng);
@@ -61,6 +62,7 @@ export function resolveFocus(scene: Scene, input: FocusInput, rng: Rng = Math.ra
         text += ` Heightened Focus: ${r.text}; ${c.name} has ${c.tempHp} temporary HP.`;
       }
     }
-  } else text = `${name}: ${c.name} takes the ${pays ? "Disengage and Dash actions, and its jump distance doubles this turn" : "Dash action"}.`;
+  } else if (pays && s.turn?.actor === c.id) s.turn.disengaged = true; // Step of the Wind: with a point, Disengage too
+  if (!text) text = `${name}: ${c.name} takes the ${pays ? "Disengage and Dash actions, and its jump distance doubles this turn" : "Dash action"}.`;
   return { scene: s, result: { who: c.name, use: input.use, left: c.focus!.left, text: `${text}${paid.text ? ` ${paid.text}` : ""}${began}` } };
 }

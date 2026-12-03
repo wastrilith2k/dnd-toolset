@@ -1,0 +1,79 @@
+// The actions with no tool of their own (2024): Dash, Disengage, Help, Ready, Search, Study, Utilize, Influence and Magic, counted as the turn's action;
+// the Bonus Action a feature grants; and a Bonus Action or a Reaction spent on a feature the tools don't resolve. Rules paraphrased from the System
+// Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
+// (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { cantAct, has, title } from "./conditions.ts";
+import { takeAction, takeBonus, takeMagic } from "./economy.ts";
+import { bearing } from "./lasting.ts";
+import { find, names } from "./scene.ts";
+import { spendUse, usesOf } from "./uses.ts";
+import type { Outcome, Scene } from "./types.ts";
+
+export const ACTS = ["Dash", "Disengage", "Help", "Ready", "Search", "Study", "Utilize", "Influence", "Magic", "Bonus Action", "Reaction"];
+/** what Haste's extra action takes besides one attack and Hide */
+const HASTE = ["Dash", "Disengage", "Utilize"];
+const CUNNING = ["Dash", "Disengage"];
+
+/** who's action (ACTS). bonus: as a Bonus Action, with feature (or Cunning Action for Dash and Disengage); feature: what grants a Bonus Action or a
+ * Reaction (a trait, or an entry in uses, which it spends); target: Help's enemy (the next attack roll on it by another creature has Advantage);
+ * ally and skill: Help's check. ponytail: a readied action's trigger is the app's (it takes its reaction later); who is the helper's ally too */
+export interface ActInput { who: string; action: string; bonus?: boolean; feature?: string; target?: string; ally?: string; skill?: string; extraAction?: boolean; free?: boolean }
+
+export function resolveAct(scene: Scene, input: ActInput): Outcome<{ who: string; action: string; text: string }> {
+  const s = structuredClone(scene), c = find(s, input.who), action = ACTS.find((a) => a.toLowerCase() === input.action.trim().toLowerCase());
+  if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
+  if (!action) return { error: `"${input.action.slice(0, 30)}" isn't an action this tool counts: ${ACTS.join(", ")}. Attacks, spells, Dodge, Hide, grapples and checks have their own tools.` };
+  const stuck = cantAct(c);
+  if (stuck) return { error: `${c.name} is ${title(stuck)}: it can't act.` };
+  if (s.turn?.tracked && s.turn.actor !== c.id && action !== "Reaction") return { error: `It's not ${c.name}'s turn: ${action} is taken on its own turn.` };
+  const feature = input.feature?.trim() || undefined;
+  const owns = feature ? has(c.traits, feature.toLowerCase()) || !!usesOf(c, feature) : false;
+  if (feature && !owns) return { error: `${c.name} has no "${feature}" (a trait, or an entry in uses).` };
+  const target = input.target === undefined ? undefined : find(s, input.target), ally = input.ally === undefined ? undefined : find(s, input.ally);
+  if (input.target !== undefined && !target) return { error: `No combatant "${input.target}". In the scene: ${names(s)}.` };
+  if (input.ally !== undefined && !ally) return { error: `No combatant "${input.ally}". In the scene: ${names(s)}.` };
+  if (action === "Help" && !target && !ally) return { error: "Help names a target (an enemy: the next attack roll on it by another creature has Advantage) or an ally (its next check, with skill)." };
+  let how: string;
+  if (action === "Reaction") {
+    if (!feature) return { error: "A reaction names the feature that is it (a trait, or an entry in uses)." };
+    if (bearing(s, c).some((l) => l.noReact)) return { error: `${c.name} can't take reactions (Slow).` };
+    if (s.turn?.tracked) {
+      if (c.reacted) return { error: `${c.name} has used its reaction this round: it comes back at the start of its turn.` };
+      c.reacted = true;
+    }
+    how = "its Reaction";
+  } else if (action === "Bonus Action" || input.bonus) {
+    const cunning = CUNNING.includes(action) && has(c.traits, "cunning action");
+    if (action === "Bonus Action" && !feature) return { error: "A Bonus Action names the feature that grants it (a trait, or an entry in uses)." };
+    if (input.bonus && !feature && !cunning) return { error: `${action} as a Bonus Action takes what grants it: ${CUNNING.includes(action) ? "Cunning Action (the trait), or " : ""}a feature (feature).` };
+    const taken = takeBonus(s, c, feature ?? "Cunning Action");
+    if (taken) return taken;
+    how = "its Bonus Action";
+  } else {
+    const taken = action === "Magic" ? takeMagic(s, c, feature ?? "a magic action", input.extraAction) : takeAction(s, c, action, input.extraAction, HASTE.includes(action));
+    if (taken) return taken;
+    how = "its action";
+  }
+  let used = "";
+  if (feature && !input.free) {
+    const paid = spendUse(c, feature);
+    if ("error" in paid) return paid;
+    used = paid.text;
+  }
+  const what = action === "Bonus Action" || action === "Reaction" ? feature! : action;
+  let more = "";
+  if (action === "Disengage") {
+    if (s.turn?.actor === c.id) s.turn.disengaged = true;
+    more = " Its movement provokes no Opportunity Attacks for the rest of the turn.";
+  }
+  if (action === "Help" && target) {
+    s.lasting = [...(s.lasting ?? []), { name: "Help", by: c.id, on: target.id, mods: { against: "advantage" }, next: "against", allyOnly: true, left: 0 }];
+    more = ` The next attack roll on ${target.name} by another creature before ${c.name}'s next turn has Advantage.`;
+  }
+  if (action === "Help" && ally) {
+    s.lasting = [...(s.lasting ?? []), { name: "Help (check)", by: c.id, on: ally.id, helpCheck: input.skill?.trim() || "", left: 0 }];
+    more += ` ${ally.name}'s next ${input.skill?.trim() || "ability"} check before ${c.name}'s next turn has Advantage.`;
+  }
+  if (action === "Ready") more = " It acts with its Reaction when its trigger comes, before its next turn.";
+  return { scene: s, result: { who: c.name, action: what, text: `${c.name} uses ${how}: ${what}.${more}${used}` } };
+}

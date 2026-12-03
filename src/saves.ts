@@ -243,7 +243,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   if (meta?.has("extended") && input.rounds) input.rounds = Math.min(input.rounds * 2, 14400);
   const wanted = [...new Set((input.conditions ?? []).map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = wanted.includes("exhaustion");
   const wants = wanted.filter((k) => k !== "exhaustion").map(title);
-  if (lasts && !wants.length) return { error: `A lasting failure makes its conditions last: name them (conditions).` };
+  if ((input.repeat || input.until || input.rounds || input.hurtEnds) && !wants.length) return { error: `A lasting failure makes its conditions last: name them (conditions).` };
   const rage = by && (input.concentration || input.spell) ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells && !(again && l.was)) : undefined;
   if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };
   let rolled: { type: string; r: { total: number; text: string } }[];
@@ -315,7 +315,8 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     saves.push(out);
     lines.push(line);
   }
-  if (input.concentration && (held || castOwn !== undefined)) {
+  // a spell with nothing to hold on anyone (Wall of Fire, Heat Metal) is concentrated on all the same
+  if (input.concentration && (held || castOwn !== undefined || !wants.length)) {
     if (castOwn !== undefined && by!.concentrating && by!.concentrating !== input.source) endConcentration(s, by!);
     by!.concentrating = input.source!;
     if (castOwn) by!.concentratingAt = { spell: input.source!, level: castOwn };

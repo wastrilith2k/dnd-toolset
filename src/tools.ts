@@ -11,6 +11,7 @@ import { resolveHide } from "./hide.ts";
 import { resolveRest } from "./rest.ts";
 import { resolveInspire } from "./inspiration.ts";
 import { resolveEffect, resolveEnd } from "./lasting.ts";
+import { ACTS, resolveAct } from "./act.ts";
 import { resolveReaction } from "./pending.ts";
 import { RESTORE_SPELLS, resolveRestore } from "./restore.ts";
 import { placeMark } from "./marks.ts";
@@ -163,8 +164,22 @@ const restoreInput = z.object({
   free,
 });
 
+const actInput = z.object({
+  who: who("Who acts"),
+  action: z.string().describe(`The action: ${ACTS.join(", ")}`),
+  bonus: z.boolean().optional().describe("true: taken as a Bonus Action (Cunning Action's Dash or Disengage, or the feature named)"),
+  feature: z.string().optional().describe('What grants a Bonus Action or a Reaction: a trait or a uses entry ("Nimble Escape", "Protective Magic"); its uses are spent'),
+  target: who("Help: the enemy distracted (the next attack roll on it by another creature has Advantage)").optional(),
+  ally: who("Help: the ally whose next check has Advantage").optional(),
+  skill: z.string().optional().describe("Help: the skill of the ally's check"),
+  extraAction: surge,
+  free,
+});
+
 const reactInput = z.object({
-  reaction: z.string().describe('"none" (the hit lands as it is), "Shield", "Uncanny Dodge", "Deflect Attacks" or "Parry"'),
+  reduce: z.string().optional().describe('A trait\'s own reaction: dice or a number off the damage ("6", "1d8+3")'),
+  resist: z.boolean().optional().describe("A trait's own reaction: Resistance to this damage"),
+  reaction: z.string().describe('"none" (the hit lands as it is), "Shield", "Uncanny Dodge", "Deflect Attacks", "Parry", "Stone\'s Endurance", "Superior Hunter\'s Defense", or a reaction the target has as a trait (say what it does: ac, reduce or resist)'),
   ac: z.number().int().min(1).max(9).optional().describe("Parry only: the bonus to AC its stat block gives (2 for a Bandit, 4 for an Erinyes)"),
   free,
 });
@@ -367,6 +382,12 @@ const RESTORE =
   "Blinded, Deafened, Paralyzed or Poisoned), Greater Restoration (remove: Exhaustion, Charmed, Petrified or HP maximum). Say how long a dead creature has been dead " +
   "(deadMinutes). The tool does the casting: its slot and action (Lesser Restoration is a Bonus Action). Never restore a creature by editing it yourself. An {error} changed nothing.";
 
+const ACT =
+  "An action with no tool of its own: Dash, Disengage (no Opportunity Attacks on it for the rest of the turn), Help (target: the next attack roll on it by another " +
+  "creature has Advantage; ally and skill: that ally's next check does), Ready, Search, Study, Utilize, Influence, Magic (a magic item or a magic ability with no tool). " +
+  "bonus: true takes it as a Bonus Action (Cunning Action, or the feature named). Bonus Action or Reaction with a feature spends one on a trait the tools don't resolve. " +
+  "Call it for every such action, so the turn's economy stays true. " + TURN_COSTS + "An {error} changed nothing.";
+
 const INITIATIVE =
   "Roll Initiative for the fight: each creature's DEX check (Invisible: Advantage, Incapacitated: Disadvantage). The order becomes the " +
   "scene's, and the turn tool with no actor follows it. Never roll Initiative yourself. An {error} changed nothing.";
@@ -440,6 +461,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
   return {
     attack: bind(ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
     restore: bind(RESTORE, restoreInput, (i, s) => resolveRestore(s, i)),
+    act: bind(ACT, actInput, (i, s) => resolveAct(s, i)),
     react: bind(REACT, reactInput, (i, s, rng) => resolveReaction(s, i, rng)),
     mark: bind(MARK, markInput, (i, s) => placeMark(s, { ...i, by: i.caster })),
     font_of_magic: bind(FONT, fontInput, (i, s) => resolveFontOfMagic(s, i)),

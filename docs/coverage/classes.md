@@ -24,7 +24,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Improved Brutal Strike (Staggering, Sundering Blow; 2d10 at 17) | 5110 | `gap` | as Brutal Strike |
 | Persistent Rage: regain all Rages at Initiative | 5124 | `app` | the app resets `uses` |
 | Persistent Rage: lasts 10 minutes with no extending | 5124 | `gap` | the clock still ends a level 15 Rage that wasn't extended [run] |
-| Indomitable Might (a STR check's total at least the STR score) | 5142 | `gap` | `check` has no floor on the total |
+| Indomitable Might (a STR check's total at least the STR score) | 5142 | `deferred` | `check` has no floor on the total |
 | Primal Champion | 5158 | `app` | the sheet's numbers |
 | Berserker: Frenzy | 5171 | `generic` | `onceDice` (`{ name: "Frenzy", dice: "2d6" }`): once a turn, doubled on a crit; that it needs Rage and Reckless Attack is the model's [run] |
 | Berserker: Mindless Rage | 5180 | `generic` | `effect` `custom` `immune: ["charmed", "frightened"]`, ended by hand when the Rage ends |
@@ -76,7 +76,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Wild Resurgence (a slot for a use; a use for a level 1 slot) | 9235 | `gap` | no tool trades them |
 | Elemental Fury: Primal Strike | 9249 | `generic` | `onceDice` 1d8 (2d8 at 15) |
 | Elemental Fury: Potent Spellcasting | 9247 | `generic` | give `damage` with the modifier added |
-| Beast Spells (casting in Wild Shape, level 18) | 9265 | `gap` | a spell cast in Wild Shape is always refused [run] |
+| Beast Spells (casting in Wild Shape, level 18) | 9265 | `deferred` | a spell cast in Wild Shape is always refused [run] |
 | Archdruid | 9276 | `app` | the app sets `wild.left` at Initiative; Nature Magician as Wild Resurgence |
 | Land: Land's Aid | 10235 | `generic` | `save` (CON, 2d6 necrotic) and `heal`; the Wild Shape use isn't spent |
 | Land: Natural Recovery | 10248 | `generic` | `rest` `recover` with `arcane` set to the Druid level (the same arithmetic as Arcane Recovery); its free casting is `free: true` |
@@ -102,7 +102,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Champion: Additional Fighting Style | 10725 | `app` | the sheet |
 | Champion: Heroic Warrior | 10729 | `generic` | `inspire` with `heroic: true` at the start of its turn |
 | Champion: Superior Critical | 10734 | `tool` | trait: an 18 is a Critical Hit |
-| Champion: Survivor, Defy Death (Advantage; 18-20 counts as a 20) | 10740 | `gap` | `death_save` `mode: "advantage"` works [run]; the 18-20 doesn't |
+| Champion: Survivor, Defy Death (Advantage; 18-20 counts as a 20) | 10740 | `deferred` | `death_save` `mode: "advantage"` works [run]; the 18-20 doesn't |
 | Champion: Survivor, Heroic Rally | 10740 | `generic` | `heal` `amount` at the start of its turn while Bloodied |
 
 ## Monk
@@ -170,13 +170,13 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Relentless Hunter (damage can't break Hunter's Mark's concentration) | 13063 | `gap` | the concentration save is always rolled |
 | Nature's Veil | 13068 | `generic` | `condition` `add: ["Invisible"]`, `by` itself, `until: "end"` |
 | Precise Hunter (Advantage against the marked creature) | 13077 | `gap` | `mode: "advantage"` is the model's to remember; the tool knows the mark |
-| Foe Slayer (Hunter's Mark's die is a d10) | 13091 | `gap` | the mark's die is always 1d6 |
+| Foe Slayer (Hunter's Mark's die is a d10) | 13091 | `deferred` | the mark's die is always 1d6 |
 | Hunter: Colossus Slayer | 13456 | `tool` | `onceDice` with `hurtOnly`: once a turn, only on a creature missing HP [run] |
 | Hunter: Horde Breaker | 13461 | `gap` | one more attack on another creature is refused as an attack past the count |
 | Hunter: Hunter's Lore | 13442 | `app` | narration |
 | Hunter: Defensive Tactics | 13467 | `generic` | `mode: "disadvantage"` on the attacks it names |
 | Hunter: Superior Hunter's Prey | 13478 | `generic` | `damage` on the second creature with the mark's die |
-| Hunter: Superior Hunter's Defense (reaction: Resistance to that damage) | 13485 | `gap` | `react` knows Shield, Uncanny Dodge, Deflect Attacks and Parry only |
+| Hunter: Superior Hunter's Defense (reaction: Resistance to that damage) | 13485 | `tool` | `react` `Superior Hunter's Defense` (the trait): half the held hit; later damage of the type that turn is the model's [run] |
 
 ## Rogue
 
@@ -194,11 +194,11 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Reliable Talent | 13798 | `tool` | trait: a proficient check's d20 is at least 10 [run] |
 | Improved Cunning Strike | 13856 | `tool` | `cunningAlso` |
 | Devious Strikes: Daze, Knock Out, Obscure | 13867 | `tool` | `cunning` `daze`, `knockout`, `obscure` |
-| Elusive (no attack roll has Advantage against it) | 13884 | `gap` | the tool still adds Advantage from conditions and effects |
-| Stroke of Luck (a failed D20 Test becomes a 20) | 13896 | `gap` | no input; a player's `d20: [20]` works only before the roll |
+| Elusive (no attack roll has Advantage against it) | 13884 | `deferred` | the tool still adds Advantage from conditions and effects |
+| Stroke of Luck (a failed D20 Test becomes a 20) | 13896 | `deferred` | no input; a player's `d20: [20]` works only before the roll |
 | Thief: Fast Hands | 13911 | `generic` | `check` (Sleight of Hand); Utilize is narration |
 | Thief: Second-Story Work | 13921 | `excluded` | distances |
-| Thief: Supreme Sneak (Stealth Attack keeps Hidden) | 13930 | `gap` | an attack roll always ends Hidden |
+| Thief: Supreme Sneak (Stealth Attack keeps Hidden) | 13930 | `deferred` | an attack roll always ends Hidden |
 | Thief: Use Magic Device | 13938 | `excluded` | magic items |
 | Thief: Thief's Reflexes | 13954 | `app` | a second `turn` for it in round 1 |
 
@@ -212,7 +212,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Sorcerous Restoration | 14711 | `tool` | `rest` Short: points back up to half, with a `uses` entry of that name |
 | Sorcery Incarnate: two Metamagic options on one spell | 14718 | `gap` | a second option is refused [run] |
 | Sorcery Incarnate: Innate Sorcery for 2 points | 14718 | `gap` | `effect` `custom` spends no Sorcery Points |
-| Arcane Apotheosis (one free Metamagic a turn) | 14731 | `gap` | the points are always spent |
+| Arcane Apotheosis (one free Metamagic a turn) | 14731 | `deferred` | the points are always spent |
 | Draconic: Draconic Resilience | 15786 | `app` | the sheet's `maxHp` and `ac` |
 | Draconic: Elemental Affinity | 15823 | `generic` | `resist` on the sheet; give `damage` with the CHA modifier added |
 | Draconic: Dragon Wings | 15832 | `excluded` | distances |
@@ -226,7 +226,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Magical Cunning (half the Pact slots back, once a Long Rest) | 16326 | `gap` | no tool restores slots off a rest |
 | Contact Patron | 16350 | `app` | narration |
 | Mystic Arcanum | 16362 | `tool` | a `uses` entry with the spell's name pays before a slot |
-| Eldritch Master | 16388 | `gap` | as Magical Cunning |
+| Eldritch Master | 16388 | `deferred` | as Magical Cunning |
 | Invocation: Agonizing Blast | 16398 | `app` | the sheet's damage dice |
 | Invocation: Armor of Shadows | 16410 | `tool` | `effect` `name: "Mage Armor"` with `free: true` |
 | Invocation: Devouring Blade, Thirsting Blade | 16429 | `tool` | `attacksPerAction` |

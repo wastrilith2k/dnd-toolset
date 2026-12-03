@@ -34,8 +34,8 @@ export function mover(random: () => number) {
     const targets = () => [...new Set(Array.from({ length: chance(0.7) ? 1 : int(2, 3) }, () => any().name))];
     const holding = (trait: (c: Combatant) => unknown) => { const xs = all.filter(trait); return xs.length && chance(0.85) ? pick(xs) : actor(); };
     if (s.pending && chance(0.5)) {
-      const reaction = pick(["none", "Shield", "Uncanny Dodge", "Deflect Attacks", "Parry"]);
-      return { tool: "react", input: { reaction, ...(reaction === "Parry" ? { ac: 2 } : {}), ...(reaction === "Shield" ? flag(0.1, "free") : {}) } };
+      const reaction = pick(["none", "Shield", "Uncanny Dodge", "Deflect Attacks", "Parry", "Stone's Endurance", "Shield Wall"]);
+      return { tool: "react", input: { reaction, ...(reaction === "Parry" ? { ac: 2 } : {}), ...(reaction === "Shield Wall" ? { reduce: "1d6" } : {}), ...(reaction === "Shield" ? flag(0.1, "free") : {}) } };
     }
     // follow-ups a player makes and a random one hardly ever does: what the last call opened up, and the setups some rules need
     // a restoring spell for whoever needs one: a dead creature, one at 0 HP, one with a condition, one with an HP maximum lost or Exhaustion
@@ -46,6 +46,12 @@ export function mover(random: () => number) {
       if (needy.hp <= 0) return { tool: "restore", input: { caster, target, spell: "Spare the Dying" } };
       if (needy.maxHpLoss || needy.exhaustion) return { tool: "restore", input: { caster, target, spell: "Greater Restoration", remove: needy.maxHpLoss ? "HP maximum" : "Exhaustion", ...flag(0.1, "free") } };
       return { tool: "restore", input: { caster, target, spell: pick(["Lesser Restoration", "Greater Restoration"]), remove: pick(["Blinded", "Deafened", "Paralyzed", "Poisoned", "Charmed"]) } };
+    }
+    // the actions with no tool of their own, mostly by whoever's turn it is
+    if (chance(0.04)) {
+      const by = actor(), action = pick(["Dash", "Disengage", "Help", "Help", "Ready", "Search", "Utilize", "Magic", "Bonus Action", "Reaction"]), trait = by.traits?.length ? pick(by.traits) : undefined;
+      return { tool: "act", input: { who: by.name, action, ...(action === "Help" ? (chance(0.7) ? { target: other(by).name } : { ally: any().name, skill: "Stealth" }) : {}),
+        ...(action === "Bonus Action" || action === "Reaction" ? { feature: trait ?? "Made Up" } : {}), ...flag(0.2, "bonus"), ...flag(0.1, "extraAction") } };
     }
     // the Dragon's Fire Breath on its own turn is its action
     if (turn?.id === "dragon" && chance(0.12)) return { tool: "save", input: { targets: targets(), ability: "dex", dc: int(8, 19), by: "Dragon", source: "Fire Breath", damage: [{ dice: "6d6", type: "fire" }] } };
@@ -68,11 +74,11 @@ export function mover(random: () => number) {
     const wizard = all.find((c) => c.id === "wizard")!, low = wizard.slots?.find((x) => x.left < x.max && x.level < 6);
     if (low && !wizard.arcane?.used && wizard.hp > 0 && chance(0.02)) return { tool: "rest", input: { kind: "short", who: [wizard.name], recover: [{ who: wizard.name, levels: [low.level] }] } };
     // a held hit on a creature with a reaction of its own is answered with it, and a foe sometimes holds one on such a creature
-    const reacts = all.filter((c) => c.traits?.some((k) => ["Deflect Attacks", "Uncanny Dodge", "Parry"].includes(k)));
+    const reacts = all.filter((c) => c.traits?.some((k) => ["Deflect Attacks", "Uncanny Dodge", "Parry", "Stone's Endurance", "Shield Wall"].includes(k)));
     const waiting = all.find((c) => c.id === s.pending?.on);
     if (waiting && chance(0.6)) {
-      const own = (waiting.traits ?? []).filter((k) => ["Deflect Attacks", "Uncanny Dodge", "Parry"].includes(k));
-      if (own.length) { const reaction = pick(own); return { tool: "react", input: { reaction, ...(reaction === "Parry" ? { ac: 2 } : {}) } }; }
+      const own = (waiting.traits ?? []).filter((k) => ["Deflect Attacks", "Uncanny Dodge", "Parry", "Stone's Endurance", "Shield Wall"].includes(k));
+      if (own.length) { const reaction = pick(own); return { tool: "react", input: { reaction, ...(reaction === "Parry" ? { ac: 2 } : {}), ...(reaction === "Shield Wall" ? { reduce: "1d6" } : {}) } }; }
     }
     const victim = pick(reacts);
     if (turn && turn.id !== victim.id && turn.attacks?.length && !s.pending && chance(0.03)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks[0]!.name, target: victim.name, hold: true } };

@@ -207,6 +207,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     if (left < 1) return { error: `${by.name} has no legendary action left this round: they come back at the start of its turn.` };
   }
   if (off && !legendary && tracked && by.reacted) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
+  if (off && !legendary && s.turn?.disengaged && s.turn.actor === on.id) return { error: `${on.name} took the Disengage action: its movement provokes no Opportunity Attacks for the rest of this turn.` };
   const noOA = off && !legendary ? bearing(s, by).find((l) => l.noOA || l.noReact) : undefined; // ponytail: every reaction attack counts as an opportunity attack
   if (noOA?.noReact) return { error: `${by.name} can't take reactions (${noOA.name}).` };
   if (noOA) return { error: `${by.name} can't make Opportunity Attacks until the start of its next turn (${noOA.name}).` };
@@ -342,7 +343,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const total = bi.total, hit = nat >= range || (nat !== 1 && total >= ac), crit = nat >= range || (hit && cond.crit), rolled = d0.text + lk.text + h.text + bi.text;
   // Invisibility ends right after its bearer's attack roll (the roll had its Advantage)
   // so does what this roll spends: Vicious Mockery's Disadvantage on the attacker, Guiding Bolt's Advantage against the target
-  const spentFx = (s.lasting ?? []).filter((l) => (l.next === "attack" && l.on === by.id) || (l.next === "against" && l.on === on.id));
+  const spentFx = (s.lasting ?? []).filter((l) => (l.next === "attack" && l.on === by.id) || (l.next === "against" && l.on === on.id && !(l.allyOnly && l.by === by.id)));
   const seen = reveal(s, by) + endLasting(s, (l) => spentFx.includes(l));
   const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + conc + began + spent + (meta?.text ? ` ${meta.text}` : "");
   const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total, ac, hit, crit, beam };

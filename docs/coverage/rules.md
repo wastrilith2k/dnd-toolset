@@ -37,9 +37,9 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Influence | 1355 | `generic` | `check` with the skill; the attitude is narration |
 | Magic action: one a turn | 1361 | `tool` | counted in `save`, `attack`, `effect`, `heal`, `damage` (Magic Missile), `restore` [run] |
 | Ready: a readied attack | 1366 | `generic` | `attack` with `reaction: true` (it spends the reaction) |
-| Ready: a readied spell held with Concentration | 1366 | `gap` | nothing holds a spell cast now and released later; the slot and concentration are the model's |
+| Ready: a readied spell held with Concentration | 1366 | `deferred` | nothing holds a spell cast now and released later; the slot and concentration are the model's |
 | Search, Study, Utilize | 1371 | `generic` | `check` with the skill |
-| Dash, Disengage, Help, Ready, Search, Study, Utilize take the turn's action | 1392 | `gap` | none of them is counted: an Attack action after a Dash isn't refused |
+| Dash, Disengage, Help, Ready, Search, Study, Utilize take the turn's action | 1392 | `tool` | `act`: each takes the turn's action (or the Bonus Action a feature grants); Disengage stops Opportunity Attacks, Help gives its Advantage; a readied trigger is the model's [run] |
 | Bonus Action: one a turn | 1407 | `tool` | every tracked turn; taken by `inspire`, `smite`, `mark`, `focus`, `wild_shape`, `font_of_magic`, `heal`, `effect`, `attack` (`offhand`, `martialArts`), `hide` (`cunning`) [run] |
 | Reaction: one a round, back at the start of its turn | 1429 | `tool` | `reacted`: an off-turn `attack`, `react`, Hellish Rebuke, Shield against Magic Missile [run] |
 | One spell slot a turn | 1407 | `tool` | across `save`, `attack`, `effect`, `heal`, `mark`, `smite`, `damage`, on a counted turn [run] |
@@ -136,7 +136,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Rule | SRD line | Status | How |
 |---|---|---|---|
 | Concentration: one spell, a CON save on damage (DC 10 or half, at most 30) | 32984 | `tool` | `concentrating`; ends on a new one, 0 HP, Incapacitated [run] |
-| Concentration on a spell that has no condition and no modifier (Wall of Fire, Heat Metal, Fly) | 32984 | `gap` | `save` refuses `concentration` without conditions and `effect` `custom` refuses with no mods: nothing records it [run] |
+| Concentration on a spell that has no condition and no modifier (Wall of Fire, Heat Metal, Fly) | 32984 | `tool` | `save` with `concentration` (no conditions needed) or `effect` `custom` with `concentration` records it [run] |
 | Heroic Inspiration: reroll one die | 33546 | `tool` | `inspire` with `heroic`; `heroic` on a roll, `heroicDamage` on a hit [run] |
 | Bloodied | 32757 | `app` | half HP is the app's to read; nothing triggers on it |
 | Curses and magical contagions | 33107 | `app` | no curse state; conditions through `condition` |

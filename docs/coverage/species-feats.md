@@ -22,7 +22,7 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 | Gnome: Gnomish Lineage (Forest, Rock) | 19802 | `app` | cantrips and narration |
 | Goliath: Giant Ancestry, Fire's Burn, Frost's Chill | 19842 | `generic` | `damage` after the hit (not doubled on a crit); the uses are the app's |
 | Goliath: Giant Ancestry, Hill's Tumble | 19842 | `generic` | `condition` `add: ["Prone"]` after the hit |
-| Goliath: Giant Ancestry, Stone's Endurance (reaction: 1d12 + CON off the damage) | 19842 | `gap` | `react` has no such reaction |
+| Goliath: Giant Ancestry, Stone's Endurance (reaction: 1d12 + CON off the damage) | 19842 | `tool` | `react` `Stone's Endurance` (the trait, `checks.con`, its listed uses): 1d12 + CON off the held hit [run] |
 | Goliath: Giant Ancestry, Storm's Thunder | 19842 | `generic` | `damage` on the attacker; its reaction isn't spent |
 | Goliath: Giant Ancestry, Cloud's Jaunt | 19842 | `excluded` | distances |
 | Goliath: Large Form | 19872 | `generic` | `effect` `custom` `advChecks: ["str"]`, `rounds: 100`, `bonusAction` |
@@ -64,10 +64,10 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Boon of Combat Prowess (a miss becomes a hit, once a turn) | 20146 | `gap` | no input turns a miss into a hit |
+| Boon of Combat Prowess (a miss becomes a hit, once a turn) | 20146 | `deferred` | no input turns a miss into a hit |
 | Boon of Dimensional Travel | 20156 | `excluded` | distances |
-| Boon of Fate (2d4 on a D20 Test near it) | 20166 | `gap` | no input adds or subtracts a die on someone else's roll |
-| Boon of Irresistible Offense | 20185 | `gap` | Resistance is always applied; no extra damage on a natural 20 |
-| Boon of Spell Recall | 20200 | `gap` | the 1d4 is a bare die; `free: true` then leaves the slot |
+| Boon of Fate (2d4 on a D20 Test near it) | 20166 | `deferred` | no input adds or subtracts a die on someone else's roll |
+| Boon of Irresistible Offense | 20185 | `deferred` | Resistance is always applied; no extra damage on a natural 20 |
+| Boon of Spell Recall | 20200 | `deferred` | the 1d4 is a bare die; `free: true` then leaves the slot |
 | Boon of the Night Spirit | 20213 | `generic` | `effect` `custom` `resist` while it applies; `condition` Invisible |
 | Boon of Truesight | 20225 | `app` | senses |

@@ -4,18 +4,18 @@
 // paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
 import type { AttackResult } from "./attack.ts";
-import { roll } from "./dice.ts";
+import { roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, has } from "./conditions.ts";
 import { entry, reveal } from "./lasting.ts";
 import { find, land, retaliate } from "./scene.ts";
 import { castSlot } from "./slots.ts";
-import { usesOf } from "./uses.ts";
+import { spendUse, usesOf } from "./uses.ts";
 import { ATTACK_SPELLS, hitRider } from "./spells.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** ac: more AC against it; name: the reaction's (Shield), which keeps the AC on the target until the start of its next turn */
-export type Reacted = { kind: "none" } | { kind: "halve" } | { kind: "ac"; ac: number; name?: string; free?: boolean } | { kind: "deflect" };
+export type Reacted = { kind: "none" } | { kind: "halve" } | { kind: "reduce"; dice: string; why: string } | { kind: "ac"; ac: number; name?: string; free?: boolean } | { kind: "deflect" };
 
 /** scene.pending's hit, landed after the target's reaction (its damage through land: concentration too), and gone from the scene either way */
 export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.random): Outcome<AttackResult> {
@@ -51,8 +51,19 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   }
   if (react.kind === "ac" && !p.crit && p.total < p.ac + plus)
     return { scene: s, result: { ...base, ac: p.ac + plus, hit: false, hp: on.hp, dropped: false, text: `With +${plus} AC: ${p.total} vs AC ${p.ac + plus}, a miss.${shown}` } };
+  let reduced = "";
+  // a reaction that takes dice off the damage (Stone's Endurance, a stat block's own)
+  let cut0 = p.parts;
+  if (react.kind === "reduce") {
+    let r: { total: number; text: string };
+    try { r = rollPart(react.dice, rng); }
+    catch (e) { return { error: `${(e as Error).message}: reduce is dice or a number ("1d12+3", "6").` }; }
+    let left = Math.max(0, r.total);
+    cut0 = p.parts.map((x) => { const took = Math.min(left, x.amount); left -= took; return { ...x, amount: x.amount - took }; });
+    reduced = `${react.why}: ${r.text} off the damage. `;
+  }
   // Deflect Attacks (a Monk's reaction): 1d10 + DEX modifier + Monk level off the hit's damage (Bludgeoning, Piercing and Slashing; any type from level 13)
-  let parts = p.parts, deflected = "";
+  let parts = cut0, deflected = reduced;
   if (react.kind === "deflect") {
     if (!has(on.traits, "deflect attacks")) return { error: `${on.name} has no Deflect Attacks (the trait).` };
     if (on.level === undefined || on.checks?.dex === undefined) return { error: `Deflect Attacks adds ${on.name}'s Monk level and DEX modifier: it has no ${on.level === undefined ? "level" : "DEX (checks.dex)"} in the scene.` };
@@ -74,7 +85,7 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
 }
 
 /** react's reaction: what the tool offers, by name */
-export interface ReactionInput { reaction: string; /** Parry's bonus to AC, from the stat block */ ac?: number; free?: boolean }
+export interface ReactionInput { /** a trait's own reaction: dice or a number off the damage, or Resistance to it */ reduce?: string; resist?: boolean; reaction: string; /** Parry's bonus to AC, from the stat block */ ac?: number; free?: boolean }
 
 /** the waiting hit's reaction by name: none, Shield (+5 AC), Uncanny Dodge (half the damage), Deflect Attacks, Parry (ac more AC against a melee hit).
  * Uncanny Dodge, Deflect Attacks and Parry need the trait on the target. ponytail: that the target can see the attacker (Uncanny Dodge) and holds
@@ -82,9 +93,16 @@ export interface ReactionInput { reaction: string; /** Parry's bonus to AC, from
 export function resolveReaction(scene: Scene, input: ReactionInput, rng: Rng = Math.random): Outcome<AttackResult> {
   const p = scene.pending;
   if (!p) return { error: "No hit is waiting for a reaction." };
-  const on = find(scene, p.on), name = input.reaction.trim().toLowerCase();
+  const on = find(scene, p.on), name = input.reaction.trim().toLowerCase().replace(/’/g, "'");
   if (!on) return { error: "The held hit's target is gone from the scene." };
   const need = (trait: string) => (has(on.traits, trait) ? undefined : { error: `${on.name} has no ${input.reaction.trim()} (the trait): leave it out of its traits and the reaction isn't its. Reactions it can take: none${has(on.traits, "uncanny dodge") ? ", Uncanny Dodge" : ""}${has(on.traits, "deflect attacks") ? ", Deflect Attacks" : ""}${has(on.traits, "parry") ? ", Parry" : ""}, Shield.` });
+  // a reaction listed in uses (Stone's Endurance's per Long Rest, a stat block's X/Day) spends one
+  const paid = (react: Reacted) => {
+    const spent = structuredClone(scene), who = find(spent, p.on)!, use = input.free ? { text: "" } : spendUse(who, input.reaction.trim().replace(/’/g, "'"));
+    if ("error" in use) return use;
+    const out = resolvePending(spent, react, rng);
+    return "error" in out ? out : { ...out, result: { ...out.result, text: `${out.result.text}${use.text}` } };
+  };
   switch (name) {
     case "none": return resolvePending(scene, { kind: "none" }, rng);
     case "shield":
@@ -99,6 +117,19 @@ export function resolveReaction(scene: Scene, input: ReactionInput, rng: Rng = M
       if (!Number.isInteger(input.ac) || input.ac! < 1 || input.ac! > 9) return { error: "Parry adds its stat block's bonus to AC: give ac (2 for a Bandit, 4 for an Erinyes)." };
       return resolvePending(scene, { kind: "ac", ac: input.ac! }, rng); // for this hit only: no lasting effect
     }
-    default: return { error: `${input.reaction.trim().slice(0, 30)} isn't a reaction this tool knows: none, Shield, Uncanny Dodge, Deflect Attacks, Parry.` };
+    case "stone's endurance": case "superior hunter's defense": {
+      const missing = need(name);
+      if (missing) return missing;
+      if (name === "stone's endurance" && on.checks?.con === undefined) return { error: `Stone's Endurance adds ${on.name}'s CON modifier: it has no checks.con.` };
+      const con = on.checks?.con ?? 0;
+      return paid(name === "stone's endurance" ? { kind: "reduce", dice: `1d12${con < 0 ? con : `+${con}`}`, why: "Stone's Endurance" } : { kind: "halve" });
+    }
+    default: {
+      // any reaction the target's stat block or sheet has: its trait by name, and what it does
+      if (!has(on.traits, name)) return { error: `${input.reaction.trim().slice(0, 30)} isn't a reaction this tool knows (none, Shield, Uncanny Dodge, Deflect Attacks, Parry, Stone's Endurance, Superior Hunter's Defense), nor one of ${on.name}'s traits.` };
+      const given = [input.ac !== undefined, input.reduce !== undefined, !!input.resist].filter(Boolean).length;
+      if (given !== 1) return { error: `Say what ${input.reaction.trim()} does to this hit, one of: ac (a bonus to AC), reduce (dice or a number off the damage) or resist (half).` };
+      return paid(input.ac !== undefined ? { kind: "ac", ac: input.ac } : input.reduce !== undefined ? { kind: "reduce", dice: input.reduce, why: input.reaction.trim() } : { kind: "halve" });
+    }
   }
 }

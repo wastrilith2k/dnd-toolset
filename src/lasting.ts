@@ -102,7 +102,7 @@ export function acOf(s: Scene, c: Combatant): { ac: number; note: string } {
 /** the Advantage and Disadvantage c's effects give attack rolls against it (Faerie Fire, Blur, Dodge, Reckless Attack), by attacker (Protection
  * from Evil and Good: only its foes' types) */
 export function againstOf(s: Scene, c: Combatant, attacker?: Combatant): { adv: string[]; dis: string[] } {
-  const kind = attacker?.type?.trim().toLowerCase(), fx = bearing(s, c).filter((l) => !l.mods?.foes || (!!kind && l.mods.foes.includes(kind)));
+  const kind = attacker?.type?.trim().toLowerCase(), fx = bearing(s, c).filter((l) => (!l.mods?.foes || (!!kind && l.mods.foes.includes(kind))) && !(l.allyOnly && l.by === attacker?.id));
   return { adv: fx.filter((l) => l.mods?.against === "advantage").map((l) => `${l.name} target: Advantage`), dis: fx.filter((l) => l.mods?.against === "disadvantage").map((l) => `${l.name} target: Disadvantage`) };
 }
 
@@ -291,7 +291,7 @@ function customDef(name: string, given: CustomEffect): Def | { error: string } {
     ...(c.saveAll ? { saveAll: c.saveAll } : {}), ...(c.against ? { against: c.against } : {}), ...(c.own ? { own: c.own } : {}),
     ...(c.damage ? { damage: { dice: c.damage.dice, ...(c.damage.type ? { type: c.damage.type } : {}), ...(c.damage.weapon ? { weapon: true as const } : {}) } } : {}),
   };
-  if (!Object.keys(mods).length && !c.maxHp && !c.ward && !c.retaliate) return { error: `${name}'s custom changes nothing: give some mods (resist, ac, attack, save, damage, maxHp, ward, retaliate...).` };
+  if (!Object.keys(mods).length && !c.maxHp && !c.ward && !c.retaliate && !c.concentration && !c.rounds) return { error: `${name}'s custom changes nothing: give some mods (resist, ac, attack, save, damage, maxHp, ward, retaliate...).` };
   return { name, level: c.spellLevel ?? 0, ...(c.concentration ? { conc: true as const } : {}), ...(c.bonusAction ? { bonus: true as const } : {}), targets: "area",
     ...(c.rounds ? { left: c.rounds - 1 } : {}), ...(Object.keys(mods).length ? { mods } : {}), ...(c.maxHp ? { maxHp: c.maxHp } : {}), ...(c.ward ? { ward: true as const } : {}), ...(c.retaliate ? { retaliate: c.retaliate } : {}) };
 }

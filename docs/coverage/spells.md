@@ -8,7 +8,7 @@ How to read the statuses here:
 - `tool`, "the sheet's attack": a spell attack listed in the caster's `attacks` with `spell: true`; `attack` rolls it like any other. A cantrip's dice at the caster's level are the sheet's.
 - `generic`, "`save`": `save` with `spell: true`, `level`, `by`, `ability`, `dc` and the `damage` or `conditions` the model reads from the spell (with `concentration`, `repeat`, `rounds`, `until` to make a condition last). The slot, the Magic action and the saves are the tool's; the spell's numbers are the model's.
 - `generic`, "`custom`": `effect` with `custom` (the mods, `spellLevel`, `concentration`, `rounds`).
-- Two gaps touch many rows and are listed once in [index.md](index.md): a concentration spell that gives no condition and no modifier isn't recorded as concentration (rows marked "conc. untracked"), and a damage area that repeats each turn is a new `save` or `damage` call the model must remember.
+- One note touches many rows: a damage area that repeats each turn is a new `save` or `damage` call the model must remember.
 
 ## Cantrips
 
@@ -49,7 +49,7 @@ How to read the statuses here:
 | Faerie Fire | 26689 | `tool` | `effect` by name: Advantage against, no Invisible benefit |
 | False Life | 26729 | `tool` | `heal` by name: temporary HP, the caster only [run] |
 | Feather Fall | 26759 | `app` | the model doesn't call `fall`; the reaction isn't spent |
-| Fog Cloud | 27169 | `app` | Heavily Obscured is `mode` or Blinded; conc. untracked |
+| Fog Cloud | 27169 | `app` | Heavily Obscured is `mode` or Blinded; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Goodberry | 27605 | `generic` | `heal` `amount: 1` a berry |
 | Grease | 27636 | `generic` | `save` (DEX, Prone) |
 | Guiding Bolt | 27744 | `tool` | `attack` by name: the next attack roll against it has Advantage [run] |
@@ -65,7 +65,7 @@ How to read the statuses here:
 | Magic Missile | 28725 | `tool` | `damage` `source: "Magic Missile"`: darts by `level`, `shield` for those who answer with Shield [run] |
 | Protection from Evil and Good | 30008 | `tool` | `effect` by name: Disadvantage for those types, no Charmed or Frightened from them |
 | Ray of Sickness | 30134 | `tool` | `attack` by name: Poisoned until the end of the caster's next turn |
-| Sanctuary | 30375 | `gap` | nothing makes an attacker save before it targets the warded creature |
+| Sanctuary | 30375 | `deferred` | nothing makes an attacker save before it targets the warded creature |
 | Searing Smite | 30479 | `tool` | `smite`: the burn and its CON save run in `turn` [run] |
 | Shield | 30657 | `tool` | `react` `reaction: "Shield"` on a held hit; `damage` `shield` against Magic Missile [run] |
 | Shield of Faith | 30674 | `tool` | `effect` by name: +2 AC, the Bonus Action |
@@ -84,22 +84,22 @@ How to read the statuses here:
 | Blindness/Deafness | 24686 | `generic` | `save` (CON, Blinded, `repeat`, `rounds: 10`) [run] |
 | Blur | 24730 | `tool` | `effect` by name: Disadvantage against |
 | Calm Emotions | 24790 | `generic` | `save` (CHA); `end` suppresses Charmed or Frightened |
-| Darkness | 25790 | `app` | Heavily Obscured is `mode` or Blinded; conc. untracked |
-| Dragon's Breath | 26308 | `generic` | `save` (DEX, 3d6 of the chosen type) each use; conc. untracked |
+| Darkness | 25790 | `app` | Heavily Obscured is `mode` or Blinded; concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Dragon's Breath | 26308 | `generic` | `save` (DEX, 3d6 of the chosen type) each use; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Enhance Ability | 26475 | `generic` | `custom` `advChecks`, `concentration` |
 | Enlarge/Reduce: Enlarge | 26492 | `tool` | `effect` `name: "Enlarge"`: +1d4 weapon damage, STR Advantage; `dc` for an unwilling creature's CON save |
 | Enlarge/Reduce: Reduce | 26492 | `gap` | a negative weapon die isn't representable (`custom` `damage` takes positive dice, `-1` is accepted and does nothing); a creature's size isn't tracked here |
-| Flame Blade | 27035 | `app` | the sheet's attack entry; conc. untracked |
+| Flame Blade | 27035 | `app` | the sheet's attack entry; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Flaming Sphere | 27076 | `tool` | `save` by name; the later call is a Bonus Action |
-| Heat Metal | 27927 | `generic` | `damage` 2d8 fire each turn (its Bonus Action isn't taken); conc. untracked |
+| Heat Metal | 27927 | `generic` | `damage` 2d8 fire each turn (its Bonus Action isn't taken); concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Hold Person | 28070 | `tool` | `effect` by name: Paralyzed, a WIS save at the end of each turn, humanoids only [run] |
 | Invisibility | 28387 | `tool` | `effect` by name: ends at its attack roll or spell |
 | Lesser Restoration | 28466 | `tool` | `restore` by name with `remove`. [run] |
 | Magic Weapon | 28773 | `generic` | `custom` `attack: "+1"`, `damage: { dice: "+1" }` [run] |
 | Mind Spike | 29061 | `tool` | `save` by name |
-| Mirror Image | 29146 | `gap` | nothing redirects an attack to a duplicate (a d6 for each) |
+| Mirror Image | 29146 | `deferred` | nothing redirects an attack to a duplicate (a d6 for each) |
 | Moonbeam | 29247 | `tool` | `save` by name: a failure ends a shape-shift |
-| Phantasmal Force | 29356 | `generic` | `save` (INT); the 2d8 each turn is `damage`; conc. untracked |
+| Phantasmal Force | 29356 | `generic` | `save` (INT); the 2d8 each turn is `damage`; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Prayer of Healing | 29685 | `tool` | `heal` by name: once between Long Rests; its Short Rest is `rest` [run] |
 | Protection from Poison | 30028 | `generic` | `end` Poisoned, `custom` `resist: ["poison"]`; the Advantage is `mode` |
 | Ray of Enfeeblement | 30076 | `generic` | `save` (CON); the weakened damage and STR Disadvantage are the model's |
@@ -107,11 +107,11 @@ How to read the statuses here:
 | See Invisibility | 30520 | `gap` | the tool still gives the Invisible creature its benefit against the seer |
 | Shatter | 30641 | `tool` | `save` by name: a Construct has Disadvantage |
 | Shining Smite | 30709 | `tool` | `smite`: Advantage against the target on concentration |
-| Silence | 30746 | `app` | no Verbal spells and Thunder immunity inside are the app's; conc. untracked |
-| Spike Growth | 31007 | `generic` | `damage` 2d4 a 5 ft moved; conc. untracked |
+| Silence | 30746 | `app` | no Verbal spells and Thunder immunity inside are the app's; concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Spike Growth | 31007 | `generic` | `damage` 2d4 a 5 ft moved; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Spiritual Weapon | 31052 | `tool` | `attack` by name: concentration, the Bonus Action [run] |
 | Suggestion, Enthrall | 31175 | `generic` | `save` (WIS); the rest is narration |
-| Warding Bond | 32152 | `gap` | nothing shares the warded creature's damage with the caster |
+| Warding Bond | 32152 | `deferred` | nothing shares the warded creature's damage with the caster |
 | Web | 32208 | `tool` | `save` by name: Restrained on concentration |
 | Gust of Wind, Levitate, Misty Step, Spider Climb | 27763 | `excluded` | distances and positions |
 | Alter Self, Animal Messenger, Arcane Lock, Arcanist's Magic Aura, Augury, Continual Flame, Darkvision, Detect Thoughts, Find Steed, Find Traps, Gentle Repose, Knock, Locate Animals or Plants, Locate Object, Magic Mouth, Pass without Trace, Rope Trick, Zone of Truth | 23928 | `excluded` | narration and utility (a steed is a combatant of the app's) |
@@ -125,8 +125,8 @@ How to read the statuses here:
 | Bestow Curse | 24574 | `generic` | `save` (WIS); the curse's effect through `custom` or `mode` |
 | Blink | 24704 | `gap` | the d6 at the end of each turn is a bare die |
 | Call Lightning | 24759 | `tool` | `save` by name; later bolts are the Magic action |
-| Conjure Animals | 25203 | `generic` | `save` (DEX, 3d10 slashing) when a creature is near the pack; conc. untracked |
-| Counterspell | 25599 | `gap` | `save` rolls the CON save, but no reaction is spent and the countered spell's call, action and slot aren't undone |
+| Conjure Animals | 25203 | `generic` | `save` (DEX, 3d10 slashing) when a creature is near the pack; concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Counterspell | 25599 | `tool` | `save` by name: the caster's CON save; on a failure the spell has no effect and its slot isn't expended; spends the reaction and a slot [run] |
 | Dispel Magic | 26106 | `generic` | `end` on the effect; `check` for a higher-level spell |
 | Fear | 26741 | `generic` | `save` (WIS, Frightened, `concentration`); the Dash away is narration |
 | Fireball | 26961 | `tool` | `save` by name: 8d6 and 1d6 a level [run] |
@@ -136,7 +136,7 @@ How to read the statuses here:
 | Mass Healing Word | 28894 | `tool` | `heal` by name |
 | Protection from Energy | 29995 | `generic` | `custom` `resist`, `concentration` |
 | Revivify | 30339 | `tool` | `restore` by name with `deadMinutes`. [run] |
-| Sleet Storm | 30839 | `generic` | `save` (DEX, Prone); a concentration `check` for casters inside; conc. untracked |
+| Sleet Storm | 30839 | `generic` | `save` (DEX, Prone); a concentration `check` for casters inside; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Slow | 30862 | `tool` | `effect` by name: AC and DEX saves -2, no reactions, one attack |
 | Spirit Guardians | 31029 | `tool` | `save` by name: later calls spend no slot; `damageType` [run] |
 | Stinking Cloud | 31121 | `generic` | `save` (CON, Poisoned, `concentration`); "no action" is narration |
@@ -155,7 +155,7 @@ How to read the statuses here:
 | Charm Monster | 24834 | `generic` | `save` (WIS, Charmed, `by`) |
 | Confusion | 25164 | `gap` | `save` (WIS, `repeat`); the d10 each turn is a bare die |
 | Conjure Minor Elementals | 25315 | `generic` | `custom` `damage: { dice: "2d8" }`, `concentration` |
-| Conjure Woodland Beings | 25331 | `generic` | `save` (WIS, 5d8 force); conc. untracked |
+| Conjure Woodland Beings | 25331 | `generic` | `save` (WIS, 5d8 force); concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Death Ward | 25850 | `generic` | `custom` `ward: true` [run] |
 | Dominate Beast | 26231 | `generic` | `save` (WIS, Charmed, `concentration`); the save again on damage is a new `save` |
 | Fire Shield | 26997 | `generic` | `custom` `resist`, `retaliate: { dice: "2d8", type }` [run] |
@@ -163,11 +163,11 @@ How to read the statuses here:
 | Guardian of Faith | 27607 | `generic` | `save` (DEX, 20 radiant) for a creature that comes near; the 60-damage budget is the model's tally |
 | Greater Invisibility | 27651 | `tool` | `effect` by name |
 | Ice Storm | 28166 | `tool` | `save` by name |
-| Phantasmal Killer | 29388 | `generic` | `save` (WIS, 4d10 psychic, `repeat`); conc. untracked |
-| Polymorph | 29580 | `gap` | no tool swaps a creature's statistics (only `wild_shape`, for a Druid) |
+| Phantasmal Killer | 29388 | `generic` | `save` (WIS, 4d10 psychic, `repeat`); concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Polymorph | 29580 | `deferred` | no tool swaps a creature's statistics (only `wild_shape`, for a Druid) |
 | Stoneskin | 31089 | `generic` | `custom` `resist`, `concentration` [run] |
 | Vitriolic Sphere | 31974 | `tool` | `save` by name; the 5d4 at the end of its next turn is `damage` |
-| Wall of Fire | 31992 | `generic` | `save` (DEX, 5d8 fire); conc. untracked [run] |
+| Wall of Fire | 31992 | `generic` | `save` (DEX, 5d8 fire); concentration: `save` `concentration` or `effect` `custom` `concentration` [run] |
 | Compulsion, Giant Insect, Faithful Hound, Resilient Sphere | 25123 | `app` | narration, or a combatant of the app's |
 | Control Water, Dimension Door, Stone Shape | 25447 | `excluded` | distances and positions |
 | Arcane Eye, Divination, Fabricate, Hallucinatory Terrain, Locate Creature, Private Sanctum, Secret Chest | 24226 | `excluded` | narration and utility |
@@ -176,19 +176,19 @@ How to read the statuses here:
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Cloudkill | 24995 | `generic` | `save` (CON, 5d8 poison); conc. untracked |
+| Cloudkill | 24995 | `generic` | `save` (CON, 5d8 poison); concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Cone of Cold | 25143 | `tool` | `save` by name |
-| Conjure Elemental | 25260 | `generic` | `save` (DEX, 8d8, Restrained); conc. untracked when no one is held |
+| Conjure Elemental | 25260 | `generic` | `save` (DEX, 8d8, Restrained); concentration: `save` `concentration` or `effect` `custom` `concentration` when no one is held |
 | Contagion | 25378 | `generic` | `save` (CON, 11d8 necrotic, Poisoned); the three saves are the model's tally |
 | Dispel Evil and Good | 26080 | `generic` | `mode: "disadvantage"` on those attacks; `end` on the condition |
 | Dominate Person | 26283 | `generic` | as Dominate Beast |
 | Flame Strike | 27058 | `tool` | `save` by name |
 | Greater Restoration | 27663 | `tool` | `restore` by name with `remove`: Exhaustion, Charmed, Petrified, HP maximum. [run] |
 | Hold Monster | 28051 | `tool` | `effect` by name |
-| Insect Plague | 28319 | `generic` | `save` (CON, 4d10 piercing); conc. untracked |
+| Insect Plague | 28319 | `generic` | `save` (CON, 4d10 piercing); concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Mass Cure Wounds | 28865 | `tool` | `heal` by name [run] |
 | Raise Dead | 30055 | `tool` | `restore` by name: 1 HP, -4 on D20 Tests, a Long Rest takes 1 off. [run] |
-| Telekinesis | 31383 | `generic` | `save` (STR) each turn it holds a creature; Restrained through `condition`; conc. untracked |
+| Telekinesis | 31383 | `generic` | `save` (STR) each turn it holds a creature; Restrained through `condition`; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Animate Objects, Arcane Hand, Summon Dragon, Wall of Force | 24076 | `app` | combatants and barriers of the app's |
 | Antilife Shell, Passwall, Tree Stride, Wall of Stone | 24139 | `excluded` | distances and positions |
 | Awaken, Commune, Commune with Nature, Contact Other Plane, Creation, Dream, Geas, Hallow, Legend Lore, Mislead, Modify Memory, Planar Binding, Reincarnate, Scrying, Seeming, Telepathic Bond, Teleportation Circle | 24457 | `excluded` | narration and utility |
@@ -197,12 +197,12 @@ How to read the statuses here:
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Blade Barrier | 24651 | `generic` | `save` (DEX, 6d10 force); conc. untracked |
+| Blade Barrier | 24651 | `generic` | `save` (DEX, 6d10 force); concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Chain Lightning | 24813 | `tool` | `save` by name: four creatures and one a level |
 | Circle of Death | 24918 | `tool` | `save` by name |
-| Conjure Fey | 25290 | `generic` | the sheet's attack entry; Frightened through `condition`; conc. untracked |
+| Conjure Fey | 25290 | `generic` | the sheet's attack entry; Frightened through `condition`; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Disintegrate | 26057 | `tool` | `save` by name: 0 HP is dust [run] |
-| Eyebite | 26632 | `generic` | `save` (WIS) each turn with its condition; conc. untracked |
+| Eyebite | 26632 | `generic` | `save` (WIS) each turn with its condition; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Flesh to Stone | 27101 | `generic` | `save` (CON, Restrained, `concentration`); the three-of-each tally is the model's |
 | Freezing Sphere | 27284 | `generic` | `save` (CON, 10d6 cold) |
 | Harm | 27862 | `tool` | `save` by name; a failure lowers the HP maximum by the damage. [run] |
@@ -210,7 +210,7 @@ How to read the statuses here:
 | Heroes' Feast | 27965 | `generic` | `custom` `immune: ["frightened", "poisoned"]`, `resist: ["poison"]`, `maxHp` |
 | Irresistible Dance | 28365 | `generic` | `save` (WIS, Charmed, `repeat`, `concentration`); the dancer's Disadvantage is `mode` |
 | Sunbeam | 31247 | `tool` | `save` by name: Blinded to the start of the caster's next turn |
-| Wall of Ice, Wall of Thorns | 32042 | `generic` | `save` with their damage; conc. untracked |
+| Wall of Ice, Wall of Thorns | 32042 | `generic` | `save` with their damage; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Contingency, Create Undead, Forbiddance, Globe of Invulnerability, True Seeing | 25405 | `app` | what they stop or add is the app's to hold |
 | Find the Path, Guards and Wards, Instant Summons, Magic Jar, Mass Suggestion, Move Earth, Planar Ally, Programmed Illusion, Transport via Plants, Wind Walk, Word of Recall | 26905 | `excluded` | narration and utility |
 
@@ -218,8 +218,8 @@ How to read the statuses here:
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Conjure Celestial | 25228 | `generic` | `heal` or `save` (DEX, 6d12 radiant) each turn; conc. untracked |
-| Delayed Blast Fireball | 25864 | `generic` | `save` (DEX, 12d6 and 1d6 a turn held); conc. untracked |
+| Conjure Celestial | 25228 | `generic` | `heal` or `save` (DEX, 6d12 radiant) each turn; concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Delayed Blast Fireball | 25864 | `generic` | `save` (DEX, 12d6 and 1d6 a turn held); concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Divine Word | 26184 | `generic` | `save` (CHA), then `condition` by the creature's HP; killing one at 20 HP or fewer is `damage` |
 | Finger of Death | 26946 | `tool` | `save` by name |
 | Fire Storm | 27018 | `tool` | `save` by name |
@@ -234,17 +234,17 @@ How to read the statuses here:
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Animal Shapes | 24014 | `gap` | as Polymorph |
+| Animal Shapes | 24014 | `deferred` | as Polymorph |
 | Befuddlement | 24556 | `generic` | `save` (INT, 10d12 psychic); no spells and the 30-day save are the app's |
 | Dominate Monster | 26256 | `generic` | as Dominate Beast |
-| Earthquake | 26381 | `generic` | `save` (DEX, Prone); concentration `check`s; conc. untracked |
+| Earthquake | 26381 | `generic` | `save` (DEX, Prone); concentration `check`s; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Holy Aura | 28088 | `generic` | `custom` `advSaves` (all six), `against: "disadvantage"`, `concentration` |
-| Incendiary Cloud | 28284 | `generic` | `save` (DEX, 10d8 fire); conc. untracked |
-| Maze | 28935 | `generic` | `check` (INT, DC 20) to leave; conc. untracked |
+| Incendiary Cloud | 28284 | `generic` | `save` (DEX, 10d8 fire); concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Maze | 28935 | `generic` | `check` (INT, DC 20) to leave; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Mind Blank | 29044 | `generic` | `custom` `immune: ["charmed"]`, `resist: ["psychic"]` (Immunity to a damage type has no mod) |
 | Power Word Stun | 29669 | `gap` | `condition` puts Stunned on with no save, but can't hold the repeat save that ends it [run] |
 | Sunburst | 31294 | `tool` | `save` by name: Blinded, a CON save each turn |
-| Tsunami | 31864 | `generic` | `save` (STR, 6d10 bludgeoning); conc. untracked |
+| Tsunami | 31864 | `generic` | `save` (STR, 6d10 bludgeoning); concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Antimagic Field | 24153 | `app` | suppressing spells and magical effects is the app's |
 | Antipathy/Sympathy, Clone, Control Weather, Demiplane, Glibness | 24177 | `excluded` | narration and utility |
 
@@ -258,8 +258,8 @@ How to read the statuses here:
 | Power Word Heal | 29611 | `generic` | `heal` `amount` (all its HP), then `end` on its conditions |
 | Power Word Kill | 29656 | `gap` | no tool kills outright (100 HP or fewer); 12d12 psychic otherwise is `damage` |
 | Prismatic Wall | 29770 | `generic` | `save` for each layer crossed |
-| Shapechange, True Polymorph | 30614 | `gap` | as Polymorph |
-| Storm of Vengeance | 31143 | `generic` | `save` and `damage` by the round; conc. untracked |
+| Shapechange, True Polymorph | 30614 | `deferred` | as Polymorph |
+| Storm of Vengeance | 31143 | `generic` | `save` and `damage` by the round; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | True Resurrection | 31806 | `app` | `restore` doesn't know it: the app clears `dead` and sets `hp` |
 | Weird | 32239 | `generic` | `save` (WIS, 10d10 psychic, Frightened, `repeat`, `concentration`) |
 | Time Stop, Wish | 31647 | `app` | extra turns through `turn`; Wish is the DM's |

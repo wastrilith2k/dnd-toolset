@@ -176,6 +176,9 @@ export interface Lasting {
   escape?: number;
   /** it lasts until its bearer finishes a Long Rest (Resurrection's toll) */
   untilRest?: true;
+  /** Help: its maker doesn't benefit from it; helpCheck: the helped creature's next check with this skill ("": any) has Advantage */
+  allyOnly?: true;
+  helpCheck?: string;
   /** a penalty to D20 Tests that a Long Rest lowers by 1 (Raise Dead's -4): the effect's mods say it */
   penalty?: number;
   /** its HP maximum bonus (Aid): the bearer's maximum and current HP rose by it, and fall when it ends */
@@ -226,6 +229,8 @@ export interface Turn {
   stunned?: true;
   /** Haste's extra action used this turn; the actor made an attack roll, forced a save or extended its Rage (Rage's clock) */
   hasted?: true;
+  /** the actor has taken the Disengage action: no Opportunity Attacks on it for the rest of the turn */
+  disengaged?: true;
   /** the attackers who used Savage Attacker this turn; the once-a-turn extra dice used (by id and name) */
   savage?: string[];
   once?: string[];
