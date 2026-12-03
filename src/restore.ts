@@ -8,6 +8,7 @@ import { takeBonus, takeMagic } from "./economy.ts";
 import { cureConditions, endLasting, entry, reveal } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import { castSlot } from "./slots.ts";
+import { heldLevel } from "./ready.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 type Kind = "stable" | "revive" | "lesser" | "greater";
@@ -38,7 +39,7 @@ export function resolveRestore(scene: Scene, input: RestoreInput, rng: Rng = Mat
   if (by.untrained) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   const mute = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
   if (mute) return { error: `${by.name} is in a ${mute.name}: it can't cast spells.` };
-  const level = input.level ?? sp.level;
+  const level = input.level ?? heldLevel(s, input.caster, sp.name) ?? sp.level;
   if (sp.level && (!Number.isInteger(level) || level < sp.level || level > 9)) return { error: `${sp.name} takes a level ${sp.level} or higher slot.` };
   let text = "";
   switch (sp.kind) {

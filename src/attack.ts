@@ -259,8 +259,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     if (by.legendaryTurn === s.turn!.actor) return { error: `${by.name} has taken a legendary action after this turn already: one after each other creature's turn.` };
     if (left < 1) return { error: `${by.name} has no legendary action left this round: they come back at the start of its turn.` };
   }
-  if (off && !legendary && tracked && by.reacted) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
-  const readied = !!atk.spell && !!holding(s, by, atk.name); // a readied spell's release isn't an Opportunity Attack
+  const hold = atk.spell ? holding(s, by, atk.name) : undefined, readied = !!hold; // a readied spell's release isn't an Opportunity Attack
+  // (the second half of a readied Ice Knife is the same Reaction as its first)
+  if (off && !legendary && tracked && by.reacted && !(hold?.held!.half && hold.held!.half !== "both")) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
   if (off && !legendary && !readied && s.turn?.disengaged && s.turn.actor === on.id) return { error: `${on.name} took the Disengage action: its movement provokes no Opportunity Attacks for the rest of this turn.` };
   const noOA = off && !legendary ? bearing(s, by).find((l) => (l.noOA && !readied) || l.noReact) : undefined; // ponytail: every reaction attack counts as an opportunity attack
   if (noOA?.noReact) return { error: `${by.name} can't take reactions (${noOA.name}).` };
@@ -320,7 +321,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
       const slot = castSlot(s, by, atk.name, going ? 0 : level, rng, input.free, cast.def?.level, quick);
       if ("error" in slot) return slot;
       slotted = slot.text;
-      if (!off && cast.def?.burst) pair(s, by, cast.def.name, "attack", level);
+      if ((!off || readied) && cast.def?.burst) pair(s, by, cast.def.name, "attack", level);
     }
   }
   // an ability with its own uses (a monster's X/Day attack, a cantrip so listed): a spell of level 1 or higher paid above (castSlot)

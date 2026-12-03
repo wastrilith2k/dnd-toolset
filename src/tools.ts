@@ -450,7 +450,7 @@ const RESTORE =
 const ACT =
   "An action with no tool of its own: Dash, Disengage (no Opportunity Attacks on it for the rest of the turn), Help (target: the next attack roll on it by another " +
   "creature has Advantage; ally and skill: that ally's next check does), Ready, Search, Study, Utilize, Influence, Magic (a magic item or a magic ability with no tool). " +
-  "Ready with spell (and level) casts the spell now: its slot is spent and the caster concentrates on holding it until the start of its next turn (its earlier concentration ends). To release it, call the spell's own tool as usual before then (attack, save, effect, damage, heal, restore, with the caster): it takes the Reaction and nothing else. Not released, it is lost. A spell with two or more beams or rays can't be released off the caster's turn. " +
+  "Ready with spell (and level) casts the spell now: its slot is spent and the caster concentrates on holding it until the start of its next turn (its earlier concentration ends). To release it, call the spell's own tool as usual before then (attack, save, effect, damage, heal, restore, with the caster): it takes the Reaction and nothing else. Not released, it is lost. A release that gives no level is at the level readied. Ice Knife's attack and its burst (save) are both released by the one Reaction, in either order. A spell with two or more beams or rays can't be released off the caster's turn. " +
   "bonus: true takes it as a Bonus Action (Cunning Action, or the feature named). Bonus Action or Reaction with a feature spends one on a trait the tools don't resolve. " +
   "Call it for every such action, so the turn's economy stays true. " + TURN_COSTS + "An {error} changed nothing.";
 

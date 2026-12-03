@@ -6,6 +6,7 @@ import type { Rng } from "./dice.ts";
 import { cantAct, exhaustion, has, inPlay, title } from "./conditions.ts";
 import { takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
+import { heldLevel } from "./ready.ts";
 import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, reveal, endLasting } from "./lasting.ts";
 import { usesOf } from "./uses.ts";
@@ -26,7 +27,8 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   if (!input.targets.length) return { error: "Name at least one creature the damage hits." };
   const kill_ = /^power word kill$/i.test(input.source?.trim() ?? "");
   if (kill_ && (!input.by || input.targets.length !== 1 || input.damage?.length)) return { error: "Power Word Kill takes its caster (by) and one target, and no damage: the tool goes by the target's HP." };
-  const missile = darts(input.source, input.damage, input.targets, input.level);
+  const mmLevel = input.level ?? heldLevel(s, input.by, "Magic Missile"); // readied: released at its own level
+  const missile = darts(input.source, input.damage, input.targets, mmLevel);
   if (missile && "error" in missile) return missile;
   // a fall: 1d6 Bludgeoning a 10 ft, at most 20d6; it lands Prone unless it took none
   if (input.fall !== undefined && input.damage?.length) return { error: "Give fall or damage, not both." };
@@ -76,6 +78,9 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     const slot = castSlot(s, caster, "Power Word Kill", input.level ?? 9, rng, input.free, 9);
     if ("error" in slot) return slot;
     slotted = slot.text + reveal(s, caster);
+    const turned = sanctuary(s, caster, on, rng); // a damaging spell (it deals 12d12 above 100 HP): the caster's WIS save, or it is lost
+    if (turned && !turned.saved) return { scene: s, result: { source: "Power Word Kill", amount: 0, dice: "", hits: [], text: `Power Word Kill: ${turned.text} Power Word Kill is lost on ${on.name}.${slotted}` } };
+    if (turned) slotted += ` ${turned.text}`;
     if (inPlay(on) && on.hp <= 100) {
       const ward = (s.lasting ?? []).find((l) => l.on === on.id && l.ward); // Death Ward negates an effect that would kill without damage
       const end = ward ? ` ${ward.name} negates it, and ends.${endLasting(s, (l) => l === ward)}` : ` ${on.name} dies.${kill(s, on)}`;
@@ -90,7 +95,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (mute) return { error: `${by.name} is in a ${mute.name}: it can't cast spells.` };
     const acted = takeMagic(s, by, "Magic Missile", input.extraAction);
     if (acted) return acted;
-    const slot = castSlot(s, by, "Magic Missile", input.level ?? 1, rng, input.free, 1);
+    const slot = castSlot(s, by, "Magic Missile", mmLevel ?? 1, rng, input.free, 1);
     if ("error" in slot) return slot;
     slotted = slot.text + reveal(s, by); // casting it ends the caster's Invisibility
   }

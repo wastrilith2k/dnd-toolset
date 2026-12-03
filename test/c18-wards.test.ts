@@ -237,3 +237,15 @@ test("Warding Bond: a hand-built loop ends when a share halves to 0", async () =
   await p.call("damage", fire("Goblin", "16"));
   assert.deepEqual([c(p.m.scene, "goblin").hp, c(p.m.scene, "pc").hp], [190, 25]); // 8, then 2; 4, then 1
 });
+
+// review of 81da229
+test("Sanctuary: Power Word Kill asks its caster's save too, and is lost on a failure", async () => {
+  const kill = { targets: ["Goblin"], source: "Power Word Kill", by: "Orc", free: true };
+  const p = play(await warded(), faces([5, 20])), out = await p.call("damage", kill);
+  assert.equal(out.error, undefined, String(out.error));
+  assert.match(String(out.text), /Sanctuary: Orc WIS save[^.]*fail\. Power Word Kill is lost on Goblin/);
+  assert.deepEqual([c(p.m.scene, "goblin").dead, c(p.m.scene, "goblin").hp > 0], [undefined, true]);
+  const q = play(await warded(set(fight(), "goblin", { hp: 50 })), faces([20, 20]));
+  assert.equal((await q.call("damage", kill)).error, undefined);
+  assert.equal(c(q.m.scene, "goblin").dead, true);
+});

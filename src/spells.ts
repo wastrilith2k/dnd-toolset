@@ -205,7 +205,10 @@ export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | 
       return on.hp > 0 ? ` ${on.name} is pushed 10 ft away from ${from}.` : "";
     case "drain": // Harm: the HP maximum falls by the Necrotic damage taken
       return lowerMax(on, dealt);
-    case "counter":
+    case "counter": {
+      const h = (s.lasting ?? []).find((l) => !!l.held && l.by === on.id); // a readied spell's release: the hold is lost, and its slot went at Ready
+      if (h) { endLasting(s, (l) => l === h); delete on.concentrating; delete on.concentratingAt; delete on.concMeta; return ` ${on.name}'s ${h.name}, readied, dissipates with no effect: its Reaction is wasted, and its slot went when it was readied (don't release it).`; }
+    }
       return ` ${on.name}'s spell dissipates with no effect: what it was cast with is wasted, but its slot isn't expended (don't cast it).`;
     case "revert": // Moonbeam: a shape-shifted creature reverts. ponytail: it may shape-shift again at once (no positions to say it left the beam)
       return endLasting(s, (l) => l.on === on.id && !!l.was);

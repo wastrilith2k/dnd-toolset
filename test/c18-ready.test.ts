@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { faces } from "./helpers.ts";
+import { seeded } from "../src/dice.ts";
 import { c, fight, mine, play, set } from "./features-helpers.ts";
 import type { Lasting, Scene } from "../src/types.ts";
 
@@ -164,4 +165,47 @@ test("Untracked: a readied spell attack is released with reaction: true; without
   const out = ok(await q.call("attack", bolt));
   assert.doesNotMatch(String(out.text), /released/);
   assert.deepEqual([out.hit, held(q.m.scene).length], [true, 0]);
+});
+
+// review of 81da229
+const knife = { name: "Ice Knife", toHit: 5, spell: true, ranged: true, damage: [{ dice: "1d10", type: "piercing" }] };
+const stab = { attacker: "Tomas", attack: "Ice Knife", target: "Orc" }, burst = { targets: ["Orc", "Goblin"], dc: 13, source: "Ice Knife", by: "Tomas" };
+
+test("A readied Ice Knife is one casting released with one Reaction: its attack and its burst, in either order, on any turn", async () => {
+  for (const off of [true, false]) for (const order of [[["attack", stab], ["save", burst]], [["save", burst], ["attack", stab]]] as const) {
+    const p = play(mine(caster({ attacks: [knife] })), seeded(2));
+    ok(await p.call("act", ready("Ice Knife")));
+    if (off) ok(await p.call("turn", { actor: "Orc" }));
+    const first = ok(await p.call(order[0][0], order[0][1]));
+    assert.match(String(first.text), /readied, is released/);
+    assert.deepEqual([left(p.m.scene, 1), held(p.m.scene).length, c(p.m.scene, "pc").reacted], [1, 1, true], `${off} ${order[0][0]} first`);
+    assert.match(String((await p.call(order[0][0], order[0][1])).error), /already/); // the same half twice
+    const second = ok(await p.call(order[1][0], order[1][1]));
+    assert.doesNotMatch(String(second.text), /slot spent/);
+    assert.deepEqual([left(p.m.scene, 1), held(p.m.scene).length, c(p.m.scene, "pc").concentrating], [1, 0, undefined], `${off} ${order[1][0]} second`);
+  }
+});
+
+test("A readied spell is released at its own level when the call gives none (heal, damage)", async () => {
+  const p = play(mine(caster({ hp: 5 })), seeded(3));
+  ok(await p.call("act", ready("Cure Wounds", 3)));
+  ok(await p.call("turn", { actor: "Orc" }));
+  const out = ok(await p.call("heal", { spell: "Cure Wounds", by: "Tomas", targets: ["Tomas"], mod: 3 }));
+  assert.match(String(out.dice), /6d8/);
+  assert.deepEqual([left(p.m.scene, 3), left(p.m.scene, 1), held(p.m.scene).length], [1, 2, 0]);
+  const q = play(mine(caster()), seeded(3));
+  ok(await q.call("act", ready("Magic Missile", 2)));
+  ok(await q.call("turn", { actor: "Orc" }));
+  ok(await q.call("damage", { targets: ["Orc", "Orc", "Orc", "Orc"], source: "Magic Missile", by: "Tomas" }));
+  assert.deepEqual([left(q.m.scene, 2), left(q.m.scene, 1), held(q.m.scene).length], [1, 2, 0]);
+});
+
+test("Counterspell on a readied spell's release: the hold is lost, and its slot went at Ready", async () => {
+  const p = play(mine(caster()), faces([1, 20]));
+  ok(await p.call("act", ready("Fireball")));
+  ok(await p.call("turn", { actor: "Orc" }));
+  const out = ok(await p.call("save", { targets: ["Tomas"], dc: 15, source: "Counterspell", by: "Orc", countered: "reaction", free: true }));
+  assert.match(String(out.text), /Fireball, readied, dissipates/);
+  assert.doesNotMatch(String(out.text), /isn't expended/);
+  assert.deepEqual([held(p.m.scene).length, c(p.m.scene, "pc").concentrating, c(p.m.scene, "pc").reacted, left(p.m.scene, 3)], [0, undefined, true, 1]);
 });

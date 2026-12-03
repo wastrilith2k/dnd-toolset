@@ -228,7 +228,7 @@ export interface Lasting {
   sanctuary?: number;
   /** a spell cast with the Ready action and held by its caster's concentration (ready.ts): the slot level it was cast with; keep: the spell is
    * itself a concentration spell of the save or attack tables, so its release goes on under the same concentration */
-  held?: { level: number; keep?: true };
+  held?: { level: number; keep?: true; /** a spell made as an attack and a save (Ice Knife): "both" halves still held, else the half released: the other one comes free */ half?: "both" | "attack" | "save" };
 }
 
 /** the current turn: whose it is; tracked: the app started it (startTurn), so an attack by anyone else is off-turn; the beams of each beam

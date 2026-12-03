@@ -61,6 +61,8 @@ export const unbond = (s: Scene, c: Combatant): string => unbind(s, (s.lasting ?
  * doesn't apply; one that is itself warded resists all damage), through land: its Temporary HP, 0 HP rules and concentration save. A chain of
  * bonds passes it on, halved at each warded link, and a loop ends at a share of 0. dropped: on fell to 0 HP, which ends the bonds it cast.
  * ponytail: the 60 feet are the caller's (end it when they are further apart); its hour is 600 of the caster's turn starts */
+// ponytail: a bond that ends partway through one call (its caster drops to a Fireball before the warded creature's own damage lands) leaves
+// the later damage unresisted and unshared, so the result follows the order of targets: landing a call's damage together would fix it
 export function bonded(s: Scene, on: Combatant, dealt: number, dropped: boolean, rng: Rng): string {
   const text = dropped ? unbond(s, on) : "";
   const l = dealt > 0 ? (s.lasting ?? []).find((x) => isBond(x) && x.on === on.id && x.by !== on.id) : undefined, caster = l && s.combatants.find((c) => c.id === l.by);
