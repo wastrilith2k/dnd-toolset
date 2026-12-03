@@ -82,7 +82,8 @@ const attackInput = z.object({
 
 const legendary = z.boolean().optional().describe("true: one of by's legendary actions, at the end of another creature's turn (one after each, one use)");
 const saveInput = z.object({
-  lowersMax: z.union([z.boolean(), z.string()]).optional().describe('The damage each target takes lowers its HP maximum (Life Drain, Draining Kiss): true, or the one damage type that counts ("necrotic")'),
+  lowersMax: z.union([z.boolean(), z.enum(["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"])]).optional()
+    .describe('The damage each target takes lowers its HP maximum, on a success too: true, or the one damage type that counts ("necrotic"). A Wight\'s Life Drain: with half false. Harm does it by itself'),
   countered: z.enum(["action", "bonus", "reaction"]).optional().describe("Counterspell: what the countered creature was casting with (action when left out): it is wasted"),
   legendaryAction: legendary,
   targets: z.array(who("A creature that saves")).min(1).describe("Every creature that makes this save (everyone in the area)"),
@@ -146,10 +147,10 @@ const effectInput = z.object({
   caster: who("Who casts the spell or uses the feature"),
   careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the targets that automatically succeed (up to the caster's CHA modifier, at least 1)"),
   name: z.string().describe('The effect: "Bless", "Bane", "Shield of Faith", "Faerie Fire", "Haste", "Heroism", "Blur", "Mage Armor", "Barkskin", "Hold Person", "Hold Monster", ' +
-    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection"'),
+    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection", "See Invisibility", "Resistance" (the cantrip), "Reduce", "Power Word Stun"'),
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
   level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level"),
-  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter). For Enlarge, give it only for an unwilling target, which then makes a CON save"),
+  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter). Power Word Stun needs it. For Enlarge or Reduce, give it only for an unwilling target, which then makes a CON save"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn; Aura of Protection: the Paladin's CHA). Mage Armor reads the target's own DEX: leave mod out unless the tool says the target has none, then give the target's DEX modifier"),
   skill: z.string().optional().describe("Guidance's skill"),
   extraAction: surge,
@@ -289,7 +290,7 @@ const grappleInput = z.object({
   flurry: z.boolean().optional().describe("true: this is one of Flurry of Blows' Unarmed Strikes"),
   martialArts: z.boolean().optional().describe("true: this is a Monk's Bonus Action Unarmed Strike (Martial Arts)"),
 });
-const shoveInput = grappleInput.extend({
+const shoveInput = grappleInput.omit({ punch: true }).extend({
   attacker: who("Who shoves"),
   target: who("Who is shoved (no more than one size larger)"),
   prone: z.boolean().describe("true: knock it Prone; false: push it 5 ft away"),

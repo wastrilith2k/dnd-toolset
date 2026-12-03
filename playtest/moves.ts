@@ -106,7 +106,7 @@ export function mover(random: () => number) {
         : pick(["Turn Undead", "Divine Spark", "Fear", "Gore", "Wing Buffet", "Fire Breath", "Pit Trap", "Channel Divinity", "Dread Aura"]);
       return { tool: "save", input: {
         targets: targets(), dc: int(8, 19), source, ...maybe(0.9, "by", () => by.name), ...(table ? {} : { ability: ability(), ...maybe(0.5, "damage", () => [{ dice: "2d6", type: pick(["fire", "necrotic", "cold"]) }]),
-          ...maybe(0.5, "conditions", () => [pick(conditions)]), ...flag(0.3, "spell"), ...maybe(0.3, "lowersMax", () => pick<boolean | string>([true, "necrotic"])), ...flag(0.2, "concentration"), ...flag(0.15, "repeat"),
+          ...maybe(0.5, "conditions", () => [pick(conditions)]), ...flag(0.3, "spell"), ...maybe(0.3, "lowersMax", () => pick<boolean | string>([true, "necrotic", "fire"])), ...flag(0.2, "concentration"), ...flag(0.15, "repeat"),
           ...maybe(0.1, "until", () => pick(["start", "end"])), ...maybe(0.1, "rounds", () => int(1, 12)), ...flag(0.1, "hurtEnds") }),
         ...maybe(0.2, "level", () => int(1, 5)), ...(by.metamagic ? meta(0.2) : {}), ...maybe(0.1, "careful", () => [any().name]), ...flag(0.1, "cast"), ...flag(0.07, "free"),
         ...flag(0.15, "extraAction"), ...maybe(0.08, "indomitable", () => [any().name]), ...maybe(0.08, "heroic", () => [any().name]), ...maybe(0.08, "inspired", () => [any().name]),

@@ -34,6 +34,7 @@ export function resolveRestore(scene: Scene, input: RestoreInput): Outcome<{ spe
   if (!on) return { error: `No combatant "${input.target}". In the scene: ${names(s)}.` };
   const stuck = cantAct(by);
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
+  if (by.untrained) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   const mute = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
   if (mute) return { error: `${by.name} is in a ${mute.name}: it can't cast spells.` };
   const level = input.level ?? sp.level;

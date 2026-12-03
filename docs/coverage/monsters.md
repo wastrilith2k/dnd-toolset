@@ -45,11 +45,11 @@ Part of the [coverage table](index.md): the status key is there. The library hol
 | Swallow (7), Engulf | 44823 | `generic` | `condition` Blinded and Restrained with `by`; the acid each turn is `damage`; the escape rule is the model's |
 | Constrict, Tentacle, a bite that grapples | 44888 | `generic` | `condition` `add: ["Grappled"]`, `by`, `escape` [run] |
 | Pounce, Trample, Charge, a bite that knocks Prone | 45091 | `generic` | `condition` `add: ["Prone"]`, or `save` when the stat block gives one; "moved 20 ft" is positions |
-| Life Drain (3): the HP maximum falls by the damage | 54287 | `tool` | an attack's `lowersMax` or `save`'s `lowersMax` (true, or the one damage type that counts) [run] |
+| Life Drain (3): the HP maximum falls by the damage | 54287 | `tool` | an attack's `lowersMax` or `save`'s `lowersMax` (true, or the one damage type that counts; the Wight's save with `half: false`) [run] |
 | Death Burst (5) | 51086 | `generic` | `save` with `by`: an effect that outlives its creature is allowed |
 | Fire Aura (4), damage to a creature that touches or hits it | 44483 | `generic` | `damage`; `effect` `custom` `retaliate` for a melee attacker |
 | Sunlight Sensitivity (5) | 47508 | `generic` | `mode: "disadvantage"` while the app says it is in sunlight |
-| Swarm (7): no HP regained, no temporary HP | 47081 | `tool` | the trait: `heal` and Heroism give it nothing [run] |
+| Swarm (7): no HP regained, no temporary HP | 47081 | `tool` | the trait: `heal`, Heroism and Aid give it no HP; a rest isn't refused (the app doesn't rest a swarm's HP back) [run] |
 | Shape-Shift (13) | 47418 | `app` | the app swaps the statistics |
 | Spellcasting (47) | 45054 | `tool` | see the stat block rule above |
 | Invisibility as an action (5) | 50420 | `generic` | `condition` `add: ["Invisible"]`, or `effect` `name: "Invisibility"` with `free` |

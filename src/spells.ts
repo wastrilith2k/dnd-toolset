@@ -147,6 +147,7 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
   if (max && input.targets.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };
   // in Wild Shape a spell already running can still be called: shape-shifting doesn't break concentration
   const running = !!by && !!def.conc && !input.cast && by.concentrating === def.name;
+  if (by?.untrained && !def.feature && !running) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   const rage = by && !def.feature && (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells && !(running && l.was));
   if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };
   if (by && def.reaction && (s.lasting ?? []).some((l) => l.on === by.id && l.noReact)) return { error: `${by.name} can't take reactions (Slow).` };

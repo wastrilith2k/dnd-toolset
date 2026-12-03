@@ -84,6 +84,9 @@ export function bearing(s: Scene, c: Combatant): Lasting[] {
   return mine.filter((l) => !seen.has(l.name) && !!seen.add(l.name));
 }
 
+/** the damage types the Resistance cantrip can be against: not Force or Psychic */
+export const WARDABLE = ["acid", "bludgeoning", "cold", "fire", "lightning", "necrotic", "piercing", "poison", "radiant", "slashing", "thunder"];
+
 /** c sees creatures with the Invisible condition (a sense, or See Invisibility): Invisible gives them nothing against it. ponytail: a sense's range is the app's */
 export const seesInvisible = (s: Scene, c: Combatant) => ["see invisibility", "truesight", "blindsight"].some((k) => has(c.traits, k)) || bearing(s, c).some((l) => l.mods?.seesInvisible);
 
@@ -330,10 +333,11 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (def.level && (!Number.isInteger(level) || level < def.level || level > 9)) return { error: `${def.name} takes a level ${def.level} or higher slot.` };
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
   const rage = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
+  if ((def.level || def.cantrip) && by.untrained) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   if ((def.level || def.cantrip) && rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
   if (def.conc && !def.noSpells && rage) return { error: `${by.name} is in a ${rage.name}: it can't concentrate.` };
   if (def.name === "Guidance" && !input.skill?.trim()) return { error: "Guidance needs the skill it helps (skill)." };
-  if (def.reducing && !input.damageType?.trim()) return { error: `${def.name} is against one damage type: give damageType.` };
+  if (def.reducing && !WARDABLE.includes(input.damageType?.trim().toLowerCase() ?? "")) return { error: `${def.name} is against one damage type: give damageType (${WARDABLE.join(", ")}).` };
   if (def.repeatSave && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc): the creature saves against it at the end of its turns.` };
   if (def.save && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc).` };
   if (def.save && !input.targets?.length) return { error: `Name the creatures ${def.name} targets.` };
@@ -427,7 +431,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
       ...(def.rage ? { rage: { fresh: true as const, left: 100 } } : {}),
       ...(def.reducing ? { reduce: { dice: def.reducing, type: input.damageType!.trim().toLowerCase() } } : {}), ...(def.repeatSave ? { repeat: { ability: def.repeatSave, dc: input.dc!, magic: true as const } } : {}),
     }];
-    if (def.maxHp) { const was = on.hp; on.maxHp += def.maxHp; on.hp += def.maxHp; if (was <= 0) revive(on); endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out"); } // Aid: the maximum and the current HP rise together, a dying creature wakes
+    if (def.maxHp) { const was = on.hp; on.maxHp += def.maxHp; if (!has(on.traits, "swarm")) on.hp += def.maxHp; if (was <= 0) revive(on); endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out"); } // Aid: the maximum and the current HP rise together, a dying creature wakes
     if (given.length) on.conditions = [...(on.conditions ?? []), ...given];
     took.push(on);
   }

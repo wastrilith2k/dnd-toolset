@@ -7,7 +7,7 @@ import type { Rng } from "./dice.ts";
 import { exhaustion, fold, has } from "./conditions.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { spendCounter } from "./uses.ts";
-import { bearing, d20Dis, endConcentration, release, rollDice } from "./lasting.ts";
+import { bearing, d20Dis, endConcentration, endLasting, release, rollDice } from "./lasting.ts";
 import { find, names, notPlayer } from "./scene.ts";
 import type { Asked, Combatant, Outcome, Scene } from "./types.ts";
 
@@ -97,6 +97,7 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   if (nat === 20 && !block) { // (the die isn't needed)
     c.hp = 1;
     revive(c);
+    endLasting(s, (l) => l.on === c.id && l.name === "Knocked Out"); // any healing ends a knock-out
     return { scene: s, result: { ...base, deathSaves: c.deathSaves!, up: true, text: `${head}, a natural 20: ${c.name} regains 1 HP and wakes.` } };
   }
   const bi = nat === 1 || d.total >= 10 ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng), was = c.deathSaves;
@@ -114,6 +115,7 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
     else if (nat === 20) {
       c.hp = 1;
       revive(c);
+      endLasting(s, (l) => l.on === c.id && l.name === "Knocked Out"); // any healing ends a knock-out
       return { scene: s, result: { ...base, deathSaves: c.deathSaves!, up: true, text: `${head}, a natural 20: ${c.name} regains 1 HP and wakes.` } };
     }
   }

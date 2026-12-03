@@ -19,11 +19,12 @@ export function adjust(amount: number, type: string, { resist, vuln, immune, con
 /** damage parts (each its own type) on a target: halved first when asked (a successful save, Uncanny Dodge: the whole damage, rounding down,
  * so each part's floor and the lost halves back to the first odd parts), then each adjusted by its type. amount: what lands; halved: the
  * sum after halving; note: " (resisted: fire, radiant; immune: poison)", or "" when no defense applied */
-export function hurt(parts: { amount: number; type: string }[], who: Target, halve = false): { amount: number; halved: number; note: string } {
+export function hurt(parts: { amount: number; type: string }[], who: Target, halve = false, less?: Map<string, number>): { amount: number; halved: number; note: string } {
   const base = parts.map((p) => Math.max(0, p.amount)), sum = base.reduce((n, a) => n + a, 0);
   let back = halve ? Math.floor(sum / 2) - base.reduce((n, a) => n + Math.floor(a / 2), 0) : 0;
   const half = base.map((a) => (halve ? Math.floor(a / 2) + (a % 2 && back > 0 ? (back--, 1) : 0) : a));
-  const r = half.map((a, i) => adjust(a, parts[i]!.type, who)), by = new Map<string, Set<string>>();
+  // less: a flat reduction by type (the Resistance cantrip): an adjustment, so it comes off before Resistance and Vulnerability
+  const r = half.map((a, i) => adjust(Math.max(0, a - (less?.get(parts[i]!.type.trim().toLowerCase()) ?? 0)), parts[i]!.type, who)), by = new Map<string, Set<string>>();
   for (const { note } of r) if (note) { const [k, t] = note.split(": ") as [string, string]; by.set(k, (by.get(k) ?? new Set()).add(t)); }
   return { amount: r.reduce((n, x) => n + x.amount, 0), halved: half.reduce((n, a) => n + a, 0), note: by.size ? ` (${[...by].map(([k, t]) => `${k}: ${[...t].join(", ")}`).join("; ")})` : "" };
 }

@@ -31,7 +31,7 @@ function strike(s: Scene, by: Combatant, on: Combatant, done: Cunning, rng: Rng)
   const dc = 8 + dex + by.prof;
   if (done === "trip" && (on.size === "Huge" || on.size === "Gargantuan")) return ` Cunning Strike (Trip): ${on.name} is ${on.size}: too big to trip.`;
   if (has(on.immune, e.k.toLowerCase())) return ` Cunning Strike (${e.name}): ${on.name} can't be ${e.k} (immune).`;
-  const t = saveThrow(s, on, e.save!, dc, rng) as Thrown;
+  const t = saveThrow(s, on, e.save!, dc, rng, { against: [e.k] }) as Thrown;
   let text = ` Cunning Strike (${e.name}): ${t.text}`;
   if (t.saved) return `${text}.`;
   if (!has(on.conditions, e.k.toLowerCase())) on.conditions = [...(on.conditions ?? []), e.k];
@@ -153,7 +153,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (has(by.traits, "grappler") && (scene.lasting ?? []).some((l) => l.by === by.id && l.on === on.id && has(l.conditions, "grappled"))) cond.adv.push("Grappler: Advantage");
   if (by.untrained) {
     if (found.spell) return { error: `${by.name} wears armor without training: it can't cast spells.` };
-    cond.dis.push("Armor without training: Disadvantage");
+    if (!found.ability || found.ability === "str" || found.ability === "dex") cond.dis.push("Armor without training: Disadvantage");
   }
   if (cond.refuse) return { error: cond.refuse };
   // a condition someone holds (condition's by): Charmed bars attacking the charmer; Grappled gives Disadvantage on any target but the grappler
@@ -205,6 +205,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // on a tracked turn the tracker says who acts (reaction on the attacker's own turn is that turn's attack: its beams still count); without one,
   // the model's reaction does (the last turn may be the attacker's from a fallback start)
   const off = legendary || (tracked ? s.turn!.actor !== by.id : !!input.reaction);
+  const outside = !!(input.martialArts || input.flurry || input.offhand); // not one of the Attack action's own attacks
   if (legendary && !by.legendaryActions) return { error: `${by.name} has no legendary actions.` };
   if (legendary && tracked) {
     const left = by.legendaryActions! - (by.legendarySpent ?? 0);
@@ -378,7 +379,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (paid) once("empowered");
   // Great Weapon Fighting: a two-handed weapon's 1s and 2s count as 3
   const great = !atk.spell && !atk.ranged && !!atk.twoHanded && has(by.traits, "great weapon fighting");
-  const exprs = asked.map((p, i) => { const e = crit ? doubled(p.dice) : p.dice; return great && i < atk.damage.length ? e.replace(/(\d*d\d+)(?!\d|min)/g, "$1min3") : e; });
+  const exprs = asked.map((p, i) => { const e = crit ? doubled(p.dice) : p.dice; return great ? e.replace(/(\d*d\d+)(?!\d|min)/g, "$1min3") : e; });
   let rolls = rollEmpowered(exprs, rng, meta?.has("empowered") ? meta.cha : 0, asked.map((_, i) => i < atk.damage.length));
   // Savage Attacker: once a turn on a weapon hit, the weapon's damage dice rolled twice and the better total used
   let luckyDamage = "";
@@ -435,7 +436,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
   if (input.hold) { // ponytail: no mastery, Cleave or smite on a held hit (a foe's, on a PC who can react); a spell's rider lands with it (pending.ts)
-    s.pending = { ...(input.knockOut ? { knockOut: true } : {}), melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
+    s.pending = { ...(input.knockOut ? { knockOut: true } : {}), ...(outside ? { outside: true as const } : {}), melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
       text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}${luckyDamage}${paid && ` ${paid}.`}` } };
   }
@@ -443,7 +444,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // Fire Shield: a melee attack roll from within 5 ft makes the shield erupt on the attacker
   const meleeRoll = !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee);
   const retort = (meleeRoll && near ? retaliate(s, by, on, rng) : "") + drain(s, on, l.dealt, parts.map((x) => ({ amount: x.r.total, type: x.type })), atk.lowersMax); // Fire Shield; Life Drain
-  if (!off && /unarmed strike/i.test(atk.name)) turn.unarmed = on.id; // Punch and Grab can follow it
+  if (!off && !outside && /unarmed strike/i.test(atk.name)) turn.unarmed = on.id; // Punch and Grab can follow it
   if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}), ...(input.knockOut ? { knockOut: true } : {}) }; // a smite can follow it (smite.ts)
   // Knock Out is rolled last: an Unconscious target would fail a Trip's save unrolled
   const struck = cunning ? [...wants].sort((a, b) => Number(a === "knockout") - Number(b === "knockout")).map((k) => strike(s, by, on, k, rng)).join("")

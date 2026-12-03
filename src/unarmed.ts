@@ -48,6 +48,7 @@ export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Mat
   if (tracked && s.turn!.actor !== by.id) return { error: `It's not ${by.name}'s turn: a ${what} is made on its own turn.` };
   const began = !tracked && s.turn?.actor !== by.id ? beginTurn(s, by.id, rng) : ""; // as attack does: an untracked actor's turn starts
   const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction; // Slow: one attack an Attack action
+  if (input.punch && (input.shove || input.flurry || input.martialArts)) return { error: "Punch and Grab is a grapple with the Attack action's own Unarmed Strike: no shove, flurry or martialArts with punch." };
   // Flurry of Blows' or Martial Arts' strike is outside the Attack action's count
   const struck = bonusStrike(s, by, input);
   if (struck) return struck;
@@ -59,7 +60,7 @@ export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Mat
   }
   const counted = tracked && per && !input.flurry && !input.martialArts && !input.punch ? countAttack(s.turn!, by, per, input.extraAction, eitherOnly(s, by), hasted(s, by)) : { text: "" };
   if ("error" in counted) return counted;
-  if (s.turn) delete s.turn.lastHit; // a smite follows only the attack just made
+  if (s.turn && !input.punch) delete s.turn.lastHit; // a smite follows only the attack just made (Punch and Grab is part of that one)
 
   const monk = has(by.traits, "martial arts") && !by.armor && !by.shield && dex !== undefined && dex > str, dc = 8 + (monk ? dex! : str) + by.prof;
   const pick: "str" | "dex" = input.ability ?? ((on.saves?.dex ?? -99) > (on.saves?.str ?? -99) ? "dex" : "str");

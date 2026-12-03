@@ -78,7 +78,7 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
     const doing = patient ? "stabilize a creature" : `end its ${title(ends!)} condition`, stuck = cantAct(c);
     if (stuck) return { error: `${c.name} is ${title(stuck)}: it can't take the action to ${doing}.` };
     if (s.turn?.tracked && s.turn.actor !== c.id) return { error: `The action to ${doing} is taken on ${c.name}'s own turn.` };
-    const acted = takeAction(s, c, patient ? "Help (stabilize)" : `ending ${title(ends!)}`, input.extraAction);
+    const acted = takeAction(s, c, input.kit ? "Utilize (Healer's Kit)" : patient ? "Help (stabilize)" : `ending ${title(ends!)}`, input.extraAction, !!input.kit); // Haste's extra action can Utilize
     if (acted) return acted;
   }
   if (input.kit) {

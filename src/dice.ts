@@ -28,7 +28,7 @@ export interface RollResult {
 }
 
 // NdM (minN: its dice count as at least N), then any + or - dice groups and numbers ("1d4+1+2d6", "1d6+2+1", "1d20+5-1d4"), then adv/dis (the first group must be 1d20)
-const RE = /^\s*(\d*)d(\d+)(?:min(\d+))?((?:\s*[+-]\s*(?:\d*d\d+|\d+))*)\s*(adv|dis)?\s*$/i;
+const RE = /^\s*(\d*)d(\d+)(?:min(\d+))?((?:\s*[+-]\s*(?:\d*d\d+(?:min\d+)?|\d+))*)\s*(adv|dis)?\s*$/i;
 
 /** min: the first dice group's dice count as at least min, shown "1→3" (Great Weapon Fighting's 3 on a weapon's damage dice), or the expression's
  * "minN" on it (Reliable Talent's 1d20min10: the expression carries it, so a reroll keeps it); adv/dis floor the kept d20, "keep 6→10" */
@@ -36,13 +36,13 @@ export function roll(expression: string, rng: Rng = Math.random, min = 0): RollR
   const m = expression.length <= 200 ? RE.exec(expression) : null; // a model's runaway string never reaches the regex or the message
   if (!m) throw new Error(`Bad dice expression: ${expression.slice(0, 60)}`);
   const mode = (m[5]?.toLowerCase() ?? "normal") as RollResult["mode"];
-  const groups = [{ sign: 1, count: m[1] ? Number(m[1]) : 1, sides: Number(m[2]) }];
+  const groups = [{ sign: 1, count: m[1] ? Number(m[1]) : 1, sides: Number(m[2]), min: 0 }];
   min = Math.max(min, Number(m[3] ?? 0));
   let modifier = 0;
-  for (const t of m[4]!.matchAll(/([+-])\s*(?:(\d*)d(\d+)|(\d+))/gi)) {
+  for (const t of m[4]!.matchAll(/([+-])\s*(?:(\d*)d(\d+)(?:min(\d+))?|(\d+))/gi)) {
     const sign = t[1] === "-" ? -1 : 1;
-    if (t[3]) groups.push({ sign, count: t[2] ? Number(t[2]) : 1, sides: Number(t[3]) });
-    else modifier += sign * Number(t[4]);
+    if (t[3]) groups.push({ sign, count: t[2] ? Number(t[2]) : 1, sides: Number(t[3]), min: Number(t[4] ?? 0) });
+    else modifier += sign * Number(t[5]);
   }
   if (groups.some((g) => g.count < 1 || g.sides < 2 || g.sides > 1000) || groups.reduce((n, g) => n + g.count, 0) > 100 ||
     (mode !== "normal" && !(groups[0]!.count === 1 && groups[0]!.sides === 20))) {
@@ -51,7 +51,7 @@ export function roll(expression: string, rng: Rng = Math.random, min = 0): RollR
   // adv/dis on the leading d20 rolls two dice and keeps one
   const rolled = groups.map((g, i) => {
     const two = i === 0 && mode !== "normal", dice = Array.from({ length: two ? 2 : g.count }, () => Math.floor(rng() * g.sides) + 1);
-    const keep = mode === "adv" ? Math.max(...dice) : Math.min(...dice), kept = two ? [Math.max(keep, min)] : dice.map((d) => (i ? d : Math.max(d, min)));
+    const keep = mode === "adv" ? Math.max(...dice) : Math.min(...dice), kept = two ? [Math.max(keep, min)] : dice.map((d) => Math.max(d, i ? g.min : min));
     return { ...g, dice, kept, shown: two ? `[${dice.join(", ")}] keep ${keep}${keep < min ? `→${min}` : ""}` : `[${dice.map((d, j) => (d === kept[j] ? d : `${d}→${kept[j]}`)).join(", ")}]` };
   });
   const total = rolled.reduce((a, r) => a + r.sign * r.kept.reduce((x, y) => x + y, 0), 0) + modifier;

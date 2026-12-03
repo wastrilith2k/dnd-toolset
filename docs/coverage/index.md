@@ -45,11 +45,8 @@ Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coa
 
 1. **Common class features with no input.** Brutal Strike (Barbarian 9), Tactical Mind (Fighter 2), Studied Attacks (Fighter 13), Horde Breaker (Hunter 3), Steady Aim (Rogue 3), Potent Cantrip (Evoker 3), Disciple of Life, Preserve Life's cap and Supreme Healing (Life Cleric), Restoring Touch (Paladin 14), Eldritch Smite.
 2. **Advantage that belongs to a creature, not to a call.** Precise Hunter, Remarkable Athlete on Initiative; and Elusive, which should remove Advantage. Each is `mode` only if the model remembers.
-3. **Mirror Image, Sanctuary, Warding Bond.** They redirect or reduce an attack or its damage; nothing models that.
-4. **Shape-changing other than Wild Shape.** Polymorph, Animal Shapes, Shapechange, True Polymorph, a monster's Shape-Shift: no tool swaps statistics.
-5. **Resources moved off a rest.** Wild Resurgence, Font of Inspiration's slot for a use, Magical Cunning, Eldritch Master, Uncanny Metabolism, Tireless's Exhaustion on a Short Rest, Sorcery Incarnate's 2 points.
-6. **High-level or rarer features.** Persistent Rage's clock (15), Beast Spells (18), two Metamagic options (Sorcerer 7), Arcane Apotheosis (20), Relentless Hunter (13), Foe Slayer (20), Indomitable Might (18), Survivor's 18-20 (18), Supreme Sneak, Elusive, Stroke of Luck, Disciplined Survivor, Peerless Skill, Dark One's Own Luck, the Epic Boons of Combat Prowess, Fate and Irresistible Offense.
-7. **Small ones.** A readied spell.
+3. **Resources moved off a rest.** Wild Resurgence, Font of Inspiration's slot for a use, Magical Cunning, Eldritch Master, Uncanny Metabolism, Tireless's Exhaustion on a Short Rest, Sorcery Incarnate's 2 points.
+4. **High-level or rarer features.** Persistent Rage's clock (15), Beast Spells (18), two Metamagic options (Sorcerer 7), Arcane Apotheosis (20), Relentless Hunter (13), Foe Slayer (20), Indomitable Might (18), Survivor's 18-20 (18), Supreme Sneak, Elusive, Stroke of Luck, Disciplined Survivor, Peerless Skill, Dark One's Own Luck, the Epic Boons of Combat Prowess, Fate and Irresistible Offense.
 
 Not counted as gaps, but the model's to remember: an area that deals damage every turn (Moonbeam and Spirit Guardians are by name; Cloudkill or a Swallow's acid is a new `save` or `damage` call each turn), and a monster attack's rider (`condition` after the hit).
 

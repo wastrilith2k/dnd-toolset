@@ -101,7 +101,7 @@ export interface SaveInput {
   legendaryAction?: boolean;
   /** Counterspell: what the countered creature was casting with (its action by default) */
   countered?: "action" | "bonus" | "reaction";
-  /** the damage taken lowers the HP maximum, on a success too (the Wight's Life Drain); a damage type: that type's only */
+  /** the damage taken lowers the HP maximum, whether or not the save succeeds (Draining Kiss; for the Wight's Life Drain give half: false); a damage type: that type's only */
   lowersMax?: boolean | string;
 }
 /** one target's save: damage: its share before and after its defenses; conditions: the ones a failure gave it (none when immune or already in them) */
@@ -265,6 +265,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   const wanted = [...new Set((input.conditions ?? []).map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = wanted.includes("exhaustion");
   const wants = wanted.filter((k) => k !== "exhaustion").map(title);
   if ((input.repeat || input.until || input.rounds || input.hurtEnds) && !wants.length) return { error: `A lasting failure makes its conditions last: name them (conditions).` };
+  if (by?.untrained && input.spell) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   const rage = by && (input.concentration || input.spell) ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells && !(again && l.was)) : undefined;
   if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };
   let rolled: { type: string; r: { total: number; text: string } }[];
@@ -309,7 +310,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       const l = land(s, on, parts, rng, { halve: x === "half" });
       Object.assign(out, { damage: { amount: l.amount, dealt: l.dealt }, dropped: l.dropped });
       line += ` ${evasion ? "Evasion: half. " : x === "half" ? "Half: " : ""}${l.text}`;
-      line += drain(s, on, l.dealt, parts, input.lowersMax); // the Wight's Life Drain
+      if (def?.fail !== "drain") line += drain(s, on, l.dealt, parts, input.lowersMax); // a Life Drain (Harm drains on its own)
     }
     if (!t.saved && (wants.length || tired) && inPlay(on)) {
       const given = wants.filter((k) => !has(armored(s, on, by).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));

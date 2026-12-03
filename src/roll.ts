@@ -6,8 +6,8 @@ import type { Outcome, Scene } from "./types.ts";
 
 export interface RollInput { dice: string; reason?: string }
 
-/** positive dice or a number, with modifiers: "1d10", "2d6+3", "1d100" */
-const DICE = /^\d{1,2}d\d{1,3}([+-]\d{1,3}(d\d{1,3})?)*$/;
+/** dice, with more dice or numbers added: "d6", "1d10", "2d6+3", "1d100" */
+const DICE = /^\d{0,2}d\d{1,3}([+-]\d{1,3}(d\d{1,3})?)*$/;
 
 export function resolveRoll(scene: Scene, input: RollInput, rng: Rng = Math.random): Outcome<{ total: number; dice: string; text: string }> {
   const expr = input.dice.replace(/\s+/g, "");

@@ -35,6 +35,7 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   const up = react.kind === "ac" && !!react.name && (s.lasting ?? []).some((l) => l.on === on.id && l.name === react.name), plus = react.kind === "ac" && !up ? react.ac : 0;
   const rage = react.kind === "ac" && react.name ? (s.lasting ?? []).find((l) => l.on === on.id && l.noSpells) : undefined;
   if (rage && /^shield$/i.test((react as { name: string }).name.trim())) return { error: `${on.name} is in a ${rage.name}: it can't cast Shield.` };
+  if (on.untrained && react.kind === "ac" && !up && /^shield$/i.test(react.name?.trim() ?? "")) return { error: `${on.name} wears armor without training: it can't cast Shield.` };
   // Shield is a level 1 spell: its slot is spent when the scene has the caster's (the lowest it has left)
   let shown = "";
   if (react.kind === "ac" && /^shield$/i.test(react.name?.trim() ?? "") && !up && !react.free && (on.slots || usesOf(on, "Shield"))) {
@@ -84,6 +85,11 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   if (guard) { s.lasting = [...(s.lasting ?? []), guard]; deflected = `${react.kind === "resist" ? react.why : ""}: Resistance to this damage. `; }
   const l = land(s, on, parts, rng, { halve: react.kind === "halve", crit: p.crit, knockOut: p.knockOut }), rider = hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt); // a spell's (Chill Touch)
   if (guard) { s.lasting = (s.lasting ?? []).filter((x) => x !== guard); if (!s.lasting.length) delete s.lasting; }
+  // the attacker's own turn's hit, landed: a smite or Punch and Grab follows it as it would an unheld one
+  if (s.turn?.actor === by.id) {
+    if (p.melee) s.turn.lastHit = { by: by.id, on: on.id, crit: p.crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}), ...(p.knockOut ? { knockOut: true } : {}) };
+    if (!p.outside && /unarmed strike/i.test(p.attack)) s.turn.unarmed = on.id;
+  }
   const retort = (p.melee && p.near ? retaliate(s, by, on, rng) : "") + drain(s, on, l.dealt, parts, by.attacks?.find((x) => x.name === p.attack)?.lowersMax); // Fire Shield; Life Drain
   return { scene: s, result: { ...base, damage: { parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${deflected}${react.kind === "halve" ? "Halved, it lands" : "It lands"}: ${p.dice}. ${l.text}${rider}${retort}${shown}` } };
 }

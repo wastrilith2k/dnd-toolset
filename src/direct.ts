@@ -50,6 +50,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (!on || !ons.includes(on)) return { error: `Shield answers the missiles aimed at its caster: ${name} isn't a target.` };
     const stuck = cantAct(on), mute = (s.lasting ?? []).find((l) => l.on === on.id && (l.noSpells || l.noReact));
     if (stuck) return { error: `${on.name} is ${title(stuck)}: it can't cast Shield.` };
+    if (on.untrained) return { error: `${on.name} wears armor without training: it can't cast Shield.` };
     if (mute) return { error: `${on.name} can't cast Shield (${mute.name}).` };
     if (on.reacted) return { error: `${on.name} has used its reaction: it comes back at the start of its turn.` };
     // its own uses (an innate or item's Shield), else the lowest slot left; with neither in the scene, the slot is the app's
@@ -67,6 +68,8 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     const stuck = cantAct(caster), mute = (s.lasting ?? []).find((l) => l.on === caster.id && l.noSpells);
     if (stuck) return { error: `${caster.name} is ${title(stuck)}: it can't act.` };
     if (mute) return { error: `${caster.name} is in a ${mute.name}: it can't cast spells.` };
+    if (input.level !== undefined && input.level !== 9) return { error: "Power Word Kill takes a level 9 slot." };
+    if (on.dead) return { error: `${on.name} is dead already.` };
     const acted = takeMagic(s, caster, "Power Word Kill", input.extraAction);
     if (acted) return acted;
     const slot = castSlot(s, caster, "Power Word Kill", input.level ?? 9, input.free, 9);

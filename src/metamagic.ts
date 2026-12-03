@@ -79,7 +79,7 @@ export const transmuted = (type: string, to: string | undefined) => (to && TRANS
 export function rollEmpowered(exprs: string[], rng: Rng, n = 0, only?: boolean[]): { total: number; text: string; dice: number[] }[] {
   const rolls = exprs.map((e) => {
     const r: { total: number; text: string; dice?: number[] } = rollPart(e, rng), groups = [...e.matchAll(/([+-]?)\s*(\d*)d(\d+)/gi)].flatMap((m) => Array.from({ length: Number(m[2] || 1) }, () => ({ plus: m[1] !== "-", sides: Number(m[3]) })));
-    return { r, dice: r.dice ?? [], groups, swapped: [] as string[] };
+    return { r, dice: [...(r.dice ?? [])], groups, swapped: [] as string[] };
   });
   if (n > 0) {
     const pool = rolls.flatMap((x, p) => x.dice.map((face, i) => ({ p, i, face, sides: x.groups[i]?.sides ?? 0, plus: x.groups[i]?.plus ?? false })))
@@ -87,6 +87,7 @@ export function rollEmpowered(exprs: string[], rng: Rng, n = 0, only?: boolean[]
     for (const d of pool) {
       const now = Math.floor(rng() * d.sides) + 1, x = rolls[d.p]!;
       x.r = { ...x.r, total: x.r.total + now - d.face };
+      x.dice[d.i] = now;
       x.swapped.push(`${d.face}→${now}`);
     }
   }
