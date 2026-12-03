@@ -142,7 +142,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Curses and magical contagions | 33107 | `app` | no curse state; conditions through `condition` |
 | Area of effect shapes | 33029 | `excluded` | positions: the model names every creature in the area as `targets` |
 | Simultaneous effects | 34180 | `app` | the order of calls is the order |
-| Shape-shifting | 34144 | `tool` | Wild Shape only (`wild_shape`); see spells.md for Polymorph |
+| Shape-shifting | 34144 | `tool` | `wild_shape`, and the form spells through `effect` `form` (spells.md): conditions, concentration and effects carry over, one form at a time, and a creature reverts when it dies |
 | Improvised weapons | 33632 | `app` | an entry in `attacks` |
 | Teleportation, flying, jumping, climbing, swimming, speed | 34454 | `excluded` | distances and positions |
 | Poison (the Gameplay Toolbox's list), traps | 33207 | `generic` | `save` with damage and conditions; `damage` |

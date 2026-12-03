@@ -2,6 +2,7 @@
 // calls that aren't tools (a held hit and the reaction to it).
 import { CUNNING } from "../src/attack.ts";
 import { BEASTS } from "../src/beasts.ts";
+import { HIGH_BEASTS } from "../src/beasts-high.ts";
 import { HEALS } from "../src/heal.ts";
 import { EFFECTS } from "../src/lasting.ts";
 import { BLOWS } from "../src/brutal.ts";
@@ -9,11 +10,15 @@ import { METAMAGIC, TRANSMUTE } from "../src/metamagic.ts";
 import { REGAINS } from "../src/regain.ts";
 import { SAVE_SPELLS } from "../src/spells.ts";
 import type { Combatant, Scene } from "../src/types.ts";
+import { table } from "./party.ts";
+
+/** who has a trait at home: a spell's form takes its bearer's traits away for a while (forms.ts) */
+const HOME = table();
 
 export type Move = { tool: string; input: Record<string, unknown> };
 
 /** the widths of the slices below, added up: a slice past it would never be played (fight.ts checks every tool succeeded somewhere) */
-const TOTAL = 103;
+const TOTAL = 106;
 
 export function mover(random: () => number) {
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!;
@@ -27,7 +32,7 @@ export function mover(random: () => number) {
   const plain = (m: { metamagic?: string[]; transmute?: string }) => (m.metamagic ? { metamagic: m.metamagic } : {});
   const ability = () => pick(["str", "dex", "con", "int", "wis", "cha"] as const);
   const conditions = ["Prone", "Poisoned", "Frightened", "Stunned", "Restrained", "Grappled", "Blinded", "Charmed", "Paralyzed", "Incapacitated", "Exhaustion", "Invisible"];
-  const beasts = Object.keys(BEASTS);
+  const beasts = Object.keys(BEASTS), shapes = [...beasts, ...Object.keys(HIGH_BEASTS)];
 
   return (s: Scene): Move => {
     const all = s.combatants, any = () => pick(all), turn = all.find((c) => c.id === s.turn?.actor);
@@ -87,9 +92,9 @@ export function mover(random: () => number) {
       if (own.length) { const reaction = pick(own); return { tool: "react", input: { reaction, ...(reaction === "Parry" ? { ac: 2 } : {}), ...(reaction === "Shield Wall" ? { reduce: "1d6" } : {}) } }; }
     }
     const victim = pick(reacts);
-    if (turn && turn.id !== victim.id && turn.attacks?.length && !s.pending && chance(0.03)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks[0]!.name, target: victim.name, hold: true } };
+    if (turn && victim && turn.id !== victim.id && turn.attacks?.length && !s.pending && chance(0.03)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks[0]!.name, target: victim.name, hold: true } };
     // the class features by trait: mostly whoever has one, at the moment it can matter
-    const bearer = (trait: string) => all.find((c) => c.traits?.includes(trait))!;
+    const bearer = (trait: string) => all.find((c) => c.id === HOME.combatants.find((h) => h.traits?.includes(trait))!.id)!;
     const bard = bearer("Cutting Words"), words = (p: number) => maybe(p, "cuttingWords", () => bard.name);
     // what answers a roll once it is seen (C17): mostly asked by who has it, sometimes by who hasn't (refused)
     const seer = bearer("Boon of Fate"), fated = (p: number) => (chance(p) ? { fate: chance(0.9) ? seer.name : any().name, ...flag(0.4, "fatePenalty") } : {});
@@ -101,6 +106,7 @@ export function mover(random: () => number) {
       if (hidden && chance(0.6)) return { tool: "attack", input: { attacker: turn.name, attack: "Rapier", target: other(turn).name, ally: true, cunning: "stealth" } };
       if (!hidden && !s.turn!.bonus && chance(0.15)) return { tool: "hide", input: { who: turn.name, cunning: true } };
     }
+    if (turn?.wild?.left === 0 && turn.traits?.includes("Wild Resurgence") && !s.turn!.resurged && chance(0.3)) return { tool: "regain", input: { who: turn.name, feature: "Wild Resurgence", level: int(1, 3) } };
     if (chance(0.025)) {
       const feature = pick(REGAINS), who = bearer(feature);
       return { tool: "regain", input: { who: who.name, feature, ...(feature === "Font of Inspiration" || feature === "Wild Resurgence" ? { level: int(1, 3) } : {}), ...(feature === "Wild Resurgence" ? flag(0.4, "toSlot") : {}) } };
@@ -148,6 +154,16 @@ export function mover(random: () => number) {
     { const weary = bearer("Tireless"); if (weary.exhaustion && chance(0.05)) return { tool: "rest", input: { kind: "short", who: [weary.name] } };
       if (!weary.exhaustion && chance(0.01)) return { tool: "condition", input: { who: weary.name, add: ["Exhaustion"] } };
       const wildheart = bearer("Persistent Rage"); if (turn === wildheart && chance(0.08)) return { tool: "effect", input: { caster: wildheart.name, name: "Rage", level: 15 } }; }
+    // a form spell's follow-ups (C19): transforming again, True Polymorph kept its full hour, the damage that takes Polymorph's temporary HP
+    { const formed = (s.lasting ?? []).filter((l) => l.form), mine = formed.find((l) => (l.name === "Animal Shapes" || l.name === "Shapechange") && (!turn || l.by === turn.id || chance(0.2)));
+      if (mine && chance(0.2)) return { tool: "effect", input: { caster: all.find((c) => c.id === mine.by)!.name, name: mine.name, ...(mine.name === "Shapechange" ? {} : { targets: [all.find((c) => c.id === mine.on)!.name] }), form: pick(shapes), ...flag(0.1, "extraAction") } };
+      const holder = all.find((c) => c.concentrating === "True Polymorph");
+      if (holder && chance(0.2)) return { tool: "effect", input: { caster: holder.name, name: "True Polymorph", permanent: true } };
+      const poly = formed.find((l) => l.tempEnds);
+      if (poly && chance(0.15)) return { tool: "damage", input: { targets: [all.find((c) => c.id === poly.on)!.name], damage: [{ dice: `${int(2, 12)}d6`, type: "slashing" }] } };
+      // and the blow that kills a creature in a form that lasts at 0 temporary HP (it reverts when it dies)
+      const lasting = formed.find((l) => !l.tempEnds);
+      if (lasting && chance(0.06)) return { tool: "damage", input: { targets: [all.find((c) => c.id === lasting.on)!.name], damage: [{ dice: "60d6", type: "force" }] } }; }
     const roll = random() * TOTAL;
     let upTo = 0;
     const slice = (width: number) => (upTo += width) > roll;
@@ -206,6 +222,11 @@ export function mover(random: () => number) {
     if (slice(4)) {
       const by = holding((c) => c.focus);
       return { tool: "focus", input: { who: by.name, use: pick(["flurry", "patient_defense", "step_of_the_wind"]), ...flag(0.5, "spend") } };
+    }
+    if (slice(3)) { // the shape-changing spells, free half the time (the party's slots stop at level 4)
+      const by = actor(), name = pick(["Polymorph", "Polymorph", "Animal Shapes", "Animal Shapes", "True Polymorph", "Shapechange"]), form = () => pick(shapes);
+      return { tool: "effect", input: { caster: by.name, name, ...(name === "Shapechange" ? {} : { targets: name === "Animal Shapes" ? targets() : [any().name] }),
+        form: name === "Animal Shapes" && chance(0.3) ? [form(), form()] : form(), ...maybe(0.5, "dc", () => int(8, 19)), ...flag(0.5, "free"), ...flag(0.1, "extraAction") } };
     }
     if (slice(3)) return { tool: "wild_shape", input: { who: holding((c) => c.wild).name, beast: pick(beasts) } };
     if (slice(2)) return { tool: "font_of_magic", input: { who: holding((c) => c.sorcery).name, to: pick(["points", "slot"]), level: int(1, 5) } };

@@ -7,6 +7,7 @@ import type { Rng } from "./dice.ts";
 import { endConcentration, endLasting } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import { restWild } from "./wildshape.ts";
+import { restForms } from "./forms.ts";
 import { restUses } from "./uses.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 import { has } from "./conditions.ts";
@@ -32,9 +33,11 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     ons.push(c);
   }
   // a Druid's form ends first (its Beast's CON mustn't pay for Hit Point Dice), and a use or all its uses come back (wildshape.ts)
+  // (a spell's timed form before it, so a polymorphed Druid's Wild Shape uses are its own again: forms.ts)
+  const shed = ons.map((c) => restForms(s, c)).filter(Boolean);
   const wilds = new Map(ons.map((c) => [c, restWild(s, c, input.kind)] as const));
   if (input.kind === "long" && input.spend?.length) return { error: "A Long Rest brings back every Hit Point Die and all HP: spending them is a Short Rest's." };
-  const spent = new Map<Combatant, number[]>(), lines: string[] = [];
+  const spent = new Map<Combatant, number[]>(), lines: string[] = [...shed];
   for (const x of input.spend ?? []) {
     const c = find(s, x.who);
     if (!c || !ons.includes(c)) return { error: `${c?.name ?? x.who} isn't resting: name it in who.` };

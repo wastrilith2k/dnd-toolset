@@ -13,7 +13,8 @@ Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the 
 
 ## Next
 - C17's 12 guesses are Q27 to Q38 in `docs/completion.md`.
-- C18 and C19, the 7 rows still deferred (owner's call, 2026-12-03): planned, being built.
+- C19 (the shape-changing spells: Polymorph, Animal Shapes, Shapechange, True Polymorph through `effect` `form`; `Scene.forms`, `Combatant.cr`, `HIGH_BEASTS`): built, in review; its 10 guesses are Q50 to Q59.
+- C18 (Mirror Image, Sanctuary, Warding Bond, a readied spell), the rows still deferred: being built.
 - The owner reviews the questions and guesses in `docs/completion.md` (Q26 answered 2026-12-03).
 - Left out on purpose (say if wanted): distances and positions (so Repelling Blast), magic items beyond healing potions, narration and judgement features, a model-driven playtest of adventures.
 - Adoption (parked): solo-adventuring's `dnd-toolset-attack` needs its pin moved past 4564858 and its combat tested against the action and Bonus Action limits; its first deploy is not a plain pull (`docs/deploy-dnd-toolset.md` on that branch).

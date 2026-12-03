@@ -164,7 +164,7 @@ How to read the statuses here:
 | Greater Invisibility | 27651 | `tool` | `effect` by name |
 | Ice Storm | 28166 | `tool` | `save` by name |
 | Phantasmal Killer | 29388 | `generic` | `save` (WIS, 4d10 psychic, `repeat`); concentration: `save` `concentration` or `effect` `custom` `concentration` |
-| Polymorph | 29580 | `deferred` | no tool swaps a creature's statistics (only `wild_shape`, for a Druid) |
+| Polymorph | 29580 | `tool` | `effect` `form` (a Beast's name; `dc` for an unwilling target's WIS save): the Beast's whole stat block for the target's, its HP as temporary HP, the form limited by the target's `cr` or `level`; it ends at 0 temporary HP, with concentration, on death or at a rest, and the original comes back [run] |
 | Stoneskin | 31089 | `generic` | `custom` `resist`, `concentration` [run] |
 | Vitriolic Sphere | 31974 | `tool` | `save` by name; the 5d4 at the end of its next turn is `damage` |
 | Wall of Fire | 31992 | `generic` | `save` (DEX, 5d8 fire); concentration: `save` `concentration` or `effect` `custom` `concentration` [run] |
@@ -234,7 +234,7 @@ How to read the statuses here:
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Animal Shapes | 24014 | `deferred` | as Polymorph |
+| Animal Shapes | 24014 | `tool` | `effect` `form` (one name, or one for each target): a Large or smaller Beast of CR 4 or lower, INT, WIS and CHA kept, no concentration; the same call again transforms the targets again (a Magic action, no slot); `end` on a target leaves it [run] |
 | Befuddlement | 24556 | `generic` | `save` (INT, 10d12 psychic); no spells and the 30-day save are the app's |
 | Dominate Monster | 26256 | `generic` | as Dominate Beast |
 | Earthquake | 26381 | `generic` | `save` (DEX, Prone); concentration `check`s; concentration: `save` `concentration` or `effect` `custom` `concentration` |
@@ -258,7 +258,10 @@ How to read the statuses here:
 | Power Word Heal | 29611 | `generic` | `heal` `amount` (all its HP), then `end` on its conditions |
 | Power Word Kill | 29656 | `tool` | `damage` `source: "Power Word Kill"` with `by`: 100 HP or fewer dies, else 12d12 [run] |
 | Prismatic Wall | 29770 | `generic` | `save` for each layer crossed |
-| Shapechange, True Polymorph | 30614 | `deferred` | as Polymorph |
+| Shapechange | 30614 | `tool` | `effect` `form` (a Beast, or a stat block in `Scene.forms`): not a Construct or an Undead, CR at most the caster's `cr` or `level`; its type, INT, WIS and CHA, slots and spell attacks kept; the same call again is the Magic action into another form [run] |
+| True Polymorph: creature into creature | 31745 | `tool` | `effect` `form` (`dc` for an unwilling target): any form of the target's CR or level or lower, the creature type the form's, lasting at 0 temporary HP; `permanent: true` after the full hour makes it last until dispelled (`end`) [run] |
+| True Polymorph: creature into object | 31798 | `generic` | `save` (WIS, `source: "True Polymorph"`, `level: 9`, `spell`, `by`, `concentration`, `conditions: ["Incapacitated"]`); the object's AC and HP are the app's; `permanent` works on it too |
+| True Polymorph: object into creature | 31788 | `app` | the app adds the creature as a combatant; `effect` `custom` with `concentration` holds the spell |
 | Storm of Vengeance | 31143 | `generic` | `save` and `damage` by the round; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | True Resurrection | 31806 | `app` | `restore` doesn't know it: the app clears `dead` and sets `hp` |
 | Weird | 32239 | `generic` | `save` (WIS, 10d10 psychic, Frightened, `repeat`, `concentration`) |

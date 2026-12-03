@@ -112,6 +112,9 @@ export interface Combatant {
   indomitableMax?: number;
   /** its character level (a monster: none): a cantrip's dice (spells.ts), Eldritch Blast's beams when its attack leaves them out */
   level?: number;
+  /** its Challenge Rating (a monster's; 1/2 is 0.5): the limit on the form Polymorph or True Polymorph gives it, and Shapechange gives itself
+   * (a creature with none goes by its level) (forms.ts) */
+  cr?: number;
   /** its Hit Point Dice by size (a multiclass character has several): die, the sides (8: d8); left of max (rest.ts) */
   hitDice?: { die: number; left: number; max: number }[];
   /** Indomitable's uses left (a Fighter's: a failed save rerolled with its level added) */
@@ -218,8 +221,13 @@ export interface Lasting {
   noReact?: true;
   /** a failed repeat save turns its conditions into these and ends its repeat saves (Sleep: Incapacitated, then Unconscious) */
   then?: string[];
-  /** Wild Shape: what on had before the Beast's statistics replaced them (wildshape.ts); they come back when it ends */
-  was?: Partial<Pick<Combatant, "ac" | "size" | "attacks" | "attacksPerAction" | "saves" | "checks" | "recharge">>;
+  /** a form: what on had before the form's statistics replaced them; they come back when it ends. Wild Shape's (wildshape.ts): seven keys. A
+   * spell's (form set; forms.ts): every key that isn't the creature's own state (FormKept) */
+  was?: Partial<Combatant>;
+  /** a spell's form (Polymorph, Animal Shapes, Shapechange, True Polymorph): the form's name. Set: was holds the whole stat block */
+  form?: string;
+  /** it ends once its bearer has no temporary HP left (Polymorph) */
+  tempEnds?: true;
   /** a spell's area holds it (Web, Entangle): the caster keeps concentrating with no one in it */
   area?: true;
 }
@@ -285,8 +293,16 @@ export interface Turn {
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */
 export interface PendingHit { /** Peerless Aim made it a hit: a reaction's AC can't turn it into a miss */ prowess?: true; /** Potent Cantrip: how many of parts are the cantrip's own dice, half of which land if it turns into a miss */ potent?: number; /** a melee weapon or Unarmed Strike hit: a smite follows it once it lands */ smitable?: true; /** Great Weapon Fighting's attack: a smite's dice are floored too */ great?: true; /** a Bonus Action's or Flurry's strike: Punch and Grab can't follow it */ outside?: true; /** the attacker chose to knock the target out instead of reducing it to 0 HP */ knockOut?: boolean; /** a melee attack roll (Parry, Fire Shield) */ melee?: boolean; /** from within 5 ft (Fire Shield) */ near?: boolean; by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
 
-/** order: the initiative order (ids, highest first), round: the current round (the turn tool's next actor and its count) */
-export interface Scene { combatants: Combatant[]; marks?: Mark[]; effects?: Effect[]; lasting?: Lasting[]; turn?: Turn; pending?: PendingHit; order?: string[]; round?: number }
+/** the Combatant keys that are a creature's own state, not its stat block: a spell's form (forms.ts) leaves them alone and swaps every other */
+export type FormKept = "id" | "name" | "hp" | "maxHp" | "tempHp" | "maxHpLoss" | "conditions" | "dying" | "deathSaves" | "stable" | "dead" | "exhaustion" | "concentrating" | "concentratingAt"
+  | "concMeta" | "inspiration" | "heroic" | "reacted" | "prowess" | "relentless" | "prayed" | "player" | "level" | "cr" | "hitDice" | "halves";
+/** a stat block a spell's form can take: a Combatant as an app maps a monster, with its Challenge Rating; hp is the form's Hit Points (the
+ * temporary HP it gives). An app can pass the object it would put in combatants: its state keys are ignored */
+export type Form = Pick<Combatant, "name" | "ac" | "hp"> & { cr: number } & Partial<Omit<Combatant, FormKept>>;
+
+/** order: the initiative order (ids, highest first), round: the current round (the turn tool's next actor and its count); forms: the stat
+ * blocks a shape-changing spell can name beyond the SRD Beasts the library holds (a dragon for Shapechange) */
+export interface Scene { combatants: Combatant[]; forms?: Form[]; marks?: Mark[]; effects?: Effect[]; lasting?: Lasting[]; turn?: Turn; pending?: PendingHit; order?: string[]; round?: number }
 
 /** a handler's answer: the new scene and its result, or why nothing changed */
 export type Outcome<R> = { scene: Scene; result: R } | { error: string };

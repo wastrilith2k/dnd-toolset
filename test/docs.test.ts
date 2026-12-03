@@ -50,5 +50,5 @@ test("README holds none of the claims that stopped being true", () => {
 
 test("README lists every opt-in field the tools track", () => {
   const optins = readme.split("What an app switches on.")[1]!.split("Things the app does itself:")[0]!;
-  for (const f of ["attacksPerAction", "slots", "uses", "arcane", "sorcery", "metamagic", "focus", "wild", "deathSaves", "legendaryActions", "recharge", "regenerate", "light", "armor", "shield"]) assert.match(optins, new RegExp(`\`${f}\``), f);
+  for (const f of ["attacksPerAction", "slots", "uses", "arcane", "sorcery", "metamagic", "focus", "wild", "deathSaves", "legendaryActions", "recharge", "regenerate", "light", "armor", "shield", "cr", "forms"]) assert.match(optins, new RegExp(`\`${f}\``), f);
 });

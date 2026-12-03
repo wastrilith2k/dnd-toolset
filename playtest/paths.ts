@@ -128,6 +128,19 @@ export const PATHS: Record<string, Seen> = {
   "Resistance ignored": says(/Resistance ignored: /),
   "Overwhelming Strike": says(/Overwhelming Strike \d/),
   "Spell Recall kept a slot": says(/Boon of Spell Recall [^.]*slot isn't expended/),
+  // C19: the shape-changing spells
+  "Polymorph takes hold": (c) => c.input.name === "Polymorph" && /takes a new form, /.test(c.text),
+  "Polymorph refused by its save": (c) => c.input.name === "Polymorph" && c.input.dc !== undefined && /Polymorph takes hold on no one/.test(c.text),
+  "Animal Shapes takes hold": (c) => c.input.name === "Animal Shapes" && /Animal Shapes on /.test(c.text) && (c.after.lasting ?? []).some((l) => l.name === "Animal Shapes" && !!l.form),
+  "Animal Shapes again": says(/Animal Shapes again \(a Magic action/),
+  "Shapechange takes hold": (c) => c.input.name === "Shapechange" && /Shapechange on /.test(c.text),
+  "True Polymorph takes hold": (c) => c.input.name === "True Polymorph" && /takes a new form, /.test(c.text),
+  "True Polymorph until dispelled": says(/now lasts until dispelled/),
+  "a form ends at 0 temporary HP": says(/\(no temporary HP left\)/),
+  "a form ends with its bearer out of play": (c) => (c.before.lasting ?? []).some((l) => !!l.form && !l.tempEnds && !(c.after.lasting ?? []).some((x) => !!x.form && x.on === l.on)
+    && c.after.combatants.some((x) => x.id === l.on && x.hp <= 0 && (x.dead || !x.deathSaves))),
+  "a form restored": (c) => /leaves its [^.]+ form: its own statistics are back/.test(c.text) && (c.before.lasting ?? []).filter((l) => l.form).length > (c.after.lasting ?? []).filter((l) => l.form).length,
+  "one form at a time": (c) => c.tool === "effect" && (c.before.lasting ?? []).some((l) => l.name === "Wild Shape" && !(c.after.lasting ?? []).some((x) => x.name === "Wild Shape" && x.on === l.on) && (c.after.lasting ?? []).some((x) => !!x.form && x.on === l.on)),
 };
 
 export const pathsOf = (move: Move, text: string, before: Scene, after: Scene): string[] => {

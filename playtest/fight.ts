@@ -71,7 +71,9 @@ async function play(seed: number, steps: number): Promise<Fight> {
     // one slot a turn for the actor of a counted tracked turn (Font of Magic and rests move slots without casting)
     const actor = scene.turn?.tracked ? after.combatants.find((c) => c.id === scene.turn!.actor) : undefined;
     if (actor?.attacksPerAction !== undefined && !["font_of_magic", "regain", "rest", "turn", "initiative"].includes(name) && move.input.spell !== "Eldritch Smite") { // Eldritch Smite's Pact slot is no spell
-      const down = (had.get(actor.id) ?? 0) - slotsLeft(actor);
+      // (a spell's form taking hold or ending moves its slots into or out of the saved stat block: nothing was cast with them)
+      const formed = (x: Scene) => (x.lasting ?? []).some((l) => l.on === actor.id && !!l.form);
+      const down = formed(scene) !== formed(after) ? 0 : (had.get(actor.id) ?? 0) - slotsLeft(actor);
       if (down > 0) spent.set(actor.id, (spent.get(actor.id) ?? 0) + down);
       if ((spent.get(actor.id) ?? 0) > 1) problems.push(`${actor.name} spent ${spent.get(actor.id)} slots in one turn`);
     }

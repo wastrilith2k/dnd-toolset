@@ -165,10 +165,12 @@ const effectInput = z.object({
   caster: who("Who casts the spell or uses the feature"),
   careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the targets that automatically succeed (up to the caster's CHA modifier, at least 1)"),
   name: z.string().describe('The effect: "Bless", "Bane", "Shield of Faith", "Faerie Fire", "Haste", "Heroism", "Blur", "Mage Armor", "Barkskin", "Hold Person", "Hold Monster", ' +
-    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection", "See Invisibility", "Resistance" (the cantrip), "Reduce", "Power Word Stun", "Steady Aim", "Innate Sorcery"'),
+    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection", "See Invisibility", "Resistance" (the cantrip), "Reduce", "Power Word Stun", "Steady Aim", "Innate Sorcery", "Polymorph", "Animal Shapes", "Shapechange", "True Polymorph"'),
+  form: z.union([z.string().min(1).max(60), z.array(z.string().min(1).max(60)).min(1).max(20)]).optional().describe('Polymorph, Animal Shapes, Shapechange, True Polymorph: the form\'s name ("Giant Ape", "Wolf"): an SRD Beast, or a creature the app put in the scene\'s forms. One name for every target, or (Animal Shapes) one for each target in targets\' order. A name only: never a stat block'),
+  permanent: z.boolean().optional().describe("True Polymorph only, with caster alone: its concentration has lasted the full hour, so the spell now lasts until dispelled (no more concentration; nothing is spent)"),
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
   level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level"),
-  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter). Power Word Stun needs it. For Enlarge or Reduce, give it only for an unwilling target, which then makes a CON save"),
+  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter). Power Word Stun needs it. For Enlarge or Reduce, give it only for an unwilling target, which then makes a CON save; for Polymorph or True Polymorph, only for an unwilling target, which then makes a WIS save (left out: the target is willing)"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn; Aura of Protection: the Paladin's CHA). Mage Armor reads the target's own DEX: leave mod out unless the tool says the target has none, then give the target's DEX modifier"),
   skill: z.string().optional().describe("Guidance's skill"),
   extraAction: surge,
@@ -410,7 +412,12 @@ const EFFECT =
   "(Stoneskin, Protection from Energy, Aid, Magic Weapon, Fire Shield, Death Ward) goes through custom, with its mods: the tool applies them like the table's. Haste gives its extra action and its lethargy; a Rage ends unless an attack roll, a forced save or the Bonus Action (effect Rage again) extends it each turn. The tool " +
   "rolls a save spell's saves, records the effect, and from then on attack and save apply it themselves (Bless's d4, Shield of Faith's AC, " +
   "Faerie Fire's Advantage, Hold Person's Paralyzed). It keeps the caster's concentration: a new concentration spell ends the old one, and " +
-  "damage rolls the CON save. Never add these to a roll yourself. " + TURN_COSTS + "The tool spends the caster's slot or listed uses when the scene has them (a Rage use for Rage; else spend it yourself). An {error} changed nothing.";
+  "damage rolls the CON save. Never add these to a roll yourself. " +
+  "Polymorph, Animal Shapes, Shapechange and True Polymorph (creature into creature) take form, the new form's name: the tool checks it against the spell's limits (a Beast, its Challenge Rating against the target's cr or level, " +
+  "Animal Shapes' Large and CR 4), replaces the target's whole stat block with the form's (AC, attacks, saves, checks, traits, resistances, class resources), gives the form's Hit Points as temporary HP, keeps what the spell says it keeps, " +
+  "and puts everything back when the spell ends: at its caster's concentration's end, with end, at 0 temporary HP (Polymorph), when the creature dies, on a failed save against Moonbeam, or at a rest. Never swap the statistics yourself, and never type a stat block. " +
+  "Calling Animal Shapes or Shapechange again on creatures already in it transforms them again (a Magic action, no slot). True Polymorph with permanent: true (after a full hour's concentration) makes it last until dispelled. " +
+  "A creature turned into an object is a save call instead (WIS, source True Polymorph, concentration, Incapacitated), and an object turned into a creature is a combatant the app adds. " + TURN_COSTS + "The tool spends the caster's slot or listed uses when the scene has them (a Rage use for Rage; else spend it yourself). An {error} changed nothing.";
 
 const END =
   "End something early: a creature's concentration (it drops the spell, and its effects end), an effect (Rage, Dodge, Bless), a mark (Hex), " +

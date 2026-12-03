@@ -13,6 +13,7 @@ import { takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { spendCounter, spendUse, usesOf } from "./uses.ts";
 import { castSlot } from "./slots.ts";
 import { apotheosis, spendMeta, incarnate } from "./metamagic.ts";
+import { reshapes, shapes, shift, unshift } from "./forms.ts";
 import { beginTurn, find, names } from "./scene.ts";
 import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.ts";
 
@@ -25,6 +26,7 @@ interface Def {
   name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string, mod?: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
   /** a feature's effect needs the trait (or lists its uses); next: it is spent by the next attack roll; thisTurn: on its user's own turn, gone when the next one starts */ trait?: string; next?: "attack"; thisTurn?: true;
   unarmored?: true; /** its casting time, or its use, is a Bonus Action */ bonus?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; /** an unwilling creature's save, rolled when dc is given */ unwilling?: Ability; /** a Rage's clock */ rage?: true; /** the die damage of a chosen type falls by (Resistance); it takes hold only at this many HP or fewer, else Speed 0 (Power Word Stun); a save at the end of each of its turns ends it, with no first save */ reducing?: string; hpAtMost?: number; repeatSave?: Ability; /** a custom effect's: HP maximum, Death Ward, retaliation */ maxHp?: number; ward?: true; retaliate?: { dice: string; type: string }; noReact?: true;
+  /** a spell that replaces its target's stat block with a form's (forms.ts SHAPES) */ shape?: true;
 }
 
 // ponytail: a concentration spell lasts until its concentration ends (its 1 minute or 1 hour isn't counted); Haste's extra action
@@ -67,6 +69,11 @@ export const EFFECTS: Record<string, Def> = {
   "aura of protection": { name: "Aura of Protection", level: 0, targets: "area", mods: (_l, _s, mod) => { return { saveAll: Math.max(1, mod ?? 0) }; } },
   "slow": { name: "Slow", level: 3, conc: true, save: "wis", mods: { ac: -2, saves: { dex: -2 } }, repeat: true, targets: 6, noReact: true },
   "reckless attack": { name: "Reckless Attack", level: 0, mods: { advMelee: true, against: "advantage" }, targets: "self", left: 0 },
+  // the spells that replace a stat block with a form's (forms.ts: what each allows and keeps is SHAPES'). Animal Shapes' 24 hours run as 14400 rounds
+  "polymorph": { name: "Polymorph", level: 4, conc: true, unwilling: "wis", targets: 1, shape: true },
+  "animal shapes": { name: "Animal Shapes", level: 8, targets: "area", left: 14399, shape: true },
+  "shapechange": { name: "Shapechange", level: 9, conc: true, targets: "self", shape: true },
+  "true polymorph": { name: "True Polymorph", level: 9, conc: true, unwilling: "wis", targets: 1, shape: true },
 };
 
 const norm = (n: string) => n.trim().toLowerCase().replace(/’/g, "'");
@@ -144,7 +151,10 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
     if (!on) continue;
     if (l.maxHp) { on.maxHp = Math.max(1, on.maxHp - l.maxHp); on.hp = Math.min(on.hp, on.maxHp); text += ` ${on.name}'s HP maximum is back to ${on.maxHp}.`; }
     if (l.lethargy && inPlay(on) && on.hp > 0) tired.push(on);
-    if (l.was) { // Wild Shape: its own statistics are back (a key it didn't have goes)
+    if (l.was && l.form) { // a spell's form: its whole stat block is back, and the form's temporary HP are gone (forms.ts)
+      unshift(on, l);
+      text += ` ${on.name} leaves its ${l.form} form: its own statistics are back, and the form's temporary HP are gone.`;
+    } else if (l.was) { // Wild Shape: its own statistics are back (a key it didn't have goes)
       for (const k of ["ac", "size", "attacks", "attacksPerAction", "saves", "checks", "recharge"] as const) { if (l.was[k] === undefined) delete on[k]; else Object.assign(on, { [k]: l.was[k] }); }
       text += ` ${on.name} leaves its Beast form: its own AC, attacks and statistics are back.`;
     }
@@ -214,10 +224,12 @@ export function endConcentration(s: Scene, c: Combatant, why = ""): string {
   return ` ${c.name}'s concentration on ${spell} ends${why}.${endLasting(s, (l) => l.by === c.id && !!l.conc)}`;
 }
 
-/** c lets go (mutates s), once it can't act or has dropped: the grapples it holds, its Wild Shape, its Rage and the Undead it turned */
+/** c lets go (mutates s), once it can't act or has dropped: the grapples it holds, its Wild Shape, its Rage and the Undead it turned. A spell's
+ * form (Polymorph) stays through Incapacitated and through 0 HP while it is dying: it ends only once c is out of play ("You revert to your true
+ * form if you die") */
 export function release(s: Scene, c: Combatant): string {
   const held = (s.lasting ?? []).filter((l) => l.by === c.id && l.on !== c.id && has(l.conditions, "grappled"));
-  return held.map((l) => ` ${c.name} lets go of ${s.combatants.find((x) => x.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => held.includes(l) || (l.on === c.id && (!!l.was || (l.name === "Rage" && (l.lapse !== "out" || lapsed(c, l))))) || (l.by === c.id && norm(l.name) === "turn undead"));
+  return held.map((l) => ` ${c.name} lets go of ${s.combatants.find((x) => x.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => held.includes(l) || (l.on === c.id && ((!!l.was && (l.name === "Wild Shape" || !inPlay(c))) || (l.name === "Rage" && (l.lapse !== "out" || lapsed(c, l))))) || (l.by === c.id && norm(l.name) === "turn undead"));
 }
 
 /** when c can no longer act (an Incapacitating condition): its concentration ends and it lets go (release).
@@ -317,7 +329,7 @@ function customDef(name: string, given: CustomEffect): Def | { error: string } {
 /** caster's curated effect (EFFECTS, by name) on targets (the caster when none). level: the slot level (its lowest by default), or Rage's
  * Barbarian level; dc: a save spell's DC; mod: the caster's spellcasting ability modifier (Heroism's temp HP each turn); skill: Guidance's */
 /** metamagic: the caster's Metamagic on a spell (metamagic.ts: Distant and Subtle are spent and said, with no distances here) */
-export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; /** Resistance: the damage type chosen */ damageType?: string; /** a legendary action of the caster's */ legendaryAction?: boolean; /** a name the table doesn't know: its mods */ custom?: CustomEffect; /** Careful Spell's creatures */ careful?: string[]; extraAction?: boolean; free?: boolean; /** Patient Defense's Dodge: its Bonus Action paid, no action (not a tool input) */ noAction?: boolean }
+export interface EffectInput { caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; /** Resistance: the damage type chosen */ damageType?: string; /** a legendary action of the caster's */ legendaryAction?: boolean; /** a name the table doesn't know: its mods */ custom?: CustomEffect; /** Careful Spell's creatures */ careful?: string[]; extraAction?: boolean; free?: boolean; /** Polymorph, Animal Shapes, Shapechange, True Polymorph: the form's name (Scene.forms, or an SRD Beast), one for all targets or one each; permanent: True Polymorph kept for its full duration lasts until dispelled (forms.ts) */ form?: string | string[]; permanent?: boolean; /** Patient Defense's Dodge: its Bonus Action paid, no action (not a tool input) */ noAction?: boolean }
 export interface EffectResult { name: string; caster: string; on: string[]; text: string }
 
 /** caster's effect, applied: a save spell's targets save (saveThrow) and a failure takes it; a concentration spell (or Rage) ends the caster's
@@ -338,7 +350,8 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   const level = input.level ?? Math.max(1, def.level), stuck = cantAct(by);
   if (def.level && (!Number.isInteger(level) || level < def.level || level > 9)) return { error: `${def.name} takes a level ${def.level} or higher slot.` };
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
-  const rage = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
+  // transforming a form spell's bearers again is a Magic action, not a casting: a caster in its own Animal Shapes can still do it
+  const rage = def.shape && reshapes(s, by, def.name, input.targets?.length ? input.targets : [by.id]) ? undefined : (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
   if ((def.level || def.cantrip) && by.untrained) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   if ((def.level || def.cantrip) && rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
   if (def.conc && !def.noSpells && rage) return { error: `${by.name} is in a ${rage.name}: it can't concentrate.` };
@@ -359,6 +372,9 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     ons.push(on);
   }
   if (def.targets === "self" && (ons.length !== 1 || ons[0] !== by)) return { error: `${def.name} is on ${by.name} only.` };
+  // a form spell (forms.ts): each target's form checked before anything is spent; permanent and transforming again finish the call here
+  const forms = def.shape || input.form !== undefined || input.permanent ? shapes(s, by, ons, def, input) : undefined;
+  if (forms && !(forms instanceof Map)) return "error" in forms ? forms : { scene: s, result: { name: def.name, caster: by.name, on: forms.on, text: forms.text } };
   const meta = def.level || def.cantrip ? spendMeta(by, input.metamagic, "effect", { grows: !!def.more, two: incarnate(s, by), freeOn: apotheosis(s, by) }) : input.metamagic?.length ? { error: `Metamagic changes a spell: ${def.name} isn't one.` } : undefined;
   if (meta && "error" in meta) return meta;
   const forced = ["careful", "heightened"].find((k) => meta?.has(k));
@@ -433,6 +449,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     if (none) continue;
     const lifted = cureConditions(s, on, (mods?.immune ?? []).map(title)); // an immunity ends the condition it's immune to (Heroism's Frightened)
     if (lifted) lines.push(lifted.trim());
+    const shaped = forms ? shift(s, on, forms.get(on)!, def.name, lines) : {}; // its own statement: it ends an earlier form, which rewrites s.lasting
     s.lasting = [...(s.lasting ?? []), {
       name: def.name, by: by.id, on: on.id, ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(held.length ? { conditions: held } : {}),
       ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, magic: true as const, ...(on === heightened ? { dis: true as const } : {}), ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
@@ -441,6 +458,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
       ...(def.maxHp ? { maxHp: def.maxHp } : {}), ...(def.ward ? { ward: true as const } : {}), ...(def.retaliate ? { retaliate: def.retaliate } : {}), ...(mods?.haste ? { lethargy: true as const } : {}),
       ...(def.rage && !has(by.traits, "persistent rage") ? { rage: { fresh: true as const, left: 100 } } : {}), // Persistent Rage needs no extending
       ...(def.reducing ? { reduce: { dice: def.reducing, type: input.damageType!.trim().toLowerCase() } } : {}), ...(def.repeatSave ? { repeat: { ability: def.repeatSave, dc: input.dc!, magic: true as const } } : {}),
+      ...shaped,
     }];
     if (def.maxHp) { const was = on.hp; on.maxHp += def.maxHp; if (!has(on.traits, "swarm")) on.hp += def.maxHp; if (was <= 0) revive(on); endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out"); } // Aid: the maximum and the current HP rise together, a dying creature wakes
     if (given.length) on.conditions = [...(on.conditions ?? []), ...given];

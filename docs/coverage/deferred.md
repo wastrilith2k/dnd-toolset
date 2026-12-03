@@ -1,12 +1,11 @@
 # Deferred: rules with a fixed answer that are not being built now
 
-The owner's call (2026-12-03, completion.md Q26): build the gaps an ordinary fight meets and the small ones (C14 to C16), and write the rest down. C17 (2026-12-03) then built the features of level 17 and higher and the epic boons. Each row here has status `deferred` in its coverage table. Until one is built, the rule is the model's or the app's; the last column says how to run it with what the tools have. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+The owner's call (2026-12-03, completion.md Q26): build the gaps an ordinary fight meets and the small ones (C14 to C16), and write the rest down. C17 (2026-12-03) then built the features of level 17 and higher and the epic boons, and C19 the shape-changing spells (Polymorph, Animal Shapes, Shapechange, True Polymorph). Each row here has status `deferred` in its coverage table. Until one is built, the rule is the model's or the app's; the last column says how to run it with what the tools have. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 
 ## Why these
 
 | Group | Why not now |
 |---|---|
-| Shape-changing other than Wild Shape | needs a stat block for any creature the spell can name, and the swap back; the library holds only the SRD Beasts |
 | Redirecting or sharing an attack or its damage | needs state the Scene doesn't have (duplicates, a ward that redirects targeting, a bond between two creatures) |
 | A readied spell | a spell cast now and released later: a slot, concentration and a trigger the app judges |
 
@@ -14,9 +13,6 @@ The owner's call (2026-12-03, completion.md Q26): build the gaps an ordinary fig
 
 | Rule | Meanwhile |
 |---|---|
-| Polymorph | the app swaps the combatant's AC, attacks, size and saves, and keeps the old ones; `effect` `custom` with `concentration` holds the spell |
-| Animal Shapes | as Polymorph |
-| Shapechange, True Polymorph | as Polymorph |
 | Mirror Image | the model rolls a d6 for each duplicate (`roll`) before an `attack`, and doesn't call `attack` when a duplicate takes the hit |
 | Sanctuary | before targeting the warded creature, `save` (WIS) for the attacker; on a failure choose another target |
 | Warding Bond | `effect` `custom` for the +1 AC and saves and the Resistance; after damage, `damage` the same amount on the caster |

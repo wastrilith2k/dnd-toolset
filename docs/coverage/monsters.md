@@ -56,7 +56,8 @@ Part of the [coverage table](index.md): the status key is there. The library hol
 | Nimble Escape (6) | 48786 | `tool` | `act` `Disengage` with `bonus` and `feature: "Nimble Escape"`; Hide through `hide` `cunning` |
 | Divine Aid, Hurl Flame, Guiding Light and other spell-like actions | 46989 | `generic` | `heal`, `attack` or `save` with the stat block's numbers |
 | Diabolical, Demonic and Exalted Restoration | 44756 | `app` | where it revives is narration; the app removes the combatant |
-| Immutable Form (4), Amorphous (4), Incorporeal Movement (4) | 46465 | `app` | narration; nothing in the tools shape-shifts a monster |
+| Immutable Form (4) | 46465 | `tool` | the trait: Polymorph, Animal Shapes, Shapechange and True Polymorph refuse the creature [run] |
+| Amorphous (4), Incorporeal Movement (4) | 46465 | `app` | narration |
 | Amphibious, Hold Breath, Water Breathing, Spider Climb, Web Walker, Ice Walk, Flyby, Leap, Standing Leap, Teleport, Misty Step, Siege Monster, Illumination, Terrain | 44061 | `excluded` | movement, positions and objects (Flyby: the model doesn't call the Opportunity Attack) |
 | Coven Magic, Protective Magic | 49539 | `app` | shared slots are the app's; Protective Magic's Shield is `react` |
 
@@ -64,9 +65,9 @@ Part of the [coverage table](index.md): the status key is there. The library hol
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| The 64 Beasts of CR 1 or less (Ape to Wolf) | 56648 | `tool` | `BEASTS`: AC, size, Speed, STR/DEX/CON, attacks, Multiattack count; `wild_shape` takes one by name [run] |
+| The 64 Beasts of CR 1 or less (Ape to Wolf) | 56648 | `tool` | `BEASTS`: AC, HP, size, Speed, all six ability modifiers, listed saves, skills and defenses, attacks, Multiattack count; `wild_shape` takes one by name, and the form spells through `effect` `form` [run] |
 | A Beast's rider on a hit (a Wolf's Prone, a Giant Spider's poison, a Constrictor Snake's grapple) | 60309 | `generic` | `condition` or `save` after the hit: the table carries no riders |
 | A Beast's traits (Pack Tactics, Keen senses, Charge, Pounce, Flyby) | 58908 | `app` | the table carries none: in Wild Shape the app adds them to `traits` |
 | The Ape's Rock (Recharge 6) | 56671 | `tool` | a `recharge` entry while in the form |
-| Beasts above CR 1 (Brown Bear is CR 1; Giant Ape, Mammoth, Tyrannosaurus Rex, ...) | 57546 | `app` | not in `BEASTS`: a stat block the app maps (a Moon Druid's forms aren't in the SRD) |
+| Beasts above CR 1 (the 20 of CR 2 to 8: Giant Ape, Mammoth, Tyrannosaurus Rex, ...) | 57546 | `tool` | `HIGH_BEASTS`, as `BEASTS`: the forms Polymorph, Animal Shapes, Shapechange and True Polymorph take by name (`wild_shape` stays at CR 1; a Moon Druid's forms aren't in the SRD) [run] |
 | Beasts as mounts, familiars and companions | 60241 | `app` | combatants of the app's |

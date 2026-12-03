@@ -1,13 +1,21 @@
 // What must hold after every call, whatever the player did. Each is a rule or the library's own promise; a broken one is a bug (or a wrong check
 // here: fix whichever is wrong).
 import { BEASTS } from "../src/beasts.ts";
-import { cantAct } from "../src/conditions.ts";
+import { HIGH_BEASTS } from "../src/beasts-high.ts";
+import { KEPT } from "../src/forms.ts";
+import { cantAct, inPlay } from "../src/conditions.ts";
 import { wildUses } from "../src/wildshape.ts";
 import type { Combatant, Scene } from "../src/types.ts";
 import { table } from "./party.ts";
 
 const home = table();
-const BEAST_STATS = new Set(Object.values(BEASTS).map((b) => `${b.ac} ${JSON.stringify(b.attacks)}`));
+const ALL_BEASTS = { ...BEASTS, ...HIGH_BEASTS };
+const BEAST_STATS = new Set(Object.values(ALL_BEASTS).map((b) => `${b.ac} ${JSON.stringify(b.attacks)}`));
+// keys the tools add to or take off a creature in ordinary play: not part of "its own stat block came back whole"
+const COMES_AND_GOES = new Set(["regenOff", "legendarySpent", "legendaryTurn", "legendaryMax", "indomitableMax"]);
+const statKeys = (c: Combatant) => Object.keys(c).filter((k) => !KEPT.has(k) && !COMES_AND_GOES.has(k) && (c as unknown as Record<string, unknown>)[k] !== undefined).sort().join(" ");
+/** a creature's traits at home: a spell's form takes them away for a while, and what it did with one before (a mark's die, Peerless Aim) stands */
+const traitsOf = (id: string) => home.combatants.find((x) => x.id === id)?.traits ?? [];
 const between = (x: number, lo: number, hi: number) => Number.isFinite(x) && x >= lo && x <= hi;
 
 /** the broken rules in s, [] when none */
@@ -24,7 +32,7 @@ export function broken(s: Scene): string[] {
     if (c.wild && !between(c.wild.left, 0, wildUses(c.wild.level))) say(c, `Wild Shape uses ${c.wild.left}`);
     if (c.exhaustion !== undefined && !between(c.exhaustion, 0, 6)) say(c, `Exhaustion ${c.exhaustion}`);
     if ((c.legendarySpent ?? 0) > (c.legendaryActions ?? 0)) say(c, "more legendary actions spent than it has");
-    if (c.prowess && !c.traits?.includes("Boon of Combat Prowess")) say(c, "Peerless Aim used without the boon");
+    if (c.prowess && !traitsOf(c.id).includes("Boon of Combat Prowess")) say(c, "Peerless Aim used without the boon");
     const conditions = (c.conditions ?? []).map((k) => k.toLowerCase());
     if (c.deathSaves && c.hp === 0 && !c.dead && !conditions.includes("unconscious") && !(c.immune ?? []).includes("unconscious")) say(c, "at 0 HP and not Unconscious");
     if (new Set(conditions).size !== conditions.length) say(c, `a condition twice: ${c.conditions}`);
@@ -34,10 +42,16 @@ export function broken(s: Scene): string[] {
     const stuck = cantAct(c);
     if (stuck && c.concentrating) say(c, `${stuck}, still concentrating on ${c.concentrating}`);
     if (stuck && (s.lasting ?? []).some((l) => l.by === c.id && l.on !== c.id && l.conditions?.some((k) => k.toLowerCase() === "grappled"))) say(c, `${stuck}, still grappling`);
-    if (stuck && (s.lasting ?? []).some((l) => l.on === c.id && l.was)) say(c, `${stuck}, still in a Beast form`);
+    if (stuck && (s.lasting ?? []).some((l) => l.on === c.id && l.was && l.name === "Wild Shape")) say(c, `${stuck}, still in a Beast form`); // (a spell's form stays: forms.ts)
     // Wild Shape: in the form, the Beast's AC; out of it, its own statistics
     const form = (s.lasting ?? []).find((l) => l.on === c.id && l.was), own = home.combatants.find((x) => x.id === c.id)!;
-    if (form && !BEAST_STATS.has(`${c.ac} ${JSON.stringify(c.attacks)}`)) say(c, "in a form without a Beast's statistics");
+    // (a spell's form: its Beast's AC and attacks, then the spell attacks Shapechange keeps)
+    const beast = form?.form ? ALL_BEASTS[form.form] : undefined;
+    if (form && !(beast ? c.ac === beast.ac && JSON.stringify((c.attacks ?? []).slice(0, beast.attacks.length)) === JSON.stringify(beast.attacks) : BEAST_STATS.has(`${c.ac} ${JSON.stringify(c.attacks)}`))) say(c, "in a form without a Beast's statistics");
+    if (form && !inPlay(c)) say(c, `out of play, still in its ${form.form ?? "Beast"} form`);
+    if (form?.tempEnds && !c.tempHp) say(c, `in ${form.name}'s form with no temporary HP`);
+    if ((s.lasting ?? []).filter((l) => l.on === c.id && l.was).length > 1) say(c, "in two forms at once");
+    if (!form && statKeys(c) !== statKeys(own)) say(c, `out of a form, its stat block's keys are "${statKeys(c)}", not "${statKeys(own)}"`);
     if (!form && (c.ac !== own.ac || JSON.stringify(c.attacks) !== JSON.stringify(own.attacks) || c.attacksPerAction !== own.attacksPerAction || JSON.stringify(c.saves) !== JSON.stringify(own.saves)))
       say(c, "out of a form, its own statistics didn't come back");
   }
@@ -49,7 +63,7 @@ export function broken(s: Scene): string[] {
   }
   for (const m of s.marks ?? []) if (by.get(m.by)?.concentrating !== m.spell) bad.push(`${m.spell} on ${m.on} without ${m.by}'s concentration`);
   // Foe Slayer: Hunter's Mark's die is a d10 for its holder, a d6 for anyone else
-  for (const m of s.marks ?? []) if (m.spell === "Hunter's Mark" && (m.die === "1d10") !== !!by.get(m.by)?.traits?.includes("Foe Slayer")) bad.push(`Hunter's Mark by ${m.by} with a ${m.die}`);
+  for (const m of s.marks ?? []) if (m.spell === "Hunter's Mark" && (m.die === "1d10") !== traitsOf(m.by).includes("Foe Slayer")) bad.push(`Hunter's Mark by ${m.by} with a ${m.die}`);
   // Beast Spells: a Wild Shape bars spells below Druid level 18 only
   for (const l of s.lasting ?? []) if (l.was && l.name === "Wild Shape" && !!l.noSpells !== ((by.get(l.on)?.wild?.level ?? 0) < 18)) bad.push(`Wild Shape on ${l.on}: noSpells ${!!l.noSpells} at Druid level ${by.get(l.on)?.wild?.level}`);
   const t = s.turn, actor = t && by.get(t.actor);

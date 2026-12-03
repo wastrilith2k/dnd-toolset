@@ -33,4 +33,6 @@ export * from "./focus.ts";
 export * from "./slots.ts";
 export * from "./uses.ts";
 export * from "./beasts.ts";
+export * from "./beasts-high.ts";
+export * from "./forms.ts";
 export * from "./tools.ts";
