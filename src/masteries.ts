@@ -9,13 +9,18 @@ import type { Thrown } from "./saves.ts";
 import type { Asked, Attack, Combatant, Effect, Mode, Scene } from "./types.ts";
 
 /** by's attack roll on on: the asked mode, with by's Vex on on (Advantage) and any Sap on by (Disadvantage), both spent by this roll (mutates s),
- * and extra's sources (the conditions': conditions.ts). Any Advantage and any Disadvantage cancel. note names the server's sources */
-export function rollMode(s: Scene, by: string, on: string, asked: Asked = "normal", extra: { adv: string[]; dis: string[] } = { adv: [], dis: [] }): { mode: Mode; note: string } {
+ * and extra's sources (the conditions': conditions.ts). Any Advantage and any Disadvantage cancel. note names the server's sources.
+ * noAdv (Elusive, the target's): the roll can't have Advantage, so every source of it and the asked one are dropped (Vex is still spent), and a
+ * Disadvantage stands: nothing is there to cancel it. ponytail: attack is the only tool that rolls an attack roll, so this is the one place */
+export function rollMode(s: Scene, by: string, on: string, asked: Asked = "normal", extra: { adv: string[]; dis: string[]; noAdv?: string } = { adv: [], dis: [] }): { mode: Mode; note: string } {
   const vex = (e: Effect) => e.mastery === "Vex" && e.by === by && e.on === on, sap = (e: Effect) => e.mastery === "Sap" && e.on === by;
   const v = !!s.effects?.some(vex), p = !!s.effects?.some(sap);
   const studied = !!s.effects?.some((e) => vex(e) && e.studied);
   if (v || p) s.effects = s.effects!.filter((e) => !vex(e) && !sap(e));
-  return fold([...(v ? [`${studied ? "Studied Attacks" : "Vex"}: Advantage`] : []), ...extra.adv], [...(p ? ["Sap: Disadvantage"] : []), ...extra.dis], asked);
+  const advs = [...(v ? [`${studied ? "Studied Attacks" : "Vex"}: Advantage`] : []), ...extra.adv], diss = [...(p ? ["Sap: Disadvantage"] : []), ...extra.dis];
+  if (!extra.noAdv) return fold(advs, diss, asked);
+  const f = fold([], diss, asked === "advantage" ? "normal" : asked === "both" ? "disadvantage" : asked), dropped = advs.length > 0 || asked === "advantage" || asked === "both";
+  return dropped ? { mode: f.mode, note: [f.note, `${extra.noAdv}: no Advantage`].filter(Boolean).join("; ") } : f;
 }
 
 /** Studied Attacks (the trait): after a miss, Advantage on by's next attack roll on that creature before the end of its next turn (mutates s) */

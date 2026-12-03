@@ -64,10 +64,10 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Boon of Combat Prowess (a miss becomes a hit, once a turn) | 20146 | `deferred` | no input turns a miss into a hit |
+| Boon of Combat Prowess (a miss becomes a hit, once a turn) | 20146 | `tool` | `attack` `prowess`: Peerless Aim, once until the start of the attacker's next turn [run] |
 | Boon of Dimensional Travel | 20156 | `excluded` | distances |
-| Boon of Fate (2d4 on a D20 Test near it) | 20166 | `deferred` | no input adds or subtracts a die on someone else's roll |
-| Boon of Irresistible Offense | 20185 | `deferred` | Resistance is always applied; no extra damage on a natural 20 |
-| Boon of Spell Recall | 20200 | `deferred` | the 1d4 is a bare die; `free: true` then leaves the slot |
+| Boon of Fate (2d4 on a D20 Test near it) | 20166 | `tool` | `fate` (and `fatePenalty`, `save`'s `fateOn`) on `attack`, `check`, `save` and `death_save`; `initiative` brings the use back; the 60 feet are the app's [run] |
+| Boon of Irresistible Offense | 20185 | `tool` | the trait: its Bludgeoning, Piercing and Slashing damage ignores Resistance (`attack`, `save` and `damage` with `by`, a held hit); a 20 on the d20 adds `scores.str` or `scores.dex` [run] |
+| Boon of Spell Recall | 20200 | `tool` | the trait: every tool that spends a slot of level 1 to 4 rolls the 1d4 and keeps the slot on a match [run] |
 | Boon of the Night Spirit | 20213 | `generic` | `effect` `custom` `resist` while it applies; `condition` Invisible |
 | Boon of Truesight | 20225 | `app` | senses |

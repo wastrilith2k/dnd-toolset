@@ -76,12 +76,13 @@ export function resolveRegain(scene: Scene, input: RegainInput, rng: Rng = Math.
   if (input.feature === "Magical Cunning") {
     const pact = c.slots?.find((x) => x.pact);
     if (!pact) return { error: `${c.name} has no Pact Magic slots in the scene (slots with pact).` };
-    const got = Math.min(Math.ceil(pact.max / 2), pact.max - pact.left);
+    // Eldritch Master (Warlock 20): every expended Pact slot, not half of them
+    const master = has(c.traits, "eldritch master"), got = master ? pact.max - pact.left : Math.min(Math.ceil(pact.max / 2), pact.max - pact.left);
     if (got <= 0) return { error: `${c.name} has spent no Pact Magic slot.` };
     const paid = once();
     if ("error" in paid) return paid;
     pact.left += got;
-    return done(`${got} Pact slot${got === 1 ? "" : "s"} back (${pact.left}/${pact.max});${paid.text}`);
+    return done(`${got} Pact slot${got === 1 ? "" : "s"} back${master ? " (Eldritch Master: all of them)" : ""} (${pact.left}/${pact.max});${paid.text}`);
   }
   if (input.feature === "Persistent Rage") {
     const got = back(c, "Rage", Infinity);

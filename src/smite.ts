@@ -48,7 +48,7 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
   const taken = takeBonus(s, by, k.name);
   if (taken) return taken;
-  const slot = castSlot(s, by, k.name, input.level, input.free, k.level);
+  const slot = castSlot(s, by, k.name, input.level, rng, input.free, k.level);
   if ("error" in slot) return slot;
   const fiend = k.name === "Divine Smite" && /^(?:fiend|undead)$/i.test(on.type ?? ""), n = k.n + input.level - k.level;
   const dice = `${(n + (fiend ? 1 : 0)) * (last.crit ? 2 : 1)}d${k.die}${last.great ? "min3" : ""}`, r = roll(dice, rng), l = land(s, on, [{ amount: r.total, type: k.type }], rng, { prior: last, crit: last.crit, knockOut: last.knockOut }); // one concentration save with the hit

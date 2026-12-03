@@ -94,5 +94,6 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
 20. **Bonus Actions, Nick, Focus Points** (done 2026-11-29, plan docs/plans/2026-11-29-slice-20-bonus-actions.md): Turn.bonus (economy.ts), the focus tool, attack's flurry and martialArts. A spell's action against the Attack action: done in the completion run (C2).
 
 The completion run (2026-12-01) is tracked in `docs/completion.md`.
+Features of level 17 and higher and the epic boons (C17, built 2026-12-03, plan `docs/plans/2026-12-03-c17-high-level.md`): `Combatant.scores` (an ability score, set only where a rule reads one: `str` for Indomitable Might, `str` or `dex` for Overwhelming Strike), `Combatant.prowess`, `Turn.apotheosis`; `capstones.ts` and `boons.ts`; `strokeOfLuck`, `prowess`, `fate` on the rolls; `castSlot` takes the Rng (the Boon of Spell Recall's d4); `land` takes the dealer (`by`: Overcome Defenses).
 Spell slots (opt-in), Arcane Recovery and Font of Magic: done 2026-12-01 (plan `docs/plans/2026-12-01-c3-spell-slots.md`).
 Limited-use features (opt-in), Cunning Action, Hide and Dodge as actions: done 2026-12-01 (plan `docs/plans/2026-12-01-c4-limited-uses.md`).

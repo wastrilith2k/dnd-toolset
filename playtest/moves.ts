@@ -91,6 +91,16 @@ export function mover(random: () => number) {
     // the class features by trait: mostly whoever has one, at the moment it can matter
     const bearer = (trait: string) => all.find((c) => c.traits?.includes(trait))!;
     const bard = bearer("Cutting Words"), words = (p: number) => maybe(p, "cuttingWords", () => bard.name);
+    // what answers a roll once it is seen (C17): mostly asked by who has it, sometimes by who hasn't (refused)
+    const seer = bearer("Boon of Fate"), fated = (p: number) => (chance(p) ? { fate: chance(0.9) ? seer.name : any().name, ...flag(0.4, "fatePenalty") } : {});
+    const has = (c: Combatant, trait: string) => !!c.traits?.includes(trait);
+    const answers = (by: Combatant) => ({ ...flag(has(by, "Stroke of Luck") ? 0.4 : 0.01, "strokeOfLuck"), ...flag(has(by, "Boon of Combat Prowess") ? 0.4 : 0.01, "prowess"), ...fated(0.08) });
+    // Supreme Sneak: hide (the Bonus Action), then the Stealth Attack that keeps the Hidden
+    if (turn && has(turn, "Supreme Sneak")) {
+      const hidden = (s.lasting ?? []).some((l) => l.on === turn.id && l.name === "Hidden");
+      if (hidden && chance(0.6)) return { tool: "attack", input: { attacker: turn.name, attack: "Rapier", target: other(turn).name, ally: true, cunning: "stealth" } };
+      if (!hidden && !s.turn!.bonus && chance(0.15)) return { tool: "hide", input: { who: turn.name, cunning: true } };
+    }
     if (chance(0.025)) {
       const feature = pick(REGAINS), who = bearer(feature);
       return { tool: "regain", input: { who: who.name, feature, ...(feature === "Font of Inspiration" || feature === "Wild Resurgence" ? { level: int(1, 3) } : {}), ...(feature === "Wild Resurgence" ? flag(0.4, "toSlot") : {}) } };
@@ -111,10 +121,11 @@ export function mover(random: () => number) {
     if (turn?.traits?.includes("Potent Cantrip") && chance(0.05)) return { tool: "save", input: { targets: [other(turn).name], dc: 12, by: turn.name, source: "Acid Splash" } };
     if (turn?.traits?.includes("Steady Aim") && !s.turn!.bonus && chance(0.1)) return { tool: "effect", input: { caster: turn.name, name: "Steady Aim" } };
     if (chance(0.02)) { const who = pick([bearer("Tactical Mind"), bearer("Peerless Skill"), bearer("Dark One's Own Luck"), any()]);
-      return { tool: "check", input: { who: who.name, ability: pick(["str", "wis"] as const), dc: int(12, 22), ...(who.traits?.includes("Tactical Mind") ? flag(0.8, "tacticalMind") : {}), ...(who.traits?.includes("Peerless Skill") ? flag(0.8, "peerless") : {}), ...(who.traits?.includes("Dark One's Own Luck") ? flag(0.8, "darkLuck") : {}), ...(who === bard ? {} : words(0.4)) } }; }
+      return { tool: "check", input: { who: who.name, ability: pick(["str", "wis"] as const), dc: int(12, 22), ...flag(has(who, "Stroke of Luck") ? 0.4 : 0.01, "strokeOfLuck"), ...fated(0.3), ...(who.traits?.includes("Tactical Mind") ? flag(0.8, "tacticalMind") : {}), ...(who.traits?.includes("Peerless Skill") ? flag(0.8, "peerless") : {}), ...(who.traits?.includes("Dark One's Own Luck") ? flag(0.8, "darkLuck") : {}), ...(who === bard ? {} : words(0.4)) } }; }
     if (chance(0.03)) {
-      const lucky = bearer("Dark One's Own Luck"), tough = bearer("Disciplined Survivor"), charm = bearer("Countercharm"), who = [...new Set([pick([lucky, tough, any()]).name, any().name])];
-      return { tool: "save", input: { targets: who, ability: "wis", dc: int(14, 22), source: "Dread Aura", conditions: ["Frightened"], ...(who.includes(lucky.name) ? { darkLuck: [lucky.name] } : {}), 
+      const lucky = bearer("Dark One's Own Luck"), tough = bearer("Disciplined Survivor"), charm = bearer("Countercharm"), sly = bearer("Stroke of Luck"), strong = bearer("Indomitable Might"), who = [...new Set([pick([lucky, tough, sly, strong, any()]).name, any().name])];
+      return { tool: "save", input: { targets: who, ability: who.includes(strong.name) ? "str" : "wis", dc: int(14, 22), source: "Dread Aura", conditions: ["Frightened"],
+        ...(who.includes(sly.name) && chance(0.8) ? { strokeOfLuck: [sly.name] } : {}), ...(chance(0.3) ? { ...fated(1), ...(who.length > 1 || chance(0.3) ? { fateOn: pick(who) } : {}) } : {}), ...(who.includes(lucky.name) ? { darkLuck: [lucky.name] } : {}), 
         ...(who.includes(tough.name) && chance(0.8) ? { survivor: [tough.name] } : {}), ...maybe(0.6, "countercharm", () => charm.name) } };
     }
     if (turn && turn !== bard && turn.attacks?.length && chance(0.03)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks[0]!.name, target: other(turn).name, cuttingWords: bard.name, ...flag(0.4, "cutDamage") } };
@@ -148,7 +159,7 @@ export function mover(random: () => number) {
         ...maybe(0.2, "mode", () => pick(["advantage", "disadvantage", "both"])), ...flag(0.07, "cleave"), ...flag(0.1, "reaction"), ...flag(0.12, "offhand"),
         ...flag(0.07, "flurry"), ...flag(0.07, "martialArts"), ...flag(0.15, "extraAction"), ...flag(0.3, "ally"), ...maybe(0.1, "cunning", () => pick(Object.keys(CUNNING))),
         ...maybe(0.04, "cunningAlso", () => pick(Object.keys(CUNNING))), ...(by.metamagic ? meta(0.25) : {}), ...maybe(0.15, "level", () => int(1, 5)), ...flag(0.05, "free"),
-        ...flag(0.08, "legendaryAction"), ...flag(0.1, "heroicDamage"), ...flag(0.1, "knockOut"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])),
+        ...flag(0.08, "legendaryAction"), ...flag(0.1, "heroicDamage"), ...flag(0.1, "knockOut"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])), ...answers(by),
       };
       return { tool: "attack", input: chance(0.08) ? { ...input, hold: true } : input };
     }
@@ -215,7 +226,7 @@ export function mover(random: () => number) {
       const who = any(), effects = (s.lasting ?? []).filter((l) => l.on === who.id).map((l) => l.name);
       return { tool: "end", input: { who: who.name, ...maybe(0.8, "what", () => pick([...effects, ...(who.conditions ?? []), "Prone", "Hex"])) } };
     }
-    if (slice(2)) return { tool: "death_save", input: { who: (all.find((c) => c.dying) ?? any()).name } };
+    if (slice(2)) { const who = all.find((c) => c.dying) ?? any(); return { tool: "death_save", input: { who: who.name, ...flag(has(who, "Stroke of Luck") ? 0.4 : 0.02, "strokeOfLuck"), ...fated(0.15) } }; }
     if (slice(1.5)) return { tool: "inspire", input: chance(0.3) ? { target: any().name, heroic: true } : { bard: holding((c) => c.uses?.some((u) => u.name === "Bardic Inspiration")).name, target: any().name, level: int(1, 20) } };
     if (slice(0.5)) return { tool: "initiative", input: {} };
     if (slice(2)) {

@@ -3,6 +3,7 @@
 // Exhaustion level, Charmed or Petrified, or an HP maximum reduction). Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the
 // Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { cantAct, has, title } from "./conditions.ts";
+import type { Rng } from "./dice.ts";
 import { takeBonus, takeMagic } from "./economy.ts";
 import { cureConditions, endLasting, entry, reveal } from "./lasting.ts";
 import { find, names } from "./scene.ts";
@@ -27,7 +28,7 @@ export const RESTORE_SPELLS = Object.values(RESTORES).map((x) => x.name);
  * how long it has been dead, a death of old age and missing body parts are the app's; Greater Restoration's curses and ability scores too */
 export interface RestoreInput { caster: string; target: string; spell: string; level?: number; deadMinutes?: number; remove?: string; free?: boolean; extraAction?: boolean }
 
-export function resolveRestore(scene: Scene, input: RestoreInput): Outcome<{ spell: string; target: string; text: string }> {
+export function resolveRestore(scene: Scene, input: RestoreInput, rng: Rng = Math.random): Outcome<{ spell: string; target: string; text: string }> {
   const s = structuredClone(scene), sp = entry(RESTORES, input.spell), by = find(s, input.caster), on = find(s, input.target);
   if (!sp) return { error: `${input.spell.slice(0, 30)} isn't a restoring spell this tool knows: ${RESTORE_SPELLS.join(", ")}.` };
   if (!by) return { error: `No combatant "${input.caster}". In the scene: ${names(s)}.` };
@@ -101,7 +102,7 @@ export function resolveRestore(scene: Scene, input: RestoreInput): Outcome<{ spe
   // the casting: the Bonus Action or the Magic action, and a slot above a cantrip
   const turn = by && sp.bonus ? takeBonus(s, by, sp.name) : sp.slow ? undefined : takeMagic(s, by, sp.name, input.extraAction);
   if (turn) return turn;
-  const slot = castSlot(s, by, sp.name, sp.level ? level : 0, input.free, sp.level);
+  const slot = castSlot(s, by, sp.name, sp.level ? level : 0, rng, input.free, sp.level);
   if ("error" in slot) return slot;
   return { scene: s, result: { spell: sp.name, target: on.name, text: `${sp.name}: ${text}${slot.text}${reveal(s, by)}` } };
 }

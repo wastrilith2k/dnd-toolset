@@ -12,7 +12,7 @@ import type { Thrown } from "./saves.ts";
 import { takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { spendCounter, spendUse, usesOf } from "./uses.ts";
 import { castSlot } from "./slots.ts";
-import { spendMeta, incarnate } from "./metamagic.ts";
+import { apotheosis, spendMeta, incarnate } from "./metamagic.ts";
 import { beginTurn, find, names } from "./scene.ts";
 import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.ts";
 
@@ -194,8 +194,8 @@ export function cureConditions(s: Scene, on: Combatant, conditions: string[]): s
 
 /** c's effects that end once it attacks, casts a spell or deals damage (Invisibility) ended (mutates s): text. ponytail: the tools end it on c's
  * attack roll, its spell through effect, mark, smite, heal or a named reaction (Shield); a save's or damage's source isn't tied to a caster */
-export function reveal(s: Scene, c: Combatant): string {
-  const gone = (s.lasting ?? []).filter((l) => l.on === c.id && l.attackEnds);
+export function reveal(s: Scene, c: Combatant, keep?: string): string {
+  const gone = (s.lasting ?? []).filter((l) => l.on === c.id && l.attackEnds && l.name !== keep); // keep: the Hidden of a Stealth Attack (attack.ts)
   return gone.map((l) => ` ${l.name} ends on ${c.name}.`).join("") + endLasting(s, (l) => gone.includes(l));
 }
 
@@ -359,7 +359,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     ons.push(on);
   }
   if (def.targets === "self" && (ons.length !== 1 || ons[0] !== by)) return { error: `${def.name} is on ${by.name} only.` };
-  const meta = def.level || def.cantrip ? spendMeta(by, input.metamagic, "effect", { grows: !!def.more, two: incarnate(s, by) }) : input.metamagic?.length ? { error: `Metamagic changes a spell: ${def.name} isn't one.` } : undefined;
+  const meta = def.level || def.cantrip ? spendMeta(by, input.metamagic, "effect", { grows: !!def.more, two: incarnate(s, by), freeOn: apotheosis(s, by) }) : input.metamagic?.length ? { error: `Metamagic changes a spell: ${def.name} isn't one.` } : undefined;
   if (meta && "error" in meta) return meta;
   const forced = ["careful", "heightened"].find((k) => meta?.has(k));
   const unwilling = def.unwilling && input.dc !== undefined; // Enlarge on a creature that doesn't want it
@@ -397,7 +397,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (def.level || def.cantrip) { // a spell: the Magic action unless it's a Bonus Action, and a slot unless a cantrip
     const refused = !def.bonus && !quick ? takeMagic(s, by, def.name, input.extraAction) : undefined;
     if (refused) return refused;
-    const slot = castSlot(s, by, def.name, def.level ? level : 0, input.free, def.level, quick);
+    const slot = castSlot(s, by, def.name, def.level ? level : 0, rng, input.free, def.level, quick);
     if ("error" in slot) return slot;
     slotted = slot.text.trim();
   }

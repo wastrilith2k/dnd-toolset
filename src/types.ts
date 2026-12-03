@@ -138,6 +138,11 @@ export interface Combatant {
   arcane?: { level: number; used?: true };
   /** a Druid's Wild Shape: level, its Druid level; left, its uses left (2, 3 from level 6, 4 from 17; a Short Rest gives one back, a Long Rest all) */
   wild?: { level: number; left: number };
+  /** ability scores, set only where a rule reads one (checks holds the modifiers): str for Indomitable Might, str or dex (the one the feat
+   * raised) for the Boon of Irresistible Offense's Overwhelming Strike */
+  scores?: Partial<Record<Ability, number>>;
+  /** Boon of Combat Prowess: Peerless Aim is used until the start of its next turn (an attack off its turn can use it, so it isn't the Turn's) */
+  prowess?: true;
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */
@@ -273,6 +278,8 @@ export interface Turn {
   paired?: { name: string; half: "attack" | "save"; by: string; level: number };
   /** the actor attacked with a Light weapon this turn (the off-hand attack follows one) */
   light?: true;
+  /** Arcane Apotheosis's free Metamagic option is used this turn (metamagic.ts) */
+  apotheosis?: true;
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */

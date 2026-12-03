@@ -10,6 +10,8 @@ export * from "./roll.ts";
 export * from "./regain.ts";
 export * from "./brutal.ts";
 export * from "./boosts.ts";
+export * from "./boons.ts";
+export * from "./capstones.ts";
 export * from "./pending.ts";
 export * from "./restore.ts";
 export * from "./saves.ts";

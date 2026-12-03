@@ -7,6 +7,8 @@ import type { Rng } from "./dice.ts";
 import { exhaustion, fold, has } from "./conditions.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { spendCounter } from "./uses.ts";
+import { fate, fateHolder } from "./boons.ts";
+import { stroke, strokeRefused } from "./capstones.ts";
 import { bearing, d20Dis, endConcentration, endLasting, release, rollDice } from "./lasting.ts";
 import { find, names, notPlayer } from "./scene.ts";
 import type { Asked, Combatant, Outcome, Scene } from "./types.ts";
@@ -64,7 +66,8 @@ export function afterDamage(c: Combatant, before: number, lost: number, crit = f
 }
 
 /** who's death save; d20: the player's own face (two with Advantage or Disadvantage); mode: from circumstances only */
-export interface DeathSaveInput { who: string; d20?: number[]; mode?: Asked; inspired?: boolean; heroic?: boolean; /** reroll a failure with the Fighter level added */ indomitable?: boolean }
+export interface DeathSaveInput { who: string; d20?: number[]; mode?: Asked; inspired?: boolean; heroic?: boolean; /** reroll a failure with the Fighter level added */ indomitable?: boolean;
+  /** Stroke of Luck: a failure's d20 becomes a 20 (capstones.ts); the Boon of Fate's holder, and its 2d4 as a penalty on a success instead of a bonus on a failure (boons.ts) */ strokeOfLuck?: boolean; fate?: string; fatePenalty?: boolean }
 export interface DeathSaveResult { who: string; d20: number[]; total: number; deathSaves: { success: number; fail: number }; stable?: true; dead?: true; up?: true; text: string }
 
 /** who's death save: at 0 HP, dying, neither Stable nor dead. A natural 20 regains 1 HP (it wakes); a natural 1 is two failures; else 10 or
@@ -77,47 +80,64 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   if (!c.deathSaves) return { error: `${c.name} makes no death saves here: at 0 HP it's out.` };
   if (c.stable) return { error: `${c.name} is Stable: no death saves until it takes damage.` };
   if (s.turn?.actor === c.id && s.turn.deathSave) return { error: `${c.name} has made its death save this turn.` };
+  if (input.strokeOfLuck) { const refused = strokeRefused(c); if (refused) return refused; }
+  if (input.fatePenalty && !input.fate) return { error: "fatePenalty goes with fate: the Boon of Fate's holder." };
+  const seer = input.fate ? fateHolder(s, input.fate) : undefined;
+  if (seer && "error" in seer) return seer;
   if (s.turn?.actor === c.id) s.turn.deathSave = true;
-  const m = fold([], d20Dis(s, c), input.mode), fx = rollDice(s, c, "save"), exh = exhaustion(c);
+  // Survivor's Defy Death (Champion 18): Advantage, and an 18 or 19 on the d20 has the benefit of a 20 (the face decides, never the total)
+  const defy = has(c.traits, "survivor"), top = defy ? 18 : 20, twenty = (n: number) => (n === 20 ? "a natural 20" : `a ${n} (Defy Death: as a 20)`);
+  const m = fold(defy ? ["Defy Death: Advantage"] : [], d20Dis(s, c), input.mode), fx = rollDice(s, c, "save"), exh = exhaustion(c);
   const unplayed = input.d20 ? notPlayer(s, c) : undefined;
   if (unplayed) return unplayed;
   const own = input.d20 && playerFaces(input.d20, m.mode, `${c.name}'s death save`, m.note, rng);
   if (own && "error" in own) return own;
   const aura = bearing(s, c).filter((l) => l.mods?.saveAll).map((l) => ({ name: l.name, n: l.mods!.saveAll! })), plus = aura.reduce((n, x) => n + x.n, 0);
   fx.notes.push(...aura.map((x) => `${x.name}: +${x.n}`));
-  const first = roll(d20Expr(plus - 2 * exh, m.mode, fx.dice), own || rng), lk = luck(c, first, rng), d0 = lk.d, failed = d0.kept[0] !== 20 && (d0.kept[0] === 1 || d0.total < 10);
-  const h = failed ? heroic(c, input.heroic, d0, rng, (k, t) => k === 20 || (k !== 1 && t >= 10)) : { d: d0, text: "" };
+  const first = roll(d20Expr(plus - 2 * exh, m.mode, fx.dice), own || rng), lk = luck(c, first, rng), d0 = lk.d, failed = d0.kept[0]! < top && (d0.kept[0] === 1 || d0.total < 10);
+  const h = failed ? heroic(c, input.heroic, d0, rng, (k, t) => k >= top || (k !== 1 && t >= 10)) : { d: d0, text: "" };
   let d = h.d, nat = d.kept[0]!;
-  const why = [...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`].filter(Boolean).join("; ");
+  const why = [m.note, ...fx.notes, exh && `Exhaustion ${exh}: -${2 * exh}`].filter(Boolean).join("; ");
   let head = `${c.name}'s death save: ${d0.text}${lk.text}${h.text}${why && ` (${why})`}`;
   c.dying = true;
   const base = { who: c.name, d20: d20s(d), total: d.total };
-  const noHeal = bearing(s, c).find((l) => l.noHeal), block = nat === 20 ? noHeal : undefined; // Chill Touch: no HP back, a success instead
-  if (block) head += `, a natural 20 (${block.name}: no HP regained)`;
-  if (nat === 20 && !block) { // (the die isn't needed)
+  const noHeal = bearing(s, c).find((l) => l.noHeal), block = nat >= top ? noHeal : undefined; // Chill Touch: no HP back, a success instead
+  const wakes = (how: string): Outcome<DeathSaveResult> => {
     c.hp = 1;
     revive(c);
     endLasting(s, (l) => l.on === c.id && l.name === "Knocked Out"); // any healing ends a knock-out
-    return { scene: s, result: { ...base, deathSaves: c.deathSaves!, up: true, text: `${head}, a natural 20: ${c.name} regains 1 HP and wakes.` } };
-  }
-  const bi = nat === 1 || d.total >= 10 ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng), was = c.deathSaves;
-  let ok = nat !== 1 && bi.total >= 10;
+    return { scene: s, result: { ...base, deathSaves: c.deathSaves!, up: true, text: `${head}, ${how}: ${c.name} regains 1 HP and wakes.` } };
+  };
+  if (block) head += `, ${twenty(nat)} (${block.name}: no HP regained)`;
+  if (nat >= top && !block) return wakes(twenty(nat)); // (the die isn't needed)
+  const bi = block || nat === 1 || d.total >= 10 ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng), was = c.deathSaves;
+  let ok = !!block || (nat !== 1 && bi.total >= 10), total = bi.total;
   head += bi.text;
   // Indomitable: the failed save rerolled with the Fighter level added, and the new roll stands
   if (!ok && input.indomitable && (c.indomitable ?? 0) > 0 && c.level) {
     spendCounter(c, "indomitable");
     d = roll(d20Expr(plus - 2 * exh + c.level, m.mode, fx.dice), rng);
     nat = d.kept[0]!;
+    total = d.total;
     ok = nat !== 1 && d.total >= 10;
     head += `; Indomitable (+${c.level}, ${c.indomitable} left): ${d.text}`;
     Object.assign(base, { d20: d20s(d), total: d.total }); // the new roll stands
-    if (nat === 20 && noHeal) { ok = true; head += `, a natural 20 (${noHeal.name}: no HP regained)`; }
-    else if (nat === 20) {
-      c.hp = 1;
-      revive(c);
-      endLasting(s, (l) => l.on === c.id && l.name === "Knocked Out"); // any healing ends a knock-out
-      return { scene: s, result: { ...base, deathSaves: c.deathSaves!, up: true, text: `${head}, a natural 20: ${c.name} regains 1 HP and wakes.` } };
-    }
+    if (nat >= top && noHeal) { ok = true; head += `, ${twenty(nat)} (${noHeal.name}: no HP regained)`; }
+    else if (nat >= top) return wakes(twenty(nat));
+  }
+  // Boon of Fate's 2d4 on the total (never on what the face decided: a natural 1, a 20 already answered), then Stroke of Luck's 20 on a failure
+  if (seer && !block && nat < top) {
+    const f = fate(seer, input.fatePenalty, total, 10, ok, rng, nat === 1);
+    if (f.text) { total = f.total; ok = nat !== 1 && total >= 10; head += f.text; Object.assign(base, { total }); }
+  }
+  if (!ok && input.strokeOfLuck) {
+    const st = stroke(c, total, nat, () => true); // a 20 on a death save is 1 HP, whatever the total
+    head += st.text;
+    Object.assign(base, { total: st.total });
+    if (!noHeal) return wakes("as a 20");
+    ok = true;
+    nat = 20;
+    head += ` (${noHeal.name}: no HP regained)`;
   }
   c.deathSaves = ok ? { ...was, success: was.success + 1 } : { ...was, fail: Math.min(3, was.fail + (nat === 1 ? 2 : 1)) };
   const what = ok ? "a success" : nat === 1 ? "a natural 1: two failures" : "a failure";

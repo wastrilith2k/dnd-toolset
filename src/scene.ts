@@ -8,6 +8,8 @@ import { armored, bearing, checkActs, concentrationSave, damageSaves, endLasting
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
 import { has } from "./conditions.ts";
+import { pierces } from "./boons.ts";
+import { rally } from "./capstones.ts";
 import type { Combatant, Scene } from "./types.ts";
 
 const key = (s: string) => s.trim().toLowerCase();
@@ -30,18 +32,20 @@ export function applyDamage(c: Combatant, amount: number): { dropped: boolean; l
 
 /** parts through on's defenses, merged by type (Resistance halves a type's total, not each part of it: 3 fire + 3 fire resisted is 3); halve:
  * the whole halved first (a successful save, Uncanny Dodge) */
-export const defended = (on: Combatant, parts: { amount: number; type: string }[], halve = false, less?: Map<string, number>) => {
+export const defended = (on: Combatant, parts: { amount: number; type: string }[], halve = false, less?: Map<string, number>, pierce = false) => {
   const byType = new Map<string, number>();
   for (const p of parts) byType.set(p.type.toLowerCase(), (byType.get(p.type.toLowerCase()) ?? 0) + p.amount);
-  return hurt([...byType].map(([type, amount]) => ({ amount, type })), on, halve, less);
+  return hurt([...byType].map(([type, amount]) => ({ amount, type })), on, halve, less, pierce);
 };
 
 /** parts onto on: through its defenses and its effects' (defended, armored), onto its HP (mutates s and on), then the 0 HP rules for a creature
  * that makes death saves (death.ts: dying, a failure, dead), its concentration (a CON save, or 0 HP ends it) and any effect whose save comes again
  * on damage (Hideous Laughter). halve: a successful save's half, Uncanny Dodge's; crit: a Critical Hit's (two death save failures); prior: the
  * same hit's earlier damage and concentration save (a smite after its hit). amount: the parts' sum after any halving, before the defenses;
- * dealt: what landed; conc: the concentration save made. text: what landed, its HP, the marks that can move off it once it drops, and the saves */
-export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[], rng: Rng, o: { halve?: boolean; crit?: boolean; knockOut?: boolean; prior?: { dealt: number; conc?: { total?: number } } } = {}) {
+ * dealt: what landed; conc: the concentration save made. text: what landed, its HP, the marks that can move off it once it drops, and the saves.
+ * by: who deals it, when a rule of the dealer's changes the defenses (Overcome Defenses, first: before any Resistance is counted). ponytail: a
+ * smite's Radiant or Force and a tick pass no dealer (none is Bludgeoning, Piercing or Slashing) */
+export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[], rng: Rng, o: { halve?: boolean; crit?: boolean; knockOut?: boolean; prior?: { dealt: number; conc?: { total?: number } }; by?: Combatant } = {}) {
   const before = on.hp, less = new Map<string, number>();
   // the Resistance cantrip: damage of its type taken falls by its die, once a turn
   let eased = "";
@@ -53,7 +57,7 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
     eased += ` ${l.name}: ${off} less.`;
     if (s.turn) s.turn.warded = [...(s.turn.warded ?? []), key];
   }
-  const h = defended(armored(s, on), parts, o.halve, less);
+  const h = defended(armored(s, on), parts, o.halve, less, pierces(o.by));
   const hit = applyDamage(on, h.amount), lost = hit.lost;
   let dropped = hit.dropped, fort = "";
   // Knocking Out a Creature: a melee attack that would reduce it to 0 HP leaves 1 HP and the Unconscious condition, which ends at a Short Rest, on any
@@ -137,7 +141,7 @@ export function retaliate(s: Scene, by: Combatant, on: Combatant, rng: Rng): str
  * scene with no order, doesn't: drop its effects when removing it */
 export function beginTurn(s: Scene, actor: string, rng?: Rng): string {
   const who = find(s, actor), id = who?.id ?? actor;
-  if (who) { delete who.reacted; delete who.legendarySpent; delete who.legendaryTurn; } // its reaction and legendary actions come back
+  if (who) { delete who.reacted; delete who.legendarySpent; delete who.legendaryTurn; delete who.prowess; } // its reaction, legendary actions and Peerless Aim come back
   let charged = ""; // its spent Recharge abilities roll their d6 (with an rng: nextTurn, startTurn, an attack's turn start)
   for (const r of rng ? who?.recharge ?? [] : []) {
     if (!r.spent) continue;
@@ -148,7 +152,7 @@ export function beginTurn(s: Scene, actor: string, rng?: Rng): string {
   s.turn = { actor: id };
   if (s.lasting?.some((l) => l.thisTurn)) s.lasting = s.lasting.filter((l) => !l.thisTurn);
   for (const c of s.combatants) delete c.halves; // an ability's second half comes with its first, not a turn later
-  return charged + countDown(s, id) + (who ? regenerate(s, who) : "");
+  return charged + countDown(s, id) + (who ? regenerate(s, who) + rally(s, who) : ""); // (Heroic Rally at every turn start, the fallback ones too)
 }
 
 /** a turn start of id's, for its timed effects (mutates s): the masteries' and the lasting ones with a count that end now go, the rest count one

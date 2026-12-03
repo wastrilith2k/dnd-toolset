@@ -3,7 +3,7 @@
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import type { Combatant, Scene } from "./types.ts";
+import type { Combatant, Scene, Turn } from "./types.ts";
 
 /** an option's Sorcery Point cost */
 const COST: Record<string, number> = {
@@ -33,15 +33,24 @@ export interface Meta {
   /** Empowered's and Careful's count: CHA modifier, at least 1 */
   cha: number;
   text: string;
+  /** the option Arcane Apotheosis made free */
+  freed?: string;
 }
 
+const innate = (s: Scene, by: Combatant, trait: string) => !!by.traits?.some((t) => t.trim().toLowerCase() === trait) && (s.lasting ?? []).some((l) => l.on === by.id && l.name === "Innate Sorcery");
 /** Sorcery Incarnate while Innate Sorcery is active */
-export const incarnate = (s: Scene, by: Combatant) => !!by.traits?.some((t) => t.trim().toLowerCase() === "sorcery incarnate") && (s.lasting ?? []).some((l) => l.on === by.id && l.name === "Innate Sorcery");
+export const incarnate = (s: Scene, by: Combatant) => innate(s, by, "sorcery incarnate");
+
+/** Arcane Apotheosis (Sorcerer 20): while Innate Sorcery is active, one Metamagic option on each of by's turns costs no Sorcery Points. The turn
+ * it can still be used on (spendMeta's freeOn), or undefined. ponytail: only on a turn that is already by's (a fallback turn its spell would
+ * start pays); and a freed Seeking or Empowered that never takes effect still uses the turn's free option: set the flag where payMeta is called */
+export const apotheosis = (s: Scene, by: Combatant): Turn | undefined =>
+  innate(s, by, "arcane apotheosis") && s.turn?.actor === by.id && !s.turn.apotheosis ? s.turn : undefined;
 
 /** by's Metamagic on a cast (mutates by: its Sorcery Points spent). where: the tool it's on; damage: the spell deals damage (Empowered and Transmuted need it); types: its damage types (Transmuted needs one of the six that
  * isn't the new type); transmute: Transmuted's new damage type; grows: false when a higher-level slot gives the spell no further creature (Twinned refuses it);
  * late: Empowered's and Seeking's points are paid when they take effect (an attack: a hit, a miss), but must be there now */
-export function spendMeta(by: Combatant, asked: string[] | undefined, where: MetaWhere, o: { damage?: boolean; transmute?: string; types?: string[]; grows?: boolean; late?: boolean; /** Sorcery Incarnate: two options */ two?: boolean } = {}): Meta | { error: string } | undefined {
+export function spendMeta(by: Combatant, asked: string[] | undefined, where: MetaWhere, o: { damage?: boolean; transmute?: string; types?: string[]; grows?: boolean; late?: boolean; /** Sorcery Incarnate: two options */ two?: boolean; /** Arcane Apotheosis: the costliest option is free, and this turn is marked (mutated) */ freeOn?: Turn } = {}): Meta | { error: string } | undefined {
   const names = [...new Set((asked ?? []).map((x) => x.trim().toLowerCase().replace(/\s+spell$/, "")).filter(Boolean))];
   if (!names.length) return o.transmute ? { error: "transmute names Transmuted Spell's new damage type: ask for the transmuted option in metamagic." } : undefined;
   const odd = names.find((k) => !(k in COST));
@@ -60,12 +69,16 @@ export function spendMeta(by: Combatant, asked: string[] | undefined, where: Met
   const to = o.transmute?.trim().toLowerCase();
   if (names.includes("transmuted") && o.types && !o.types.some((t) => TRANSMUTE.includes(t.trim().toLowerCase()) && t.trim().toLowerCase() !== to)) return { error: `Transmuted Spell changes one of ${TRANSMUTE.join(", ")} damage to another: this spell has none to change into ${to}.` };
   if (names.includes("twinned") && o.grows === false) return { error: "Twinned Spell is for a spell that a higher-level slot lets target one more creature (Hold Person, Bless, Chain Lightning)." };
-  const cost = names.reduce((n, k) => n + COST[k]!, 0);
-  if (by.sorcery.left < cost) return { error: `${names.map(title).join(" and ")} cost${names.length > 1 ? "" : "s"} ${cost} Sorcery Point${cost === 1 ? "" : "s"}: ${by.name} has ${by.sorcery.left} of ${by.sorcery.max} (a Long Rest brings them back).` };
-  const late = o.late ? names.filter((k) => FREE.includes(k)) : [], now = cost - late.length; // each late option costs 1
+  const later = o.late ? names.filter((k) => FREE.includes(k)) : [];
+  // Arcane Apotheosis: the costliest option asked (a tie goes to one paid up front) costs nothing, once a turn
+  const freed = o.freeOn ? [...names].sort((a, b) => COST[b]! - COST[a]! || Number(later.includes(a)) - Number(later.includes(b)))[0] : undefined;
+  const paying = names.filter((k) => k !== freed), cost = paying.reduce((n, k) => n + COST[k]!, 0);
+  if (by.sorcery.left < cost) return { error: `${paying.map(title).join(" and ")} cost${paying.length > 1 ? "" : "s"} ${cost} Sorcery Point${cost === 1 ? "" : "s"}: ${by.name} has ${by.sorcery.left} of ${by.sorcery.max} (a Long Rest brings them back).` };
+  const late = later.filter((k) => k !== freed), now = cost - late.length; // each late option costs 1
   by.sorcery.left -= now;
-  const text = now ? `${names.filter((k) => !late.includes(k)).map(title).join(" and ")}: ${now} Sorcery Point${now === 1 ? "" : "s"} spent, ${by.sorcery.left} left.` : "";
-  return { names, late, has: (k) => names.includes(k), cha: Math.max(1, by.checks?.cha ?? 0), text };
+  if (freed) o.freeOn!.apotheosis = true;
+  const text = [now ? `${paying.filter((k) => !late.includes(k)).map(title).join(" and ")}: ${now} Sorcery Point${now === 1 ? "" : "s"} spent, ${by.sorcery.left} left.` : "", freed ? `${title(freed)}: free (Arcane Apotheosis).` : ""].filter(Boolean).join(" ");
+  return { names, late, has: (k) => names.includes(k), cha: Math.max(1, by.checks?.cha ?? 0), text, ...(freed ? { freed } : {}) };
 }
 
 /** a late option's point (mutates by): Seeking Spell once the attack missed, Empowered Spell once it hit. It was checked up front */

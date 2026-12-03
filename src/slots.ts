@@ -1,7 +1,9 @@
 // Spell slots (2024): spending one as a spell is cast, and a Sorcerer's Font of Magic. Tracked for a combatant with `slots`; without them the app
 // keeps its own. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { recall } from "./boons.ts";
 import { cantAct, title } from "./conditions.ts";
+import type { Rng } from "./dice.ts";
 import { spellRule, takeBonus, takeSlot } from "./economy.ts";
 import { find, names } from "./scene.ts";
 import { spendUse, usesOf } from "./uses.ts";
@@ -10,8 +12,11 @@ import type { Combatant, Outcome, Scene } from "./types.ts";
 const list = (c: Combatant) => (c.slots ?? []).map((x) => `${x.left}/${x.max} level ${x.level}${x.pact ? " (Pact Magic)" : ""}`).join(", ") || "none";
 
 /** a spell of level cast by by (mutates s): this turn's one slot (economy.ts), then, when the scene has its slots, one of that level, Pact Magic's
- * first (a Short Rest brings it back). Nothing for a cantrip (level 0) or a free casting (a feature or an item pays). text: " Level 3 slot spent (0 left)." */
-export function castSlot(s: Scene, by: Combatant, what: string, level: number, free?: boolean, lowest?: number, quick?: boolean): { error: string } | { text: string } {
+ * first (a Short Rest brings it back). Nothing for a cantrip (level 0) or a free casting (a feature or an item pays). text: " Level 3 slot spent (0 left)."
+ * rng: the Boon of Spell Recall's 1d4, rolled where a slot of level 1 to 4 is about to be spent (required, so no caster path misses it): a roll
+ * equal to the slot's level keeps the slot. ponytail: a kept slot still counts as the turn's one slot; Eldritch Smite and Font of Magic expend a
+ * slot without casting a spell, never come here, and roll nothing */
+export function castSlot(s: Scene, by: Combatant, what: string, level: number, rng: Rng, free?: boolean, lowest?: number, quick?: boolean): { error: string } | { text: string } {
   if (by.untrained && (level > 0 || lowest !== undefined)) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   const rule = spellRule(s, by, what, level, quick); // a free casting is still a casting
   if (rule) return rule;
@@ -25,11 +30,13 @@ export function castSlot(s: Scene, by: Combatant, what: string, level: number, f
   if (own && !fits && !by.slots) return { error: `${by.name} has no level ${level} slot for ${what}: its uses cast it at level ${at}.` };
   const turn = takeSlot(s, by, what);
   if (turn) return turn;
-  if (!by.slots) return { text: "" };
-  const slot = by.slots.filter((x) => x.level === level && x.left > 0).sort((a, b) => Number(!!b.pact) - Number(!!a.pact))[0];
-  if (!slot) return { error: `${by.name} has no level ${level} slot left for ${what}: it has ${list(by)}.` };
-  slot.left -= 1;
-  return { text: ` Level ${level} slot spent (${slot.left} left).` };
+  // (a caster with no slots in the scene gets Spell Recall's roll and its sentence too: the app spends its own)
+  const slot = by.slots?.filter((x) => x.level === level && x.left > 0).sort((a, b) => Number(!!b.pact) - Number(!!a.pact))[0];
+  if (by.slots && !slot) return { error: `${by.name} has no level ${level} slot left for ${what}: it has ${list(by)}.` };
+  const free4 = recall(by, level, rng);
+  if (free4?.kept) return { text: `${free4.text}: the level ${level} slot isn't expended${slot ? ` (${slot.left} left)` : ""}.` };
+  if (slot) slot.left -= 1;
+  return { text: `${slot ? ` Level ${level} slot spent (${slot.left} left).` : ""}${free4 ? `${free4.text}.` : ""}` };
 }
 
 /** what a created slot costs in Sorcery Points, and the Sorcerer level it needs, by slot level */

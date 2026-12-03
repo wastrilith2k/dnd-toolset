@@ -8,11 +8,13 @@ import type { Rng } from "./dice.ts";
 import { cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { takeAction } from "./economy.ts";
-import { spendUse } from "./uses.ts";
+import { spendUse, usesOf } from "./uses.ts";
 import { bearing, endLasting, d20Dis } from "./lasting.ts";
 import { find, names, notPlayer } from "./scene.ts";
 import type { Ability, Asked, Combatant, Outcome, Scene } from "./types.ts";
 import { boost, boostRefused, cut, cutter } from "./boosts.ts";
+import { fate, fateHolder } from "./boons.ts";
+import { might, stroke, strokeRefused } from "./capstones.ts";
 
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 const suffix = (mode: string) => (mode === "advantage" ? " adv" : mode === "disadvantage" ? " dis" : "");
@@ -20,6 +22,7 @@ const suffix = (mode: string) => (mode === "advantage" ? " adv" : mode === "disa
 /** who's check: ability, with a skill ("Athletics"); dc: the DC it's against; ends: a condition a success ends on who (escaping Grappled, an
  * effect's Restrained: the effect ends on it); mode: from circumstances only; d20: the player's own faces */
 export interface CheckInput { who: string; ability: Ability; skill?: string; dc?: number; ends?: string; mode?: Asked; d20?: number[]; inspired?: boolean; heroic?: boolean;
+  /** Stroke of Luck: a failure's d20 becomes a 20 (capstones.ts); the Boon of Fate's holder, and its 2d4 as a penalty on a success instead of a bonus on a failure (boons.ts) */ strokeOfLuck?: boolean; fate?: string; fatePenalty?: boolean;
   /** a feature's die on a failure (boosts.ts); the Bard whose Cutting Words answers a success */ tacticalMind?: boolean; peerless?: boolean; darkLuck?: boolean; cuttingWords?: string;
   /** the Help action to stabilize this dying creature: DC 10 Wisdom (Medicine) */ stabilize?: string; /** with stabilize: a Healer's Kit, no check (a use spent when listed) */ kit?: boolean; /** Action Surge pays for the action ends or stabilize takes */ extraAction?: boolean }
 export interface CheckResult { who: string; ability: Ability; skill?: string; d20: number[]; total: number; dc?: number; success?: boolean; text: string }
@@ -99,19 +102,32 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   if (refused) return refused;
   const bard = input.cuttingWords ? cutter(s, input.cuttingWords, c) : undefined;
   if (bard && "error" in bard) return bard;
+  if ((input.strokeOfLuck || input.fate) && dc === undefined) return { error: "Stroke of Luck and the Boon of Fate answer a check that fails or succeeds: give dc." };
+  if (input.fatePenalty && !input.fate) return { error: "fatePenalty goes with fate: the Boon of Fate's holder." };
+  const unlucky = input.strokeOfLuck ? strokeRefused(c) : undefined;
+  if (unlucky) return unlucky;
+  const seer = input.fate ? fateHolder(s, input.fate) : undefined;
+  if (seer && "error" in seer) return seer;
+  // Indomitable Might's floor counts wherever "did it fail?" is asked, so no die is spent on a check the score already passes
+  const fl = (t: number) => might(c, input.ability, t).total;
   const helped = (s.lasting ?? []).find((l) => l.on === c.id && l.helpCheck !== undefined && (!l.helpCheck || l.helpCheck.toLowerCase() === skill?.toLowerCase()));
   const r = checkRoll(s, c, input.ability, skill, input.mode, { adv: helped ? ["Help: Advantage"] : [], dis: [] }), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
   const unplayed = input.d20 ? notPlayer(s, c) : undefined;
   if (unplayed) return unplayed;
   const own = input.d20 && playerFaces(input.d20, r.m.mode, what, r.m.note, rng);
   if (own && "error" in own) return own;
-  const first = roll(r.expr, own || rng), lk = luck(c, first, rng), d0 = lk.d, h = dc !== undefined && d0.total < dc ? heroic(c, input.heroic, d0, rng, (_, t) => t >= dc!) : { d: d0, text: "" }, d = h.d;
-  const bi = dc === undefined || d.total >= dc ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng);
-  const more = dc !== undefined && bi.total < dc ? boost(c, [...asked], bi.total, dc, rng) : { total: bi.total, text: "" };
-  const words = bard && (dc === undefined || more.total >= dc) ? cut(s, bard, rng) : undefined;
-  const total = more.total - (words?.off ?? 0), success = dc === undefined ? undefined : total >= dc;
+  const first = roll(r.expr, own || rng), lk = luck(c, first, rng), d0 = lk.d, h = dc !== undefined && fl(d0.total) < dc ? heroic(c, input.heroic, d0, rng, (_, t) => t >= dc!) : { d: d0, text: "" }, d = h.d;
+  const bi = dc === undefined || fl(d.total) >= dc ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng);
+  const more = dc !== undefined && fl(bi.total) < dc ? boost(c, [...asked], bi.total, dc, rng) : { total: bi.total, text: "" };
+  const words = bard && (dc === undefined || fl(more.total) >= dc) ? cut(s, bard, rng) : undefined;
+  let raw = more.total - (words?.off ?? 0), late = "";
+  // Boon of Fate's 2d4 (a penalty can't pull the total under Indomitable Might's floor), then Stroke of Luck: a 20 is no automatic success on a check
+  if (seer && dc !== undefined) { const f = fate(seer, input.fatePenalty, raw, dc, fl(raw) >= dc, rng, !!input.fatePenalty && fl(-99) >= dc); raw = f.total; late += f.text; }
+  if (input.strokeOfLuck && dc !== undefined && fl(raw) < dc) { const st = stroke(c, raw, d.kept[0]!, (t) => t >= dc!); raw = st.total; late += st.text; }
+  const floor = might(c, input.ability, raw), total = floor.total, success = dc === undefined ? undefined : total >= dc;
   if (helped) endLasting(s, (l) => l === helped); // the next check uses it
-  let text = `${what}: ${d0.text}${lk.text}${h.text}${bi.text}${more.text}${words ? `${words.text}: ${total}` : ""}${dc !== undefined ? ` vs DC ${dc}` : ""}${r.note && ` (${r.note})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
+  const notes = [r.note, floor.note].filter(Boolean).join("; ");
+  let text = `${what}: ${d0.text}${lk.text}${h.text}${bi.text}${more.text}${words ? `${words.text}: ${more.total - words.off}` : ""}${late}${floor.text}${dc !== undefined ? ` vs DC ${dc}` : ""}${notes && ` (${notes})`}${success === undefined ? "" : success ? ": success" : ": fail"}.`;
   if (success && ends) {
     const held = (s.lasting ?? []).filter((l) => l.on === c.id && has(l.conditions, ends));
     text += held.map((l) => ` ${l.name} ends on ${c.name}.`).join("") + endLasting(s, (l) => held.includes(l));
@@ -153,6 +169,8 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
     const own = faces && playerFaces(faces, r.m.mode, `${c.name}'s Initiative`, r.m.note, rng);
     if (own && "error" in own) return own;
     const lk = luck(c, roll(r.expr, own || rng), rng), d = lk.d; // (Halfling Luck)
+    const boon = usesOf(c, "Boon of Fate"); // its use comes back when its holder rolls Initiative
+    if (boon) boon.left = boon.max;
     rolled.push({ c, total: d.total, bonus: c.initiative ?? c.checks?.dex ?? 0, text: `${c.name} ${d.text}${lk.text}${r.note && ` (${r.note.replace(/no DEX check bonus/, "no Initiative bonus")})`}` });
   }
   const order = [...rolled].sort((a, b) => b.total - a.total || b.bonus - a.bonus);

@@ -24,6 +24,7 @@ export function broken(s: Scene): string[] {
     if (c.wild && !between(c.wild.left, 0, wildUses(c.wild.level))) say(c, `Wild Shape uses ${c.wild.left}`);
     if (c.exhaustion !== undefined && !between(c.exhaustion, 0, 6)) say(c, `Exhaustion ${c.exhaustion}`);
     if ((c.legendarySpent ?? 0) > (c.legendaryActions ?? 0)) say(c, "more legendary actions spent than it has");
+    if (c.prowess && !c.traits?.includes("Boon of Combat Prowess")) say(c, "Peerless Aim used without the boon");
     const conditions = (c.conditions ?? []).map((k) => k.toLowerCase());
     if (c.deathSaves && c.hp === 0 && !c.dead && !conditions.includes("unconscious") && !(c.immune ?? []).includes("unconscious")) say(c, "at 0 HP and not Unconscious");
     if (new Set(conditions).size !== conditions.length) say(c, `a condition twice: ${c.conditions}`);
@@ -47,6 +48,10 @@ export function broken(s: Scene): string[] {
     for (const k of l.conditions ?? []) if (!(on.conditions ?? []).some((x) => x.toLowerCase() === k.toLowerCase())) bad.push(`${l.name} holds ${k} on ${on.name}, who doesn't have it`);
   }
   for (const m of s.marks ?? []) if (by.get(m.by)?.concentrating !== m.spell) bad.push(`${m.spell} on ${m.on} without ${m.by}'s concentration`);
+  // Foe Slayer: Hunter's Mark's die is a d10 for its holder, a d6 for anyone else
+  for (const m of s.marks ?? []) if (m.spell === "Hunter's Mark" && (m.die === "1d10") !== !!by.get(m.by)?.traits?.includes("Foe Slayer")) bad.push(`Hunter's Mark by ${m.by} with a ${m.die}`);
+  // Beast Spells: a Wild Shape bars spells below Druid level 18 only
+  for (const l of s.lasting ?? []) if (l.was && l.name === "Wild Shape" && !!l.noSpells !== ((by.get(l.on)?.wild?.level ?? 0) < 18)) bad.push(`Wild Shape on ${l.on}: noSpells ${!!l.noSpells} at Druid level ${by.get(l.on)?.wild?.level}`);
   const t = s.turn, actor = t && by.get(t.actor);
   if (t?.tracked && actor?.attacksPerAction !== undefined) {
     const actions = (t.attacks ? t.actions ?? 1 : 0) + (t.magic ? 1 : 0) + (t.acted ? 1 : 0);

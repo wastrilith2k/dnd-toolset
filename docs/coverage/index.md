@@ -20,12 +20,12 @@ Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coa
 | File | tool | generic | app | excluded | deferred | gap | rows | run |
 |---|---|---|---|---|---|---|---|---|
 | [rules.md](rules.md) | 71 | 9 | 16 | 13 | 1 | 0 | 110 | 64 |
-| [classes.md](classes.md) | 91 | 47 | 38 | 10 | 9 | 0 | 195 | 76 |
-| [species-feats.md](species-feats.md) | 14 | 10 | 15 | 7 | 4 | 0 | 50 | 15 |
+| [classes.md](classes.md) | 101 | 46 | 38 | 10 | 0 | 0 | 195 | 85 |
+| [species-feats.md](species-feats.md) | 18 | 10 | 15 | 7 | 0 | 0 | 50 | 19 |
 | [spells.md](spells.md) | 93 | 76 | 14 | 16 | 6 | 0 | 205 | 51 |
 | [monsters.md](monsters.md) | 27 | 13 | 12 | 2 | 0 | 0 | 54 | 25 |
 | [equipment.md](equipment.md) | 14 | 9 | 15 | 7 | 0 | 0 | 45 | 13 |
-| **all** | 310 | 164 | 110 | 55 | 20 | 0 | 659 | 244 |
+| **all** | 324 | 163 | 110 | 55 | 7 | 0 | 659 | 257 |
 
 "run" counts the rows confirmed by running the handler through `dndTools` with the input schema parsed first, as a model's call is (`[run]` in the row). Every other `tool` row was confirmed in `src/` (its tables, input schemas and the handler's code), not run. `generic` rows were mostly reasoned from the generic tool's inputs: only those marked `[run]` were tried. A row is a rule, or a group of rules that share one answer, so the counts measure the table, not the size of the rules.
 
@@ -43,7 +43,7 @@ Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coa
 
 ## Gaps
 
-None open: C14 to C16 built the recommended scope (completion.md Q26). What the owner chose not to build is `deferred` ([deferred.md](deferred.md)). A new gap gets a row, then a fix.
+None open: C14 to C16 built the recommended scope (completion.md Q26), and C17 the features of level 17 and higher and the epic boons (Q27 to Q38). What the owner chose not to build is `deferred` ([deferred.md](deferred.md)). A new gap gets a row, then a fix.
 
 Not counted as gaps, but the model's to remember: an area that deals damage every turn (Moonbeam and Spirit Guardians are by name; Cloudkill or a Swallow's acid is a new `save` or `damage` call each turn), and a monster attack's rider (`condition` after the hit).
 

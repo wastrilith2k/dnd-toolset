@@ -112,6 +112,22 @@ export const PATHS: Record<string, Seen> = {
   "Magical Cunning": says(/^Magical Cunning: /),
   "Uncanny Metabolism": says(/^Uncanny Metabolism: /),
   "Persistent Rage's uses": says(/^Persistent Rage: every use/),
+  // C17: features of level 17 and higher, and the epic boons
+  "Beast Spells": says(/spells allowed \(Beast Spells/),
+  "Indomitable Might": says(/Indomitable Might: \d+ in place of/),
+  "Defy Death": says(/Defy Death: Advantage/),
+  "Heroic Rally": says(/Heroic Rally: \S+ regains \d/),
+  "Foe Slayer": (c) => c.tool === "mark" && /adds 1d10 /.test(c.text),
+  "Elusive": says(/Elusive: no Advantage/),
+  "Stealth Attack": says(/Cunning Strike \(Stealth Attack\)/),
+  "Stroke of Luck": says(/Stroke of Luck: the d20 becomes 20/),
+  "Arcane Apotheosis": says(/free \(Arcane Apotheosis\)/),
+  "Eldritch Master": says(/Eldritch Master: all of them/),
+  "Peerless Aim": says(/Peerless Aim: a hit instead/),
+  "Boon of Fate": says(/Boon of Fate [+-]2d4/),
+  "Resistance ignored": says(/Resistance ignored: /),
+  "Overwhelming Strike": says(/Overwhelming Strike \d/),
+  "Spell Recall kept a slot": says(/Boon of Spell Recall [^.]*slot isn't expended/),
 };
 
 export const pathsOf = (move: Move, text: string, before: Scene, after: Scene): string[] => {

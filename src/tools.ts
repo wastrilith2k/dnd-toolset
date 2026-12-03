@@ -74,9 +74,13 @@ const attackInput = z.object({
   extraAction: z.boolean().optional().describe("true: Action Surge (once a turn) pays for this attack's action: another Attack action once the first one's attacks are made, the Attack action after a spell, or a spell attack after the Attack action"),
   inspired: z.boolean().optional().describe("true: the player uses their Bardic Inspiration die if this roll misses"),
   heroic: z.boolean().optional().describe("true: they reroll this d20 with their Heroic Inspiration if it fails (the new roll stands)"),
-  cunningAlso: z.enum(["poison", "trip", "withdraw", "daze", "knockout", "obscure"]).optional().describe("Improved Cunning Strike (Rogue level 11): a second, different option with cunning, its dice paid too"),
-  cunning: z.enum(["poison", "trip", "withdraw", "daze", "knockout", "obscure"]).optional()
-    .describe("A Rogue's Cunning Strike on this hit's Sneak Attack, the tool rolling the save: poison, trip, withdraw cost 1 Sneak Attack die; daze 2, obscure 3, knockout 6 (Devious Strikes, Rogue level 14)"),
+  cunningAlso: z.enum(["poison", "trip", "withdraw", "daze", "knockout", "obscure", "stealth"]).optional().describe("Improved Cunning Strike (Rogue level 11): a second, different option with cunning, its dice paid too"),
+  cunning: z.enum(["poison", "trip", "withdraw", "daze", "knockout", "obscure", "stealth"]).optional()
+    .describe("A Rogue's Cunning Strike on this hit's Sneak Attack, the tool rolling the save: poison, trip, withdraw cost 1 Sneak Attack die; daze 2, obscure 3, knockout 6 (Devious Strikes, Rogue level 14); stealth costs 1 (Supreme Sneak, the trait: a hidden attacker stays hidden)"),
+  strokeOfLuck: z.boolean().optional().describe("Stroke of Luck (the trait, a Rogue's): if this attack misses, its d20 becomes a 20 (a Critical Hit); the use is spent only then"),
+  prowess: z.boolean().optional().describe("Boon of Combat Prowess (the trait): Peerless Aim, a miss becomes a hit, once until the start of the attacker's next turn"),
+  fate: z.string().optional().describe("The creature whose Boon of Fate answers this roll (within 60 ft): 2d4 added if it fails, spent only when it can change the result"),
+  fatePenalty: z.boolean().optional().describe("With fate: the 2d4 is a penalty if the roll succeeds, instead of a bonus if it fails"),
   ally: z.boolean().optional().describe("true: an ally of the attacker (not Incapacitated) is within 5 ft of the target (Sneak Attack)"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
     .describe("The player's own d20 roll for their character's attack: the die's face before any bonus, both faces with Advantage or Disadvantage. Leave out and the tool rolls"),
@@ -91,6 +95,10 @@ const legendary = z.boolean().optional().describe("true: one of by's legendary a
 const saveInput = z.object({
   darkLuck: z.array(z.string()).optional().describe("Targets who add Dark One's Own Luck's 1d10 if they fail"),
   survivor: z.array(z.string()).optional().describe("Targets who spend a Focus Point to reroll a failure (Disciplined Survivor)"),
+  strokeOfLuck: z.array(z.string()).optional().describe("Targets who turn a failed save's d20 into a 20 (Stroke of Luck, the trait)"),
+  fate: z.string().optional().describe("The creature whose Boon of Fate answers this roll (within 60 ft): 2d4 added if it fails, spent only when it can change the result"),
+  fatePenalty: z.boolean().optional().describe("With fate: the 2d4 is a penalty if the roll succeeds, instead of a bonus if it fails"),
+  fateOn: z.string().optional().describe("With fate and several targets: the one target whose save it answers"),
   countercharm: z.string().optional().describe("A Bard with Countercharm uses its Reaction: the first target to fail against Charmed or Frightened (conditions) rerolls with Advantage"),
   lowersMax: z.union([z.boolean(), z.enum(["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"])]).optional()
     .describe('The damage each target takes lowers its HP maximum, on a success too: true, or the one damage type that counts ("necrotic"). A Wight\'s Life Drain: with half false. Harm does it by itself'),
@@ -232,6 +240,10 @@ const checkInput = z.object({
   tacticalMind: z.boolean().optional().describe("Tactical Mind (the trait): on a failure, 1d10 more for a Second Wind use, kept if it still fails (give dc)"),
   peerless: z.boolean().optional().describe("Peerless Skill: on a failure, the Bard's own Bardic Inspiration die, spent only if it succeeds (give dc)"),
   darkLuck: z.boolean().optional().describe("Dark One's Own Luck: on a failure, 1d10 more (give dc)"),
+  strokeOfLuck: z.boolean().optional().describe("Stroke of Luck (the trait): on a failure, the d20 becomes a 20 (give dc)"),
+  fate: z.string().optional().describe("The creature whose Boon of Fate answers this check (within 60 ft; give dc): 2d4 added if it fails, spent only when it can change the result"),
+  fatePenalty: z.boolean().optional().describe("With fate: the 2d4 is a penalty if the roll succeeds, instead of a bonus if it fails"),
+
   cuttingWords: z.string().optional().describe("A Bard with Cutting Words uses its Reaction to take its Bardic Inspiration die off this check if it succeeds"),
   who: who("Who makes the check"),
   ability: ability.describe("The check's ability"),
@@ -278,6 +290,10 @@ const conditionInput = z.object({
 
 const deathInput = z.object({
   indomitable: z.boolean().optional().describe("true: a Fighter rerolls a failed death save with their level added (Indomitable, while they have a use)"),
+  strokeOfLuck: z.boolean().optional().describe("Stroke of Luck (the trait): a failed death save's d20 becomes a 20 (1 HP back)"),
+  fate: z.string().optional().describe("The creature whose Boon of Fate answers this roll (within 60 ft): 2d4 added if it fails, spent only when it can change the result"),
+  fatePenalty: z.boolean().optional().describe("With fate: the 2d4 is a penalty if the roll succeeds, instead of a bonus if it fails"),
+
   who: who("The dying creature"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional().describe("The player's own d20 for their character's death save. Leave out and the tool rolls"),
   inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the death save fails"),
@@ -334,7 +350,7 @@ const wildInput = z.object({ who: who("The Druid"), beast: z.string().describe('
 const WILD =
   "Wild Shape (a Druid's Bonus Action): the Druid takes a Beast form. The tool checks the Beast against the Druid level (CR 1/4 at level 2, 1/2 at 4, " +
   "1 at 8, no Fly Speed before 8) and its uses, gives temporary HP equal to the Druid level, and swaps in the Beast's AC, attacks, STR, DEX and CON: from " +
-  "then on attack uses the Beast's attacks (a Multiattack's count included). No spells in the form (Concentration holds). The form ends by itself when the " +
+  "then on attack uses the Beast's attacks (a Multiattack's count included). No spells in the form (Concentration holds) before Druid level 18 (Beast Spells: then any spell but one with a costly or consumed Material component, which you refuse). The form ends by itself when the " +
   "Druid can't act, drops to 0 HP or dies, at a rest, and with end (what: \"Wild Shape\"); the Druid's own HP carry over. It is a Bonus Action. Never swap the statistics yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const focusInput = z.object({
@@ -368,6 +384,8 @@ const ATTACK =
   "mastery is the tool's too (Vex, Sap, Slow, Topple, Graze, Push; Advantage and Disadvantage from Vex and Sap included): narrate what the " +
   "text says. When a hit offers Cleave, call again on the second creature with cleave: true. An opportunity attack takes reaction: true. " +
   "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target; Pack Tactics reads it too). " +
+  "Elusive (no Advantage against it), the Boon of Irresistible Offense (Resistance to Bludgeoning, Piercing and Slashing ignored; its ability score added on a 20) and the Boon of Spell Recall's 1d4 for the slot are the tool's by the trait: never apply them. " +
+  "What answers the roll after it is seen is asked beforehand and spent only when it changes the result: strokeOfLuck, prowess (Peerless Aim), fate (a Boon of Fate, with fatePenalty against a hit). " +
   "An attack off the attacker's turn spends its reaction (one a round, back on its turn); a Recharge attack waits for its recharge. " +
   "A spell attack spends the caster's slot or its listed uses of the spell, whichever the scene has; for a leveled spell the tool doesn't know by name give level, even its lowest, or no slot is spent. " +
   TURN_COSTS + "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
@@ -380,7 +398,7 @@ const SAVE =
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
   "tool's other save spells go through effect). With by and source naming a Recharge ability (Fire Breath), the tool spends it and rolls its " +
-  "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it. With by, a spell spends the caster's slot or listed uses, and an ability listed in uses (a monster's X/Day, Turn Undead's Channel Divinity) spends one. For a leveled spell the tool doesn't know by name, give spell: true and its level, or no slot is spent. " +
+  "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it (Arcane Apotheosis's free option included). Indomitable Might's Strength score as a STR save's least total is the tool's; strokeOfLuck and fate (fateOn with several targets) are asked beforehand and spent only when they change the result. With by, a spell spends the caster's slot or listed uses, and an ability listed in uses (a monster's X/Day, Turn Undead's Channel Divinity) spends one. For a leveled spell the tool doesn't know by name, give spell: true and its level, or no slot is spent. " +
   TURN_COSTS + "Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
   "An {error} changed nothing.";
 
@@ -405,7 +423,7 @@ const TURN =
 
 const CHECK =
   "An ability check, with a skill or not: the tool adds the creature's bonus, its conditions (Poisoned, Frightened), Exhaustion, Rage and " +
-  "Guidance, and Reliable Talent; against a dc it says success or failure, and a success can end a condition (ends: escaping a grapple). " +
+  "Guidance, Reliable Talent and Indomitable Might (a Strength check is at least the Strength score); strokeOfLuck and fate (a Boon of Fate) answer a failure against a dc and are spent only when they change it; against a dc it says success or failure, and a success can end a condition (ends: escaping a grapple). " +
   "Ending a condition, or stabilizing a dying creature (stabilize), is the creature's action. Never roll a check yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const REACT =
@@ -432,7 +450,7 @@ const ROLL =
   "yourself; use the right tool instead when one covers the roll (attack, save, check, damage, heal). An {error} changed nothing.";
 
 const REGAIN =
-  "Bring a resource back with a class feature, off a rest: Font of Inspiration, Wild Resurgence, Magical Cunning, Uncanny Metabolism or Persistent Rage. " +
+  "Bring a resource back with a class feature, off a rest: Font of Inspiration, Wild Resurgence, Magical Cunning (with Eldritch Master, every Pact slot), Uncanny Metabolism or Persistent Rage. " +
   "The tool checks and spends what it costs; never edit uses, slots or points yourself. An {error} changed nothing.";
 
 const INITIATIVE =
@@ -459,7 +477,7 @@ const INSPIRE =
 const DEATH_SAVE =
   "A dying creature's death save, at the start of its turn (the turn tool says when one is due). 10 or higher succeeds, a natural 1 is two " +
   "failures, a natural 20 brings it back with 1 HP; three successes make it Stable, three failures kill it. Damage at 0 HP adds failures by " +
-  "itself. Never roll or count death saves yourself. An {error} changed nothing.";
+  "itself. A Champion's Survivor (Defy Death: Advantage, and an 18 or 19 counts as a 20) is the tool's by the trait; strokeOfLuck and fate answer a failure. Never roll or count death saves yourself. An {error} changed nothing.";
 
 const HEAL =
   "Healing or temporary HP: a healing spell or potion by name (the tool knows its dice), or dice or an amount (Second Wind, Lay on Hands). " +
@@ -490,7 +508,7 @@ const HIDE =
 const MARK =
   "Hex or Hunter's Mark: put the caster's mark on a creature. Once that creature drops to 0 HP, calling it again moves the mark and spends no slot (Hex: only on a later turn); " +
   "called while the creature is still up, it is a new casting. Hex takes ability: its creature's checks with that ability have Disadvantage. From then on each of the " +
-  "caster's attack hits on that creature adds the mark's die by itself: never roll it. Casting or moving it is a Bonus Action. Casting it spends the caster's slot or listed uses of it when the scene has them. " + TURN_COSTS + "An {error} changed nothing.";
+  "caster's attack hits on that creature adds the mark's die by itself (Hunter's Mark's is a d10 with Foe Slayer): never roll it. Casting or moving it is a Bonus Action. Casting it spends the caster's slot or listed uses of it when the scene has them. " + TURN_COSTS + "An {error} changed nothing.";
 
 /** the tools, each loading its Scene from getSession(ctx), where ctx is execute's second argument (Mastra's context with requestContext,
  * or the AI SDK's call options: v7's context, v6's experimental_context). An {error} result is never saved. */
@@ -507,12 +525,12 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
   });
   return {
     attack: bind(ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
-    restore: bind(RESTORE, restoreInput, (i, s) => resolveRestore(s, i)),
+    restore: bind(RESTORE, restoreInput, (i, s, rng) => resolveRestore(s, i, rng)),
     roll: bind(ROLL, rollInput, (i, s, rng) => resolveRoll(s, i, rng)),
     regain: bind(REGAIN, regainInput, (i, s, rng) => resolveRegain(s, i, rng)),
     act: bind(ACT, actInput, (i, s, rng) => resolveAct(s, i, rng)),
     react: bind(REACT, reactInput, (i, s, rng) => resolveReaction(s, i, rng)),
-    mark: bind(MARK, markInput, (i, s) => placeMark(s, { ...i, by: i.caster })),
+    mark: bind(MARK, markInput, (i, s, rng) => placeMark(s, { ...i, by: i.caster }, rng)),
     font_of_magic: bind(FONT, fontInput, (i, s) => resolveFontOfMagic(s, i)),
     smite: bind(SMITE, smiteInput, (i, s, rng) => resolveSmite(s, i, rng)),
     save: bind(SAVE, saveInput, (i, s, rng) => resolveSave(s, i, rng)),

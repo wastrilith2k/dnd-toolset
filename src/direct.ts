@@ -56,7 +56,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     // its own uses (an innate or item's Shield), else the lowest slot left; with neither in the scene, the slot is the app's
     const own = usesOf(on, "Shield"), lowest = own && (own.left > 0 || !on.slots) ? own.level ?? 1 : on.slots?.filter((x) => x.left > 0).sort((a, b) => a.level - b.level)[0]?.level;
     if (lowest === undefined && (on.slots || own)) return { error: `${on.name} has no spell slot left for Shield.` };
-    const paid = castSlot(s, on, "Shield", lowest ?? 1, false, 1);
+    const paid = castSlot(s, on, "Shield", lowest ?? 1, rng, false, 1);
     if ("error" in paid) return paid;
     on.reacted = true;
     s.lasting = [...(s.lasting ?? []), { name: "Shield", by: on.id, on: on.id, mods: { ac: 5 }, left: 0 }];
@@ -72,7 +72,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (on.dead) return { error: `${on.name} is dead already.` };
     const acted = takeMagic(s, caster, "Power Word Kill", input.extraAction);
     if (acted) return acted;
-    const slot = castSlot(s, caster, "Power Word Kill", input.level ?? 9, input.free, 9);
+    const slot = castSlot(s, caster, "Power Word Kill", input.level ?? 9, rng, input.free, 9);
     if ("error" in slot) return slot;
     slotted = slot.text + reveal(s, caster);
     if (inPlay(on) && on.hp <= 100) {
@@ -89,7 +89,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (mute) return { error: `${by.name} is in a ${mute.name}: it can't cast spells.` };
     const acted = takeMagic(s, by, "Magic Missile", input.extraAction);
     if (acted) return acted;
-    const slot = castSlot(s, by, "Magic Missile", input.level ?? 1, input.free, 1);
+    const slot = castSlot(s, by, "Magic Missile", input.level ?? 1, rng, input.free, 1);
     if ("error" in slot) return slot;
     slotted = slot.text + reveal(s, by); // casting it ends the caster's Invisibility
   }
@@ -113,7 +113,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (darted && bearing(s, on).some((l) => l.name.trim().toLowerCase() === "shield")) { lines.push(`${on.name}'s Shield: no damage from Magic Missile.`); continue; }
     const eased = soft.includes(on) ? 5 * on.level! : 0;
     if (eased) lines.push(`${on.name}'s Slow Fall: ${Math.min(eased, parts[0]!.amount)} less.`);
-    const l = land(s, on, eased ? parts.map((p) => ({ ...p, amount: Math.max(0, p.amount - eased) })) : parts, rng);
+    const l = land(s, on, eased ? parts.map((p) => ({ ...p, amount: Math.max(0, p.amount - eased) })) : parts, rng, { by: dealer }); // (by: Overcome Defenses)
     hits.push({ target: on.name, dealt: l.dealt, hp: on.hp, dropped: l.dropped });
     const prone = fallen && l.dealt > 0 && !on.dead && !has(armored(s, on).immune, "prone") && !has(on.conditions, "prone");
     if (prone) on.conditions = [...(on.conditions ?? []), "Prone"];

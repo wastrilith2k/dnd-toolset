@@ -43,7 +43,7 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
     // its own uses (an innate or item's Shield listed in uses), else the lowest slot it has left
     const own = usesOf(on, "Shield"), lowest = own && (own.left > 0 || !on.slots) ? own.level ?? 1 : on.slots?.filter((x) => x.left > 0).sort((a, b) => a.level - b.level)[0]?.level;
     if (lowest === undefined) return { error: `${on.name} has no spell slot left for Shield: the hit lands as it is (kind: none).` };
-    const slot = castSlot(s, on, "Shield", lowest, false, 1);
+    const slot = castSlot(s, on, "Shield", lowest, rng, false, 1);
     if ("error" in slot) return slot;
     shown = slot.text;
   }
@@ -51,8 +51,9 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
     s.lasting = [...(s.lasting ?? []), { name: react.name, by: on.id, on: on.id, mods: { ac: react.ac }, left: 0 }];
     shown += reveal(s, on); // a spell cast (Shield) ends the caster's Invisibility
   }
+  // ponytail: Peerless Aim (attack's prowess) doesn't turn back a held hit that Shield or Parry made a miss; a PendingHit.prowess read here would
   if (react.kind === "ac" && !p.crit && p.total < p.ac + plus && p.potent) {
-    const parts = p.parts.slice(0, p.potent), l = land(s, on, parts, rng, { halve: true });
+    const parts = p.parts.slice(0, p.potent), l = land(s, on, parts, rng, { halve: true, by });
     return { scene: s, result: { ...base, ac: p.ac + plus, hit: false, damage: { parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `With +${plus} AC: ${p.total} vs AC ${p.ac + plus}, a miss.${shown} Potent Cantrip, half: ${l.text}${study(s, by, on)}` } };
   }
   if (react.kind === "ac" && !p.crit && p.total < p.ac + plus)
@@ -88,7 +89,7 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   // a reaction's Resistance (Superior Hunter's Defense) is Resistance: it counts once with the target's own
   const guard = react.kind === "resist" ? { name: react.why, by: on.id, on: on.id, mods: { resist: parts.map((x) => x.type.trim().toLowerCase()) } } : undefined;
   if (guard) { s.lasting = [...(s.lasting ?? []), guard]; deflected = `${react.kind === "resist" ? react.why : ""}: Resistance to this damage. `; }
-  const l = land(s, on, parts, rng, { halve: react.kind === "halve", crit: p.crit, knockOut: p.knockOut }), rider = hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt); // a spell's (Chill Touch)
+  const l = land(s, on, parts, rng, { halve: react.kind === "halve", crit: p.crit, knockOut: p.knockOut, by }), rider = hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt); // a spell's (Chill Touch)
   if (guard) { s.lasting = (s.lasting ?? []).filter((x) => x !== guard); if (!s.lasting.length) delete s.lasting; }
   // the attacker's own turn's hit, landed: a smite or Punch and Grab follows it as it would an unheld one
   if (s.turn?.actor === by.id) {

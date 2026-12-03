@@ -4,10 +4,10 @@
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { d20Expr, d20s, doubled, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
+import { COVER, cantAct, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
 import { acOf, againstOf, armored, bearing, checkActs, d20Dis, endLasting, entry, reveal, rollDice, seesInvisible } from "./lasting.ts";
 import { graze, onHit, rollMode, study } from "./masteries.ts";
-import { FREE, metaName, payMeta, rerollLowest, rollEmpowered, spendMeta, transmuted, incarnate } from "./metamagic.ts";
+import { FREE, metaName, payMeta, rerollLowest, rollEmpowered, spendMeta, transmuted, incarnate, apotheosis } from "./metamagic.ts";
 import { bonusStrike, eitherOnly, hasted, pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { spendHalf, spendUse } from "./uses.ts";
@@ -20,6 +20,8 @@ import type { Asked, Combatant, Cover, Outcome, Scene, Turn, Attack } from "./ty
 import { blows, brutalDice, brutalRefused } from "./brutal.ts";
 import type { Blow } from "./brutal.ts";
 import { boost, boostRefused, cut, cutter } from "./boosts.ts";
+import { fate, fateHolder, overwhelm, pierces } from "./boons.ts";
+import { stroke, strokeRefused } from "./capstones.ts";
 
 /** Potent Cantrip (the trait): whether this attack is a damage cantrip that deals half on a miss */
 const potent = (by: Combatant, atk: Attack, level: number) => !!atk.spell && level === 0 && !!atk.damage.length && has(by.traits, "potent cantrip");
@@ -31,6 +33,9 @@ const potent = (by: Combatant, atk: Attack, level: number) => !!atk.spell && lev
  * Improved Cunning Strike (Rogue 11): cunningAlso, a second option. ponytail: the Poisoner's Kit is the app's */
 function strike(s: Scene, by: Combatant, on: Combatant, done: Cunning, rng: Rng): string {
   if (done === "withdraw") return ` Cunning Strike (Withdraw): ${by.name} can move up to half its Speed without provoking Opportunity Attacks.`;
+  // Supreme Sneak (Thief 9): the attack left its Hidden in place (resolveAttack). ponytail: "if you end the turn behind Three-Quarters Cover or
+  // Total Cover" is the app's (no positions): told; an `end` at the turn's end once the app passes cover would do it
+  if (done === "stealth") return ` Cunning Strike (Stealth Attack): ${by.name} stays hidden if it ends the turn behind Three-Quarters or Total Cover; if it doesn't, end its Hidden.`;
   if (on.hp <= 0) return "";
   const e = CUNNING[done]!, dex = by.checks?.dex;
   if (dex === undefined || by.prof === undefined) return ` Cunning Strike (${e.name}) not applied: ${by.name} has no ${dex === undefined ? "DEX (checks.dex)" : "prof"} in the scene.`;
@@ -55,6 +60,7 @@ function strike(s: Scene, by: Combatant, on: Combatant, done: Cunning, rng: Rng)
 /** a Cunning Strike's option: its Sneak Attack dice cost, its save, the condition a failure gives; devious: Rogue level 14 (Devious Strikes) */
 export const CUNNING: Record<string, { name: string; cost: number; save?: "con" | "dex"; k: string; devious?: true }> = {
   poison: { name: "Poison", cost: 1, save: "con", k: "Poisoned" }, trip: { name: "Trip", cost: 1, save: "dex", k: "Prone" }, withdraw: { name: "Withdraw", cost: 1, k: "" },
+  stealth: { name: "Stealth Attack", cost: 1, k: "" }, // Supreme Sneak's (the trait)
   daze: { name: "Daze", cost: 2, save: "con", k: "Dazed", devious: true }, knockout: { name: "Knock Out", cost: 6, save: "con", k: "Unconscious", devious: true },
   obscure: { name: "Obscure", cost: 3, save: "dex", k: "Blinded", devious: true },
 };
@@ -75,8 +81,9 @@ export const CUNNING: Record<string, { name: string; cost: number; save?: "con" 
  * Inspiration first. level: a spell attack's slot (spells.ts: Guiding Bolt
  * at level 2 adds 1d6, Scorching Ray's rays). metamagic: the attacker's Metamagic on a spell attack (metamagic.ts: Empowered, Seeking, Transmuted,
  * with transmute: the new damage type; Seeking's point is spent only on a miss) */
-export type Cunning = "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure";
-export interface AttackInput { /** Brutal Strike's effects (brutal.ts) */ brutal?: Blow[]; /** the Bard whose Cutting Words answers: off the roll, or with cutDamage off the damage */ cuttingWords?: string; cutDamage?: boolean;
+export type Cunning = "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure" | "stealth";
+export interface AttackInput { /** Stroke of Luck: a miss's d20 becomes a 20 (capstones.ts); prowess: the Boon of Combat Prowess's Peerless Aim, a miss is a hit, once until the attacker's next turn starts; fate: the Boon of Fate's holder, its 2d4 a bonus on a miss or with fatePenalty a penalty on a hit (boons.ts) */ strokeOfLuck?: boolean; prowess?: boolean; fate?: string; fatePenalty?: boolean;
+  /** Brutal Strike's effects (brutal.ts) */ brutal?: Blow[]; /** the Bard whose Cutting Words answers: off the roll, or with cutDamage off the damage */ cuttingWords?: string; cutDamage?: boolean;
   /** Peerless Skill: the Bard's own die on a miss */ peerless?: boolean; /** Horde Breaker: one more attack with the same weapon on a creature not attacked this turn */ horde?: boolean; /** a melee attack that would reduce the target to 0 HP knocks it out instead (1 HP, Unconscious) */ knockOut?: boolean; /** reroll the lowest die of the hit's weapon damage with Heroic Inspiration */ heroicDamage?: boolean; /** the attacker is within 5 ft of the target (left out: a melee attack is) */ within5?: boolean; level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean; free?: boolean }
 
 export interface AttackResult {
@@ -184,6 +191,16 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (wants.length && by.level !== undefined && by.level < 5) return { error: `Cunning Strike needs Rogue level 5: ${by.name} is level ${by.level}.` };
   const devious = wants.find((k) => CUNNING[k]!.devious);
   if (devious && (by.level ?? 0) < 14) return { error: `${CUNNING[devious]!.name} is a Devious Strike: Rogue level 14 (${by.name}'s level is ${by.level ?? "not in the scene"}).` };
+  const stealth = wants.includes("stealth");
+  if (stealth && !has(by.traits, "supreme sneak")) return { error: `Stealth Attack is Supreme Sneak's Cunning Strike: ${by.name} has no Supreme Sneak (the trait).` };
+  if (stealth && !(s.lasting ?? []).some((l) => l.on === by.id && l.name === "Hidden")) return { error: `Stealth Attack keeps the Hide action's Invisible: ${by.name} isn't hidden.` };
+  // what answers the roll once it is known, each refused here, before any die
+  const unlucky = input.strokeOfLuck ? strokeRefused(by) : undefined;
+  if (unlucky) return unlucky;
+  if (input.prowess && !has(by.traits, "boon of combat prowess")) return { error: `${by.name} has no Boon of Combat Prowess (the trait): no Peerless Aim.` };
+  if (input.fatePenalty && !input.fate) return { error: "fatePenalty goes with fate: the Boon of Fate's holder." };
+  const seer = input.fate ? fateHolder(s, input.fate) : undefined;
+  if (seer && "error" in seer) return seer;
   if ((input.metamagic?.length || input.transmute) && !atk.spell) return { error: `Metamagic changes a spell: ${atk.name} isn't one.` };
   // a beam spell is cast once for all its beams (a call each): the Metamagic chosen on its first beam carries to the later ones, paid once. A
   // later beam may add Empowered or Seeking, each once a casting
@@ -201,7 +218,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     const late = fresh.find((k) => !FREE.includes(k));
     if (late) return { error: `Metamagic is chosen when the spell is cast, on its first beam: ${late} can't be added now (Empowered and Seeking can).` };
   }
-  const meta = atk.spell ? spendMeta(by, running ? fresh : input.metamagic, "attack", { two: incarnate(s, by), damage: true, transmute: running ? undefined : input.transmute, types: atk.damage.map((p) => p.type), late: true }) : undefined;
+  const meta = atk.spell ? spendMeta(by, running ? fresh : input.metamagic, "attack", { two: incarnate(s, by), damage: true, transmute: running ? undefined : input.transmute, types: atk.damage.map((p) => p.type), late: true, freeOn: apotheosis(s, by) }) : undefined;
   if (meta && "error" in meta) return meta;
   const transmuteTo = carried?.transmute ?? (meta?.has("transmuted") ? input.transmute : undefined);
 
@@ -277,7 +294,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     if (!half) {
       const refused = !off && !spirit && !quick ? takeMagic(s, by, atk.name, input.extraAction) : undefined;
       if (refused) return refused;
-      const slot = castSlot(s, by, atk.name, going ? 0 : level, input.free, cast.def?.level, quick);
+      const slot = castSlot(s, by, atk.name, going ? 0 : level, rng, input.free, cast.def?.level, quick);
       if ("error" in slot) return slot;
       slotted = slot.text;
       if (!off && cast.def?.burst) pair(s, by, cast.def.name, "attack", level);
@@ -355,7 +372,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const own = (k: "advantage" | "disadvantage") => bearing(s, by).filter((l) => l.mods?.own === k).map((l) => `${l.name}: ${k === "advantage" ? "Advantage" : "Disadvantage"}`);
   const hindered = !!brutal && (input.mode === "disadvantage" || !!s.effects?.some((e) => e.mastery === "Sap" && e.on === by.id) || cond.dis.length + ag.dis.length + own("disadvantage").length + d20Dis(s, by).length > 0);
   if (hindered) return { error: "Brutal Strike's attack roll can't have Disadvantage." };
-  let m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless, ...own("advantage")], dis: [...cond.dis, ...ag.dis, ...own("disadvantage"), ...d20Dis(s, by)] });
+  // Elusive (Rogue 18): no attack roll has Advantage against it unless it is Incapacitated; every source is gathered first, then dropped
+  const elusive = has(on.traits, "elusive") && !cantAct(on) ? "Elusive" : undefined;
+  let m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless, ...own("advantage")], dis: [...cond.dis, ...ag.dis, ...own("disadvantage"), ...d20Dis(s, by)], noAdv: elusive });
   if (brutal) { m = { mode: "normal", note: "Brutal Strike: Advantage given up" }; turn.brutal = true; }
   const sunder = (s.lasting ?? []).find((l) => l.on === on.id && l.mods?.plus && l.by !== by.id)?.mods!.plus ?? 0;
   const fx = rollDice(s, by, "attack"), exh = exhaustion(by), cov = input.cover ? COVER[input.cover] : 0, armor = acOf(s, on), ac = armor.ac + cov;
@@ -370,32 +389,45 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const missed = d0.kept[0] === 1 || (d0.kept[0]! < range && d0.total < ac);
   let h = missed ? heroic(by, input.heroic, d0, rng, (k, t) => k >= range || (k !== 1 && t >= ac)) : { d: d0, text: "" };
   // Seeking Spell: a spell attack that still misses rerolls its d20 (the new roll stands), paying its point then
-  if (meta?.late.includes("seeking") && (h.d.kept[0] === 1 || (h.d.kept[0] !== 20 && h.d.total < ac))) {
-    const sk = payMeta(by, "seeking"), again = roll(d20Expr(atk.toHit - 2 * exh + sunder, m.mode, fx.dice), rng);
+  if (meta?.has("seeking") && (h.d.kept[0] === 1 || (h.d.kept[0] !== 20 && h.d.total < ac))) {
+    const sk = meta.late.includes("seeking") ? payMeta(by, "seeking") : "Seeking Spell", again = roll(d20Expr(atk.toHit - 2 * exh + sunder, m.mode, fx.dice), rng); // (freed by Arcane Apotheosis: nothing to pay)
     once("seeking");
     h = { d: again, text: `${h.text}; ${sk}: ${again.text}` };
   }
-  const d = h.d;
-  const nat = d.kept[0]!, bi = nat === 1 || nat >= range || d.total >= ac ? { total: d.total, text: "" } : inspired(by, input.inspired, d.total, rng);
-  const skill = input.peerless && nat !== 1 && nat < range && bi.total < ac ? boost(by, ["peerless"], bi.total, ac, rng) : { total: bi.total, text: "" };
+  const d = h.d, rolledNat = d.kept[0]!;
+  const bi = rolledNat === 1 || rolledNat >= range || d.total >= ac ? { total: d.total, text: "" } : inspired(by, input.inspired, d.total, rng);
+  const skill = input.peerless && rolledNat !== 1 && rolledNat < range && bi.total < ac ? boost(by, ["peerless"], bi.total, ac, rng) : { total: bi.total, text: "" };
   // Cutting Words: off a roll that succeeded (a Critical Hit's own die hits whatever the total)
-  const words = bard && !input.cutDamage && nat < range && nat !== 1 && skill.total >= ac ? cut(s, bard, rng) : undefined;
-  const total = skill.total - (words?.off ?? 0), hit = nat >= range || (nat !== 1 && total >= ac), crit = nat >= range || (hit && cond.crit), rolled = d0.text + lk.text + h.text + bi.text + skill.text + (words ? `${words.text}: ${total}` : "");
+  const words = bard && !input.cutDamage && rolledNat < range && rolledNat !== 1 && skill.total >= ac ? cut(s, bard, rng) : undefined;
+  const cutTotal = skill.total - (words?.off ?? 0);
+  // the roll's last answers, in order: the Boon of Fate's 2d4 on the total (it never mends a natural 1 or undoes a Critical Hit's die), Stroke of
+  // Luck's 20 on what is still a miss (a Critical Hit), then Peerless Aim, which makes a miss a hit as it is (a natural 1 too)
+  const fated = fate(seer, input.fatePenalty, cutTotal, ac, rolledNat >= range || (rolledNat !== 1 && cutTotal >= ac), rng, rolledNat === 1 || rolledNat >= range);
+  const lucky = input.strokeOfLuck && rolledNat < range && (rolledNat === 1 || fated.total < ac) ? stroke(by, fated.total, rolledNat, () => true) : undefined;
+  const nat = lucky ? 20 : rolledNat, total = lucky?.total ?? fated.total, landed = nat >= range || (nat !== 1 && total >= ac);
+  const aimed = !landed && !!input.prowess && !by.prowess;
+  if (aimed) by.prowess = true;
+  const tail = fated.text + (lucky?.text ?? "") + (aimed ? "; Peerless Aim: a hit instead" : !landed && input.prowess ? `; Peerless Aim is used until the start of ${by.name}'s next turn` : "");
+  const hit = landed || aimed, crit = nat >= range || (hit && cond.crit), rolled = d0.text + lk.text + h.text + bi.text + skill.text + (words ? `${words.text}: ${cutTotal}` : "") + tail;
   // Invisibility ends right after its bearer's attack roll (the roll had its Advantage)
   // so does what this roll spends: Vicious Mockery's Disadvantage on the attacker, Guiding Bolt's Advantage against the target
   const spentFx = (s.lasting ?? []).filter((l) => (l.next === "attack" && l.on === by.id) || (l.next === "against" && l.on === on.id && !(l.allyOnly && l.by === by.id)));
-  const seen = reveal(s, by) + endLasting(s, (l) => spentFx.includes(l));
-  const beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + conc + began + spent + (meta?.text ? ` ${meta.text}` : "");
+  // a Stealth Attack leaves the Hide action's Invisible ("Hidden") in place through the roll (an Invisibility spell still ends); unhid ends it
+  // after all, on a miss or when its Sneak Attack didn't pay the die. (An early return added after the roll must call unhid too: board.md D15)
+  const seen = reveal(s, by, stealth ? "Hidden" : undefined) + endLasting(s, (l) => spentFx.includes(l));
+  let beamText = (beam ? ` Beam ${beam.n} of ${beam.of}.` : "") + count + seen + conc + began + spent + (meta?.text ? ` ${meta.text}` : "");
+  const unhid = () => { beamText += reveal(s, by); };
   const base = { attacker: by.name, attack: atk.name, target: on.name, d20: d20s(d), total, ac, hit, crit, beam };
   if (!hit) {
+    unhid();
     const g = graze(atk), miss = `Miss: ${total} vs AC ${ac} (${rolled}${why && `; ${why}`}).${study(s, by, on)}`;
     if (potent(by, atk, input.level ?? cast.def?.level ?? 0)) {
       const rolled = atk.damage.map((p) => ({ type: transmuteTo ? transmuted(p.type, transmuteTo) : p.type, r: rollPart(p.dice, rng) })), parts = rolled.map((p) => ({ type: p.type, amount: p.r.total }));
-      const l = land(s, on, parts, rng, { halve: true });
+      const l = land(s, on, parts, rng, { halve: true, by });
       return { scene: s, result: { ...base, damage: { parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${miss} Potent Cantrip, half: ${rolled.map((p) => `${p.r.text} ${p.type}`).join(", ")}. ${l.text}${beamText}` } };
     }
     if (!g.part) return { scene: s, result: { ...base, hp: on.hp, dropped: false, text: `${miss}${g.note}${beamText}` } };
-    const l = land(s, on, [g.part], rng);
+    const l = land(s, on, [g.part], rng, { by });
     return { scene: s, result: { ...base, damage: { parts: [g.part], dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${miss} Graze: ${g.part.amount} ${g.part.type}. ${l.text}${beamText}` } };
   }
 
@@ -406,6 +438,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const extra = atk.spell ? [] : bearing(s, by).filter((l) => l.mods?.damage && (l.mods.damage.strength ? strong : melee || !l.mods.damage.melee) && !(l.mods.damage.weapon && bare))
     .map((l) => ({ dice: l.mods!.damage!.dice, type: l.mods!.damage!.type ?? atk.damage[0]!.type, label: l.name })); // Rage, Enlarge, Divine Favor
   if (brutal) extra.push({ dice: brutalDice(by), type: atk.damage[0]!.type, label: "Brutal Strike" });
+  const strong20 = overwhelm(by, nat, atk.damage[0]!.type); // Overwhelming Strike: a 20 on the d20 (Stroke of Luck's too), a spell attack's as well
+  if (strong20.part) extra.push(strong20.part);
   // extra dice a creature deals once a turn on a weapon hit (Colossus Slayer: when the target is missing HP)
   const onceKey = (o: { name: string }) => `${by.id}:${o.name}`;
   const rider = atk.spell || bare ? [] : (by.onceDice ?? []).filter((o) => !(turn.once ?? []).includes(onceKey(o)) && (!o.hurtOnly || on.hp < on.maxHp));
@@ -415,7 +449,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     .map((p) => ({ ...p, type: transmuteTo ? transmuted(p.type, transmuteTo) : p.type }));
   // Empowered Spell's point is paid now that it hit (a held hit pays when its damage is rolled); the mark's and other extra dice aren't the spell's
   const paid = meta?.late.includes("empowered") ? payMeta(by, "empowered") : "";
-  if (paid) once("empowered");
+  if (meta?.has("empowered")) once("empowered"); // (paid, or freed by Arcane Apotheosis)
   // Great Weapon Fighting: a two-handed weapon's 1s and 2s count as 3
   const great = !atk.spell && !atk.ranged && !!atk.twoHanded && has(by.traits, "great weapon fighting");
   const exprs = asked.map((p, i) => { const e = crit ? doubled(p.dice) : p.dice; return great ? e.replace(/(\d*d\d+)(?!\d|min)/g, "$1min3") : e; });
@@ -466,7 +500,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const used = s.turn ?? (s.turn = { actor: "" }), type = atk.damage[0]!.type, dfn = armored(s, on), lands = defended(dfn, [{ amount: 100, type }]).amount > 0; // not on an immunity (a probe Resistance can't halve to nothing)
   // against Undead Fortitude a blow that drops it may not keep it down: Sneak Attack raises the save's DC, so it isn't held back
   const fortitude = has(on.traits, "undead fortitude") && !crit && type.trim().toLowerCase() !== "radiant";
-  if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && (fortitude || defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type }))).amount - (dulled?.off ?? 0) < on.hp + (on.tempHp ?? 0))) {
+  if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && (fortitude || stealth || defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type })), false, undefined, pierces(by)).amount - (dulled?.off ?? 0) < on.hp + (on.tempHp ?? 0))) {
     // Cunning Strike: its dice come off before the roll (all of them, when there are just enough). Not on a held hit: its effect would come after a
     // reaction it can't wait for
     const n = /^\s*(\d+)d6\s*$/.exec(by.sneak!);
@@ -475,6 +509,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     if (!sneak.startsWith("0d")) parts.push({ dice: sneak, type, label: "Sneak Attack", r: roll(crit ? doubled(sneak) : sneak, rng) });
     used.sneak = [...(used.sneak ?? []), by.id];
   }
+  if (stealth && !cunning) unhid(); // no Stealth Attack after all: the attack ends its Hidden as any does
   if (dulled) {
     let left = dulled.off, said = dulled.text;
     for (const p of parts) {
@@ -489,9 +524,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (input.hold) { // ponytail: no mastery or Cleave on a held hit (a foe's, on a PC who can react); a spell's rider lands with it (pending.ts)
     s.pending = { ...(input.knockOut ? { knockOut: true } : {}), ...(potent(by, atk, input.level ?? cast.def?.level ?? 0) ? { potent: atk.damage.length } : {}), ...(melee ? { smitable: true as const } : {}), ...(great ? { great: true as const } : {}), ...(outside ? { outside: true as const } : {}), melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
-      text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ") && ` (${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${beamText}${luckyDamage}${paid && ` ${paid}.`}` } };
+      text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), tail.slice(2), why].filter(Boolean).join("; ") && ` (${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), tail.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${strong20.note}${beamText}${luckyDamage}${paid && ` ${paid}.`}` } };
   }
-  const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit, knockOut: input.knockOut });
+  const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit, knockOut: input.knockOut, by });
   // Fire Shield: a melee attack roll from within 5 ft makes the shield erupt on the attacker
   const meleeRoll = !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee);
   const retort = (meleeRoll && near ? retaliate(s, by, on, rng) : "") + drain(s, on, l.dealt, parts.map((x) => ({ amount: x.r.total, type: x.type })), atk.lowersMax); // Fire Shield; Life Drain
@@ -508,8 +543,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
       mastery = ` Cleave: ${by.name} can make one more ${atk.name} attack roll on a second creature within 5 ft of ${on.name} (attack with cleave: true).`;
     }
   }
-  const head = [lk.text.slice(2), h.text.slice(2), bi.text.slice(2), why].filter(Boolean).join("; ");
+  const head = [lk.text.slice(2), h.text.slice(2), bi.text.slice(2), tail.slice(2), why].filter(Boolean).join("; ");
   const text = `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${head && ` (${head})`}. Damage: ${dice}. ` +
-    `${l.text}${retort}${mastery}${beamText}${luckyDamage}${paid && ` ${paid}.`}`;
+    `${l.text}${retort}${mastery}${strong20.note}${beamText}${luckyDamage}${paid && ` ${paid}.`}`;
   return { scene: s, result: { ...base, damage: { parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text } };
 }

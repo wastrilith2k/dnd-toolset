@@ -60,8 +60,11 @@ export function resolveWildShape(scene: Scene, input: WildShapeInput): Outcome<W
   for (const k of MOD) { c.saves[k] = Math.max(c.saves[k] ?? -99, b.saves?.[k] ?? b[k]); c.checks[k] = b[k]; }
   c.tempHp = Math.max(c.tempHp ?? 0, level);
   const hours = Math.floor(level / 2);
-  s.lasting = [...(s.lasting ?? []), { name: "Wild Shape", by: c.id, on: c.id, noSpells: true, left: hours * 600 - 1, was: structuredClone(was) }];
-  const text = `${left ? left + " " : ""}${c.name} takes the form of a ${describe(name!, b)} for up to ${hours} hour${hours > 1 ? "s" : ""}: ${c.tempHp} temporary HP, no spells (Concentration holds), ` +
+  // Beast Spells (Druid 18): it can cast in the form. ponytail: not a spell with a costly or consumed Material component, which is the app's to
+  // refuse (components are); a `costly` flag on a spell's table entry would let the tool
+  const casts = level >= 18;
+  s.lasting = [...(s.lasting ?? []), { name: "Wild Shape", by: c.id, on: c.id, ...(casts ? {} : { noSpells: true as const }), left: hours * 600 - 1, was: structuredClone(was) }];
+  const text = `${left ? left + " " : ""}${c.name} takes the form of a ${describe(name!, b)} for up to ${hours} hour${hours > 1 ? "s" : ""}: ${c.tempHp} temporary HP, ${casts ? "spells allowed (Beast Spells; not one with a costly or consumed Material component)" : "no spells (Concentration holds)"}, ` +
     `its own HP, Hit Point Dice and class features kept. It ends when ${c.name} can't act, drops to 0 HP or dies, at a rest, or with end. ${c.wild.left} use${c.wild.left === 1 ? "" : "s"} left.`;
   return { scene: s, result: { who: c.name, beast: name!, hours, tempHp: c.tempHp, text } };
 }

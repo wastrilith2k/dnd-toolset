@@ -64,7 +64,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   if (taken) return taken;
   const acted = by && h?.level && !h.bonus ? takeMagic(s, by, h.name, input.extraAction) : undefined; // a healing spell
   if (acted) return acted;
-  const slot = by && h?.level ? castSlot(s, by, h.name, level, input.free, h.level) : { text: "" };
+  const slot = by && h?.level ? castSlot(s, by, h.name, level, rng, input.free, h.level) : { text: "" };
   if ("error" in slot) return slot;
   const hidden = by && h?.level ? reveal(s, by) : ""; // casting a spell ends Hidden and Invisibility
   const ons: Combatant[] = [];
