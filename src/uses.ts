@@ -3,7 +3,7 @@
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import type { Combatant } from "./types.ts";
 
-const key = (x: string) => x.trim().toLowerCase();
+const key = (x: string) => x.trim().toLowerCase().replace(/’/g, "'");
 
 /** c's tracked uses of name, any case */
 export const usesOf = (c: Combatant, name: string) => c.uses?.find((u) => key(u.name) === key(name));

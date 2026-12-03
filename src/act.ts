@@ -3,6 +3,7 @@
 // Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { cantAct, has, title } from "./conditions.ts";
+import type { Rng } from "./dice.ts";
 import { takeAction, takeBonus, takeMagic } from "./economy.ts";
 import { bearing } from "./lasting.ts";
 import { beginTurn, find, names } from "./scene.ts";
@@ -23,7 +24,7 @@ const OWN_TOOL = ["rage", "action surge", "second wind", "lay on hands", "channe
  * ally and skill: Help's check. ponytail: a readied action's trigger is the app's (it takes its reaction later); who is the helper's ally too */
 export interface ActInput { who: string; action: string; bonus?: boolean; feature?: string; target?: string; ally?: string; skill?: string; extraAction?: boolean; free?: boolean }
 
-export function resolveAct(scene: Scene, input: ActInput): Outcome<{ who: string; action: string; text: string }> {
+export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random): Outcome<{ who: string; action: string; text: string }> {
   const s = structuredClone(scene), c = find(s, input.who), action = ACTS.find((a) => a.toLowerCase() === input.action.trim().toLowerCase());
   if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
   if (!action) return { error: `"${input.action.slice(0, 30)}" isn't an action this tool counts: ${ACTS.join(", ")}. Attacks, spells, Dodge, Hide, grapples and checks have their own tools.` };
@@ -75,9 +76,9 @@ export function resolveAct(scene: Scene, input: ActInput): Outcome<{ who: string
   const what = action === "Bonus Action" || action === "Reaction" ? feature! : action;
   let more = "";
   if (action === "Disengage") {
-    if (!s.turn) beginTurn(s, c.id); // (no turn yet: this is its turn)
+    if (!s.turn) more += beginTurn(s, c.id, rng); // (no turn yet: this is its turn)
     if (s.turn!.actor === c.id) s.turn!.disengaged = true;
-    more = " Its movement provokes no Opportunity Attacks for the rest of the turn.";
+    more += " Its movement provokes no Opportunity Attacks for the rest of the turn.";
   }
   if (action === "Help" && target) {
     s.lasting = [...(s.lasting ?? []), { name: "Help", by: c.id, on: target.id, mods: { against: "advantage" }, next: "against", allyOnly: true, left: 0 }];

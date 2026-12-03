@@ -16,7 +16,7 @@ const SIZES: Size[] = ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"]
 
 /** attacker grapples or shoves target. shove: "prone" or "push" (left out: a grapple). ability: the target's pick of STR or DEX (a player's);
  * left out, its better save. d20: the target's own d20 (a player's character); mode: on its save, from circumstances only. extraAction: as attack's */
-export interface GrappleInput { attacker: string; target: string; shove?: "prone" | "push"; ability?: "str" | "dex"; d20?: number[]; mode?: Asked; extraAction?: boolean; flurry?: boolean; martialArts?: boolean }
+export interface GrappleInput { attacker: string; target: string; shove?: "prone" | "push"; ability?: "str" | "dex"; d20?: number[]; mode?: Asked; extraAction?: boolean; flurry?: boolean; martialArts?: boolean; /** Grappler's Punch and Grab: with the Unarmed Strike that just hit, no further attack, once a turn */ punch?: boolean }
 export interface GrappleResult { attacker: string; target: string; dc: number; ability: Ability; saved: boolean; d20: number[]; total?: number; text: string }
 
 /** the grapple or shove: refused when the attacker can't act, has no STR (checks.str) or prof in the scene, or the target is more than one size
@@ -51,7 +51,13 @@ export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Mat
   // Flurry of Blows' or Martial Arts' strike is outside the Attack action's count
   const struck = bonusStrike(s, by, input);
   if (struck) return struck;
-  const counted = tracked && per && !input.flurry && !input.martialArts ? countAttack(s.turn!, by, per, input.extraAction, eitherOnly(s, by), hasted(s, by)) : { text: "" };
+  if (input.punch) {
+    if (!has(by.traits, "grappler")) return { error: `${by.name} has no Grappler (the trait).` };
+    if (s.turn?.actor !== by.id || s.turn.unarmed !== on.id) return { error: `Punch and Grab follows ${by.name}'s Unarmed Strike hit on ${on.name} this turn.` };
+    if (s.turn.punched) return { error: "Punch and Grab is once a turn." };
+    s.turn.punched = true;
+  }
+  const counted = tracked && per && !input.flurry && !input.martialArts && !input.punch ? countAttack(s.turn!, by, per, input.extraAction, eitherOnly(s, by), hasted(s, by)) : { text: "" };
   if ("error" in counted) return counted;
   if (s.turn) delete s.turn.lastHit; // a smite follows only the attack just made
 

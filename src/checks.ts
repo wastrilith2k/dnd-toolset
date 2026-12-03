@@ -8,6 +8,7 @@ import type { Rng } from "./dice.ts";
 import { cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { takeAction } from "./economy.ts";
+import { spendUse } from "./uses.ts";
 import { bearing, endLasting, d20Dis } from "./lasting.ts";
 import { find, names, notPlayer } from "./scene.ts";
 import type { Ability, Asked, Combatant, Outcome, Scene } from "./types.ts";
@@ -18,7 +19,7 @@ const suffix = (mode: string) => (mode === "advantage" ? " adv" : mode === "disa
 /** who's check: ability, with a skill ("Athletics"); dc: the DC it's against; ends: a condition a success ends on who (escaping Grappled, an
  * effect's Restrained: the effect ends on it); mode: from circumstances only; d20: the player's own faces */
 export interface CheckInput { who: string; ability: Ability; skill?: string; dc?: number; ends?: string; mode?: Asked; d20?: number[]; inspired?: boolean; heroic?: boolean;
-  /** the Help action to stabilize this dying creature: DC 10 Wisdom (Medicine) */ stabilize?: string; /** Action Surge pays for the action ends or stabilize takes */ extraAction?: boolean }
+  /** the Help action to stabilize this dying creature: DC 10 Wisdom (Medicine) */ stabilize?: string; /** with stabilize: a Healer's Kit, no check (a use spent when listed) */ kit?: boolean; /** Action Surge pays for the action ends or stabilize takes */ extraAction?: boolean }
 export interface CheckResult { who: string; ability: Ability; skill?: string; d20: number[]; total: number; dc?: number; success?: boolean; text: string }
 
 /** c's d20 for an ability check (mutates nothing): the expression, its note and the proficient skill's name, if any */
@@ -27,6 +28,8 @@ function checkRoll(s: Scene, c: Combatant, ability: Ability, skill: string | und
   const bonus = key ? c.skills![key]! : c.checks?.[ability], adv = [...extra.adv], dis = [...extra.dis];
   for (const k of ["poisoned", "frightened"]) if (has(c.conditions, k)) dis.push(`${title(k)}: Disadvantage`);
   dis.push(...d20Dis(s, c));
+  if (c.untrained && (ability === "str" || ability === "dex")) dis.push("Armor without training: Disadvantage");
+  for (const l of bearing(s, c)) if (l.mods?.disChecks?.includes(ability)) dis.push(`${l.name}: Disadvantage`);
   const fx = bearing(s, c);
   for (const l of fx) if (l.mods?.advChecks?.includes(ability)) adv.push(`${l.name}: Advantage`);
   if (s.marks?.some((m) => m.on === c.id && m.ability === ability)) dis.push("Hex: Disadvantage");
@@ -77,6 +80,15 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
     if (s.turn?.tracked && s.turn.actor !== c.id) return { error: `The action to ${doing} is taken on ${c.name}'s own turn.` };
     const acted = takeAction(s, c, patient ? "Help (stabilize)" : `ending ${title(ends!)}`, input.extraAction);
     if (acted) return acted;
+  }
+  if (input.kit) {
+    if (!patient) return { error: "kit is the Healer's Kit's way to stabilize: give stabilize." };
+    if (patient.hp > 0) return { error: `${patient.name} has ${patient.hp} HP: a Healer's Kit stabilizes a creature at 0 HP.` };
+    const used = spendUse(c, "Healer's Kit");
+    if ("error" in used) return used;
+    patient.stable = true;
+    patient.deathSaves &&= { success: 0, fail: 0 };
+    return { scene: s, result: { who: c.name, ability: input.ability, d20: [], total: 0, success: true, text: `${c.name} uses a Healer's Kit: ${patient.name} is Stable (still at 0 HP and Unconscious).${used.text}` } };
   }
   const helped = (s.lasting ?? []).find((l) => l.on === c.id && l.helpCheck !== undefined && (!l.helpCheck || l.helpCheck.toLowerCase() === skill?.toLowerCase()));
   const r = checkRoll(s, c, input.ability, skill, input.mode, { adv: helped ? ["Help: Advantage"] : [], dis: [] }), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;

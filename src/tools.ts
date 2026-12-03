@@ -12,6 +12,7 @@ import { resolveRest } from "./rest.ts";
 import { resolveInspire } from "./inspiration.ts";
 import { resolveEffect, resolveEnd } from "./lasting.ts";
 import { ACTS, resolveAct } from "./act.ts";
+import { resolveRoll } from "./roll.ts";
 import { resolveReaction } from "./pending.ts";
 import { RESTORE_SPELLS, resolveRestore } from "./restore.ts";
 import { placeMark } from "./marks.ts";
@@ -81,6 +82,7 @@ const attackInput = z.object({
 
 const legendary = z.boolean().optional().describe("true: one of by's legendary actions, at the end of another creature's turn (one after each, one use)");
 const saveInput = z.object({
+  lowersMax: z.union([z.boolean(), z.string()]).optional().describe('The damage each target takes lowers its HP maximum (Life Drain, Draining Kiss): true, or the one damage type that counts ("necrotic")'),
   countered: z.enum(["action", "bonus", "reaction"]).optional().describe("Counterspell: what the countered creature was casting with (action when left out): it is wasted"),
   legendaryAction: legendary,
   targets: z.array(who("A creature that saves")).min(1).describe("Every creature that makes this save (everyone in the area)"),
@@ -138,6 +140,7 @@ const customInput = z.object({
 }).strict();
 
 const effectInput = z.object({
+  damageType: z.string().optional().describe("Resistance (the cantrip): the damage type it is against"),
   legendaryAction: legendary,
   custom: customInput.optional().describe("For a spell or feature the table doesn't list (Stoneskin, Protection from Energy, Aid, Magic Weapon, Fire Shield, Death Ward, Beacon of Hope): its mods. name is then its own name; the tool records and applies them as for the table's effects, and spends the slot, concentration and Bonus Action as the SRD spell costs (you say which). Not for a name the table knows"),
   caster: who("Who casts the spell or uses the feature"),
@@ -163,6 +166,11 @@ const restoreInput = z.object({
   remove: z.string().optional().describe("Lesser Restoration: Blinded, Deafened, Paralyzed or Poisoned. Greater Restoration: Exhaustion (one level), Charmed, Petrified or HP maximum"),
   extraAction: surge,
   free,
+});
+
+const rollInput = z.object({
+  dice: z.string().describe('The dice: "1d10", "1d6", "2d8+3"'),
+  reason: z.string().optional().describe('What it is for: "Confusion", "Prismatic Spray, the Orc\'s ray"'),
 });
 
 const actInput = z.object({
@@ -208,6 +216,7 @@ const checkInput = z.object({
   skill: z.string().optional().describe('The skill, if any: "Athletics", "Stealth", "Perception"'),
   dc: z.number().int().min(1).max(40).optional().describe("The DC it's against (left out: the total is the answer, as for a contest you judge)"),
   ends: z.string().optional().describe('A condition a success ends on them: "Grappled" (escaping: the tool knows the grapple\'s DC and takes only Athletics or Acrobatics), "Restrained" (out of Entangle\'s vines). It is their action, on their turn'),
+  kit: z.boolean().optional().describe("With stabilize: they use a Healer's Kit, so the creature becomes Stable with no check"),
   stabilize: who("The dying or knocked out creature they try to help: the Help action, a DC 10 Wisdom (Medicine) check (a dying creature becomes Stable, a knocked out one wakes)").optional(),
   extraAction: surge,
   inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails"),
@@ -270,6 +279,7 @@ const healInput = z.object({
 });
 
 const grappleInput = z.object({
+  punch: z.boolean().optional().describe("Grappler's Punch and Grab: grapple with the Unarmed Strike that just hit this target (no further attack, once a turn)"),
   attacker: who("Who grapples"),
   target: who("Who is grabbed (no more than one size larger)"),
   ability: z.enum(["str", "dex"]).optional().describe("The target's pick of a STR or DEX save, when a player picks for their character (left out: its better save)"),
@@ -292,7 +302,7 @@ const restInput = z.object({
     die: z.string().optional().describe('Which size, "d10" (left out: its biggest first)') })).optional().describe("A Short Rest's Hit Point Dice, spent by each creature that wants HP"),
   recover: z.array(z.object({ who: who("A resting Wizard"), levels: z.array(z.number().int().min(1).max(9)).min(1).describe("The spent slots it brings back, one level each: [2, 1]") })).optional().describe("Arcane Recovery, on a Short Rest"),
 });
-const hideInput = z.object({ who: who("Who hides"), cunning: z.boolean().optional().describe("true: a Rogue's Cunning Action (a Bonus Action)"), extraAction: surge,d20: d20("Stealth check").optional(), mode: mode("Stealth check"), inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails") });
+const hideInput = z.object({ who: who("Who hides"), cunning: z.boolean().optional().describe("true: a Rogue's Cunning Action or a goblin's Nimble Escape (a Bonus Action)"), extraAction: surge,d20: d20("Stealth check").optional(), mode: mode("Stealth check"), inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails") });
 
 const wildInput = z.object({ who: who("The Druid"), beast: z.string().describe('The Beast form, an SRD Beast of the Druid level\'s CR: "Wolf", "Brown Bear", "Giant Hyena"') });
 const WILD =
@@ -351,6 +361,7 @@ const SAVE =
 const EFFECT =
   "A spell or feature that lasts, on creatures: Bless, Bane, Shield of Faith, Faerie Fire, Haste, Heroism, Blur, Mage Armor, Barkskin, Hold Person, Hold " +
   "Monster, Hideous Laughter, Invisibility, Greater Invisibility, Enlarge, Divine Favor, Protection from Evil and Good, Slow, the Dodge action, Rage, Reckless Attack, " +
+  "See Invisibility, Resistance (damageType), Reduce (dc for an unwilling target), Power Word Stun (dc; it goes by the target's HP), " +
   "a Paladin's Aura of Protection (mod: its CHA modifier; targets: the creatures within 10 ft; end it when the Paladin can't act). Any other spell or feature that lasts " +
   "(Stoneskin, Protection from Energy, Aid, Magic Weapon, Fire Shield, Death Ward) goes through custom, with its mods: the tool applies them like the table's. Haste gives its extra action and its lethargy; a Rage ends unless an attack roll, a forced save or the Bonus Action (effect Rage again) extends it each turn. The tool " +
   "rolls a save spell's saves, records the effect, and from then on attack and save apply it themselves (Bless's d4, Shield of Faith's AC, " +
@@ -390,12 +401,16 @@ const ACT =
   "bonus: true takes it as a Bonus Action (Cunning Action, or the feature named). Bonus Action or Reaction with a feature spends one on a trait the tools don't resolve. " +
   "Call it for every such action, so the turn's economy stays true. " + TURN_COSTS + "An {error} changed nothing.";
 
+const ROLL =
+  "Roll dice that no other tool rolls: a table's die (Confusion's d10, Blink's d6, Prismatic Spray's d8) or any other the rules ask for. Never roll one " +
+  "yourself; use the right tool instead when one covers the roll (attack, save, check, damage, heal). An {error} changed nothing.";
+
 const INITIATIVE =
   "Roll Initiative for the fight: each creature's DEX check (Invisible: Advantage, Incapacitated: Disadvantage). The order becomes the " +
   "scene's, and the turn tool with no actor follows it. Never roll Initiative yourself. An {error} changed nothing.";
 
 const DAMAGE =
-  "Damage with no attack roll and no save: Magic Missile's darts (source and level: the tool knows their dice), a fall (fall: its feet), a trap, a hit's extra damage the attack didn't roll. Rolled once " +
+  "Damage with no attack roll and no save: Magic Missile's darts (source and level: the tool knows their dice), Power Word Kill (source, by, one target: 100 HP or fewer dies, else 12d12), a fall (fall: its feet), a trap, a hit's extra damage the attack didn't roll. Rolled once " +
   "and dealt to each creature named (twice for two hits), through its resistances, concentration and death saves. A save's damage goes " +
   "through save, an attack's through attack. Magic Missile cast by a creature takes by, with source and no damage: it is the Magic action and spends its slot. Never apply damage yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
@@ -463,7 +478,8 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
   return {
     attack: bind(ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
     restore: bind(RESTORE, restoreInput, (i, s) => resolveRestore(s, i)),
-    act: bind(ACT, actInput, (i, s) => resolveAct(s, i)),
+    roll: bind(ROLL, rollInput, (i, s, rng) => resolveRoll(s, i, rng)),
+    act: bind(ACT, actInput, (i, s, rng) => resolveAct(s, i, rng)),
     react: bind(REACT, reactInput, (i, s, rng) => resolveReaction(s, i, rng)),
     mark: bind(MARK, markInput, (i, s) => placeMark(s, { ...i, by: i.caster })),
     font_of_magic: bind(FONT, fontInput, (i, s) => resolveFontOfMagic(s, i)),

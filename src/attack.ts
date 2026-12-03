@@ -5,13 +5,13 @@
 import { d20Expr, d20s, doubled, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { COVER, conditionSources, exhaustion, has, inPlay } from "./conditions.ts";
-import { acOf, againstOf, armored, bearing, checkActs, d20Dis, endLasting, entry, reveal, rollDice } from "./lasting.ts";
+import { acOf, againstOf, armored, bearing, checkActs, d20Dis, endLasting, entry, reveal, rollDice, seesInvisible } from "./lasting.ts";
 import { graze, onHit, rollMode } from "./masteries.ts";
 import { FREE, metaName, payMeta, rerollLowest, rollEmpowered, spendMeta, transmuted } from "./metamagic.ts";
 import { bonusStrike, eitherOnly, hasted, pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { spendHalf, spendUse } from "./uses.ts";
-import { beginTurn, defended, find, land, names, notPlayer, retaliate } from "./scene.ts";
+import { beginTurn, defended, find, land, names, notPlayer, retaliate, drain } from "./scene.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
 import { ATTACK_SPELLS, castAt, castAttack, concentrate, hitRider } from "./spells.ts";
@@ -147,8 +147,14 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const cond = conditionSources(by, on, !near); // the conditions (conditions.ts)
   // Faerie Fire's and Shining Smite's glow: a creature outlined gets nothing from the Invisible condition, as attacker or as target
   const dim = (c: Combatant) => bearing(scene, c).some((l) => l.mods?.noInvisible);
-  if (dim(by)) cond.adv = cond.adv.filter((x) => !x.startsWith("Invisible: "));
-  if (dim(on)) cond.dis = cond.dis.filter((x) => !x.startsWith("Invisible target"));
+  if (dim(by) || seesInvisible(scene, on)) cond.adv = cond.adv.filter((x) => !x.startsWith("Invisible: "));
+  if (dim(on) || seesInvisible(scene, by)) cond.dis = cond.dis.filter((x) => !x.startsWith("Invisible target"));
+  // Grappler: Advantage against a creature it grapples
+  if (has(by.traits, "grappler") && (scene.lasting ?? []).some((l) => l.by === by.id && l.on === on.id && has(l.conditions, "grappled"))) cond.adv.push("Grappler: Advantage");
+  if (by.untrained) {
+    if (found.spell) return { error: `${by.name} wears armor without training: it can't cast spells.` };
+    cond.dis.push("Armor without training: Disadvantage");
+  }
   if (cond.refuse) return { error: cond.refuse };
   // a condition someone holds (condition's by): Charmed bars attacking the charmer; Grappled gives Disadvantage on any target but the grappler
   const from = (k: string) => (s.lasting ?? []).filter((l) => l.on === by.id && l.by !== by.id && has(l.conditions, k) && has(by.conditions, k)).map((l) => l.by);
@@ -356,7 +362,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
 
   const marks = (s.marks ?? []).filter((mk) => mk.by === by.id && mk.on === on.id);
   // Cleave's attack and the off-hand attack add no ability modifier unless it is negative: the first part's dice carry it, so take it back off
-  const lose = (input.cleave || input.offhand) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : "";
+  const lose = (input.cleave || (input.offhand && !has(by.traits, "two-weapon fighting"))) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : ""; // Two-Weapon Fighting keeps it
   const bare = /unarmed strike/i.test(atk.name) || (s.lasting ?? []).some((l) => l.on === by.id && l.was); // no weapon: not Divine Favor's. ponytail: a monster's natural attacks still count
   const extra = atk.spell ? [] : bearing(s, by).filter((l) => l.mods?.damage && (l.mods.damage.strength ? strong : melee || !l.mods.damage.melee) && !(l.mods.damage.weapon && bare))
     .map((l) => ({ dice: l.mods!.damage!.dice, type: l.mods!.damage!.type ?? atk.damage[0]!.type, label: l.name })); // Rage, Enlarge, Divine Favor
@@ -370,7 +376,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // Empowered Spell's point is paid now that it hit (a held hit pays when its damage is rolled); the mark's and other extra dice aren't the spell's
   const paid = meta?.late.includes("empowered") ? payMeta(by, "empowered") : "";
   if (paid) once("empowered");
-  const exprs = asked.map((p) => (crit ? doubled(p.dice) : p.dice));
+  // Great Weapon Fighting: a two-handed weapon's 1s and 2s count as 3
+  const great = !atk.spell && !atk.ranged && !!atk.twoHanded && has(by.traits, "great weapon fighting");
+  const exprs = asked.map((p, i) => { const e = crit ? doubled(p.dice) : p.dice; return great && i < atk.damage.length ? e.replace(/(\d*d\d+)(?!\d|min)/g, "$1min3") : e; });
   let rolls = rollEmpowered(exprs, rng, meta?.has("empowered") ? meta.cha : 0, asked.map((_, i) => i < atk.damage.length));
   // Savage Attacker: once a turn on a weapon hit, the weapon's damage dice rolled twice and the better total used
   let luckyDamage = "";
@@ -388,6 +396,23 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
       if (r.text) { delete by.heroic; rolls = r.rolls; luckyDamage += ` ${r.text}`; }
       else if (r.declined) luckyDamage += ` Heroic Inspiration can't improve it: the lowest die is at or above its average (kept).`;
     }
+  }
+  // Sorcerous Burst: each 8 adds another d8, up to the caster's spellcasting modifier
+  if (/^sorcerous burst$/i.test(atk.name) && atk.spell) {
+    let eights = rolls[0]!.dice.filter((f) => f === 8).length, more = Math.max(0, by.checks?.cha ?? 0), added = 0;
+    const shown: number[] = [];
+    while (eights > 0 && more > 0) {
+      const r = roll("1d8", rng).total;
+      eights -= 1; more -= 1; added += r; shown.push(r);
+      if (r === 8) eights += 1;
+    }
+    if (shown.length) rolls = [{ ...rolls[0]!, total: rolls[0]!.total + added, text: `${rolls[0]!.text}; Sorcerous Burst's 8s add ${shown.join(", ")} = ${rolls[0]!.total + added}` }, ...rolls.slice(1)];
+  }
+  // Reduce: the reduced creature's weapon damage falls by its die, never below 1
+  for (const l of atk.spell ? [] : bearing(s, by).filter((x) => x.mods?.shrink)) {
+    const less = roll(l.mods!.shrink!, rng).total, sum = rolls.reduce((n, x) => n + x.total, 0), cut = Math.min(less, Math.max(0, sum - 1));
+    let left = cut;
+    rolls = rolls.map((x) => { const took = Math.min(left, Math.max(0, x.total)); left -= took; return took ? { ...x, total: x.total - took, text: `${x.text}, ${l.name} -${took} = ${x.total - took}` } : x; });
   }
   const parts = asked.map((p, i) => ({ ...p, r: rolls[i]! }));
   // Sneak Attack: once per turn (the turn it is made on, an opportunity attack's included), a Finesse or Ranged weapon, Advantage or an ally by
@@ -417,7 +442,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit, knockOut: input.knockOut });
   // Fire Shield: a melee attack roll from within 5 ft makes the shield erupt on the attacker
   const meleeRoll = !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee);
-  const retort = meleeRoll && near ? retaliate(s, by, on, rng) : "";
+  const retort = (meleeRoll && near ? retaliate(s, by, on, rng) : "") + drain(s, on, l.dealt, parts.map((x) => ({ amount: x.r.total, type: x.type })), atk.lowersMax); // Fire Shield; Life Drain
+  if (!off && /unarmed strike/i.test(atk.name)) turn.unarmed = on.id; // Punch and Grab can follow it
   if (!off && melee) turn.lastHit = { by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}), ...(input.knockOut ? { knockOut: true } : {}) }; // a smite can follow it (smite.ts)
   // Knock Out is rolled last: an Unconscious target would fail a Trip's save unrolled
   const struck = cunning ? [...wants].sort((a, b) => Number(a === "knockout") - Number(b === "knockout")).map((k) => strike(s, by, on, k, rng)).join("")

@@ -7,7 +7,7 @@ import { cantAct, has, inPlay } from "./conditions.ts";
 import { kill } from "./death.ts";
 import { metaName } from "./metamagic.ts";
 import { armored, bearing, endConcentration, endLasting, entry, reveal } from "./lasting.ts";
-import { find } from "./scene.ts";
+import { find, lowerMax } from "./scene.ts";
 import type { SaveInput } from "./saves.ts";
 import type { Ability, Attack, Combatant, Damage, Lasting, Scene } from "./types.ts";
 
@@ -202,14 +202,8 @@ export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | 
       return ` ${on.name} uses its reaction to move as far from ${from} as it can.`;
     case "push":
       return on.hp > 0 ? ` ${on.name} is pushed 10 ft away from ${from}.` : "";
-    case "drain": { // Harm: the HP maximum falls by the Necrotic damage taken, never below 1, until a Long Rest or Greater Restoration
-      const loss = Math.min(dealt, on.maxHp - 1);
-      if (loss <= 0) return "";
-      on.maxHp -= loss;
-      on.maxHpLoss = (on.maxHpLoss ?? 0) + loss;
-      on.hp = Math.min(on.hp, on.maxHp);
-      return ` ${on.name}'s HP maximum falls by ${loss} to ${on.maxHp}.`;
-    }
+    case "drain": // Harm: the HP maximum falls by the Necrotic damage taken
+      return lowerMax(on, dealt);
     case "counter":
       return ` ${on.name}'s spell dissipates with no effect: what it was cast with is wasted, but its slot isn't expended (don't cast it).`;
     case "revert": // Moonbeam: a shape-shifted creature reverts. ponytail: it may shape-shift again at once (no positions to say it left the beam)

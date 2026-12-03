@@ -20,7 +20,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | A player's own d20 | 726 | `tool` | `d20` on `attack`, `check`, `death_save`, `hide`; `rolls` on `save` and `initiative`; the wrong count is refused [run] |
 | A monster's d20 can't come from the model | 726 | `tool` | `Combatant.player`: once any creature has it, `d20` for one without it is refused. [run] |
 | Passive Perception | 33951 | `app` | 10 + the bonus is the app's arithmetic; `hide` gives the DC to beat |
-| A table roll with no target (a d6, d8 or d10 on a table) | 726 | `gap` | no tool rolls a bare die: Confusion's d10, Blink's d6, Prismatic Spray's d8 are the model's |
+| A table roll with no target (a d6, d8 or d10 on a table) | 726 | `tool` | `roll` [run] |
 
 ## Actions, Bonus Actions, Reactions
 
@@ -60,7 +60,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Movement, position, difficult terrain, creature size and space | 1851 | `excluded` | distances and positions |
 | Dropping Prone and standing up | 1885 | `generic` | `condition` adds Prone; `end` with `what: "Prone"` when it stands (movement cost excluded) |
 | Unseen attackers and targets | 1968 | `tool` | the Invisible condition (Hidden, Invisibility) gives it; a guess at a location is `mode` [run] |
-| An attacker that sees an Invisible target (Truesight, Blindsight, See Invisibility) | 1968 | `gap` | only Faerie Fire switches Invisible off; else the model must cancel it with `mode` |
+| An attacker that sees an Invisible target (Truesight, Blindsight, See Invisibility) | 1968 | `tool` | traits `Truesight`, `Blindsight`, `See Invisibility`, or the See Invisibility effect. A sense's range is the app's [run] |
 | Cover: half +2, three-quarters +5 to AC and DEX saves | 1995 | `tool` | `cover` on `attack` and `save` [run] |
 | Total cover: can't be targeted | 2030 | `app` | the app or model doesn't call the tool |
 | Range, long range (Disadvantage), ranged attacks in close combat | 2038 | `excluded` | distances; the model passes `mode: "disadvantage"` |

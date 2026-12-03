@@ -19,13 +19,13 @@ Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coa
 
 | File | tool | generic | app | excluded | deferred | gap | rows | run |
 |---|---|---|---|---|---|---|---|---|
-| [rules.md](rules.md) | 69 | 9 | 16 | 13 | 1 | 2 | 110 | 62 |
+| [rules.md](rules.md) | 71 | 9 | 16 | 13 | 1 | 0 | 110 | 64 |
 | [classes.md](classes.md) | 60 | 48 | 39 | 10 | 9 | 29 | 195 | 49 |
-| [species-feats.md](species-feats.md) | 7 | 10 | 15 | 7 | 4 | 7 | 50 | 8 |
-| [spells.md](spells.md) | 87 | 73 | 14 | 16 | 6 | 9 | 205 | 46 |
-| [monsters.md](monsters.md) | 24 | 14 | 12 | 2 | 0 | 2 | 54 | 23 |
-| [equipment.md](equipment.md) | 12 | 9 | 15 | 7 | 0 | 2 | 45 | 11 |
-| **all** | 259 | 163 | 111 | 55 | 20 | 51 | 659 | 199 |
+| [species-feats.md](species-feats.md) | 14 | 10 | 15 | 7 | 4 | 0 | 50 | 15 |
+| [spells.md](spells.md) | 93 | 76 | 14 | 16 | 6 | 0 | 205 | 51 |
+| [monsters.md](monsters.md) | 27 | 13 | 12 | 2 | 0 | 0 | 54 | 25 |
+| [equipment.md](equipment.md) | 14 | 9 | 15 | 7 | 0 | 0 | 45 | 13 |
+| **all** | 279 | 165 | 111 | 55 | 20 | 29 | 659 | 217 |
 
 "run" counts the rows confirmed by running the handler through `dndTools` with the input schema parsed first, as a model's call is (`[run]` in the row). Every other `tool` row was confirmed in `src/` (its tables, input schemas and the handler's code), not run. `generic` rows were mostly reasoned from the generic tool's inputs: only those marked `[run]` were tried. A row is a rule, or a group of rules that share one answer, so the counts measure the table, not the size of the rules.
 
@@ -43,18 +43,13 @@ Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coa
 
 ## The gaps, ranked by how likely an ordinary fight is to hit one
 
-1. **Great Weapon Fighting and Two-Weapon Fighting.** The tool rolls the damage, so a 1 or 2 can't become a 3; `offhand` always strips the modifier.
-2. **An attacker that sees an Invisible creature** (Truesight, Blindsight, See Invisibility) still gets Disadvantage and gives Advantage; only Faerie Fire switches Invisible off.
-3. **Common class features with no input.** Brutal Strike (Barbarian 9), Tactical Mind (Fighter 2), Studied Attacks (Fighter 13), Horde Breaker (Hunter 3), Steady Aim (Rogue 3), Potent Cantrip (Evoker 3), Disciple of Life, Preserve Life's cap and Supreme Healing (Life Cleric), Restoring Touch (Paladin 14), Eldritch Smite.
-4. **Advantage that belongs to a creature, not to a call.** Dwarven Resilience, Fey Ancestry and Brave (saves against one condition), Precise Hunter, Grappler's Attack Advantage, Remarkable Athlete on Initiative; and Elusive, which should remove Advantage. Each is `mode` only if the model remembers.
-5. **Mirror Image, Sanctuary, Warding Bond, Resistance (the cantrip).** They redirect or reduce an attack or its damage; nothing models that.
-6. **Shape-changing other than Wild Shape.** Polymorph, Animal Shapes, Shapechange, True Polymorph, a monster's Shape-Shift: no tool swaps statistics.
-7. **An HP maximum reduction other than Harm's.** Life Drain (Wight, Wraith, Specter, Vampire): the app must edit `maxHp`.
-8. **No bare die.** Confusion's d10, Blink's d6, Prismatic Spray's d8, Boon of Spell Recall's d4: every tool needs a target, so the model rolls these itself.
-9. **Resources moved off a rest.** Wild Resurgence, Font of Inspiration's slot for a use, Magical Cunning, Eldritch Master, Uncanny Metabolism, Tireless's Exhaustion on a Short Rest, Sorcery Incarnate's 2 points.
-10. **High-level or rarer features.** Persistent Rage's clock (15), Beast Spells (18), two Metamagic options (Sorcerer 7), Arcane Apotheosis (20), Relentless Hunter (13), Foe Slayer (20), Indomitable Might (18), Survivor's 18-20 (18), Supreme Sneak, Elusive, Stroke of Luck, Disciplined Survivor, Peerless Skill, Dark One's Own Luck, Punch and Grab, the Epic Boons of Combat Prowess, Fate and Irresistible Offense.
-11. **Single spells.** Power Word Kill (no tool kills outright), Power Word Stun (`condition` can't carry the repeat save), Sorcerous Burst's exploding dice, Reduce.
-12. **Small ones.** Armor worn without training, a Healer's Kit (Stable with no check), a Swarm regaining HP, a readied spell.
+1. **Common class features with no input.** Brutal Strike (Barbarian 9), Tactical Mind (Fighter 2), Studied Attacks (Fighter 13), Horde Breaker (Hunter 3), Steady Aim (Rogue 3), Potent Cantrip (Evoker 3), Disciple of Life, Preserve Life's cap and Supreme Healing (Life Cleric), Restoring Touch (Paladin 14), Eldritch Smite.
+2. **Advantage that belongs to a creature, not to a call.** Precise Hunter, Remarkable Athlete on Initiative; and Elusive, which should remove Advantage. Each is `mode` only if the model remembers.
+3. **Mirror Image, Sanctuary, Warding Bond.** They redirect or reduce an attack or its damage; nothing models that.
+4. **Shape-changing other than Wild Shape.** Polymorph, Animal Shapes, Shapechange, True Polymorph, a monster's Shape-Shift: no tool swaps statistics.
+5. **Resources moved off a rest.** Wild Resurgence, Font of Inspiration's slot for a use, Magical Cunning, Eldritch Master, Uncanny Metabolism, Tireless's Exhaustion on a Short Rest, Sorcery Incarnate's 2 points.
+6. **High-level or rarer features.** Persistent Rage's clock (15), Beast Spells (18), two Metamagic options (Sorcerer 7), Arcane Apotheosis (20), Relentless Hunter (13), Foe Slayer (20), Indomitable Might (18), Survivor's 18-20 (18), Supreme Sneak, Elusive, Stroke of Luck, Disciplined Survivor, Peerless Skill, Dark One's Own Luck, the Epic Boons of Combat Prowess, Fate and Irresistible Offense.
+7. **Small ones.** A readied spell.
 
 Not counted as gaps, but the model's to remember: an area that deals damage every turn (Moonbeam and Spirit Guardians are by name; Cloudkill or a Swallow's acid is a new `save` or `damage` call each turn), and a monster attack's rider (`condition` after the hit).
 

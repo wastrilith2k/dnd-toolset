@@ -116,6 +116,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   const amount = Math.max(0, r.total), temp = !!(h?.temp || input.temp), source = input.source ?? h?.name ?? (temp ? "Temporary HP" : "Healing");
   const healed: HealResult["healed"] = [], lines: string[] = [];
   for (const on of ons) {
+    if (has(on.traits, "swarm")) { healed.push({ target: on.name, amount: 0, hp: on.hp }); lines.push(`${on.name} is a swarm: it can't regain HP or gain temporary HP.`); continue; }
     if (temp) {
       const keep = !input.replaceTemp && (on.tempHp ?? 0) >= amount; // they don't stack: the creature picks (by default, the more)
       if (!keep) on.tempHp = amount;

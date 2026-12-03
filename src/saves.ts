@@ -9,7 +9,7 @@ import { COVER, cantAct, exhaustion, fold, has, inPlay, title } from "./conditio
 import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollDice } from "./lasting.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
-import { defended, find, land, names, notPlayer } from "./scene.ts";
+import { defended, find, land, names, notPlayer, drain } from "./scene.ts";
 import { eitherOnly, hasted, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { countAttack } from "./attack.ts";
 import { castSlot } from "./slots.ts";
@@ -29,7 +29,10 @@ export interface Thrown { saved: boolean; d20: number[]; total?: number; auto?: 
  * Plant); succeeds: it succeeds unrolled, and why (Sleep on an elf); keep: Legendary Resistance isn't spent (failing changes nothing);
  * indomitable: a failure is rerolled with its level added (Indomitable, while it has a use); moot: the save's stated stakes (damage,
  * conditions) are the same either way, so a player's die (Heroic, Bardic, Indomitable) isn't spent on it */
-export interface ThrowOpts { moot?: boolean; heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean; careful?: boolean }
+export interface ThrowOpts { moot?: boolean; heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean; careful?: boolean; /** the conditions a failure would give, or this save would end (Fey Ancestry and the rest) */ against?: string[] }
+
+/** the traits that give Advantage on saves against one condition */
+const RESILIENT: [string, string][] = [["poisoned", "Dwarven Resilience"], ["charmed", "Fey Ancestry"], ["frightened", "Brave"]];
 
 /** on's save against dc (mutates on: a Legendary Resistance use). Paralyzed, Petrified, Stunned and Unconscious fail STR and DEX saves unrolled;
  * Restrained: Disadvantage on DEX saves; Magic Resistance: Advantage on a spell's; Danger Sense: Advantage on DEX saves unless it can't act;
@@ -46,6 +49,9 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
     if (ability === "dex" && has(on.conditions, "restrained")) dis.push("Restrained: Disadvantage");
     if (o.spell && has(on.traits, "magic resistance")) adv.push("Magic Resistance: Advantage");
     if (ability === "dex" && !cantAct(on) && has(on.traits, "danger sense")) adv.push("Danger Sense: Advantage");
+    for (const [k, trait] of RESILIENT) if (has(on.traits, trait.toLowerCase()) && o.against?.some((x) => x.trim().toLowerCase() === k)) adv.push(`${trait}: Advantage`);
+    if (on.untrained && (ability === "str" || ability === "dex")) dis.push("Armor without training: Disadvantage");
+    for (const l of bearing(s, on)) if (l.mods?.disSaves?.includes(ability)) dis.push(`${l.name}: Disadvantage`);
     for (const l of bearing(s, on)) if (l.mods?.advSaves?.includes(ability)) adv.push(`${l.name}: Advantage`);
     const m = fold(adv, dis, o.mode), fx = rollDice(s, on, "save"), exh = exhaustion(on), cov = ability === "dex" && o.cover ? COVER[o.cover] : 0, bonus = on.saves?.[ability];
     const flat = bearing(s, on).map((l) => ({ name: l.name, n: (l.mods?.saves?.[ability] ?? 0) + (l.mods?.saveAll ?? 0) })).filter((x) => x.n), plus = flat.reduce((n, x) => n + x.n, 0);
@@ -95,6 +101,8 @@ export interface SaveInput {
   legendaryAction?: boolean;
   /** Counterspell: what the countered creature was casting with (its action by default) */
   countered?: "action" | "bonus" | "reaction";
+  /** the damage taken lowers the HP maximum, on a success too (the Wight's Life Drain); a damage type: that type's only */
+  lowersMax?: boolean | string;
 }
 /** one target's save: damage: its share before and after its defenses; conditions: the ones a failure gave it (none when immune or already in them) */
 export interface TargetSave {
@@ -288,7 +296,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
     // a rider that would change something (Moonbeam's only a shape-shifted creature)
     const rides = !!def?.fail && (def.fail !== "revert" || !!(s.lasting ?? []).some((l) => l.on === on.id && l.was));
     const lands = tired || wants.some((k) => !has(armored(s, on, by).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
-    const t = saveThrow(s, on, input.ability, input.dc, rng, { spell: magic, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !rides && hurts(share(false)) === hurts(share(true)),
+    const t = saveThrow(s, on, input.ability, input.dc, rng, { against: wants, spell: magic, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !rides && hurts(share(false)) === hurts(share(true)),
       moot: (parts.length > 0 || wants.length > 0 || tired) && !lands && !rides && hurts(share(false)) === hurts(share(true)),
       inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), heroic: (input.heroic ?? []).some((x) => find(s, x) === on),
       ...(care ? { succeeds: "Careful Spell", careful: true } : {}), ...spellThrow(def, on), ...(pressed ? { dis: ["Heightened Spell: Disadvantage", ...(spellThrow(def, on).dis ?? [])] } : {}) });
@@ -301,6 +309,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       const l = land(s, on, parts, rng, { halve: x === "half" });
       Object.assign(out, { damage: { amount: l.amount, dealt: l.dealt }, dropped: l.dropped });
       line += ` ${evasion ? "Evasion: half. " : x === "half" ? "Half: " : ""}${l.text}`;
+      line += drain(s, on, l.dealt, parts, input.lowersMax); // the Wight's Life Drain
     }
     if (!t.saved && (wants.length || tired) && inPlay(on)) {
       const given = wants.filter((k) => !has(armored(s, on, by).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));

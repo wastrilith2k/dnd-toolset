@@ -18,7 +18,7 @@ The owner's call (2026-12-03, completion.md Q26): build the gaps an ordinary fig
 | Polymorph | the app swaps the combatant's AC, attacks, size and saves, and keeps the old ones; `effect` `custom` with `concentration` holds the spell |
 | Animal Shapes | as Polymorph |
 | Shapechange, True Polymorph | as Polymorph |
-| Mirror Image | the model rolls a d6 for each duplicate (`roll`, from C15) before an `attack`, and doesn't call `attack` when a duplicate takes the hit |
+| Mirror Image | the model rolls a d6 for each duplicate (`roll`) before an `attack`, and doesn't call `attack` when a duplicate takes the hit |
 | Sanctuary | before targeting the warded creature, `save` (WIS) for the attacker; on a failure choose another target |
 | Warding Bond | `effect` `custom` for the +1 AC and saves and the Resistance; after damage, `damage` the same amount on the caster |
 | Ready: a readied spell | `effect` `custom` with `concentration` holds it; cast it as the reaction later with `free: true` and spend the slot yourself |
@@ -34,4 +34,4 @@ The owner's call (2026-12-03, completion.md Q26): build the gaps an ordinary fig
 | Boon of Combat Prowess | the app applies the hit's damage with `damage` after a miss |
 | Boon of Fate | the app adjusts the one roll's outcome |
 | Boon of Irresistible Offense | the app adds the extra damage with `damage`, and says Resistance doesn't apply |
-| Boon of Spell Recall | `roll` (C15) the d4; on a 4 or the slot's level, cast with `free: true` |
+| Boon of Spell Recall | `roll` the d4; on a 4 or the slot's level, cast with `free: true` |

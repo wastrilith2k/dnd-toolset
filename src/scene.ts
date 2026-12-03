@@ -42,7 +42,18 @@ export const defended = (on: Combatant, parts: { amount: number; type: string }[
  * same hit's earlier damage and concentration save (a smite after its hit). amount: the parts' sum after any halving, before the defenses;
  * dealt: what landed; conc: the concentration save made. text: what landed, its HP, the marks that can move off it once it drops, and the saves */
 export function land(s: Scene, on: Combatant, parts: { amount: number; type: string }[], rng: Rng, o: { halve?: boolean; crit?: boolean; knockOut?: boolean; prior?: { dealt: number; conc?: { total?: number } } } = {}) {
-  const before = on.hp, h = defended(armored(s, on), parts, o.halve), hit = applyDamage(on, h.amount), lost = hit.lost;
+  const before = on.hp, h = defended(armored(s, on), parts, o.halve);
+  // the Resistance cantrip: damage of its type taken falls by its die, once a turn
+  let eased = "";
+  for (const l of (s.lasting ?? []).filter((x) => x.on === on.id && x.reduce && parts.some((p) => p.amount > 0 && p.type.trim().toLowerCase() === x.reduce!.type))) {
+    const key = `${on.id}:${l.name}`;
+    if (h.amount <= 0 || s.turn?.warded?.includes(key)) continue;
+    const less = Math.min(h.amount, roll(l.reduce!.dice, rng).total);
+    h.amount -= less;
+    eased += ` ${l.name}: ${less} less.`;
+    if (s.turn) s.turn.warded = [...(s.turn.warded ?? []), key];
+  }
+  const hit = applyDamage(on, h.amount), lost = hit.lost;
   let dropped = hit.dropped, fort = "";
   // Knocking Out a Creature: a melee attack that would reduce it to 0 HP leaves 1 HP and the Unconscious condition, which ends at a Short Rest, on any
   // healing, or with first aid (a DC 10 Wisdom (Medicine) check)
@@ -87,12 +98,26 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
   const hurt = h.amount > 0 ? (s.lasting ?? []).filter((l) => l.on === on.id && l.hurtEnds) : [];
   const broke = hurt.map((l) => ` ${l.name} ends on ${on.name} (damage).`).join("") + endLasting(s, (l) => hurt.includes(l));
   return { amount: h.halved, dealt: h.amount, dropped, ...(c.conc ? { conc: c.conc } : {}),
-    text: `${h.amount} dealt${h.note}.${fort} ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${regen}${moves}${c.text}${again}${broke}` };
+    text: `${h.amount} dealt${h.note}.${eased}${fort} ${on.name} ${on.hp}/${on.maxHp} HP${dropped ? ", down" : ""}.${dying}${regen}${moves}${c.text}${again}${broke}` };
 }
 
 /** c's own d20 from the model, refused for a creature that isn't a player once the scene marks any (`player`): the tool rolls the rest's dice */
 export const notPlayer = (s: Scene, c: Combatant): { error: string } | undefined =>
   s.combatants.some((x) => x.player) && !c.player ? { error: `${c.name} isn't a player character: the tool rolls its dice (d20 is a player's own).` } : undefined;
+
+/** on's HP maximum lowered by a drain of dealt damage, never below 1, until a Long Rest or Greater Restoration (mutates on): Harm, Life Drain */
+export function lowerMax(on: Combatant, dealt: number): string {
+  const loss = Math.min(dealt, on.maxHp - 1);
+  if (loss <= 0) return "";
+  on.maxHp -= loss;
+  on.maxHpLoss = (on.maxHpLoss ?? 0) + loss;
+  on.hp = Math.min(on.hp, on.maxHp);
+  return ` ${on.name}'s HP maximum falls by ${loss} to ${on.maxHp}.`;
+}
+
+/** a drain after damage (mutates on): all of what was dealt, or one type's share of it. ponytail: a halved mixed hit counts the type before the halving, capped at what was dealt */
+export const drain = (s: Scene, on: Combatant, dealt: number, parts: { amount: number; type: string }[], by: boolean | string | undefined): string =>
+  by ? lowerMax(on, typeof by === "string" ? Math.min(dealt, defended(armored(s, on), parts.filter((x) => x.type.trim().toLowerCase() === by.trim().toLowerCase())).amount) : dealt) : "";
 
 /** the retaliation of on's effects (Fire Shield) on by, who hit on with a melee attack roll from within 5 ft (mutates s): text */
 export function retaliate(s: Scene, by: Combatant, on: Combatant, rng: Rng): string {

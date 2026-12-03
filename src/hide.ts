@@ -27,7 +27,7 @@ export function resolveHide(scene: Scene, input: HideInput, rng: Rng = Math.rand
   // the action, or a Rogue's Cunning Action (a Bonus Action)
   if (input.cunning && !has(c.traits, "cunning action") && !has(c.traits, "nimble escape")) return { error: `${c.name} has no Cunning Action or Nimble Escape (the trait).` };
   const spent = structuredClone(scene), me = find(spent, c.id)!;
-  const taken = input.cunning ? takeBonus(spent, me, "Cunning Action") : takeAction(spent, me, "Hide", input.extraAction, true);
+  const taken = input.cunning ? takeBonus(spent, me, has(me.traits, "cunning action") ? "Cunning Action" : "Nimble Escape") : takeAction(spent, me, "Hide", input.extraAction, true);
   if (taken) return taken;
   const r = resolveCheck(spent, { who: c.id, ability: "dex", skill: "Stealth", dc: 15, d20: input.d20, mode: input.mode, inspired: input.inspired }, rng);
   if ("error" in r) return r;

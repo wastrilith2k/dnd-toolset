@@ -11,10 +11,10 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 | Dragonborn: Damage Resistance | 19682 | `app` | `resist` on the sheet |
 | Dragonborn: Draconic Flight | 19691 | `excluded` | distances |
 | Dwarf: Dwarven Resilience (Poison Resistance) | 19711 | `app` | `resist` on the sheet |
-| Dwarf: Dwarven Resilience (Advantage on saves against Poisoned) | 19711 | `gap` | no Advantage tied to the condition a save gives; `mode` is the model's to remember |
+| Dwarf: Dwarven Resilience (Advantage on saves against Poisoned) | 19711 | `tool` | the trait: Advantage on a `save` whose `conditions` or effect would give Poisoned, and on its repeat saves [run] |
 | Dwarf: Dwarven Toughness | 19714 | `app` | the sheet's `maxHp` |
 | Dwarf: Stonecunning | 19717 | `excluded` | senses |
-| Elf: Fey Ancestry (Advantage on saves against Charmed) | 19783 | `gap` | as Dwarven Resilience |
+| Elf: Fey Ancestry (Advantage on saves against Charmed) | 19783 | `tool` | as Dwarven Resilience, for Charmed [run] |
 | Elf: Trance | 19788 | `tool` | trait: Sleep never puts it to sleep; the 4-hour Long Rest is the app's |
 | Elf: Elven Lineage spells (Drow, High Elf, Wood Elf) | 19732 | `tool` | `uses` entries with the spells' names pay before a slot |
 | Elf: Keen Senses | 19786 | `app` | the sheet's `skills` |
@@ -27,7 +27,7 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 | Goliath: Giant Ancestry, Cloud's Jaunt | 19842 | `excluded` | distances |
 | Goliath: Large Form | 19872 | `generic` | `effect` `custom` `advChecks: ["str"]`, `rounds: 100`, `bonusAction` |
 | Goliath: Powerful Build | 19880 | `generic` | `mode: "advantage"` on the `check` that ends Grappled |
-| Halfling: Brave (Advantage on saves against Frightened) | 19891 | `gap` | as Dwarven Resilience |
+| Halfling: Brave (Advantage on saves against Frightened) | 19891 | `tool` | as Dwarven Resilience, for Frightened [run] |
 | Halfling: Luck | 19896 | `tool` | trait "Halfling Luck": a natural 1 on a D20 Test is rerolled, a player's own `d20` too [run] |
 | Halfling: Halfling Nimbleness, Naturally Stealthy | 19893 | `excluded` | positions |
 | Human: Resourceful | 19910 | `generic` | `inspire` with `heroic: true` after a Long Rest |
@@ -47,8 +47,8 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 | Savage Attacker | 20064 | `tool` | trait: weapon damage dice rolled twice, once a turn [run] |
 | Skilled | 20072 | `app` | the sheet's `skills` |
 | Ability Score Improvement | 20083 | `app` | the sheet |
-| Grappler: Punch and Grab (damage and a grapple on one Unarmed Strike) | 20092 | `gap` | `grapple` is always its own attack |
-| Grappler: Attack Advantage against a creature it grapples | 20092 | `gap` | the tool knows who holds whom but adds nothing; `mode` is the model's to remember |
+| Grappler: Punch and Grab (damage and a grapple on one Unarmed Strike) | 20092 | `tool` | `grapple` `punch` after the Unarmed Strike's hit this turn: no further attack, once a turn [run] |
+| Grappler: Attack Advantage against a creature it grapples | 20092 | `tool` | the trait: `attack` has Advantage against a creature it grapples [run] |
 | Grappler: Fast Wrestler | 20092 | `excluded` | distances |
 
 ## Fighting Style feats
@@ -57,8 +57,8 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 |---|---|---|---|
 | Archery | 20111 | `app` | the sheet's `toHit` |
 | Defense | 2533 | `app` | the sheet's `ac` |
-| Great Weapon Fighting (a 1 or 2 on a damage die counts as 3) | 20124 | `gap` | the tool rolls the damage and has no floor on a die |
-| Two-Weapon Fighting (the modifier on the off-hand damage) | 20134 | `gap` | `offhand` always strips a positive modifier; without `offhand` the Bonus Action isn't taken |
+| Great Weapon Fighting (a 1 or 2 on a damage die counts as 3) | 20124 | `tool` | the trait, on an attack with `twoHanded`: the weapon's 1s and 2s count as 3 [run] |
+| Two-Weapon Fighting (the modifier on the off-hand damage) | 20134 | `tool` | the trait: `attack` `offhand` keeps the modifier [run] |
 
 ## Epic Boon feats
 

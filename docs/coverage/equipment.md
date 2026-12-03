@@ -40,7 +40,7 @@ Part of the [coverage table](index.md): the status key is there. Magic items are
 |---|---|---|---|
 | Armor Class from armor, DEX caps | 20950 | `app` | the sheet's `ac` |
 | Shield: +2 AC | 20989 | `app` | in `ac`, with `shield` set so Mage Armor keeps it and Martial Arts is refused |
-| Armor training: Disadvantage on STR and DEX D20 Tests, no spells | 20952 | `gap` | `armor` is a flag only: nothing gives the Disadvantage or refuses the spell |
+| Armor training: Disadvantage on STR and DEX D20 Tests, no spells | 20952 | `tool` | `untrained` on the combatant: Disadvantage on STR and DEX attacks, saves and checks, and spells refused [run] |
 | Heavy armor's Strength requirement | 21004 | `excluded` | Speed |
 | Stealth Disadvantage | 21006 | `app` | `mode: "disadvantage"` on `hide` and Stealth checks |
 | Donning and doffing | 20994 | `app` | time |
@@ -59,7 +59,7 @@ Part of the [coverage table](index.md): the status key is there. Magic items are
 | Net | 21536 | `generic` | `save` (DEX, Restrained); `check` `ends: "Restrained"` (DC 10 Athletics) frees it |
 | Caltrops, Ball Bearings, Hunting Trap | 21614 | `generic` | `save` with `damage` and `conditions` |
 | Manacles, Chain, Rope, Lock | 21502 | `generic` | `check` against the item's DC |
-| Healer's Kit: Stable without a check | 21842 | `gap` | `check` `stabilize` always rolls; `restore` Spare the Dying wants a caster |
+| Healer's Kit: Stable without a check | 21842 | `tool` | `check` `stabilize` with `kit`: Stable with no check, a listed use spent [run] |
 | Torch as a weapon | 21860 | `app` | an `attacks` entry (1 fire) |
 | Spell Scroll | 21776 | `generic` | the spell's own tool with `free: true`; a `check` when the level is too high |
 | Spellcasting focus, component pouch | 21722 | `app` | components aren't modelled |

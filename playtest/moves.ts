@@ -47,6 +47,10 @@ export function mover(random: () => number) {
       if (needy.maxHpLoss || needy.exhaustion) return { tool: "restore", input: { caster, target, spell: "Greater Restoration", remove: needy.maxHpLoss ? "HP maximum" : "Exhaustion", ...flag(0.1, "free") } };
       return { tool: "restore", input: { caster, target, spell: pick(["Lesser Restoration", "Greater Restoration"]), remove: pick(["Blinded", "Deafened", "Paralyzed", "Poisoned", "Charmed"]) } };
     }
+    if (chance(0.01)) return { tool: "roll", input: { dice: pick(["1d10", "1d6", "1d8", "2d8+3"]), reason: "Confusion" } };
+    if (chance(0.01)) return { tool: "damage", input: { targets: [any().name], source: "Power Word Kill", by: actor().name, ...flag(0.5, "free") } };
+    if (turn?.id === "fighter" && turn.attacks && chance(0.08)) return chance(0.5) ? { tool: "attack", input: { attacker: turn.name, attack: "Unarmed Strike", target: other(turn).name } } : { tool: "grapple", input: { attacker: turn.name, target: s.turn?.unarmed ? all.find((c) => c.id === s.turn!.unarmed)!.name : other(turn).name, punch: true } };
+    { const down = all.find((x) => x.hp <= 0 && !x.dead && x.deathSaves && !x.stable); if (down && chance(0.05)) return { tool: "check", input: { who: actor().name, ability: "wis", stabilize: down.name, kit: true, ...flag(0.5, "extraAction") } }; }
     // the actions with no tool of their own, mostly by whoever's turn it is
     if (chance(0.04)) {
       const by = actor(), action = pick(["Dash", "Disengage", "Help", "Help", "Ready", "Search", "Utilize", "Magic", "Bonus Action", "Reaction"]), trait = by.traits?.length ? pick(by.traits) : undefined;
@@ -102,7 +106,7 @@ export function mover(random: () => number) {
         : pick(["Turn Undead", "Divine Spark", "Fear", "Gore", "Wing Buffet", "Fire Breath", "Pit Trap", "Channel Divinity", "Dread Aura"]);
       return { tool: "save", input: {
         targets: targets(), dc: int(8, 19), source, ...maybe(0.9, "by", () => by.name), ...(table ? {} : { ability: ability(), ...maybe(0.5, "damage", () => [{ dice: "2d6", type: pick(["fire", "necrotic", "cold"]) }]),
-          ...maybe(0.5, "conditions", () => [pick(conditions)]), ...flag(0.3, "spell"), ...flag(0.2, "concentration"), ...flag(0.15, "repeat"),
+          ...maybe(0.5, "conditions", () => [pick(conditions)]), ...flag(0.3, "spell"), ...maybe(0.3, "lowersMax", () => pick<boolean | string>([true, "necrotic"])), ...flag(0.2, "concentration"), ...flag(0.15, "repeat"),
           ...maybe(0.1, "until", () => pick(["start", "end"])), ...maybe(0.1, "rounds", () => int(1, 12)), ...flag(0.1, "hurtEnds") }),
         ...maybe(0.2, "level", () => int(1, 5)), ...(by.metamagic ? meta(0.2) : {}), ...maybe(0.1, "careful", () => [any().name]), ...flag(0.1, "cast"), ...flag(0.07, "free"),
         ...flag(0.15, "extraAction"), ...maybe(0.08, "indomitable", () => [any().name]), ...maybe(0.08, "heroic", () => [any().name]), ...maybe(0.08, "inspired", () => [any().name]),
@@ -120,7 +124,7 @@ export function mover(random: () => number) {
       }
       return { tool: "effect", input: {
         caster: by.name, name: def.name, ...maybe(0.7, "targets", targets), ...maybe(0.25, "level", () => int(1, 6)), ...maybe(0.85, "dc", () => int(10, 18)),
-        ...maybe(0.5, "mod", () => int(-1, 5)), ...maybe(0.7, "skill", () => "Stealth"), ...(by.metamagic ? plain(meta(0.2)) : {}), ...flag(0.15, "extraAction"), ...flag(0.07, "free"),
+        ...maybe(0.5, "mod", () => int(-1, 5)), ...maybe(0.7, "skill", () => "Stealth"), ...maybe(0.7, "damageType", () => pick(["fire", "slashing", "piercing", "bludgeoning"])), ...(by.metamagic ? plain(meta(0.2)) : {}), ...flag(0.15, "extraAction"), ...flag(0.07, "free"),
       } };
     }
     if (slice(7)) {

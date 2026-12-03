@@ -12,6 +12,7 @@ const list = (c: Combatant) => (c.slots ?? []).map((x) => `${x.left}/${x.max} le
 /** a spell of level cast by by (mutates s): this turn's one slot (economy.ts), then, when the scene has its slots, one of that level, Pact Magic's
  * first (a Short Rest brings it back). Nothing for a cantrip (level 0) or a free casting (a feature or an item pays). text: " Level 3 slot spent (0 left)." */
 export function castSlot(s: Scene, by: Combatant, what: string, level: number, free?: boolean, lowest?: number, quick?: boolean): { error: string } | { text: string } {
+  if (by.untrained && (level > 0 || lowest !== undefined)) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   const rule = spellRule(s, by, what, level, quick); // a free casting is still a casting
   if (rule) return rule;
   if (free || level < 1) return { text: "" };

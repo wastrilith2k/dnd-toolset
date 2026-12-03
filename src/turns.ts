@@ -4,7 +4,7 @@
 // 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { inPlay } from "./conditions.ts";
+import { has, inPlay } from "./conditions.ts";
 import { checkActs, endLasting } from "./lasting.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
@@ -14,7 +14,7 @@ import type { Combatant, Lasting, Outcome, Scene } from "./types.ts";
 /** l's repeat save on on (mutates s): a success ends l on on; a failure of one with then turns its conditions into those (Sleep's Unconscious),
  * with no more saves. text, " Hold Person: Orc WIS save ...: success. Hold Person ends on Orc. ..." */
 function repeatSave(s: Scene, on: Combatant, l: Lasting, rng: Rng): string {
-  const t = saveThrow(s, on, l.repeat!.ability, l.repeat!.dc, rng, { spell: !!l.repeat!.magic, dis: l.repeat!.dis ? ["Heightened Spell: Disadvantage"] : [] }) as Thrown; // no player's faces: never an error
+  const t = saveThrow(s, on, l.repeat!.ability, l.repeat!.dc, rng, { against: l.conditions, spell: !!l.repeat!.magic, dis: l.repeat!.dis ? ["Heightened Spell: Disadvantage"] : [] }) as Thrown; // no player's faces: never an error
   if (t.saved) return ` ${l.name}: ${t.text}. ${l.name} ends on ${on.name}.${endLasting(s, (x) => x === l)}`;
   if (!l.then) return ` ${l.name}: ${t.text}.`;
   const next = l.then, held = (s.lasting ?? []).filter((x) => x !== l && x.on === on.id).flatMap((x) => x.conditions ?? []).map((k) => k.toLowerCase());
@@ -49,7 +49,7 @@ export function endTurn(s: Scene, who: Combatant, rng: Rng): string {
 export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
   let text = "";
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.temp)) {
-    if ((who.tempHp ?? 0) >= l.temp!) continue;
+    if ((who.tempHp ?? 0) >= l.temp! || has(who.traits, "swarm")) continue; // a swarm gains none
     who.tempHp = l.temp!;
     text += ` ${l.name}: ${who.name} has ${l.temp} temporary HP.`;
   }

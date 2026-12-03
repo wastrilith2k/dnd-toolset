@@ -20,6 +20,10 @@ export type Mastery = "Cleave" | "Graze" | "Nick" | "Push" | "Sap" | "Slow" | "T
 export interface Attack { name: string; toHit: number; damage: Damage[]; spell?: boolean; beams?: number; mastery?: Mastery; mod?: number; ranged?: boolean; finesse?: boolean;
   /** the ability the attack uses (a thrown Javelin's STR): Rage's damage is for Strength attacks. Left out: a Finesse weapon uses the higher of STR and DEX, a melee weapon STR, a ranged one DEX */
   ability?: Ability;
+  /** a Two-Handed or Versatile weapon held in two hands (Great Weapon Fighting) */
+  twoHanded?: boolean;
+  /** a hit lowers the target's HP maximum by the damage taken (Life Drain); a damage type: by that type's damage only (a golem's acid) */
+  lowersMax?: boolean | string;
   /** the Light property: when set (true or false), the off-hand attack is checked against it */
   light?: boolean }
 
@@ -96,6 +100,8 @@ export interface Combatant {
   player?: boolean;
   /** HP maximum lost to Harm until a Long Rest or Greater Restoration */
   maxHpLoss?: number;
+  /** wearing armor it lacks training with: Disadvantage on STR and DEX D20 Tests, no spells */
+  untrained?: boolean;
   /** healed by Prayer of Healing since its last Long Rest (heal.ts) */
   prayed?: true;
   /** the Metamagic that lasts as long as that concentration does: Extended (Advantage on the saves to keep it), Heightened's target (an id:
@@ -148,7 +154,7 @@ export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: strin
 export interface Mods {
   attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true; /** weapons only: not an Unarmed Strike or a Beast form's attacks */ weapon?: true; /** attacks using Strength (Rage) */ strength?: true };
   /** Haste: one more action each turn (one attack, Hide, ...) and lethargy when it ends; Faerie Fire's glow: nothing from the Invisible condition */
-  haste?: true; noInvisible?: true; /** Disadvantage on all its D20 Tests (Resurrection's toll on its caster) */ d20dis?: true; ac?: number; acMin?: number; base?: number; baseDex?: number;
+  haste?: true; noInvisible?: true; /** it sees the Invisible; Disadvantage on those saves and checks; its weapon damage falls by this die (Reduce) */ seesInvisible?: true; disSaves?: Ability[]; disChecks?: Ability[]; shrink?: string; /** Disadvantage on all its D20 Tests (Resurrection's toll on its caster) */ d20dis?: true; ac?: number; acMin?: number; base?: number; baseDex?: number;
   against?: "advantage" | "disadvantage"; advSaves?: Ability[]; advMelee?: true; resist?: string[]; immune?: string[];
   /** check: dice on its ability checks (with skill: that skill's only: Guidance); advChecks: Advantage on those abilities' checks */
   check?: { dice: string; skill?: string }; advChecks?: Ability[];
@@ -179,6 +185,8 @@ export interface Lasting {
   /** Help: its maker doesn't benefit from it; helpCheck: the helped creature's next check with this skill ("": any) has Advantage */
   allyOnly?: true;
   helpCheck?: string;
+  /** damage of this type taken by the bearer falls by this die, once a turn (the Resistance cantrip) */
+  reduce?: { dice: string; type: string };
   /** a penalty to D20 Tests that a Long Rest lowers by 1 (Raise Dead's -4): the effect's mods say it */
   penalty?: number;
   /** its HP maximum bonus (Aid): the bearer's maximum and current HP rose by it, and fall when it ends */
@@ -231,6 +239,10 @@ export interface Turn {
   hasted?: true;
   /** the actor has taken the Disengage action: no Opportunity Attacks on it for the rest of the turn */
   disengaged?: true;
+  /** once-a-turn damage reductions used (by creature and effect); the creature the actor's Unarmed Strike last hit; Punch and Grab used */
+  warded?: string[];
+  unarmed?: string;
+  punched?: true;
   /** the attackers who used Savage Attacker this turn; the once-a-turn extra dice used (by id and name) */
   savage?: string[];
   once?: string[];

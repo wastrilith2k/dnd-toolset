@@ -20,11 +20,11 @@ How to read the statuses here:
 | Fire Bolt, Poison Spray, Produce Flame, Starry Wisp | 26980 | `tool` | the sheet's attack; Starry Wisp's "no Invisible" isn't applied |
 | Guidance | 27731 | `tool` | `effect` by name, `skill`: 1d4 on that skill's checks [run] |
 | Ray of Frost | 30095 | `tool` | `attack` by name; the Speed drop is said |
-| Resistance (1d4 off one damage type, once a turn) | 30255 | `gap` | no mod reduces damage by a die |
+| Resistance (1d4 off one damage type, once a turn) | 30255 | `tool` | `effect` `Resistance` with `damageType`: 1d4 off that damage, once a turn [run] |
 | Sacred Flame | 30367 | `tool` | `save` by name; cover doesn't help |
 | Shillelagh, True Strike | 30687 | `app` | the sheet's weapon attack entry with the spell's ability and dice |
 | Shocking Grasp | 30725 | `tool` | `attack` by name: no Opportunity Attacks until its next turn |
-| Sorcerous Burst | 30885 | `gap` | the sheet's attack; the exploding 8s aren't rolled |
+| Sorcerous Burst | 30885 | `tool` | an `attack` by that name: each 8 adds a d8, up to `checks.cha` [run] |
 | Spare the Dying | 30906 | `tool` | `restore` by name: Stable. [run] |
 | Vicious Mockery | 31948 | `tool` | `save` by name: Disadvantage on its next attack roll |
 | Dancing Lights, Druidcraft, Elementalism, Light, Mage Hand, Mending, Message, Minor Illusion, Prestidigitation, Thaumaturgy | 25772 | `excluded` | narration and utility |
@@ -88,7 +88,7 @@ How to read the statuses here:
 | Dragon's Breath | 26308 | `generic` | `save` (DEX, 3d6 of the chosen type) each use; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Enhance Ability | 26475 | `generic` | `custom` `advChecks`, `concentration` |
 | Enlarge/Reduce: Enlarge | 26492 | `tool` | `effect` `name: "Enlarge"`: +1d4 weapon damage, STR Advantage; `dc` for an unwilling creature's CON save |
-| Enlarge/Reduce: Reduce | 26492 | `gap` | a negative weapon die isn't representable (`custom` `damage` takes positive dice, `-1` is accepted and does nothing); a creature's size isn't tracked here |
+| Enlarge/Reduce: Reduce | 26492 | `tool` | `effect` `Reduce` (`dc` for an unwilling target): weapon damage 1d4 less, at least 1; Disadvantage on STR checks and saves. A creature's size is the app's [run] |
 | Flame Blade | 27035 | `app` | the sheet's attack entry; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Flaming Sphere | 27076 | `tool` | `save` by name; the later call is a Bonus Action |
 | Heat Metal | 27927 | `generic` | `damage` 2d8 fire each turn (its Bonus Action isn't taken); concentration: `save` `concentration` or `effect` `custom` `concentration` |
@@ -104,7 +104,7 @@ How to read the statuses here:
 | Protection from Poison | 30028 | `generic` | `end` Poisoned, `custom` `resist: ["poison"]`; the Advantage is `mode` |
 | Ray of Enfeeblement | 30076 | `generic` | `save` (CON); the weakened damage and STR Disadvantage are the model's |
 | Scorching Ray | 30392 | `tool` | `attack` by name: three rays and one a level, each its own call |
-| See Invisibility | 30520 | `gap` | the tool still gives the Invisible creature its benefit against the seer |
+| See Invisibility | 30520 | `tool` | `effect` `See Invisibility`: Invisible gives nothing against the caster [run] |
 | Shatter | 30641 | `tool` | `save` by name: a Construct has Disadvantage |
 | Shining Smite | 30709 | `tool` | `smite`: Advantage against the target on concentration |
 | Silence | 30746 | `app` | no Verbal spells and Thunder immunity inside are the app's; concentration: `save` `concentration` or `effect` `custom` `concentration` |
@@ -123,7 +123,7 @@ How to read the statuses here:
 | Animate Dead | 23980 | `app` | the undead are combatants of the app's |
 | Beacon of Hope | 24542 | `generic` | `custom` `advSaves: ["wis"]`; Advantage on death saves is `mode`; the maximum healing isn't done |
 | Bestow Curse | 24574 | `generic` | `save` (WIS); the curse's effect through `custom` or `mode` |
-| Blink | 24704 | `gap` | the d6 at the end of each turn is a bare die |
+| Blink | 24704 | `generic` | `roll` the d6 at the end of each turn; the vanishing is the app's |
 | Call Lightning | 24759 | `tool` | `save` by name; later bolts are the Magic action |
 | Conjure Animals | 25203 | `generic` | `save` (DEX, 3d10 slashing) when a creature is near the pack; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Counterspell | 25599 | `tool` | `save` by name: the caster's CON save; on a failure the spell has no effect and its slot isn't expended; spends the reaction and a slot [run] |
@@ -153,7 +153,7 @@ How to read the statuses here:
 | Black Tentacles | 24614 | `generic` | `save` (STR, 3d6 bludgeoning, Restrained, `concentration`) |
 | Blight | 24612 | `tool` | `save` by name: a Plant fails |
 | Charm Monster | 24834 | `generic` | `save` (WIS, Charmed, `by`) |
-| Confusion | 25164 | `gap` | `save` (WIS, `repeat`); the d10 each turn is a bare die |
+| Confusion | 25164 | `generic` | `save` (WIS, `repeat`), then `roll` the d10 each turn |
 | Conjure Minor Elementals | 25315 | `generic` | `custom` `damage: { dice: "2d8" }`, `concentration` |
 | Conjure Woodland Beings | 25331 | `generic` | `save` (WIS, 5d8 force); concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Death Ward | 25850 | `generic` | `custom` `ward: true` [run] |
@@ -223,7 +223,7 @@ How to read the statuses here:
 | Divine Word | 26184 | `generic` | `save` (CHA), then `condition` by the creature's HP; killing one at 20 HP or fewer is `damage` |
 | Finger of Death | 26946 | `tool` | `save` by name |
 | Fire Storm | 27018 | `tool` | `save` by name |
-| Prismatic Spray | 29705 | `gap` | `save` (DEX); the d8 for each creature's ray is a bare die |
+| Prismatic Spray | 29705 | `generic` | `roll` each creature's d8, then `save` (DEX) with that ray's damage |
 | Regenerate | 30111 | `generic` | `heal` `dice: "4d8+15"`; the 1 HP a turn needs `regenerate` set by the app |
 | Resurrection | 30270 | `tool` | `restore` by name: all HP, the -4 penalty a Long Rest lowers, 1 fewer Exhaustion level; dead 365 days or longer taxes its caster (no spells and Disadvantage on D20 Tests until a Long Rest) [run] |
 | Arcane Sword, Forcecage, Simulacrum | 24314 | `app` | an attack entry, a barrier, a combatant of the app's |
@@ -242,7 +242,7 @@ How to read the statuses here:
 | Incendiary Cloud | 28284 | `generic` | `save` (DEX, 10d8 fire); concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Maze | 28935 | `generic` | `check` (INT, DC 20) to leave; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Mind Blank | 29044 | `generic` | `custom` `immune: ["charmed"]`, `resist: ["psychic"]` (Immunity to a damage type has no mod) |
-| Power Word Stun | 29669 | `gap` | `condition` puts Stunned on with no save, but can't hold the repeat save that ends it [run] |
+| Power Word Stun | 29669 | `tool` | `effect` `Power Word Stun` (`dc`): 150 HP or fewer is Stunned with a CON save at the end of each of its turns; else the text says Speed 0 [run] |
 | Sunburst | 31294 | `tool` | `save` by name: Blinded, a CON save each turn |
 | Tsunami | 31864 | `generic` | `save` (STR, 6d10 bludgeoning); concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Antimagic Field | 24153 | `app` | suppressing spells and magical effects is the app's |
@@ -256,7 +256,7 @@ How to read the statuses here:
 | Mass Heal | 28879 | `generic` | `heal` `amount` for each creature (700 shared), then `end` on Blinded, Deafened, Poisoned |
 | Meteor Swarm | 29024 | `tool` | `save` by name |
 | Power Word Heal | 29611 | `generic` | `heal` `amount` (all its HP), then `end` on its conditions |
-| Power Word Kill | 29656 | `gap` | no tool kills outright (100 HP or fewer); 12d12 psychic otherwise is `damage` |
+| Power Word Kill | 29656 | `tool` | `damage` `source: "Power Word Kill"` with `by`: 100 HP or fewer dies, else 12d12 [run] |
 | Prismatic Wall | 29770 | `generic` | `save` for each layer crossed |
 | Shapechange, True Polymorph | 30614 | `deferred` | as Polymorph |
 | Storm of Vengeance | 31143 | `generic` | `save` and `damage` by the round; concentration: `save` `concentration` or `effect` `custom` `concentration` |
