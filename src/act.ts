@@ -5,7 +5,7 @@
 import { cantAct, has, title } from "./conditions.ts";
 import { takeAction, takeBonus, takeMagic } from "./economy.ts";
 import { bearing } from "./lasting.ts";
-import { find, names } from "./scene.ts";
+import { beginTurn, find, names } from "./scene.ts";
 import { spendUse, usesOf } from "./uses.ts";
 import type { Outcome, Scene } from "./types.ts";
 
@@ -13,6 +13,10 @@ export const ACTS = ["Dash", "Disengage", "Help", "Ready", "Search", "Study", "U
 /** what Haste's extra action takes besides one attack and Hide */
 const HASTE = ["Dash", "Disengage", "Utilize"];
 const CUNNING = ["Dash", "Disengage"];
+/** what a feature lets be taken as a Bonus Action, for the ones the tool knows (Hide is the hide tool's) */
+const GRANTS: Record<string, string[]> = { "cunning action": CUNNING, "nimble escape": ["Disengage"] };
+/** features with their own tool, which spends them */
+const OWN_TOOL = ["rage", "action surge", "second wind", "lay on hands", "channel divinity", "bardic inspiration", "wild shape"];
 
 /** who's action (ACTS). bonus: as a Bonus Action, with feature (or Cunning Action for Dash and Disengage); feature: what grants a Bonus Action or a
  * Reaction (a trait, or an entry in uses, which it spends); target: Help's enemy (the next attack roll on it by another creature has Advantage);
@@ -27,12 +31,20 @@ export function resolveAct(scene: Scene, input: ActInput): Outcome<{ who: string
   if (stuck) return { error: `${c.name} is ${title(stuck)}: it can't act.` };
   if (s.turn?.tracked && s.turn.actor !== c.id && action !== "Reaction") return { error: `It's not ${c.name}'s turn: ${action} is taken on its own turn.` };
   const feature = input.feature?.trim() || undefined;
-  const owns = feature ? has(c.traits, feature.toLowerCase()) || !!usesOf(c, feature) : false;
+  if (feature && OWN_TOOL.includes(feature.toLowerCase())) return { error: `${feature} has its own tool, which spends it: use that.` };
+  const readied = feature?.toLowerCase() === "ready" && action === "Reaction"; // the readied action, taken
+  const owns = feature ? readied || has(c.traits, feature.toLowerCase()) || !!usesOf(c, feature) : false;
   if (feature && !owns) return { error: `${c.name} has no "${feature}" (a trait, or an entry in uses).` };
   const target = input.target === undefined ? undefined : find(s, input.target), ally = input.ally === undefined ? undefined : find(s, input.ally);
   if (input.target !== undefined && !target) return { error: `No combatant "${input.target}". In the scene: ${names(s)}.` };
   if (input.ally !== undefined && !ally) return { error: `No combatant "${input.ally}". In the scene: ${names(s)}.` };
-  if (action === "Help" && !target && !ally) return { error: "Help names a target (an enemy: the next attack roll on it by another creature has Advantage) or an ally (its next check, with skill)." };
+  if (action === "Help") {
+    if (!target === !ally) return { error: "Help is one of two: a target (an enemy: the next attack roll on it by another creature has Advantage) or an ally (its next check with the skill you help with)." };
+    if (target === c || ally === c) return { error: "Help is for others: not the helper itself." };
+    if (ally && !input.skill?.trim()) return { error: "Helping a check names the skill you help with (skill)." };
+  }
+  const granted = feature ? GRANTS[feature.toLowerCase()] : undefined;
+  if (granted && action !== "Bonus Action" && action !== "Reaction" && !granted.includes(action)) return { error: `${feature} lets only ${granted.join(" or ")} be taken as a Bonus Action (and Hide, through hide).` };
   let how: string;
   if (action === "Reaction") {
     if (!feature) return { error: "A reaction names the feature that is it (a trait, or an entry in uses)." };
@@ -63,7 +75,8 @@ export function resolveAct(scene: Scene, input: ActInput): Outcome<{ who: string
   const what = action === "Bonus Action" || action === "Reaction" ? feature! : action;
   let more = "";
   if (action === "Disengage") {
-    if (s.turn?.actor === c.id) s.turn.disengaged = true;
+    if (!s.turn) beginTurn(s, c.id); // (no turn yet: this is its turn)
+    if (s.turn!.actor === c.id) s.turn!.disengaged = true;
     more = " Its movement provokes no Opportunity Attacks for the rest of the turn.";
   }
   if (action === "Help" && target) {

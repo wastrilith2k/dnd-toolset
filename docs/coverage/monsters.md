@@ -53,7 +53,7 @@ Part of the [coverage table](index.md): the status key is there. The library hol
 | Shape-Shift (13) | 47418 | `app` | the app swaps the statistics |
 | Spellcasting (47) | 45054 | `tool` | see the stat block rule above |
 | Invisibility as an action (5) | 50420 | `generic` | `condition` `add: ["Invisible"]`, or `effect` `name: "Invisibility"` with `free` |
-| Nimble Escape (6) | 48786 | `generic` | `hide` with `cunning: true` once the app lists the "Cunning Action" trait; Disengage is narration |
+| Nimble Escape (6) | 48786 | `tool` | `act` `Disengage` with `bonus` and `feature: "Nimble Escape"`; Hide through `hide` `cunning` |
 | Divine Aid, Hurl Flame, Guiding Light and other spell-like actions | 46989 | `generic` | `heal`, `attack` or `save` with the stat block's numbers |
 | Diabolical, Demonic and Exalted Restoration | 44756 | `app` | where it revives is narration; the app removes the combatant |
 | Immutable Form (4), Amorphous (4), Incorporeal Movement (4) | 46465 | `app` | narration; nothing in the tools shape-shifts a monster |

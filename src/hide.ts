@@ -25,7 +25,7 @@ export function resolveHide(scene: Scene, input: HideInput, rng: Rng = Math.rand
   if ((scene.lasting ?? []).some((l) => l.on === c.id && l.name === "Hidden")) return { error: `${c.name} is hidden already.` };
   if (scene.turn?.tracked && scene.turn.actor !== c.id) return { error: `It's not ${c.name}'s turn: Hide is an action on its own turn.` };
   // the action, or a Rogue's Cunning Action (a Bonus Action)
-  if (input.cunning && !has(c.traits, "cunning action")) return { error: `${c.name} has no Cunning Action (the trait).` };
+  if (input.cunning && !has(c.traits, "cunning action") && !has(c.traits, "nimble escape")) return { error: `${c.name} has no Cunning Action or Nimble Escape (the trait).` };
   const spent = structuredClone(scene), me = find(spent, c.id)!;
   const taken = input.cunning ? takeBonus(spent, me, "Cunning Action") : takeAction(spent, me, "Hide", input.extraAction, true);
   if (taken) return taken;

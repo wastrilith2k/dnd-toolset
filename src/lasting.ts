@@ -426,7 +426,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   const what = [...describe(mods), ...(def.temp ? [(input.mod ?? 0) > 0 ? `${input.mod} temporary HP at the start of each of its turns` : "no temporary HP (no mod given)"] : []), ...(def.conditions ? [def.conditions.join(" and ")] : []), ...(def.repeat && def.save ? [`a ${def.save.toUpperCase()} save at the end of each of its turns ends it`] : []),
     ...(def.attackEnds ? ["it ends once the bearer makes an attack roll"] : []), ...(def.maxHp ? [`HP maximum and current HP +${def.maxHp} while it lasts`] : []), ...(def.ward ? ["the first drop to 0 HP leaves 1 HP, and it ends"] : []), ...(def.retaliate ? [`a melee attacker within 5 ft who hits it takes ${def.retaliate.dice} ${def.retaliate.type}`] : []),
     ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed; a spell it casts with a Somatic component fails 25% of the time (roll that yourself: the tools don't know components)"] : []), ...(def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
-  lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}: ${what.join("; ")}.` : `${def.name} takes hold on no one.`);
+  lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}${what.length ? `: ${what.join("; ")}` : " (recorded)"}.` : `${def.name} takes hold on no one.`);
   for (const on of took) { const t = checkActs(s, on); if (t) lines.push(t.trim()); }
   if (!took.includes(by)) { const t = checkActs(s, by).trim(); if (t) lines.push(t); } // the caster's Haste ended as it cast: Incapacitated
   text = [began, slotted, meta?.text, text, old.trim(), shown.trim(), ...lines].filter(Boolean).join(" ");

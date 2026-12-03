@@ -128,5 +128,70 @@ test("a concentration spell with no condition or modifier is recorded", async ()
   const flew = await fly.call("effect", { caster: "Tomas", name: "Fly", level: 3, targets: ["Tomas"], custom: { spellLevel: 3, concentration: true, rounds: 100 } });
   assert.equal(flew.error, undefined);
   assert.equal(c(fly.m.scene, "pc").concentrating, "Fly");
-  await fly.call("effect", { caster: "Tomas", name: "Darkness", level: 3, custom: { spellLevel: 3, concentration: true } }).catch(() => undefined);
+  delete fly.m.scene.turn!.magic; delete fly.m.scene.turn!.slot; // a later turn
+  const dark = await fly.call("effect", { caster: "Tomas", name: "Darkness", level: 3, free: true, custom: { spellLevel: 3, concentration: true } });
+  assert.equal(dark.error, undefined);
+  assert.equal(c(fly.m.scene, "pc").concentrating, "Darkness", "a new concentration replaces the old");
+  assert.doesNotMatch(String(dark.text), /: \./);
+});
+
+// from the review
+test("Resistance from a reaction doesn't stack with the target's own", async () => {
+  const p = play(mine(set(fight(), "pc", { traits: ["Superior Hunter's Defense"], resist: ["slashing"], ac: 10 }), "orc"), faces([15, 20], [10, 12]));
+  await p.call("attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas", hold: true });
+  await p.call("react", { reaction: "Superior Hunter's Defense" });
+  assert.equal(c(p.m.scene, "pc").hp, 25, "10 halved once");
+  assert.equal(p.m.scene.lasting, undefined);
+});
+
+test("Cunning Action and Nimble Escape grant only their own actions; Help is one of its two, never for the helper", async () => {
+  const rogue = () => mine(set(fight(), "pc", { traits: ["Cunning Action"] }));
+  for (const action of ["Magic", "Help", "Ready", "Utilize", "Search"]) {
+    assert.match(String((await play(rogue()).call("act", { who: "Tomas", action, bonus: true, feature: "Cunning Action", target: action === "Help" ? "Orc" : undefined })).error), /Cunning Action/, action);
+  }
+  const goblin = () => mine(set(fight(), "goblin", { traits: ["Nimble Escape"] }), "goblin");
+  assert.match(String((await play(goblin()).call("act", { who: "Goblin", action: "Dash", bonus: true, feature: "Nimble Escape" })).error), /Nimble Escape/);
+  assert.equal((await play(goblin()).call("hide", { who: "Goblin", cunning: true })).error, undefined, "Nimble Escape hides as a Bonus Action");
+  for (const input of [{ target: "Orc", ally: "Goblin" }, { ally: "Tomas", skill: "Stealth" }, { target: "Tomas" }, { ally: "Goblin" }]) {
+    assert.ok((await play(mine()).call("act", { who: "Tomas", action: "Help", ...input })).error, JSON.stringify(input));
+  }
+});
+
+test("a countered caster's action is wasted; a readied reaction can be spent; a feature with its own tool isn't spent by act", async () => {
+  const { m, call } = play(mine(set(fight(), "goblin", { slots: [{ level: 3, left: 1, max: 1 }] }), "pc"), faces([1, 20]));
+  await call("save", { targets: ["Tomas"], dc: 40, source: "Counterspell", by: "Goblin" });
+  assert.match(String((await call("save", { targets: ["Orc"], dc: 15, source: "Fireball", by: "Tomas", level: 3 })).error), /Magic action/);
+  assert.equal(c(m.scene, "pc").slots![0]!.left, 2, "its slot isn't expended");
+  const bonus = play(mine(set(fight(), "goblin", { slots: [{ level: 3, left: 1, max: 1 }] }), "pc"), faces([1, 20]));
+  await bonus.call("save", { targets: ["Tomas"], dc: 40, source: "Counterspell", by: "Goblin", countered: "bonus" });
+  assert.ok(bonus.m.scene.turn!.bonus);
+  assert.equal(bonus.m.scene.turn!.magic, undefined);
+  const readied = play(mine());
+  await readied.call("act", { who: "Tomas", action: "Ready" });
+  assert.equal((await readied.call("act", { who: "Tomas", action: "Reaction", feature: "Ready" })).error, undefined);
+  const own = play(mine(set(fight(), "pc", { uses: [{ name: "Second Wind", left: 2, max: 2 }] })));
+  assert.match(String((await own.call("act", { who: "Tomas", action: "Bonus Action", feature: "Second Wind" })).error), /its own tool/);
+});
+
+test("a reduce that isn't dice is refused; a trait written with the SRD's apostrophe matches; Disengage with no turn counts; the model is told", async () => {
+  const held = async (traits: string[]) => {
+    const p = play(mine(set(fight(), "pc", { traits, ac: 10, checks: { con: 3 } }), "orc"), faces([15, 20], [10, 12], [4, 12]));
+    await p.call("attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas", hold: true });
+    return p;
+  };
+  for (const reduce of ["-5", "1d20 adv", "1d6+99999999999999999999"]) {
+    const p = await held(["Shield Wall"]);
+    const out = await p.call("react", { reaction: "Shield Wall", reduce }).catch((e) => ({ error: String(e) }));
+    assert.ok(out.error, reduce);
+  }
+  const curly = await held(["Stone’s Endurance"]);
+  assert.equal((await curly.call("react", { reaction: "Stone's Endurance" })).error, undefined);
+  const loose = play(fight());
+  await loose.call("act", { who: "Tomas", action: "Disengage" });
+  assert.match(String((await loose.call("attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas", reaction: true })).error), /Disengage/);
+  const tools = dndTools(() => memory(fight()).session);
+  const told = (k: "react" | "attack" | "save") => `${tools[k].description} ${JSON.stringify(tools[k].inputSchema.toJSONSchema())}`;
+  assert.match(told("react"), /Stone's Endurance/);
+  assert.match(told("attack"), /Stone's Endurance|any reaction/);
+  assert.match(told("save"), /nothing to hold|Wall of Fire/);
 });

@@ -26,7 +26,7 @@ The owner's call (2026-12-03, completion.md Q26): build the gaps an ordinary fig
 | Indomitable Might (Barbarian 18) | read a STR check's total as at least the STR score |
 | Survivor, Defy Death (Champion 18) | `death_save` with `mode: "advantage"`; a roll of 18 or 19 is read as a 20 by the app |
 | Elusive (Rogue 18) | pass `mode` so no Advantage applies against the Rogue |
-| Supreme Sneak (Thief 17) | after the attack, apply the Hidden effect again |
+| Supreme Sneak (Thief 17) | after the attack, `condition` the Rogue Invisible again |
 | Stroke of Luck (Rogue 20) | the app treats the failed test as a 20 and applies the result |
 | Arcane Apotheosis (Sorcerer 20) | after the cast, give the Sorcery Points back |
 | Eldritch Master (Warlock 20) | the app sets the Pact slots back |

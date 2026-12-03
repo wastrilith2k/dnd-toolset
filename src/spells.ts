@@ -211,7 +211,7 @@ export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | 
       return ` ${on.name}'s HP maximum falls by ${loss} to ${on.maxHp}.`;
     }
     case "counter":
-      return ` ${on.name}'s spell dissipates with no effect: the action it took is wasted, but its slot isn't expended (don't cast it).`;
+      return ` ${on.name}'s spell dissipates with no effect: what it was cast with is wasted, but its slot isn't expended (don't cast it).`;
     case "revert": // Moonbeam: a shape-shifted creature reverts. ponytail: it may shape-shift again at once (no positions to say it left the beam)
       return endLasting(s, (l) => l.on === on.id && !!l.was);
     case "dust":

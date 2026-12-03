@@ -51,7 +51,7 @@ const known = (t: Record<string, { name: string }>) => Object.values(t).map((x) 
 const attackInput = z.object({
   attacker: who("Who attacks"),
   knockOut: z.boolean().optional().describe("true: a melee attack that would reduce the target to 0 HP leaves it at 1 HP and Unconscious instead (Knocking Out a Creature)"),
-  hold: z.boolean().optional().describe("true when the target can still react (Shield, Uncanny Dodge, Deflect Attacks, Parry): a hit's damage is rolled but waits; then call react. Not for a hit with no reaction to wait for. A held hit carries no weapon mastery, Cunning Strike or smite, and a Sneak Attack it used stays used even if Shield turns it into a miss"),
+  hold: z.boolean().optional().describe("true when the target can still react (Shield, Uncanny Dodge, Deflect Attacks, Parry, Stone's Endurance, Superior Hunter's Defense, or any reaction among its traits): a hit's damage is rolled but waits; then call react. Not for a hit with no reaction to wait for. A held hit carries no weapon mastery, Cunning Strike or smite, and a Sneak Attack it used stays used even if Shield turns it into a miss"),
   attack: z.string().describe('The attack\'s name as the attacker\'s attacks list it, e.g. "Rapier", "Eldritch Blast"'),
   target: who("Who is attacked"),
   mode: mode("attack roll (the Help action, an unseen attacker)"),
@@ -81,6 +81,7 @@ const attackInput = z.object({
 
 const legendary = z.boolean().optional().describe("true: one of by's legendary actions, at the end of another creature's turn (one after each, one use)");
 const saveInput = z.object({
+  countered: z.enum(["action", "bonus", "reaction"]).optional().describe("Counterspell: what the countered creature was casting with (action when left out): it is wasted"),
   legendaryAction: legendary,
   targets: z.array(who("A creature that saves")).min(1).describe("Every creature that makes this save (everyone in the area)"),
   ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]).optional().describe("The saving throw's ability (a spell the tool knows by name has its own)"),
@@ -98,7 +99,7 @@ const saveInput = z.object({
   rolls: z.array(z.object({ target: who("The player's character"), d20: z.array(z.number().int().min(1).max(20)).min(1).max(2) })).optional()
     .describe("A player's own d20 for their character's save: the face before any bonus, both with Advantage or Disadvantage. The tool rolls the rest"),
   by: who("The spell's caster (a spell the tool knows by name needs it), or who forces a lasting failure or a Recharge ability").optional(),
-  concentration: z.boolean().optional().describe("true: the failure's conditions last while the caster (by) concentrates on the spell (source)"),
+  concentration: z.boolean().optional().describe("true (with by and source): by concentrates on it. A failure's conditions last with it; a spell with nothing to hold on anyone (Wall of Fire, Heat Metal) is concentrated on all the same"),
   repeat: z.boolean().optional().describe("true: the target repeats the save at the end of each of its turns, a success ending the conditions"),
   until: z.enum(["start", "end"]).optional().describe("The failure's conditions last until the start or end of by's next turn (Stunning Strike: start)"),
   rounds: z.number().int().min(1).max(1000).optional().describe("The failure's conditions last this many rounds (1 minute: 10)"),
@@ -168,7 +169,7 @@ const actInput = z.object({
   who: who("Who acts"),
   action: z.string().describe(`The action: ${ACTS.join(", ")}`),
   bonus: z.boolean().optional().describe("true: taken as a Bonus Action (Cunning Action's Dash or Disengage, or the feature named)"),
-  feature: z.string().optional().describe('What grants a Bonus Action or a Reaction: a trait or a uses entry ("Nimble Escape", "Protective Magic"); its uses are spent'),
+  feature: z.string().optional().describe('What grants a Bonus Action or a Reaction: a trait or a uses entry ("Nimble Escape", "Redirect Attack"; "Ready" for a readied action taken); its uses are spent. A reaction that casts a spell goes through that tool instead (Counterspell: save; Shield: react), which spends the reaction: list such uses under the spell\'s name'),
   target: who("Help: the enemy distracted (the next attack roll on it by another creature has Advantage)").optional(),
   ally: who("Help: the ally whose next check has Advantage").optional(),
   skill: z.string().optional().describe("Help: the skill of the ally's check"),
@@ -180,7 +181,7 @@ const reactInput = z.object({
   reduce: z.string().optional().describe('A trait\'s own reaction: dice or a number off the damage ("6", "1d8+3")'),
   resist: z.boolean().optional().describe("A trait's own reaction: Resistance to this damage"),
   reaction: z.string().describe('"none" (the hit lands as it is), "Shield", "Uncanny Dodge", "Deflect Attacks", "Parry", "Stone\'s Endurance", "Superior Hunter\'s Defense", or a reaction the target has as a trait (say what it does: ac, reduce or resist)'),
-  ac: z.number().int().min(1).max(9).optional().describe("Parry only: the bonus to AC its stat block gives (2 for a Bandit, 4 for an Erinyes)"),
+  ac: z.number().int().min(1).max(9).optional().describe("Parry, or a trait's own reaction that adds to AC: the bonus its stat block gives (2 for a Bandit, 4 for an Erinyes)"),
   free,
 });
 
@@ -373,7 +374,8 @@ const CHECK =
 const REACT =
   "The target's reaction to a hit that is waiting (attack with hold: true): none lands it as it is; Shield adds 5 AC until the start of its turn (a hit " +
   "that falls below the new AC becomes a miss; it spends a slot when the scene has them); Uncanny Dodge halves the damage; Deflect Attacks takes the " +
-  "Monk's roll off it; Parry adds its stat block's ac to the AC against a melee attack. The reaction is one a round; Uncanny Dodge, Deflect Attacks and Parry " +
+  "Monk's roll off it; Parry adds its stat block's ac to the AC against a melee attack. Stone's Endurance takes 1d12 + CON off it, Superior Hunter's Defense gives Resistance to it, and any other reaction among the target's traits takes what it does (ac, reduce or resist). " +
+  "The reaction is one a round; Uncanny Dodge, Deflect Attacks and Parry " +
   "need the trait. Never decide whether a reaction saves the target yourself. An {error} changed nothing: the hit still waits (call react again, or none).";
 
 const RESTORE =

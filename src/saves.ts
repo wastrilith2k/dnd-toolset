@@ -93,6 +93,8 @@ export interface SaveInput {
   free?: boolean;
   /** a legendary action of by's (economy.ts), as attack's */
   legendaryAction?: boolean;
+  /** Counterspell: what the countered creature was casting with (its action by default) */
+  countered?: "action" | "bonus" | "reaction";
 }
 /** one target's save: damage: its share before and after its defenses; conditions: the ones a failure gave it (none when immune or already in them) */
 export interface TargetSave {
@@ -100,6 +102,17 @@ export interface TargetSave {
   hp: number; dropped: boolean; text: string;
 }
 export interface SaveResult { source?: string; ability: Ability; dc: number; damage?: { amount: number; dice: string }; saves: TargetSave[]; text: string }
+
+/** Counterspell's waste on the countered creature (mutates s): the action, Bonus Action or Reaction it cast with, so its turn can't use it again */
+function waste(s: Scene, on: Combatant, with_: "action" | "bonus" | "reaction"): string {
+  if (with_ === "reaction") { if (s.turn?.tracked) on.reacted = true; return ""; }
+  const t = s.turn?.tracked && s.turn.actor === on.id ? s.turn : undefined;
+  if (!t) return "";
+  if (with_ === "bonus") t.bonus ??= "a countered spell";
+  else if (t.attacks || t.acted || t.magic) return ""; // its action is used already: nothing more to take
+  else t.magic = "a countered spell";
+  return ` Its ${with_ === "bonus" ? "Bonus Action" : "Magic action"} this turn is spent.`;
+}
 
 /** a saving throw effect on its targets. A target at 0 HP that isn't dying is skipped. Evasion (not while it can't act): on a DEX save for half,
  * none on a success and half on a failure. Legendary Resistance is kept when failing would change nothing (the same damage, no condition).
@@ -311,6 +324,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       line += checkActs(s, on);
     }
     line += t.saved ? winRider(s, def, by, on) : failRider(s, def, by, on, out.dropped, out.damage?.dealt ?? 0);
+    if (!t.saved && def?.fail === "counter") line += waste(s, on, input.countered ?? "action");
     Object.assign(out, { hp: on.hp, text: line });
     saves.push(out);
     lines.push(line);
