@@ -70,8 +70,8 @@ export function spendMeta(by: Combatant, asked: string[] | undefined, where: Met
   if (names.includes("transmuted") && o.types && !o.types.some((t) => TRANSMUTE.includes(t.trim().toLowerCase()) && t.trim().toLowerCase() !== to)) return { error: `Transmuted Spell changes one of ${TRANSMUTE.join(", ")} damage to another: this spell has none to change into ${to}.` };
   if (names.includes("twinned") && o.grows === false) return { error: "Twinned Spell is for a spell that a higher-level slot lets target one more creature (Hold Person, Bless, Chain Lightning)." };
   const later = o.late ? names.filter((k) => FREE.includes(k)) : [];
-  // Arcane Apotheosis: the costliest option asked (a tie goes to one paid up front) costs nothing, once a turn
-  const freed = o.freeOn ? [...names].sort((a, b) => COST[b]! - COST[a]! || Number(later.includes(a)) - Number(later.includes(b)))[0] : undefined;
+  // Arcane Apotheosis: the costliest option asked (a tie goes to one paid up front, then to Empowered over Seeking: a hit is the likelier) costs nothing, once a turn
+  const freed = o.freeOn ? [...names].sort((a, b) => COST[b]! - COST[a]! || Number(later.includes(a)) - Number(later.includes(b)) || Number(b === "empowered") - Number(a === "empowered"))[0] : undefined;
   const paying = names.filter((k) => k !== freed), cost = paying.reduce((n, k) => n + COST[k]!, 0);
   if (by.sorcery.left < cost) return { error: `${paying.map(title).join(" and ")} cost${paying.length > 1 ? "" : "s"} ${cost} Sorcery Point${cost === 1 ? "" : "s"}: ${by.name} has ${by.sorcery.left} of ${by.sorcery.max} (a Long Rest brings them back).` };
   const late = later.filter((k) => k !== freed), now = cost - late.length; // each late option costs 1

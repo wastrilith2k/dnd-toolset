@@ -29,10 +29,11 @@ export const table = (): Scene => ({
     base("monk", "Ito", { level: 13, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 2, focus: { left: 13, max: 13 }, traits: ["Martial Arts", "Deflect Attacks", "Evasion", "Slow Fall", "Uncanny Metabolism", "Disciplined Survivor"],
       uses: [use("Uncanny Metabolism", 1)],
       attacks: [hit("Unarmed Strike", "1d10+4", "bludgeoning"), hit("Spear", "1d6+4", "piercing", { light: true })] }),
-    base("druid", "Fen", { onceDice: [{ name: "Colossus Slayer", dice: "1d8", hurtOnly: true }], level: 8, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 1, wild: { level: 18, left: 4 }, slots: slots(), size: "Medium", traits: ["Wild Resurgence", "Persistent Rage", "Disciple of Life", "Supreme Healing", "Font of Inspiration"],
+    base("druid", "Fen", { onceDice: [{ name: "Colossus Slayer", dice: "1d8", hurtOnly: true }], level: 8, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 1, wild: { level: 8, left: 3 }, slots: slots(), size: "Medium", traits: ["Wild Resurgence", "Persistent Rage", "Disciple of Life", "Supreme Healing", "Font of Inspiration"],
       uses: [use("Wild Resurgence", 1), use("Rage", 2), use("Persistent Rage", 1), use("Bardic Inspiration", 2)],
       attacks: [hit("Quarterstaff", "1d6+2", "bludgeoning")] }),
-    base("paladin", "Ada", { level: 7, deathSaves: { success: 0, fail: 0 }, attacksPerAction: 2, slots: slots().slice(0, 2),
+    base("paladin", "Ada", { level: 7, wild: { level: 18, left: 4 }, // (a second shape-changer: Beast Spells, and Fen below 18 still barred from spells)
+      deathSaves: { success: 0, fail: 0 }, attacksPerAction: 2, slots: slots().slice(0, 2),
       uses: [use("Lay on Hands", 35), use("Channel Divinity", 2, "short-one"), use("Divine Smite", 1), use("Hunter's Mark", 2), use("Rage", 2, "short-one"), use("Bardic Inspiration", 3)],
       traits: ["Relentless Rage", "Danger Sense", "Feral Instinct", "Brutal Strike", "Improved Brutal Strike", "Restoring Touch", "Preserve Life", "Peerless Skill", "Relentless Hunter", "Foe Slayer"], attacks: [hit("Warhammer", "1d8+4", "bludgeoning", { mastery: "Push" }), hit("Javelin", "1d6+4", "piercing", { ranged: true, mastery: "Graze" })] }),
     base("goblin", "Goblin", { ac: 13, hp: 40, maxHp: 40, size: "Small", traits: ["Pack Tactics", "Parry", "Shield Wall", "Nimble Escape", "Fey Ancestry", "Cutting Words", "Countercharm", "Eldritch Smite", "Magical Cunning", "Eldritch Master", "Boon of Fate"],

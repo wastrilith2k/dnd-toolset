@@ -110,12 +110,14 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
   // Luck's 20 on what is still a failure (a 20 is no automatic success on a save)
   if (reroll && !o.moot && r.total !== undefined) {
     const f = fate(o.fate?.holder, o.fate?.penalty, r.total, dc, r.saved, rng, !!o.fate?.penalty && fl(-99) >= dc);
-    if (f.text) r = { ...r, saved: f.total >= dc, total: f.total, text: `${r.text}${f.text}${f.total === r.total ? "" : `, ${f.total >= dc ? "success" : "fail"}`}` };
+    // (saved is asked of the floored total, as everywhere: a 2d4 that can't turn it, or one that leaves the score above the DC, changes nothing)
+    if (f.text) r = { ...r, saved: fl(f.total) >= dc, total: f.total, text: `${r.text}${f.text}${f.total === r.total ? "" : `, ${fl(f.total) >= dc ? "success" : "fail"}`}` };
     if (!r.saved && o.stroke) {
       const st = stroke(on, r.total!, kept, (t) => t >= dc);
       r = { ...r, saved: st.turned, total: st.total, text: `${r.text}${st.text}${st.turned ? ", success" : ""}` };
     }
   }
+  else if (!o.moot && (o.stroke || o.fate)) r = { ...r, text: `${r.text}; ${[o.stroke && "Stroke of Luck", o.fate && "the Boon of Fate"].filter(Boolean).join(" and ")} not applied: no roll` };
   if (r.total !== undefined) r = { ...r, total: fl(r.total) }; // (the totals above are as rolled: a die or a 2d4 adds to the roll, not to the floor)
   if (!r.saved && !o.keep && (on.legendary ?? 0) > 0) {
     spendCounter(on, "legendary");

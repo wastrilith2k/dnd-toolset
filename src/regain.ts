@@ -42,7 +42,7 @@ export function resolveRegain(scene: Scene, input: RegainInput, rng: Rng = Math.
   const stuck = c.dead ? "dead" : cantAct(c);
   if (stuck) return { error: `${c.name} is ${title(stuck)}: it can't use ${input.feature}.` };
   if (input.toSlot && input.feature !== "Wild Resurgence") return { error: "toSlot is Wild Resurgence's." };
-  const done = (text: string): Outcome<RegainResult> => ({ scene: s, result: { who: c.name, text: `${input.feature}: ${text}.` } });
+  const done = (text: string): Outcome<RegainResult> => ({ scene: s, result: { who: c.name, text: `${input.feature}: ${text.replace(/[;.]$/, "")}.` } });
   const once = () => spendUse(c, input.feature);
   if (input.feature === "Font of Inspiration") {
     const slot = pay(c, input.level, input.feature);

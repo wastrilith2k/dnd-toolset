@@ -51,12 +51,15 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
     s.lasting = [...(s.lasting ?? []), { name: react.name, by: on.id, on: on.id, mods: { ac: react.ac }, left: 0 }];
     shown += reveal(s, on); // a spell cast (Shield) ends the caster's Invisibility
   }
-  // ponytail: Peerless Aim (attack's prowess) doesn't turn back a held hit that Shield or Parry made a miss; a PendingHit.prowess read here would
-  if (react.kind === "ac" && !p.crit && p.total < p.ac + plus && p.potent) {
+  // a hit Peerless Aim made stays one whatever the AC. ponytail: an ordinary held hit that Shield or Parry turns into a miss can't be answered
+  // with Peerless Aim afterwards (it is asked on the attack call); a prowess input on react would
+  const sure = p.crit || !!p.prowess;
+  if (react.kind === "ac" && p.prowess) shown += ` Peerless Aim: still a hit, whatever the AC.`;
+  if (react.kind === "ac" && !sure && p.total < p.ac + plus && p.potent) {
     const parts = p.parts.slice(0, p.potent), l = land(s, on, parts, rng, { halve: true, by });
     return { scene: s, result: { ...base, ac: p.ac + plus, hit: false, damage: { parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `With +${plus} AC: ${p.total} vs AC ${p.ac + plus}, a miss.${shown} Potent Cantrip, half: ${l.text}${study(s, by, on)}` } };
   }
-  if (react.kind === "ac" && !p.crit && p.total < p.ac + plus)
+  if (react.kind === "ac" && !sure && p.total < p.ac + plus)
     return { scene: s, result: { ...base, ac: p.ac + plus, hit: false, hp: on.hp, dropped: false, text: `With +${plus} AC: ${p.total} vs AC ${p.ac + plus}, a miss.${shown}${study(s, find(s, p.by)!, on)}` } };
   let reduced = "";
   // a reaction that takes dice off the damage (Stone's Endurance, a stat block's own)

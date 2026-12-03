@@ -129,7 +129,7 @@ export function mover(random: () => number) {
         ...(who.includes(tough.name) && chance(0.8) ? { survivor: [tough.name] } : {}), ...maybe(0.6, "countercharm", () => charm.name) } };
     }
     if (turn && turn !== bard && turn.attacks?.length && chance(0.03)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks[0]!.name, target: other(turn).name, cuttingWords: bard.name, ...flag(0.4, "cutDamage") } };
-    if (turn?.traits?.includes("Peerless Skill") && chance(0.08)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks![0]!.name, target: bearer("Magic Resistance").name, peerless: true } };
+    if (turn?.traits?.includes("Peerless Skill") && chance(0.08)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks?.[0]?.name ?? "Nothing", target: bearer("Magic Resistance").name, peerless: true } };
     if (chance(0.01)) { const monk = bearer("Slow Fall"); return { tool: "damage", input: { targets: [monk.name], fall: int(20, 100), slowFall: [monk.name] } }; }
     { const saint = bearer("Preserve Life"), hurt = all.filter((c) => !c.dead && c.hp <= c.maxHp / 2);
       if (hurt.length && chance(0.04)) return { tool: "heal", input: { spell: "Preserve Life", by: saint.name, targets: hurt.slice(0, 2).map((c) => c.name), split: hurt.slice(0, 2).map(() => int(1, 17)), ...flag(0.2, "free") } };
