@@ -7,6 +7,11 @@ import type { Scene } from "./types.ts";
 /** every trait a rule reads (test/c20-nonsense.test.ts checks the source against it). Any case; a curly apostrophe is read as a straight one.
  * A reaction of a creature's own (react's "a reaction the target has as a trait") and act's feature take any name, so they aren't here */
 export const TRAITS = [
+  // (C23b)
+  "Abjure Foes", "Aura of Courage", "Aura of Devotion", "Blessed Healer", "Boon of the Night Spirit", "Divine Intervention", "Divine Strike", "Escape the Horde", "Fast Hands", "Fiendish Vigor", "Fire's Burn", "Frenzy",
+  "Frost's Chill", "Gift of the Protectors", "Gnomish Cunning", "Heroic Warrior", "Hill's Tumble", "Holy Nimbus", "Improved Blessed Strikes", "Improved Elemental Fury", "Land's Aid", "Large Form", "Lifedrinker",
+  "Mindless Rage", "Multiattack Defense", "Natural Recovery", "Nature's Sanctuary", "Nature's Veil", "Powerful Build", "Primal Strike", "Radiant Strikes", "Relentless Endurance", "Resourceful", "Sacred Weapon",
+  "Sculpt Spells", "Self-Restoration", "Smite of Protection", "Storm's Thunder", "Sunlight Sensitivity", "Superior Defense", "Superior Hunter's Prey",
   "Arcane Apotheosis", "Blindsight", "Bloodied Fury", "Boon of Combat Prowess", "Boon of Fate", "Boon of Irresistible Offense", "Boon of Spell Recall", "Brave", "Brutal Strike", "Countercharm",
   "Cunning Action", "Cutting Words", "Danger Sense", "Dark One's Own Luck", "Deflect Attacks", "Disciple of Life", "Disciplined Survivor", "Dwarven Resilience", "Eldritch Master", "Elemental Affinity", "Empowered Evocation",
   "Eldritch Smite", "Elusive", "Evasion", "Evergreen Wild Shape", "Feral Instinct", "Fey Ancestry", "Foe Slayer", "Font of Inspiration", "Grappler", "Great Weapon Fighting", "Halfling Luck", "Horde Breaker",

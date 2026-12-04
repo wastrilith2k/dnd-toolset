@@ -38,8 +38,8 @@ test("Primal Strike by the trait; Frenzy needs Rage and Reckless Attack, and rol
   const r = play(mine(pc({ traits: ["Frenzy"], attacksPerAction: 2 })), seeded(3));
   ok(await r.call("effect", { caster: "Tomas", name: "Rage" }));
   ok(await r.call("effect", { caster: "Tomas", name: "Reckless Attack" }));
-  assert.match(String(ok(await r.call("attack", swing())).text), /Frenzy 3d6 = .+? slashing/);
-  assert.doesNotMatch(String(ok(await r.call("attack", swing())).text), /Frenzy/);
+  assert.match(String(ok(await r.call("attack", swing("Greatsword", "Orc", { d20: [15, 15] }))).text), /Frenzy 3d6 = .+? slashing/);
+  assert.doesNotMatch(String(ok(await r.call("attack", swing("Greatsword", "Orc", { d20: [15, 15] }))).text), /Frenzy/);
 });
 
 // "Once per turn when you hit a creature with your pact weapon, you can deal an extra 1d6 Necrotic, Psychic, or Radiant damage ... and you

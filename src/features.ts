@@ -32,7 +32,7 @@ export function featureDamage(s: Scene, input: Asked, find: (s: Scene, x: string
     const paid = actionPay(act)(s, by, input);
     return paid && "error" in paid ? paid : { damage: act.damage ?? [], text: paid?.text ?? "", source: act.name };
   }
-  if (input.damage?.length || input.level !== undefined) return { error: `${name}'s damage is the tool's, from ${by.name}'s sheet: leave damage and level out.` };
+  if (input.damage?.length || input.level !== undefined) return { error: `${name}'s damage is the tool's, from ${by.name}'s sheet: leave damage out (and level).` };
   if (!has(by.traits, k)) return { error: `${by.name} has no ${name} (the trait).` };
   const stuck = cantAct(by);
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't use ${name}.` };

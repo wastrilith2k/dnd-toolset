@@ -173,6 +173,8 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
       for (const k of ["ac", "size", "attacks", "attacksPerAction", "saves", "checks", "recharge", "traits"] as const) { if (l.was[k] === undefined) delete on[k]; else Object.assign(on, { [k]: l.was[k] }); }
       text += ` ${on.name} leaves its Beast form: its own AC, attacks and statistics are back.`;
     }
+    // (C23b) the grapples the form's body held end with it. ponytail: every grapple it holds, as none can be told from the form's own
+    if (l.was) { const grip = (s.lasting ?? []).filter((x) => x.by === on.id && x.on !== on.id && x.escape !== undefined); text += grip.map((x) => ` ${on.name} lets go of ${s.combatants.find((c) => c.id === x.on)?.name ?? x.on}.`).join("") + endLasting(s, (x) => grip.includes(x)); }
     const held = (s.lasting ?? []).filter((x) => x.on === l.on).flatMap((x) => x.conditions ?? []).map((k) => k.toLowerCase());
     // a creature at 0 HP stays Unconscious (Sleep ended by the damage that dropped it); one that wakes stays Prone (Unconscious included it)
     const drop = (l.conditions ?? []).filter((k) => !held.includes(k.toLowerCase()) && has(on.conditions, k.toLowerCase()) && !(on.hp <= 0 && k.toLowerCase() === "unconscious"));

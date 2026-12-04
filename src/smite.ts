@@ -4,7 +4,7 @@
 // given (its damage, then a CON save, at the start of each of the target's turns: turns.ts), else it's told. The app checks the caster has the spell and spends the slot. Ported from obvious_mimic_runner
 // src/play/smite.ts. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { cantAct, title } from "./conditions.ts";
+import { cantAct, has, title } from "./conditions.ts";
 import { takeBonus } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { roll } from "./dice.ts";
@@ -14,6 +14,7 @@ import { find, land, names } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
 import { eldritchSmite } from "./eldritch.ts";
 import { sheetDc } from "./sheet.ts";
+import type { NotSheet } from "./sheet.ts";
 
 /** each smite: its dice at its own level (n of die), its type and slot level, and what lasts (on: the target, dice: the burn's) */
 export const SMITES: Record<string, { name: string; n: number; die: number; type: string; level: number; after?: (on: string, dice: string) => string }> = {
@@ -25,7 +26,7 @@ export const SMITES: Record<string, { name: string; n: number; die: number; type
 };
 
 /** caster's smite at a slot level; target: the creature just hit (it defaults to it); dc: the caster's spell save DC (Searing Smite's burn) */
-export interface SmiteInput { caster: string; spell: string; level: number; target?: string; dc?: number; free?: boolean }
+export interface SmiteInput { /** (C23b) the typed dc is an item's own or a second spellcasting ability's (sheet.ts) */ notSheet?: NotSheet; caster: string; spell: string; level: number; target?: string; dc?: number; free?: boolean }
 export interface SmiteResult { caster: string; spell: string; level: number; target: string; dice: string; damage: { amount: number; dealt: number }; hp: number; dropped: boolean; text: string }
 
 /** caster's smite on the creature their last attack this turn hit with a melee weapon: one a turn (a Bonus Action). Paladin's Smite's free
@@ -33,7 +34,8 @@ export interface SmiteResult { caster: string; spell: string; level: number; tar
 export function resolveSmite(scene: Scene, typed: SmiteInput, rng: Rng = Math.random): Outcome<SmiteResult> {
   const s = structuredClone(scene), by = find(s, typed.caster);
   if (!by) return { error: `No combatant "${typed.caster}". In the scene: ${names(s)}.` };
-  const dcx = sheetDc(s, by, typed.dc), input: SmiteInput = { ...typed, dc: dcx.dc }; // (C22) the caster's sheet's spell save DC wins
+  if (typed.notSheet && typed.dc === undefined) return { error: `notSheet: "${typed.notSheet}" says the DC isn't ${by.name}'s sheet's: give dc.` };
+  const dcx = sheetDc(s, by, typed.dc, typed.notSheet), input: SmiteInput = { ...typed, dc: dcx.dc }; // (C22) the caster's sheet's spell save DC wins
   if (/^eldritch smite$/i.test(input.spell.trim())) return eldritchSmite(scene, input, rng); // an invocation, not a spell
   const k = entry(SMITES, input.spell);
   if (!k) return { error: `${input.spell} isn't a smite this tool knows: ${Object.values(SMITES).map((x) => x.name).join(", ")}.` };
@@ -67,8 +69,16 @@ export function resolveSmite(scene: Scene, typed: SmiteInput, rng: Rng = Math.ra
     s.lasting = [...(s.lasting ?? []), { name: k.name, by: by.id, on: on.id, conc: true, mods: { against: "advantage", noInvisible: true } }];
     by.concentrating = k.name;
   }
+  // (C23b) Smite of Protection: "Whenever you cast Divine Smite, you and your allies have Half Cover while in the aura. The aura has this
+  // benefit until the start of your next turn": on the bearers of its Aura of Protection as the scene has them
+  let cover = "";
+  if (k.name === "Divine Smite" && has(by.traits, "smite of protection")) {
+    const inAura = (s.lasting ?? []).filter((l) => l.name === "Aura of Protection" && l.by === by.id).map((l) => l.on);
+    s.lasting = [...(s.lasting ?? []).filter((l) => !(l.name === "Smite of Protection" && l.by === by.id)), ...inAura.map((on_) => ({ name: "Smite of Protection", by: by.id, on: on_, mods: { ac: 2, saves: { dex: 2 } }, left: 0 }))];
+    cover = inAura.length ? ` Smite of Protection: Half Cover (+2 AC and DEX saves) for ${inAura.map((id) => find(s, id)?.name ?? id).join(", ")} in the aura until the start of ${by.name}'s next turn.` : ` Smite of Protection: ${by.name}'s Aura of Protection isn't on anyone in the scene (effect: Aura of Protection, with those in it), so no Half Cover was given.`;
+  }
   return { scene: s, result: {
     caster: by.name, spell: k.name, level: input.level, target: on.name, dice, damage: { amount: r.total, dealt: l.dealt }, hp: on.hp, dropped: l.dropped,
-    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${burn ? ` (The tools run it: DC ${input.dc}.)${dcx.note && ` ${dcx.note}`}` : ""}${glow}${reveal(s, by)}${slot.text}${checkActs(s, by)}`,
+    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${burn ? ` (The tools run it: DC ${input.dc}.)${dcx.note && ` ${dcx.note}`}` : ""}${glow}${cover}${reveal(s, by)}${slot.text}${checkActs(s, by)}`,
   } };
 }

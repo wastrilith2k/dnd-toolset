@@ -202,8 +202,8 @@ test("Sunlight on a creature with Sunlight Sensitivity; Burning each turn; Suffo
   ok(await p.call("effect", { caster: "Tomas", name: "Suffocating", targets: ["Tomas"] }));
   assert.match(String(ok(await p.call("turn", { actor: "Orc" })).text), /Burning: 1d4 = .+? fire/);
   ok(await p.call("turn", { actor: "Tomas" }));
-  assert.match(String(ok(await p.call("turn", { actor: "Orc" })).text), /Suffocating: Tomas gains a level of Exhaustion \(1\)/);
-  assert.equal(c(p.m.scene, "pc").exhaustion, 1);
+  assert.match(String(ok(await p.call("turn", { actor: "Orc" })).text), /Suffocating: Tomas gains a level of Exhaustion \(2\)/);
+  assert.equal(c(p.m.scene, "pc").exhaustion, 2);
   assert.match(String(ok(await p.call("end", { who: "Tomas", what: "Suffocating" })).text), /Exhaustion/);
   assert.equal(c(p.m.scene, "pc").exhaustion ?? 0, 0);
 });

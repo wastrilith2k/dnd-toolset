@@ -22,7 +22,7 @@ const suffix = (mode: string) => (mode === "advantage" ? " adv" : mode === "disa
 
 /** who's check: ability, with a skill ("Athletics"); dc: the DC it's against; ends: a condition a success ends on who (escaping Grappled, an
  * effect's Restrained: the effect ends on it); mode: from circumstances only; d20: the player's own faces */
-export interface CheckInput { who: string; ability: Ability; skill?: string; dc?: number; ends?: string; mode?: Asked; d20?: number[]; inspired?: boolean; heroic?: boolean;
+export interface CheckInput { /** (C23b) Advantage and Disadvantage the tool itself found (gearcheck.ts: an attitude, a charm), by note; never the model's */ adv?: string[]; dis?: string[]; who: string; ability: Ability; skill?: string; dc?: number; ends?: string; mode?: Asked; d20?: number[]; inspired?: boolean; heroic?: boolean;
   /** Stroke of Luck: a failure's d20 becomes a 20 (capstones.ts); the Boon of Fate's holder, and its 2d4 as a penalty on a success instead of a bonus on a failure (boons.ts) */ strokeOfLuck?: boolean; fate?: string; fatePenalty?: boolean;
   /** a feature's die on a failure (boosts.ts); the Bard whose Cutting Words answers a success */ tacticalMind?: boolean; peerless?: boolean; darkLuck?: boolean; cuttingWords?: string;
   /** the Help action to stabilize this dying creature: DC 10 Wisdom (Medicine) */ stabilize?: string; /** with stabilize: a Healer's Kit, no check (a use spent when listed) */ kit?: boolean; /** Action Surge pays for the action ends or stabilize takes */ extraAction?: boolean }
@@ -120,7 +120,7 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   // Indomitable Might's floor counts wherever "did it fail?" is asked, so no die is spent on a check the score already passes
   const fl = (t: number) => might(c, input.ability, t).total;
   const helped = (s.lasting ?? []).find((l) => l.on === c.id && l.helpCheck !== undefined && (!l.helpCheck || l.helpCheck.toLowerCase() === skill?.toLowerCase()));
-  const r = checkRoll(s, c, input.ability, skill, input.mode, { adv: helped ? ["Help: Advantage"] : [], dis: [] }), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
+  const r = checkRoll(s, c, input.ability, skill, input.mode, { adv: [...(helped ? ["Help: Advantage"] : []), ...(input.adv ?? []), ...(ends === "grappled" && has(c.traits, "powerful build") ? ["Powerful Build: Advantage"] : [])], dis: input.dis ?? [] }), what = `${c.name}'s ${input.ability.toUpperCase()}${skill ? ` (${title(skill)})` : ""} check`;
   const unplayed = input.d20 ? notPlayer(s, c) : undefined;
   if (unplayed) return unplayed;
   const own = input.d20 && playerFaces(input.d20, r.m.mode, what, r.m.note, rng);

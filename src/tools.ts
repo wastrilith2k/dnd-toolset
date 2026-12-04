@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { resolveAttack } from "./attack.ts";
 import type { Rng } from "./dice.ts";
-import { resolveCheck, resolveInitiative } from "./checks.ts";
+import { resolveInitiative } from "./checks.ts";
+import { ATTITUDES, GEAR_CHECKS, checkTool } from "./gearcheck.ts";
 import { resolveDeathSave } from "./death.ts";
 import { resolveCondition, resolveDamage } from "./direct.ts";
 import { resolveHeal } from "./heal.ts";
@@ -93,6 +94,7 @@ const attackInput = z.strictObject({
   prowess: z.boolean().optional().describe("Boon of Combat Prowess (the trait): Peerless Aim, a miss becomes a hit, once until the start of the attacker's next turn"),
   fate: z.string().optional().describe("The creature whose Boon of Fate answers this roll (within 60 ft): 2d4 added if it fails, spent only when it can change the result"),
   fatePenalty: z.boolean().optional().describe("With fate: the 2d4 is a penalty if the roll succeeds, instead of a bonus if it fails"),
+  strikeType: z.enum(DAMAGE_TYPES).optional().describe("The type of a weapon hit's extra damage where its trait gives a choice: Divine Strike (necrotic or radiant), Primal Strike (cold, fire, lightning or thunder), Lifedrinker (necrotic, psychic or radiant). The dice are the tool's"),
   ally: z.boolean().optional().describe("true: an ally of the attacker (not Incapacitated) is within 5 ft of the target (Sneak Attack)"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
     .describe("The player's own d20 roll for their character's attack: the die's face before any bonus, both faces with Advantage or Disadvantage. Leave out and the tool rolls"),
@@ -250,6 +252,7 @@ const endInput = z.strictObject({
 });
 
 const smiteInput = z.strictObject({
+  notSheet: z.enum(NOT_SHEET).optional().describe("With dc: \"item\" for a smite cast from a Spell Scroll or item with its own save DC, \"second ability\" for another spellcasting ability than the sheet's"),
   caster: who("Who smites"),
   spell: z.string().describe('"Divine Smite", "Searing Smite", "Shining Smite", or a Warlock\'s "Eldritch Smite" (level: the Pact slot spent)'),
   level: z.number().int().min(1).max(9).describe("The spell slot's level"),
@@ -271,7 +274,11 @@ const checkInput = z.strictObject({
 
   cuttingWords: z.string().optional().describe("A Bard with Cutting Words uses its Reaction to take its Bardic Inspiration die off this check if it succeeds"),
   who: who("Who makes the check"),
-  ability: ability.describe("The check's ability"),
+  ability: ability.optional().describe("The check's ability (left out with gear or influence: the tool knows it)"),
+  gear: z.string().optional().describe(`A check an item fixes (ability, skill and DC are the tool's; an action): ${GEAR_CHECKS.join(", ")}. A bind needs bound, Grappled, Incapacitated or Restrained; a success records it, and an escape or burst ends it`),
+  bound: who("With a gear bind: the creature tied up. With Hunting Trap: free, the trapped creature when another frees it").optional(),
+  influence: who("The Influence action: the creature urged, with skill (Deception, Intimidation, Performance, Persuasion, Animal Handling) and attitude. The tool sets the DC (15 or its Intelligence score) and the Advantage or Disadvantage").optional(),
+  attitude: z.enum(ATTITUDES).optional().describe("With influence: the creature's attitude toward who"),
   skill: z.string().optional().describe('The skill, if any: "Athletics", "Stealth", "Perception". With an ability that isn\'t the skill\'s own (a Barbarian\'s Primal Knowledge: str with Stealth), the tool moves the skill\'s proficiency onto that ability'),
   dc: z.number().int().min(1).max(40).optional().describe("The DC it's against (left out: the total is the answer, as for a contest you judge)"),
   ends: z.string().optional().describe('A condition a success ends on them: "Grappled" (escaping: the tool knows the grapple\'s DC and takes only Athletics or Acrobatics), "Restrained" (out of Entangle\'s vines). It is their action, on their turn'),
@@ -607,7 +614,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     end: bind("end", END, endInput, (i, s) => resolveEnd(s, i)),
     turn: bind("turn", TURN, turnInput, (i, s, rng) => nextTurn(s, i.actor, rng)),
     death_save: bind("death_save", DEATH_SAVE, deathInput, (i, s, rng) => resolveDeathSave(s, i, rng)),
-    check: bind("check", CHECK, checkInput, (i, s, rng) => resolveCheck(s, i, rng)),
+    check: bind("check", CHECK, checkInput, (i, s, rng) => checkTool(s, i, rng)),
     inspire: bind("inspire", INSPIRE, inspireInput, (i, s) => resolveInspire(s, i)),
     initiative: bind("initiative", INITIATIVE, initiativeInput, (i, s, rng) => resolveInitiative(s, i, rng)),
     damage: bind("damage", DAMAGE, damageInput, (i, s, rng) => resolveDamage(s, i, rng)),

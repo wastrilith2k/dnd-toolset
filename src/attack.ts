@@ -26,6 +26,8 @@ import { stroke, strokeRefused } from "./capstones.ts";
 import { holding } from "./ready.ts";
 import { mirrored, sanctuary } from "./wards.ts";
 import { reactionsOf } from "./reactions.ts";
+import { foiled, strikes as strikeParts } from "./strikes.ts";
+import { classLevel } from "./sheet.ts";
 
 /** Potent Cantrip (the trait): whether this attack is a damage cantrip that deals half on a miss */
 const potent = (by: Combatant, atk: Attack, level: number) => !!atk.spell && level === 0 && !!atk.damage.length && has(by.traits, "potent cantrip");
@@ -91,6 +93,7 @@ export interface AttackInput { /** the attacker moved straight toward the target
   /** Stroke of Luck: a miss's d20 becomes a 20 (capstones.ts); prowess: the Boon of Combat Prowess's Peerless Aim, a miss is a hit, once until the attacker's next turn starts; fate: the Boon of Fate's holder, its 2d4 a bonus on a miss or with fatePenalty a penalty on a hit (boons.ts) */ strokeOfLuck?: boolean; prowess?: boolean; fate?: string; fatePenalty?: boolean;
   /** Brutal Strike's effects (brutal.ts) */ brutal?: Blow[]; /** the Bard whose Cutting Words answers: off the roll, or with cutDamage off the damage */ cuttingWords?: string; cutDamage?: boolean;
   /** Chromatic Orb's leap: the same casting's attack on another creature, after a hit that rolled a pair (no action, no slot) */ leap?: boolean;
+  /** (C23b) the damage type of a strike with a choice (strikes.ts) */ strikeType?: string;
   /** Peerless Skill: the Bard's own die on a miss */ peerless?: boolean; /** Horde Breaker: one more attack with the same weapon on a creature not attacked this turn */ horde?: boolean; /** a melee attack that would reduce the target to 0 HP knocks it out instead (1 HP, Unconscious) */ knockOut?: boolean; /** reroll the lowest die of the hit's weapon damage with Heroic Inspiration */ heroicDamage?: boolean; /** the attacker is within 5 ft of the target (left out: a melee attack is) */ within5?: boolean; level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean; free?: boolean }
 
 export interface AttackResult {
@@ -124,6 +127,14 @@ const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
  * On a hit, your target takes Bludgeoning damage equal to 1 plus your Strength modifier". A Monk's (Dexterity, its Martial Arts die) and a
  * monster's natural weapons are their sheets': list them */
 function bareFist(by: Combatant): Attack | { error: string } {
+  // (C23b) Martial Arts: "You can roll 1d6 in place of the normal damage of your Unarmed Strike ... You can use your Dexterity modifier instead
+  // of your Strength modifier for the attack and damage rolls"; the die is 1d8 at Monk level 5, 1d10 at 11, 1d12 at 17
+  if (has(by.traits, "martial arts")) {
+    const lv = classLevel(by, "monk"), s_ = by.checks?.str, d = by.checks?.dex, mod = s_ === undefined ? d : d === undefined ? s_ : Math.max(s_, d);
+    const lacks = lv === undefined ? "level (its Monk level: level, or levels.monk)" : mod === undefined ? "checks.str or checks.dex" : by.prof === undefined ? "prof" : undefined;
+    if (lacks) return { error: `${by.name} has Martial Arts and lists no Unarmed Strike: the scene has no ${lacks} to make a Monk's from (the higher of STR and DEX + Proficiency Bonus to hit, its Martial Arts die + that modifier).` };
+    return { name: "Unarmed Strike", toHit: mod! + by.prof!, mod: mod!, ability: d !== undefined && d === mod ? "dex" : "str", damage: [{ dice: `1d${lv! >= 17 ? 12 : lv! >= 11 ? 10 : lv! >= 5 ? 8 : 6}${sgn(mod!)}`, type: "bludgeoning" }] };
+  }
   const str = by.checks?.str, lacks = str === undefined ? "checks.str" : by.prof === undefined ? "prof" : undefined;
   if (lacks) return { error: `${by.name} lists no Unarmed Strike, and the scene has no ${lacks} to make one from (Strength modifier + Proficiency Bonus to hit, 1 + Strength modifier Bludgeoning). Its attacks: ${by.attacks?.map((a) => a.name).join(", ") || "none"}.` };
   return { name: "Unarmed Strike", toHit: str! + by.prof!, damage: [{ dice: `${Math.max(0, 1 + str!)}`, type: "bludgeoning" }] };
@@ -302,7 +313,10 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
     if (by.legendaryTurn === s.turn!.actor) return { error: `${by.name} has taken a legendary action after this turn already: one after each other creature's turn.` };
     if (left < 1) return { error: `${by.name} has no legendary action left this round: they come back at the start of its turn.` };
   }
-  const hold = atk.spell ? holding(s, by, atk.name) : undefined, readied = !!hold; // a readied spell's release isn't an Opportunity Attack
+  const hold = atk.spell ? holding(s, by, atk.name) : undefined;
+  // (C23b) the Ready action's marker (act.ts): this off-turn attack is the readied one, not an Opportunity Attack
+  const ready = off && !legendary ? (s.lasting ?? []).find((l) => l.name === "Ready" && l.by === by.id && l.on === by.id && !l.held) : undefined, readied = !!hold || !!ready;
+  if (ready) endLasting(s, (l) => l === ready); // a readied spell's release isn't an Opportunity Attack
   // (the second half of a readied Ice Knife is the same Reaction as its first)
   if (off && !legendary && tracked && by.reacted && !(hold?.held!.half && hold.held!.half !== "both")) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
   if (off && !legendary && !readied && s.turn?.disengaged && s.turn.actor === on.id) return { error: `${on.name} took the Disengage action: its movement provokes no Opportunity Attacks for the rest of this turn.` };
@@ -454,7 +468,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   if (hindered) return { error: "Brutal Strike's attack roll can't have Disadvantage." };
   // Elusive (Rogue 18): no attack roll has Advantage against it unless it is Incapacitated; every source is gathered first, then dropped
   const elusive = has(on.traits, "elusive") && !cantAct(on) ? "Elusive" : undefined;
-  let m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless, ...own("advantage")], dis: [...cond.dis, ...ag.dis, ...own("disadvantage"), ...d20Dis(s, by)], noAdv: elusive });
+  let m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless, ...own("advantage")], dis: [...cond.dis, ...ag.dis, ...own("disadvantage"), ...d20Dis(s, by), ...foiled(s, by, on, off && !legendary && !readied)], noAdv: elusive });
   if (brutal) { m = { mode: "normal", note: "Brutal Strike: Advantage given up" }; turn.brutal = true; }
   const sunder = (s.lasting ?? []).find((l) => l.on === on.id && l.mods?.plus && l.by !== by.id)?.mods!.plus ?? 0;
   const fx = rollDice(s, by, "attack", atk.name), exh = exhaustion(by), cov = input.cover ? COVER[input.cover] : 0, armor = acOf(s, on), ac = armor.ac + cov;
@@ -525,6 +539,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
     return { scene: s, result: { ...base, hit: false, crit: false, mirror: { d6: dup.d6, left: dup.left }, hp: on.hp, dropped: false, text: `Hit: ${total} vs AC ${ac} (${rolled}${why && `; ${why}`}), but${dup.text}${beamText}` } };
   }
   if (dup) beamText += dup.text;
+  if (has(on.traits, "multiattack defense")) { const t = s.turn ?? turn; t.hitters = [...(t.hitters ?? []), `${by.id}:${on.id}`]; } // (C23b) its later attack rolls against on this turn: strikes.ts
   const marks = (s.marks ?? []).filter((mk) => mk.by === by.id && mk.on === on.id);
   // Cleave's attack and the off-hand attack add no ability modifier unless it is negative: the first part's dice carry it, so take it back off
   const lose = (input.cleave || (input.offhand && !has(by.traits, "two-weapon fighting"))) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : ""; // Two-Weapon Fighting keeps it
@@ -534,6 +549,9 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   if (brutal) extra.push({ dice: brutalDice(by), type: atk.damage[0]!.type, label: "Brutal Strike" });
   const strong20 = overwhelm(by, nat, atk.damage[0]!.type); // Overwhelming Strike: a 20 on the d20 (Stroke of Luck's too), a spell attack's as well
   if (strong20.part) extra.push(strong20.part);
+  const struck = strikeParts(s, by, atk, turn, { melee, bare, strong, off, type: input.strikeType }); // (C23b) Frenzy, Divine Strike, Primal Strike, Radiant Strikes, Lifedrinker, Basic Poison
+  if ("error" in struck) return struck;
+  extra.push(...struck);
   // extra dice a creature deals once a turn on a weapon hit (Colossus Slayer: when the target is missing HP)
   const onceKey = (o: { name: string }) => `${by.id}:${o.name}`;
   const rider = atk.spell || bare ? [] : (by.onceDice ?? []).filter((o) => !(turn.once ?? []).includes(onceKey(o)) && (!o.hurtOnly || on.hp < on.maxHp));
@@ -633,7 +651,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   if (input.hold || can.length) { // what follows the damage (the mastery, Cunning Strike, Brutal Strike, Cleave's offer, a spell's rider) lands with it: pending.ts
     const after = { ...(cunning ? { cunning: wants } : {}), ...(brutal ? { brutal } : {}), ...(input.cleave ? { cleave: true as const } : {}), ...(off ? { off: true as const } : {}) };
     s.pending = { ...(input.charged ? { charged: true as const } : {}), ...(aimed ? { prowess: true as const } : {}), ...(input.knockOut ? { knockOut: true } : {}), ...(potent(by, atk, input.level ?? cast.def?.level ?? 0) || cast.def?.miss === "half" ? { potent: atk.damage.length } : {}), ...(melee ? { smitable: true as const } : {}), ...(great ? { great: true as const } : {}), ...(outside ? { outside: true as const } : {}), ...(atk.spell && input.level !== undefined ? { level: input.level } : {}), ...(Object.keys(after).length ? { after } : {}), melee: meleeRoll, near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
-    const waits = can.length ? `${on.name} can answer it with its Reaction: ${can.join(", ")}. Ask its player (or decide for a monster), then call react with that reaction, or with "none" to land the hit as it is.` : `It waits for ${on.name}'s reaction.`;
+    const waits = can.length ? `${on.name} can answer it with its Reaction: ${can.join(", ")}. Ask its player (or decide for a monster), then call react with that reaction, or with "none" to land the hit as it is.${can.includes("Shield") && (crit || total >= ac + 5) ? ` Shield's +5 would not turn this hit (${crit ? "a Critical Hit" : `${total} vs AC ${ac + 5}`}).` : ""}` : `It waits for ${on.name}'s reaction.`;
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
       text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), tail.slice(2), why].filter(Boolean).join("; ") && ` (${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), tail.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. ${waits}${unpaid}${strong20.note}${beamText}${luckyDamage}${paid && ` ${paid}.`}` } };
   }

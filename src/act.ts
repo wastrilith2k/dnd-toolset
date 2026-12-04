@@ -11,6 +11,7 @@ import { bearing, entry } from "./lasting.ts";
 import { heldLevel, readySpell } from "./ready.ts";
 import { beginTurn, find, names } from "./scene.ts";
 import { spendUse, usesOf } from "./uses.ts";
+import { resolveCheck } from "./checks.ts";
 import type { Ability, Outcome, Scene } from "./types.ts";
 
 export const ACTS = ["Dash", "Disengage", "Help", "Ready", "Search", "Study", "Utilize", "Influence", "Magic", "Bonus Action", "Reaction"];
@@ -18,7 +19,11 @@ export const ACTS = ["Dash", "Disengage", "Help", "Ready", "Search", "Study", "U
 const HASTE = ["Dash", "Disengage", "Utilize"];
 const CUNNING = ["Dash", "Disengage"];
 /** what a feature lets be taken as a Bonus Action, for the ones the tool knows (Hide is the hide tool's) */
-const GRANTS: Record<string, string[]> = { "cunning action": CUNNING, "nimble escape": ["Disengage"] };
+const GRANTS: Record<string, string[]> = { "cunning action": CUNNING, "nimble escape": ["Disengage"], "fast hands": ["Utilize", "Magic"] };
+/** (C23b) the actions that are a check: "Search: Make a Wisdom (Insight, Medicine, Perception, or Survival) check. Study: Make an Intelligence
+ * (Arcana, History, Investigation, Nature, or Religion) check"; Fast Hands' Sleight of Hand ("Make a Dexterity (Sleight of Hand) check to pick
+ * a lock or disarm a trap with Thieves' Tools or to pick a pocket") */
+const ROLLS: Record<string, [Ability, string[]]> = { Search: ["wis", ["Insight", "Medicine", "Perception", "Survival"]], Study: ["int", ["Arcana", "History", "Investigation", "Nature", "Religion"]] };
 /** features with their own tool, which spends them */
 const OWN_TOOL = ["rage", "action surge", "second wind", "lay on hands", "channel divinity", "bardic inspiration", "wild shape"];
 
@@ -29,7 +34,7 @@ const OWN_TOOL = ["rage", "action surge", "second wind", "lay on hands", "channe
  * bonus) or Reaction: a spell no other tool resolves, cast (cast.ts); Dispel Magic takes target and, for a spell above its slot, ability */
 export interface ActInput { ability?: Ability; spell?: string; level?: number; who: string; action: string; bonus?: boolean; feature?: string; target?: string; ally?: string; skill?: string; extraAction?: boolean; free?: boolean; /** a legendary action of who's (economy.ts), as attack's */ legendaryAction?: boolean }
 
-export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random): Outcome<{ who: string; action: string; text: string }> {
+export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random): Outcome<{ who: string; action: string; /** (C23b) the check an action rolled */ total?: number; d20?: number[]; text: string }> {
   const s = structuredClone(scene), c = find(s, input.who), action = ACTS.find((a) => a.toLowerCase() === input.action.trim().toLowerCase());
   if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
   if (!action) return { error: `"${input.action.slice(0, 30)}" isn't an action this tool counts: ${ACTS.join(", ")}. Attacks, spells, Dodge, Hide, grapples and checks have their own tools.` };
@@ -74,6 +79,9 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
   }
   const granted = feature ? GRANTS[feature.toLowerCase()] : undefined;
   if (granted && action !== "Bonus Action" && action !== "Reaction" && !granted.includes(action)) return { error: `${feature} lets only ${granted.join(" or ")} be taken as a Bonus Action (and Hide, through hide).` };
+  const fast = feature?.toLowerCase() === "fast hands" && action === "Utilize", rolls = !casts && input.skill?.trim() && action !== "Help" ? (fast ? (["dex", ["Sleight of Hand"]] as [Ability, string[]]) : ROLLS[action]) : undefined;
+  const skill = rolls?.[1].find((k) => k.toLowerCase() === input.skill!.trim().toLowerCase());
+  if (rolls && !skill) return { error: `${fast ? "Fast Hands' check" : `The ${action} action`} is ${rolls[0] === "wis" ? "a Wisdom" : rolls[0] === "int" ? "an Intelligence" : "a Dexterity"} (${rolls[1].join(", ")}) check: "${input.skill!.trim().slice(0, 30)}" isn't one of them.` };
   let how: string;
   const spent = lg ? takeLegendary(s, c) : undefined;
   if (spent) return spent;
@@ -123,6 +131,15 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
     if ("error" in held) return held;
     more = held.text;
   }
-  else if (action === "Ready") more = " It acts with its Reaction when its trigger comes, before its next turn.";
-  return { scene: s, result: { who: c.name, action: what, text: `${c.name} uses ${how}: ${what}.${more}${used}` } };
+  else if (action === "Ready") {
+    // (C23b) remembered until its next turn starts: an attack it then makes off its turn (attack, reaction: true) is the readied one
+    s.lasting = [...(s.lasting ?? []).filter((l) => !(l.name === "Ready" && l.by === c.id && !l.held)), { name: "Ready", by: c.id, on: c.id, left: 0 }];
+    more = " It acts with its Reaction when its trigger comes, before its next turn (readied: an attack it then makes with reaction: true is this one, not an Opportunity Attack).";
+  }
+  const text = `${c.name} uses ${how}: ${what}.${more}${used}`;
+  if (rolls) { // (C23b) the action's check, rolled with it
+    const out = resolveCheck(s, { who: c.id, ability: rolls[0], skill }, rng);
+    return "error" in out ? out : { scene: out.scene, result: { who: c.name, action: what, total: out.result.total, d20: out.result.d20, text: `${text} ${out.result.text} (What it finds or learns at that total is yours to judge.)` } };
+  }
+  return { scene: s, result: { who: c.name, action: what, text: ROLLS[action] && !casts ? `${text} (Give skill and the tool rolls its ${ROLLS[action]![0] === "wis" ? "Wisdom" : "Intelligence"} check: ${ROLLS[action]![1].join(", ")}.)` : text } };
 }
