@@ -70,19 +70,19 @@ export function auditScene(scene: Scene): SceneNote[] {
     if (caster && c.spellDc === undefined) add("spellDc", "no spellDc: a spell with a save asks the model for dc");
     if (caster && c.spellMod === undefined && (c.spellAbility === undefined || c.checks?.[c.spellAbility] === undefined)) add("spellMod", "no spellMod: a spell that adds the spellcasting modifier (a healing spell, Heroism) asks the model for mod or adds 0");
     for (const a of c.attacks ?? []) if (a.mastery && a.mod === undefined) add("attacks", `${a.name} has a mastery and no mod: Graze and Topple are skipped`);
-    for (const u of c.uses ?? []) if (!u.back && !KNOWN_BACK.includes(key(u.name))) add("uses", `"${u.name}" has no back: it returns only on a Long Rest (say back: "long", "short" or "short-one")`);
+    for (const u of c.uses ?? []) if (c.cr === undefined && !u.back && !KNOWN_BACK.includes(key(u.name))) add("uses", `"${u.name}" has no back: it returns only on a Long Rest (say back: "long", "short" or "short-one")`);
     // class resources, by the classes the sheet names
     const classes = Object.entries(c.levels ?? {});
     if (c.level !== undefined && !classes.length) add("levels", "no levels (its classes by name: { fighter: 5 }): this check can't tell which class resources are missing, and a feature with no uses entry (Rage, Second Wind, Lay on Hands, Channel Divinity, Bardic Inspiration, Action Surge) is never counted or refused");
     const told = new Set<string>();
     const need = (n: Need) => { if (!n.has(c) && !told.has(n.note)) { told.add(n.note); if (!(n === SLOTS && out.some((x) => x.who === c.name && x.field === "slots"))) add(n.field, n.note); } };
     for (const [cls, lv] of classes) for (const n of CLASS[key(cls)] ?? []) if (lv >= (n.from ?? 1)) need(n);
-    for (const t of c.traits ?? []) {
+    for (const t of (c.traits ?? []).filter((x) => typeof x === "string")) {
       const k = TRAIT_ALIASES[key(t)] ?? key(t);
       if (TRAIT_NEEDS[k]) need({ ...TRAIT_NEEDS[k]!, note: `${t}: ${TRAIT_NEEDS[k]!.note}` });
       if (known.includes(key(t))) continue;
       const near = TRAITS.find((x) => distance(key(x), key(t)) <= (x.length >= 12 ? 2 : 1));
-      add("traits", `"${t}" is not a trait the rules read${near ? ` ("${near}" is)` : ""}: it does nothing by itself (act's feature and react can still name it; TRAITS lists the names read)`);
+      add("traits", `"${t}" is not a trait the rules read${near ? ` ("${near}" is)` : ""}: as a trait it switches nothing on. If the tools run the feature from another field (Lay on Hands and the like: uses; Extra Attack: attacksPerAction; Legendary Resistance: legendary; Stunning Strike: focus), map that field, and never rule it by hand (act's feature and react can still name it; TRAITS lists the names read)`);
     }
   }
   return out;

@@ -22,6 +22,7 @@ import { RESTORE_SPELLS } from "./restore.ts";
 import { SMITES } from "./smite.ts";
 import { ATTACK_SPELLS, SAVE_SPELLS } from "./spells.ts";
 import { SRD_SPELLS } from "./srd-spells.ts";
+import { STAT_BLOCK_NAMES } from "./srd-stat-names.ts";
 import { MORE_SAVES, RUNS } from "./spells-more.ts";
 import type { Combatant } from "./types.ts";
 
@@ -46,18 +47,28 @@ export const KNOWN: Record<string, string[]> = {
 const SPELLS = [...new Set([...KNOWN.save!, ...KNOWN.attack!, ...KNOWN.effect!, ...KNOWN.heal!, ...KNOWN.damage!, ...of(CASTS), ...KNOWN.restore!, ...KNOWN.smite!, ...KNOWN.mark!, "Shield"])];
 
 const key = (x: string) => x.trim().toLowerCase().replace(/’/g, "'");
+/** the real names a near-miss is never read into: every SRD spell, and every trait and action name of an SRD stat block */
+const REAL = new Set([...SPELLS, ...SRD_SPELLS, ...STAT_BLOCK_NAMES].map(key));
+/** the words those names are made of: a name made only of them is another name ("Poison Ray", "Fire Form"), not a misspelling */
+const WORDS = new Set([...REAL].flatMap((n) => n.split(/[ /-]/)));
 
-/** why given can't be taken as free text by tool: it is one or two letters from a name the tools know (one, for a name under 8 letters), so
- * it reads as that name misspelled. Not when it is a known name itself, another SRD spell's name, or the name of something on by's own sheet (an action, an attack, a
- * use, a Recharge ability). ponytail: edit distance, as traits.ts checkScene; a homebrew name that close to an SRD one must be told apart
- * ("the Firebale trap") */
+/** why given can't be taken as free text by tool: it is one or two letters from a longer name the tools know (one letter, for a name of 6 or 7),
+ * so it reads as that name misspelled. Never for a known name of 5 letters or fewer (Harm, Rage, Heal: too many real names sit one letter
+ * away, a Vampire's Charm, a Rake), a known name itself, another SRD spell's or stat block trait's or action's name, a name whose every
+ * word is a word of those names, or anything named on by's own sheet (a trait, an action, an
+ * attack, a use, a Recharge ability, an at-will spell). The message names the tool that knows the near name, which may not be the one called.
+ * ponytail: edit distance, as traits.ts checkScene; a homebrew name that close to a long SRD one must be told apart ("the Firebale trap");
+ * test/c24-near.test.ts holds every SRD stat block name clear of it */
 export function nearName(tool: "save" | "damage" | "act", given: string | undefined, by?: Combatant): { error: string } | undefined {
   if (!given?.trim()) return undefined;
-  const g = key(given), list = SPELLS;
-  if (SPELLS.some((n) => key(n) === g) || SRD_SPELLS.some((n) => key(n) === g)) return undefined; // a real spell the tables don't resolve is itself
-  if ([...(by?.actions ?? []), ...(by?.attacks ?? []), ...(by?.uses ?? []), ...(by?.recharge ?? [])].some((x) => key(x.name) === g)) return undefined;
-  const near = list.map((n) => ({ n, d: distance(key(n), g) })).filter((x) => x.d <= (x.n.length >= 8 ? 2 : 1)).sort((a, b) => a.d - b.d)[0];
-  return near ? { error: `"${given.trim()}" isn't a name the ${tool} tool knows, and "${near.n}" is: nothing was done. Spell it "${near.n}" for the tool's own numbers; if it really is something else, give it a name that can't be mistaken for it. help with topic "names" lists every name.` } : undefined;
+  const g = key(given);
+  if (REAL.has(g) || g.split(/[ /-]/).every((w) => WORDS.has(w))) return undefined; // a real name the tables don't resolve is itself; so is one made of real words
+  const sheet = [...(by?.actions ?? []), ...(by?.attacks ?? []), ...(by?.uses ?? []), ...(by?.recharge ?? [])].map((x) => x?.name).concat(by?.traits ?? [], by?.atWill ?? []);
+  if (sheet.some((n) => typeof n === "string" && key(n) === g)) return undefined;
+  const near = SPELLS.filter((n) => n.length > 5).map((n) => ({ n, d: distance(key(n), g) })).filter((x) => x.d <= (x.n.length >= 8 ? 2 : 1)).sort((a, b) => a.d - b.d)[0];
+  if (!near) return undefined;
+  const owner = KNOWN[tool]!.includes(near.n) ? tool : Object.keys(KNOWN).find((k) => KNOWN[k]!.includes(near.n)) ?? "react";
+  return { error: `"${given.trim()}" is one or two letters from "${near.n}", which the ${owner} tool knows by name, so it can't be taken as written: nothing was done. If it is ${near.n}, spell it so${owner === tool ? "" : ` and call ${owner}`}. If it is something else, call again with a name that can't be mistaken for it (or put it on the creature's sheet: a name there is always taken).` };
 }
 
 /** a tool's reference: its full description and its input schema as JSON Schema, each input with its full line */
