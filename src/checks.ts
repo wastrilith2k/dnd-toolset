@@ -168,7 +168,7 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
   }
   if (!ons.length) return { error: "No one to roll Initiative for." };
   for (const x of input.surprised ?? []) { const c = find(s, x); if (!c || !ons.includes(c)) return { error: `"${x}" isn't among those rolling Initiative: surprised names one of them.` }; }
-  const rolled: { c: Combatant; total: number; bonus: number; text: string }[] = [];
+  const rolled: { c: Combatant; total: number; bonus: number; text: string }[] = [], regained: string[] = [];
   for (const c of ons) {
     const stuck = cantAct(c), surprised = (input.surprised ?? []).some((x) => find(s, x) === c);
     const extra = { adv: [...(has(c.traits, "remarkable athlete") ? ["Remarkable Athlete: Advantage"] : []), ...(has(c.conditions, "invisible") && !bearing(s, c).some((l) => l.mods?.noInvisible) ? ["Invisible: Advantage"] : []), ...(has(c.traits, "feral instinct") ? ["Feral Instinct: Advantage"] : [])], dis: [...(stuck ? [`${title(stuck)}: Disadvantage`] : []), ...(surprised ? ["Surprised: Disadvantage"] : [])] };
@@ -180,11 +180,18 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
     const lk = luck(c, roll(r.expr, own || rng), rng), d = lk.d; // (Halfling Luck)
     const boon = usesOf(c, "Boon of Fate"); // its use comes back when its holder rolls Initiative
     if (boon) boon.left = boon.max;
+    // (C21) what comes back "when you roll Initiative", by its trait: Bardic Inspiration up to two uses (Superior Inspiration), Focus Points up
+    // to 4 when 3 or fewer are left (Perfect Focus), one Wild Shape use when none is left (Evergreen Wild Shape).
+    // (Perfect Focus's "and don't use Uncanny Metabolism": that feature brings every point back, so topping up first loses nothing)
+    const bi = usesOf(c, "Bardic Inspiration");
+    if (has(c.traits, "superior inspiration") && bi && bi.left < Math.min(2, bi.max)) { bi.left = Math.min(2, bi.max); regained.push(`Superior Inspiration: ${c.name} has ${bi.left} Bardic Inspiration uses`); }
+    if (has(c.traits, "perfect focus") && c.focus && c.focus.left <= 3 && c.focus.left < Math.min(4, c.focus.max)) { c.focus.left = Math.min(4, c.focus.max); regained.push(`Perfect Focus: ${c.name} has ${c.focus.left} Focus Points`); }
+    if (has(c.traits, "evergreen wild shape") && c.wild && c.wild.left < 1) { c.wild.left = 1; regained.push(`Evergreen Wild Shape: ${c.name} has 1 Wild Shape use`); }
     rolled.push({ c, total: d.total, bonus: c.initiative ?? c.checks?.dex ?? 0, text: `${c.name} ${d.text}${lk.text}${r.note && ` (${r.note.replace(/no DEX check bonus/, "no Initiative bonus")})`}` });
   }
   const order = [...rolled].sort((a, b) => b.total - a.total || b.bonus - a.bonus);
   s.order = order.map((x) => x.c.id);
   s.round = 1;
   delete s.turn;
-  return { scene: s, result: { order: order.map((x) => ({ name: x.c.name, total: x.total })), text: `Initiative: ${rolled.map((x) => x.text).join("; ")}. Order: ${order.map((x) => `${x.c.name} ${x.total}`).join(", ")}.` } };
+  return { scene: s, result: { order: order.map((x) => ({ name: x.c.name, total: x.total })), text: `Initiative: ${rolled.map((x) => x.text).join("; ")}. Order: ${order.map((x) => `${x.c.name} ${x.total}`).join(", ")}.${regained.map((x) => ` ${x}.`).join("")}` } };
 }

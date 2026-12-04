@@ -56,11 +56,11 @@ test("Staggering Blow's Disadvantage waits for the next save; no Opportunity Att
 
 test("Potent Cantrip halves a miss that Shield makes, and a miss that kills says so", async () => {
   const evoker = () => set(fight(), "pc", { traits: ["Potent Cantrip"] });
-  const held = play(evoker(), faces([2, 20], [8, 10]));
+  const held = play(evoker(), faces([2, 20], [4, 10], [4, 10])); // (C21) a level 9 caster's Fire Bolt is 2d10
   await held.call("attack", { ...bolt, hold: true });
   const out = await held.call("react", { reaction: "Shield", free: true });
   assert.deepEqual([out.error, out.hit, c(held.m.scene, "orc").hp], [undefined, false, 196]);
-  const kill = play(set(evoker(), "orc", { ac: 48, hp: 2 }), faces([5, 20], [8, 10]));
+  const kill = play(set(evoker(), "orc", { ac: 48, hp: 2 }), faces([5, 20], [8, 10], [8, 10]));
   const miss = await kill.call("attack", bolt);
   assert.deepEqual([miss.hit, miss.hp, miss.dropped, (miss.damage as { dealt: number }).dealt > 0], [false, 0, true, true]);
 });

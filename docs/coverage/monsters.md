@@ -17,10 +17,10 @@ Part of the [coverage table](index.md): the status key is there. The library hol
 | A Multiattack that mixes attacks with another ability | 43949 | `app` | the count is one number: which attacks it may mix is the model's reading |
 | Spellcasting: At Will and X/Day spells | 43957 | `tool` | `uses` entries with the spell's name (At Will: `free: true`); the spell's own tool |
 | Bonus Actions | 43980 | `tool` | `act` `bonus` or `action: "Bonus Action"` with the stat block's trait as `feature`: the turn's Bonus Action (and its listed uses); what it does is its own tool's or the model's [run] |
-| Reactions | 43989 | `tool` | one a round; `react` knows Parry and Shield, an off-turn `attack` spends it [run] |
+| Reactions | 43989 | `tool` | one a round; `attack` holds a hit by itself for Parry, Shield (a "Shield" trait or `uses` entry) and the other reactions `react` knows; an off-turn `attack` spends it [run] |
 | A reaction with its own text (Protective Magic's Counterspell, a redirect, a riposte with a save) | 43989 | `tool` | `act` `action: "Reaction"` spends it; on a held hit `react` with the trait and `ac`, `reduce` or `resist`; Counterspell is `save` by name [run] |
-| Legendary Actions: one after another creature's turn, a count a round | 43993 | `tool` | `legendaryAction: true` on `attack`, `save`, `effect`; back at the start of its turn [run] |
-| Legendary Resistance | 44090 | `tool` | `legendary`: a failed save becomes a success, a use spent; kept when failing would change nothing [run] |
+| Legendary Actions: one after another creature's turn, a count a round | 43993 | `tool` | `legendaryAction: true` on `attack`, `save`, `effect`, `act`, `heal` and `damage` (with `by`); back at the start of its turn [run] |
+| Legendary Resistance | 44090 | `tool` | `legendary`: a failed save becomes a success, a use spent; kept when failing would change nothing, or when `save` `keepLegendary` names the creature (its choice) [run] |
 | Legendary Resistance and Legendary Actions "in Lair" | 44090 | `app` | the app sets the higher numbers when the fight is in the lair |
 | Limited Usage: X/Day | 44012 | `tool` | a `uses` entry with the ability's name: spent by `save`, `attack`, `heal` naming it; back by `back` [run] |
 | Limited Usage: Recharge X-Y | 44019 | `tool` | `recharge: [{ name, min }]`: spent on use, a d6 at the start of its turn [run] |

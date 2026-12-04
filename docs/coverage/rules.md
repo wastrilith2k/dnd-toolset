@@ -37,7 +37,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Influence | 1355 | `generic` | `check` with the skill; the attitude is narration |
 | Magic action: one a turn | 1361 | `tool` | counted in `save`, `attack`, `effect`, `heal`, `damage` (Magic Missile), `restore` [run] |
 | Ready: a readied attack | 1366 | `generic` | `attack` with `reaction: true` (it spends the reaction) |
-| Ready: a readied spell held with Concentration | 1366 | `tool` | `act` `Ready` with `spell` (and `level`): the slot now, held with Concentration until the caster's next turn; the spell's own tool releases it for the Reaction; the trigger is the model's [run] |
+| Ready: a readied spell held with Concentration | 1366 | `tool` | `act` `Ready` with `spell` (and `level`): the slot now, held with Concentration until the caster's next turn; the spell's own tool releases it for the Reaction; the trigger is the model's [run]; a spell `act` itself casts (Dispel Magic, Dimension Door) is held at its own level and released by `act` (C21) |
 | Search, Study, Utilize | 1371 | `generic` | `check` with the skill |
 | Dash, Disengage, Help, Ready, Search, Study, Utilize take the turn's action | 1392 | `tool` | `act`: each takes the turn's action (or the Bonus Action a feature grants); Disengage stops Opportunity Attacks, Help gives its Advantage; a readied trigger is the model's [run] |
 | Bonus Action: one a turn | 1407 | `tool` | every tracked turn, and refused off the creature's own turn (C20); taken by `act` (`spell`), `inspire`, `smite`, `mark`, `focus`, `wild_shape`, `font_of_magic`, `heal`, `effect`, `attack` (`offhand`, `martialArts`), `hide` (`cunning`) [run] |
@@ -46,7 +46,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Social interaction, exploration, travel, vehicles | 1443 | `excluded` | narration and judgement |
 | Vision, light, obscured areas, special senses | 1527 | `app` | the app knows who sees what: `mode`, or the Blinded condition |
 | Interacting with objects, carrying, breaking objects | 1575 | `excluded` | narration; objects aren't combatants |
-| Burning, Dehydration, Malnutrition, Suffocation | 1639 | `generic` | `damage` each turn; `condition` with "Exhaustion" |
+| Burning, Dehydration, Malnutrition, Suffocation | 1639 | `generic` | `damage` each turn; `condition` with "Exhaustion"; Alchemist's Fire's Burning is the tool's (equipment.md) |
 | Falling | 1646 | `tool` | `damage` with `fall` (feet): 1d6 a 10 ft, at most 20d6, Prone [run] |
 
 ## Combat
@@ -68,7 +68,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Opportunity Attacks | 2085 | `tool` | `attack` off the attacker's turn (`reaction: true` untracked): the reaction is spent; who provokes is positions [run] |
 | Mounted combat | 2102 | `excluded` | positions; a mount is a combatant of the app's |
 | Underwater combat | 2138 | `app` | `mode: "disadvantage"`; Fire Resistance through `resist` |
-| Unarmed Strike: damage, Grapple, Shove | 34496 | `tool` | `attack` (the sheet's entry), `grapple`, `shove` [run] |
+| Unarmed Strike: damage, Grapple, Shove | 34496 | `tool` | `attack` "Unarmed Strike": the sheet's entry, or for a creature that lists none STR + Proficiency Bonus to hit and 1 + STR Bludgeoning (`checks.str`, `prof`); `grapple`, `shove` [run] |
 | Grappling: save, escape as an action | 33487 | `tool` | `grapple`: STR or DEX save against 8 + STR + PB; `check` with `ends: "Grappled"` [run] |
 | Two-weapon fighting (the Light property's extra attack) | 20340 | `tool` | `attack` with `offhand`: the Bonus Action, no positive modifier on damage [run] |
 
@@ -146,3 +146,6 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Improvised weapons | 33632 | `app` | an entry in `attacks` |
 | Teleportation, flying, jumping, climbing, swimming, speed | 34454 | `excluded` | distances and positions |
 | Poison (the Gameplay Toolbox's list), traps | 33207 | `generic` | `save` with damage and conditions; `damage` |
+| Character creation: ability scores and modifiers, Proficiency Bonus by level, Hit Points by level, proficiencies | 61 | `app` | the sheet's job by the SRD's own terms ("record ... on your character sheet"): the library reads the results as `checks`, `saves`, `prof`, `level`, `maxHp`, `attacks`; it builds no character |
+| Level advancement and the class tables: features by level, spell slots by class level, cantrips and prepared spells | 3288 | `app` | the sheet's: the app sets `slots`, `uses`, `traits`, `attacksPerAction`. A cantrip's dice and beams by level are the tools' (spells.md) |
+| Multiclassing: the Multiclass Spellcaster table, Pact Magic alongside it | 3762 | `app` | the sheet's: the app sets the combined `slots` (Pact slots with `pact: true`) |

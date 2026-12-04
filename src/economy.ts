@@ -1,7 +1,7 @@
 // The Bonus Action (2024): one a turn, on its creature's own turn; and the Unarmed Strikes made outside the Attack action (Flurry of Blows',
 // Martial Arts'). Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd),
 // licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { has } from "./conditions.ts";
+import { cantAct, has } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { bearing } from "./lasting.ts";
 import { dropHeld, holding } from "./ready.ts";
@@ -66,6 +66,10 @@ function surge(s: Scene, by: Combatant): { error: string } | undefined {
   s.turn!.surged = true;
   return undefined;
 }
+
+/** legendaryAction on a call that may name no creature (heal, damage): by is needed, able to act, and its legendary action is taken */
+export const legendaryOf = (s: Scene, by: Combatant | undefined): { error: string } | undefined =>
+  !by ? { error: "legendaryAction needs by: the creature taking it." } : cantAct(by) ? { error: `${by.name} is ${cantAct(by)}: it can't take a legendary action.` } : takeLegendary(s, by);
 
 /** a legendary action of by's taken (mutates s): its own checks and its use, as attack's. Counted on a tracked turn only */
 export function takeLegendary(s: Scene, by: Combatant): { error: string } | undefined {

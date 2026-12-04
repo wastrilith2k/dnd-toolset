@@ -22,7 +22,7 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 | Gnome: Gnomish Lineage (Forest, Rock) | 19802 | `app` | cantrips and narration |
 | Goliath: Giant Ancestry, Fire's Burn, Frost's Chill | 19842 | `generic` | `damage` after the hit (not doubled on a crit); the uses are the app's |
 | Goliath: Giant Ancestry, Hill's Tumble | 19842 | `generic` | `condition` `add: ["Prone"]` after the hit |
-| Goliath: Giant Ancestry, Stone's Endurance (reaction: 1d12 + CON off the damage) | 19842 | `tool` | `react` `Stone's Endurance` (the trait, `checks.con`, its listed uses): 1d12 + CON off the held hit [run] |
+| Goliath: Giant Ancestry, Stone's Endurance (reaction: 1d12 + CON off the damage) | 19842 | `tool` | `react` `Stone's Endurance` (the trait, `checks.con`, its listed uses): 1d12 + CON off the held hit [run]; `attack` holds the hit for it by itself (C21) |
 | Goliath: Giant Ancestry, Storm's Thunder | 19842 | `generic` | `damage` on the attacker; its reaction isn't spent |
 | Goliath: Giant Ancestry, Cloud's Jaunt | 19842 | `excluded` | distances |
 | Goliath: Large Form | 19872 | `generic` | `effect` `custom` `advChecks: ["str"]`, `rounds: 100`, `bonusAction` |

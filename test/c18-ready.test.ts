@@ -77,7 +77,7 @@ test("A readied spell is lost when its Concentration breaks, and when the caster
 });
 
 test("A readied cantrip: no slot; its attack off the caster's turn is no Opportunity Attack", async () => {
-  const p = play(mine(caster()), faces([10, 20], [6, 10]));
+  const p = play(mine(caster()), faces([10, 20], [3, 10], [3, 10])); // (C21) a level 9 caster's Fire Bolt is 2d10
   ok(await p.call("act", ready("Fire Bolt")));
   assert.deepEqual([held(p.m.scene)[0]!.held, slots().map((x) => left(p.m.scene, x.level))], [{ level: 0 }, [2, 2, 2, 1]]);
   ok(await p.call("turn", { actor: "Orc" }));
@@ -156,12 +156,12 @@ test("A readied healing spell is released by heal", async () => {
 
 test("Untracked: a readied spell attack is released with reaction: true; without it the caster's new turn has ended the hold", async () => {
   const swing = { attacker: "Orc", attack: "Greataxe", target: "Goblin" }, bolt = { attacker: "Tomas", attack: "Fire Bolt", target: "Orc" };
-  const p = play(caster(), faces([10, 20], [7, 12], [10, 20], [6, 10]));
+  const p = play(caster(), faces([10, 20], [7, 12], [10, 20], [6, 10], [6, 10])); // (C21) 2d10 at level 9
   ok(await p.call("act", ready("Fire Bolt")));
   ok(await p.call("attack", swing));
   assert.match(String(ok(await p.call("attack", { ...bolt, reaction: true })).text), /readied, is released/);
   assert.equal(held(p.m.scene).length, 0);
-  const q = play(caster(), faces([10, 20], [7, 12], [10, 20], [6, 10]));
+  const q = play(caster(), faces([10, 20], [7, 12], [10, 20], [6, 10], [6, 10]));
   ok(await q.call("act", ready("Fire Bolt")));
   ok(await q.call("attack", swing));
   const out = ok(await q.call("attack", bolt));

@@ -45,10 +45,10 @@ const mode = (what: string) => z.enum(["normal", "advantage", "disadvantage", "b
   .describe(`Advantage or Disadvantage on the ${what} from circumstances only; both: it has each. Leave out conditions, traits and masteries: the tool adds them`);
 
 /** said by every tool that can spend part of a turn: what it counts, so a refusal isn't worked around */
-const TURN_COSTS = "On a tracked turn (the turn tool) the tool counts the creature's action (one attack for its Attack action unless its sheet gives more), its Magic action, its Bonus Action and one spell slot, and it refuses an action or a Bonus Action off the creature's own turn: off it a creature has only its Reaction (a reaction spell, a readied spell's release, an Opportunity Attack) and its legendary actions. When it refuses for one of these, there is none left: don't work around it (free: true is only for what a feature or item really pays for, or an effect already paid for, never a way past a refusal). ";
+const TURN_COSTS = "On a tracked turn (the turn tool) the tool counts the creature's action (one attack for its Attack action unless its sheet gives more), its Magic action, its Bonus Action and one spell slot, and it refuses an action or a Bonus Action off the creature's own turn: off it a creature has only its Reaction (a reaction spell, a readied spell's release, an Opportunity Attack) and its legendary actions. When it refuses for one of these, there is none left: don't work around it. ";
 const slot = z.number().int().min(1).max(9);
 const surge = z.boolean().optional().describe("true: Action Surge pays for this action, after the turn's Attack action or another (once a turn)");
-const free = z.boolean().optional().describe("true: nothing pays here (a wand or other item the scene doesn't track, a ritual, a trait that casts at will like Armor of Shadows): no slot and no listed use is spent. Off the caster's turn it also says nothing of its turn pays (a spell cast earlier that acts again: Guardian of Faith). For Paladin's Smite, Favored Enemy or a monster's X/Day listed in uses, leave free out: the tool spends the use");
+const free = z.boolean().optional().describe("Never a way past a refusal for an action, a Bonus Action or a slot. true: nothing pays here (a wand or other item the scene doesn't track, a ritual, a trait that casts at will like Armor of Shadows): no slot and no listed use is spent. Off the caster's turn it also says nothing of its turn pays (a spell cast earlier that acts again: Guardian of Faith). For Paladin's Smite, Favored Enemy or a monster's X/Day listed in uses, leave free out: the tool spends the use");
 const meta = (options: string) => z.array(z.string()).optional()
   .describe(`The caster's Sorcerer Metamagic on this spell (by is the caster): ${options}. The tool checks they know it, spends the Sorcery Points, and applies it. One option per spell; Empowered and Seeking can join another. Extended: only a spell lasting 1 minute or longer. Quickened: only a casting time of an action, and no other level 1+ spell that turn`);
 const transmute = z.string().optional().describe("With the transmuted option: the new damage type (acid, cold, fire, lightning, poison or thunder)");
@@ -65,7 +65,8 @@ const attackInput = z.strictObject({
   horde: z.boolean().optional().describe("Horde Breaker (the trait): one more attack this turn with the same weapon on a creature not attacked this turn"),
   attacker: who("Who attacks"),
   knockOut: z.boolean().optional().describe("true: a melee attack that would reduce the target to 0 HP leaves it at 1 HP and Unconscious instead (Knocking Out a Creature)"),
-  hold: z.boolean().optional().describe("true when the target can still react (Shield, Uncanny Dodge, Deflect Attacks, Parry, Stone's Endurance, Superior Hunter's Defense, or any reaction among its traits): a hit's damage is rolled but waits; then call react. Not for a hit with no reaction to wait for. A held hit carries no weapon mastery or Cunning Strike (a smite can follow it once react lands it), and a Sneak Attack it used stays used even if Shield turns it into a miss"),
+  hold: z.boolean().optional().describe("Leave it out: the tool holds a hit by itself when the target has a reaction it knows and can still take it (Uncanny Dodge, Deflect Attacks, Parry, Stone's Endurance, Superior Hunter's Defense by the trait; Shield by a \"Shield\" trait or uses entry), and the result says which; then call react. true: hold the hit for another reaction among the target's traits, or a Shield its sheet doesn't list. false: the target declines to react, and the hit lands at once. A held hit's weapon mastery, Cunning Strike and Brutal Strike land with it in react; a Sneak Attack it used stays used even if Shield turns it into a miss"),
+  leap: z.boolean().optional().describe("true: Chromatic Orb's leap, when the last hit's result said the orb leaps: the same casting's attack on a creature it hasn't targeted (no action, no slot, the same level)"),
   attack: z.string().describe('The attack\'s name as the attacker\'s attacks list it, e.g. "Rapier", "Eldritch Blast"'),
   target: who("Who is attacked"),
   instead: who("Who is attacked instead if the target is under Sanctuary and the attacker fails its WIS save (the tool rolls it); left out, the attack is lost").optional(),
@@ -138,7 +139,8 @@ const saveInput = z.strictObject({
   inspired: z.array(who("A creature using its Bardic Inspiration die")).optional().describe("Creatures that add their Bardic Inspiration die if they fail"),
   cast: z.boolean().optional().describe("true: a new casting of a concentration spell by already concentrates on (a second Web): the first one ends. Left out, a call on that spell continues it (Spirit Guardians' next turn)"),
   heroic: z.array(who("A creature using its Heroic Inspiration")).optional().describe("Creatures that reroll a failed save with their Heroic Inspiration"),
-  indomitable: z.array(who("A Fighter using Indomitable")).optional().describe("Fighters who reroll a failed save with their level added (Indomitable, while they have a use)"),
+  indomitable: z.array(who("A Fighter using Indomitable")).optional().describe("Fighters who reroll a failed save with their level added (Indomitable): refused for a creature with no Indomitable use in the scene"),
+  keepLegendary: z.array(who("A target with Legendary Resistance")).optional().describe("Targets that choose not to spend Legendary Resistance on this save (left out, a failure that changes something spends one)"),
   extraAction: surge,
   free,
   metamagic: meta("Careful, Distant, Empowered, Extended, Heightened, Quickened, Subtle, Transmuted, Twinned (only a spell that targets one more creature per slot level, as Hold Person, Bless and Chain Lightning do: it takes one more)"),
@@ -220,6 +222,7 @@ const actInput = z.strictObject({
   ally: who("Help: the ally whose next check has Advantage").optional(),
   skill: z.string().optional().describe("Help: the skill of the ally's check"),
   extraAction: surge,
+  legendaryAction: legendary,
   free,
 });
 
@@ -228,6 +231,7 @@ const reactInput = z.strictObject({
   resist: z.boolean().optional().describe("A trait's own reaction: Resistance to this damage"),
   reaction: z.string().describe('"none" (the hit lands as it is), "Shield", "Uncanny Dodge", "Deflect Attacks", "Parry", "Stone\'s Endurance", "Superior Hunter\'s Defense", or a reaction the target has as a trait (say what it does: ac, reduce or resist)'),
   ac: z.number().int().min(1).max(9).optional().describe("Parry, or a trait's own reaction that adds to AC: the bonus its stat block gives (2 for a Bandit, 4 for an Erinyes)"),
+  redirect: who("Deflect Attacks only: the creature the Monk sends the attack at if its damage falls to 0, for 1 Focus Point (within 5 ft for a melee attack, 60 ft and not behind Total Cover for a ranged one). Ask before the roll; nothing is spent when damage gets through").optional(),
   free,
 });
 
@@ -287,6 +291,7 @@ const damageInput = z.strictObject({
   fall: z.number().int().min(1).max(10000).optional().describe("A fall's height in feet, for falling damage (left out damage): 1d6 a 10 ft, at most 20d6, and Prone"),
   shield: z.array(who("A target casting Shield against the missiles")).optional().describe("Magic Missile only: targets who answer with Shield (their reaction and a slot): they take none"),
   by: who("Who deals it: Magic Missile's caster (give it: the tool spends the slot when the scene has the caster's slots), or any creature, so a Charmed one can't hurt its charmer").optional(),
+  legendaryAction: legendary,
   free,
   extraAction: surge,
 });
@@ -319,6 +324,7 @@ const healInput = z.strictObject({
   targets: z.array(who("A creature healed")).min(1),
   cure: z.union([z.enum(CURES), z.array(z.enum(CURES))]).optional().describe('With source "Lay on Hands" (by the Paladin): 5 more points from the pool for each condition ended (amount may be 0). Poisoned; with Restoring Touch also Blinded, Charmed, Deafened, Frightened, Paralyzed, Stunned'),
   split: z.array(z.number().int().min(0)).optional().describe('With spell "Preserve Life" (by the Cleric): each target\'s share of 5 x Cleric level HP, in order'),
+  legendaryAction: legendary,
   extraAction: surge,
   free,
   by: who("Who casts the healing spell, uses the feature (Second Wind, Lay on Hands, Divine Spark) or gives the potion: give it, or nothing of theirs is spent").optional(),
@@ -368,12 +374,14 @@ const WILD =
 
 const focusInput = z.strictObject({
   who: who("The Monk"),
-  use: z.enum(["flurry", "patient_defense", "step_of_the_wind"]).describe("Flurry of Blows (1 Focus Point), Patient Defense (Disengage) or Step of the Wind (Dash)"),
+  use: z.enum(["flurry", "patient_defense", "step_of_the_wind", "quivering_palm"]).describe("Flurry of Blows (1 Focus Point), Patient Defense (Disengage), Step of the Wind (Dash), or Quivering Palm (the trait: 4 Focus Points, no Bonus Action, right after the Monk's Unarmed Strike hit target)"),
+  target: who("Quivering Palm only: the creature the Unarmed Strike just hit").optional(),
   spend: z.boolean().optional().describe("true: Patient Defense or Step of the Wind with a Focus Point (Disengage and Dodge; Disengage and Dash)"),
 });
 const FOCUS =
   "A Monk's Bonus Action feature. The tool checks the Bonus Action and the Focus Points and spends them. Flurry of Blows: then call attack with flurry: true for each of its " +
-  "Unarmed Strikes. Patient Defense with a point adds the Dodge action's effect itself. Stunning Strike's point is save's, Martial Arts' strike is attack's martialArts. " +
+  "Unarmed Strikes. Patient Defense with a point adds the Dodge action's effect itself. Stunning Strike's point is save's, Martial Arts' strike is attack's martialArts, Deflect Attacks' redirect is react's. " +
+  "Quivering Palm sets its vibrations in the creature just hit; to end them call save with source \"Quivering Palm\" and by (the tool sets the DC and rolls 10d12), or end for a harmless end. " +
   "Never count Focus Points yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const markInput = z.strictObject({
@@ -390,7 +398,7 @@ const FONT =
   "Bonus Action; the slot goes at a Long Rest). The tool checks the points, the slots and the Sorcerer level. Never move them yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const ATTACK =
-  "One attack roll (with hold: true, a hit whose target can still react: its damage waits for the react tool). knockOut: true on a melee attack knocks a creature out at 1 HP instead of reducing it to 0. The tool applies the attacker's Improved or Superior Critical range, Halfling Luck, Savage Attacker, once-a-turn dice (Colossus Slayer) and Rage by itself: never add or reroll them. A weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
+  "One attack roll. The tool holds a hit by itself when its target has a reaction that can answer it (the result says which: its damage waits for the react tool; hold: false when the target declines). An Unarmed Strike needs no entry on a sheet (Strength + Proficiency Bonus; a Monk's is its sheet's). An attack cantrip the tool knows by name (" + known(Object.fromEntries(Object.entries(ATTACK_SPELLS).filter(([, x]) => !x.level && !x.beams))) + ") rolls its caster's level's dice when the scene has the level, whatever count the sheet lists. Acid Arrow's half damage on a miss and its acid at the end of the target's next turn, Starry Wisp's light, and Chromatic Orb's leap (a pair on its d8s: the result offers it, then call again with leap: true) are the tool's. knockOut: true on a melee attack knocks a creature out at 1 HP instead of reducing it to 0. The tool applies the attacker's Improved or Superior Critical range, Halfling Luck, Savage Attacker, once-a-turn dice (Colossus Slayer) and Rage by itself: never add or reroll them. A weapon attack, or a spell attack such as Eldritch Blast or Fire Bolt. The tool rolls to hit against the target's AC and, " +
   "only on a hit, rolls the damage (with the attacker's Hex or Hunter's Mark when it is on the target, and doubled dice on a critical hit), " +
   "applies the target's resistances and changes its HP. Each Eldritch Blast beam and Scorching Ray ray is its own call; the tool counts them. " +
   "A spell attack above its lowest slot takes level. A Sorcerer's Metamagic on it (metamagic: Empowered, Seeking, Transmuted) is the tool's: it spends the points. Spells' riders are the tool's (Guiding Bolt's Advantage, Chill Touch's no healing, Ray of Sickness's Poisoned). The weapon's " +
@@ -408,7 +416,9 @@ const ATTACK =
 const SAVE =
   "A saving throw for one creature or many (Halfling Luck is the tool's): a spell's (Fireball, Hold Person), a trap's, a monster's breath or poison. A spell the tool knows by " +
   "name (source, with by and level) brings its own ability, dice at that slot or at by's level, and failure (Vicious Mockery's Disadvantage, " +
-  "Hypnotic Pattern's Charmed, Spirit Guardians' concentration): don't give its damage. The tool rolls each " +
+  "Hypnotic Pattern's Charmed, Spirit Guardians' concentration, Vitriolic Sphere's acid at the end of the target's next turn, which the turn tool deals): don't give its damage. " +
+  "Spirit Guardians, Moonbeam, Cloudkill and the other spells whose text says a creature makes the save only once per turn are counted with by on a tracked turn: a second save for the same creature that turn is refused. " +
+  "Thrown gear is here too, by name with by (the thrower) and one target: Acid, Alchemist's Fire, Holy Water, Net, Oil. It is one of the Attack action's attacks, the tool sets the DC (8 + DEX + Proficiency Bonus, whatever dc says) and applies what a failure does; Quivering Palm (by the Monk) ends its vibrations the same way. keepLegendary names a target that chooses not to spend Legendary Resistance. The tool rolls each " +
   "save with its bonus, conditions (Paralyzed fails STR and DEX saves), traits (Evasion, Magic Resistance, Legendary Resistance), cover and " +
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
@@ -450,11 +460,11 @@ const CHECK =
   "A skill named with another ability than its own is rolled with that ability and the skill's proficiency (never add either yourself). Ending a condition, or stabilizing a dying creature (stabilize), is the creature's action. Never roll a check yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const REACT =
-  "The target's reaction to a hit that is waiting (attack with hold: true): none lands it as it is; Shield adds 5 AC until the start of its turn (a hit " +
+  "The target's reaction to a hit that is waiting (attack holds a hit by itself when the target has a reaction it knows, or with hold: true): none lands it as it is; Shield adds 5 AC until the start of its turn (a hit " +
   "that falls below the new AC becomes a miss; it spends a slot when the scene has them); Uncanny Dodge halves the damage; Deflect Attacks takes the " +
-  "Monk's roll off it; Parry adds its stat block's ac to the AC against a melee attack. Stone's Endurance takes 1d12 + CON off it, Superior Hunter's Defense gives Resistance to it, and any other reaction among the target's traits takes what it does (ac, reduce or resist). " +
+  "Monk's roll off it (with redirect, a hit it reduces to 0 is sent at that creature for 1 Focus Point: the tool rolls the DEX save and the damage); Parry adds its stat block's ac to the AC against a melee attack. Stone's Endurance takes 1d12 + CON off it, Superior Hunter's Defense gives Resistance to it, and any other reaction among the target's traits takes what it does (ac, reduce or resist). " +
   "The reaction is one a round; Uncanny Dodge, Deflect Attacks and Parry " +
-  "need the trait. Never decide whether a reaction saves the target yourself. An {error} changed nothing: the hit still waits (call react again, or none).";
+  "need the trait. What the held hit carried (a weapon mastery, Cunning Strike, Brutal Strike, Cleave's offer, a spell's rider) lands here with it. Never decide whether a reaction saves the target yourself. An {error} changed nothing: the hit still waits (call react again, or none).";
 
 const RESTORE =
   "A restoring spell: Spare the Dying (a creature at 0 HP that isn't dead becomes Stable), Revivify (dead a minute at most: back with 1 HP), Raise Dead (dead 10 days " +
@@ -481,12 +491,12 @@ const REGAIN =
 
 const INITIATIVE =
   "Roll Initiative for the fight: each creature's DEX check (Invisible: Advantage, Incapacitated: Disadvantage). The order becomes the " +
-  "scene's, and the turn tool with no actor follows it. Never roll Initiative yourself. An {error} changed nothing.";
+  "scene's, and the turn tool with no actor follows it. What a trait returns on rolling Initiative is the tool's (Superior Inspiration, Perfect Focus, Evergreen Wild Shape). Never roll Initiative yourself. An {error} changed nothing.";
 
 const DAMAGE =
   "Damage with no attack roll and no save: Magic Missile's darts (source and level: the tool knows their dice), Power Word Kill (source, by, one target: 100 HP or fewer dies, else 12d12), a fall (fall: its feet), a trap, a hit's extra damage the attack didn't roll. Rolled once " +
   "and dealt to each creature named (twice for two hits), through its resistances, concentration and death saves. A save's damage goes " +
-  "through save, an attack's through attack. Magic Missile cast by a creature takes by, with source and no damage: it is the Magic action and spends its slot; against a creature under Sanctuary the tool rolls the caster's WIS save, and the darts on it are lost on a failure. Damage dealt with by ends a Sanctuary on the dealer. A Warding Bond's share to its caster is the tool's. Never apply damage yourself. " + TURN_COSTS + "An {error} changed nothing.";
+  "through save, an attack's through attack. Magic Missile cast by a creature takes by, with source and no damage: it is the Magic action and spends its slot; against a creature under Sanctuary the tool rolls the caster's WIS save, and the darts on it are lost on a failure. Damage dealt with by ends a Sanctuary on the dealer. A Warding Bond's share to its caster is the tool's. For a leveled spell the tools don't know, give level with by, or nothing is spent for it. Never apply damage yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const CONDITION =
   "Put conditions on a creature directly: a hit's Grappled or Prone (Stunning Strike goes through save, which rolls it and spends its Focus Point). Immunities " +
@@ -508,7 +518,7 @@ const DEATH_SAVE =
 const HEAL =
   "Healing or temporary HP: a healing spell or potion by name (the tool knows its dice), or dice or an amount (Second Wind, Lay on Hands). " +
   "Rolled once for every target; HP never pass the maximum; a dying creature wakes; temporary HP don't stack. With by, Healing Word and a potion take its Bonus Action. " + TURN_COSTS + "Never roll healing yourself. " +
-  "With by, the tool spends the slot, and a listed feature's uses or Lay on Hands' pool (source names the feature); spend the potion, and anything it doesn't track, yourself. An {error} changed nothing.";
+  "With by, the tool spends the slot, and a listed feature's uses or Lay on Hands' pool (source names the feature); spend the potion, and anything it doesn't track, yourself. For a healing spell the tool doesn't know (dice or amount), give its level with by, or no slot and no action is spent. An {error} changed nothing.";
 
 const SMITE =
   "Divine Smite, Searing Smite or Shining Smite, right after the caster's melee weapon hit: its dice on the creature just hit, doubled when that " +

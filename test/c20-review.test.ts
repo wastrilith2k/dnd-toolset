@@ -19,7 +19,8 @@ for (const spell of ["Moonbeam", "Flaming Sphere"]) test(`${spell}, running: its
   const left = total(p.m.scene);
   ok(await p.call("turn", { actor: "Orc" }));
   ok(await p.call("save", call));
-  ok(await p.call("save", call));
+  // (C21) Moonbeam: "A creature makes this save only once per turn", so its second save this turn is another creature's; Flaming Sphere has no such sentence
+  ok(await p.call("save", spell === "Moonbeam" ? { ...call, targets: ["Goblin"] } : call));
   assert.equal(total(p.m.scene), left, "no slot");
   assert.equal(c(p.m.scene, "pc").reacted, undefined, "no Reaction");
   assert.deepEqual([p.m.scene.turn!.magic, p.m.scene.turn!.bonus], [undefined, undefined], "nothing of the Orc's turn");

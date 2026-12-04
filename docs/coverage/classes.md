@@ -41,7 +41,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Font of Inspiration: a spell slot for a use | 5887 | `tool` | `regain` `Font of Inspiration` with `level` [run] |
 | Countercharm (reaction: reroll a failed save against Charmed or Frightened with Advantage) | 5894 | `tool` | `save` `countercharm` (the Bard) with `conditions` naming Charmed or Frightened: the first failure is rerolled with Advantage, one a call [run] |
 | Magical Secrets, Words of Creation | 5900 | `app` | spell lists |
-| Superior Inspiration (two uses back at Initiative) | 6097 | `app` | the app sets `uses` |
+| Superior Inspiration (two uses back at Initiative) | 6097 | `tool` | trait: `initiative` brings the "Bardic Inspiration" `uses` entry up to two [run] |
 | Lore: Cutting Words (reaction: subtract the die from an attack roll, check or damage roll) | 6727 | `tool` | `attack` `cuttingWords` (`cutDamage` for the damage), `check` `cuttingWords` [run] |
 | Lore: Peerless Skill (own die on a failed check or attack roll) | 6847 | `tool` | `check` or `attack` `peerless`: spent only if it succeeds [run] |
 | Lore: Bonus Proficiencies, Magical Discoveries | 6817 | `app` | the sheet |
@@ -77,7 +77,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Elemental Fury: Primal Strike | 9249 | `generic` | `onceDice` 1d8 (2d8 at 15) |
 | Elemental Fury: Potent Spellcasting | 9247 | `generic` | give `damage` with the modifier added |
 | Beast Spells (casting in Wild Shape, level 18) | 9265 | `tool` | `wild.level` 18: the form doesn't bar spells; a costly or consumed Material component is the app's to refuse [run] |
-| Archdruid | 9276 | `app` | the app sets `wild.left` at Initiative; Nature Magician as Wild Resurgence |
+| Archdruid | 9276 | `tool` | trait "Evergreen Wild Shape": `initiative` gives one `wild` use back when none is left [run]; Nature Magician as Wild Resurgence |
 | Land: Land's Aid | 10235 | `generic` | `save` (CON, 2d6 necrotic) and `heal`; the Wild Shape use isn't spent |
 | Land: Natural Recovery | 10248 | `generic` | `rest` `recover` with `arcane` set to the Druid level (the same arithmetic as Arcane Recovery); its free casting is `free: true` |
 | Land: Nature's Ward | 10265 | `app` | `immune` and `resist` on the sheet |
@@ -88,13 +88,13 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Rule | SRD line | Status | How |
 |---|---|---|---|
 | Fighting Style | 10366 | `app` | see species-feats.md (Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting) |
-| Second Wind | 10593 | `tool` | `heal` `source: "Second Wind"` with `by` and `dice`: the Bonus Action and a use (one back on a Short Rest: `back: "short-one"`) [run] |
+| Second Wind | 10593 | `tool` | `heal` `source: "Second Wind"` with `by` and `dice`: the Bonus Action and a use (one back on a Short Rest: `back: "short-one"`) [run]; with `back` unset, the entry named "Second Wind" (as "Rage", "Channel Divinity"; all of "Action Surge", "Stroke of Luck", "Adrenaline Rush") comes back as its feature says (C21) |
 | Weapon Mastery | 10614 | `tool` | `attacks[].mastery` |
 | Action Surge | 10625 | `tool` | `extraAction: true`: one more action, never a second Magic action; a `uses` entry is spent [run] |
 | Tactical Mind (1d10 on a failed check for a Second Wind use) | 10634 | `tool` | `check` `tacticalMind` [run] |
 | Extra Attack, Two and Three Extra Attacks | 10654 | `tool` | `attacksPerAction` 2, 3, 4 [run] |
 | Tactical Shift | 10659 | `excluded` | distances |
-| Indomitable | 10665 | `tool` | `indomitable` on `save` and `death_save`: reroll with the Fighter level added, a use spent [run] |
+| Indomitable | 10665 | `tool` | `indomitable` on `save` and `death_save`: reroll with the Fighter level added, a use spent [run]; refused for a creature with no `indomitable` or no `level`, and one with none left is told no reroll was made (C21) |
 | Tactical Master (Push, Sap or Slow in place of the weapon's mastery) | 10675 | `app` | a second `attacks` entry with that mastery |
 | Studied Attacks (a miss gives Advantage on the next attack on that creature) | 10685 | `tool` | trait: a missed `attack` gives Advantage on the next one on that creature [run] |
 | Champion: Improved Critical | 10711 | `tool` | trait: a 19 is a Critical Hit [run] |
@@ -118,8 +118,8 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Focus Points back on a rest | 11109 | `tool` | `rest`, Short or Long |
 | Unarmored Movement, Acrobatic Movement | 11139 | `excluded` | distances |
 | Uncanny Metabolism (all Focus and HP back at Initiative) | 11146 | `tool` | `regain` `Uncanny Metabolism` [run] |
-| Deflect Attacks | 11154 | `tool` | `attack` `hold`, then `react` `reaction: "Deflect Attacks"`: 1d10 + DEX + level off [run] |
-| Deflect Attacks: the redirect (1 Focus Point, a DEX save) | 11154 | `generic` | `save` with `damage`; the Focus Point isn't spent |
+| Deflect Attacks | 11154 | `tool` | `attack` holds the hit by itself (the trait, its Reaction unspent, the damage type before level 13), then `react` `reaction: "Deflect Attacks"`: 1d10 + DEX + level off [run] |
+| Deflect Attacks: the redirect (1 Focus Point, a DEX save) | 11154 | `tool` | `react` `redirect` (a creature): when the damage fell to 0 the tool spends the Focus Point, rolls the DEX save against 8 + WIS + Proficiency Bonus and two Martial Arts dice + DEX of the attack's type [run] |
 | Slow Fall | 11190 | `tool` | `damage` `fall` with `slowFall` [run] |
 | Stunning Strike | 11201 | `tool` | `save` `source: "Stunning Strike"`, `by`: a Focus Point, once a turn, Stunned or the success's rider [run] |
 | Empowered Strikes | 11212 | `app` | the sheet's damage type |
@@ -128,13 +128,13 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Self-Restoration | 11252 | `generic` | `end` with the condition at the end of its turn |
 | Deflect Energy | 11261 | `tool` | `react`: any damage type at level 13 |
 | Disciplined Survivor (reroll a failed save for 1 Focus Point) | 11267 | `tool` | `save` `survivor`: 1 Focus Point, a failure rerolled [run]; a death save's reroll is the app's |
-| Perfect Focus | 11274 | `app` | the app sets `focus.left` at Initiative |
+| Perfect Focus | 11274 | `tool` | trait: `initiative` brings `focus.left` up to 4 when it is 3 or lower [run] |
 | Superior Defense | 11279 | `generic` | `effect` `custom` `resist` (every type but force), `rounds: 10`; the 3 Focus Points aren't spent |
 | Body and Mind | 11292 | `app` | the sheet |
 | Open Hand: Open Hand Technique | 11310 | `generic` | Topple and Push through `save` (`conditions: ["Prone"]`); Addle's "no Opportunity Attacks" has no input |
 | Open Hand: Wholeness of Body | 11321 | `generic` | `heal` `source: "Wholeness of Body"`, `dice`: a `uses` entry is spent [run]; the Bonus Action isn't taken |
 | Open Hand: Fleet Step | 11332 | `excluded` | distances |
-| Open Hand: Quivering Palm | 11337 | `generic` | `save` (CON, 10d12 force); the 4 Focus Points aren't spent |
+| Open Hand: Quivering Palm | 11337 | `tool` | trait: `focus` `use: "quivering_palm"` with `target` after an Unarmed Strike's hit spends 4 Focus Points; `save` `source: "Quivering Palm"` with `by` ends it (one attack, the Monk's DC, 10d12 Force, half on a success); `end` for a harmless end. Its days aren't counted [run] |
 
 ## Paladin
 
@@ -189,7 +189,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Cunning Action: Dash, Disengage | 13773 | `excluded` | distances |
 | Steady Aim | 13788 | `tool` | `effect` `Steady Aim` (trait) on its own turn, gone when the next turn starts; not having moved, and Speed 0 after, are the app's [run] |
 | Cunning Strike: Poison, Trip, Withdraw | 13824 | `tool` | `attack` `cunning`: the dice given up and the save rolled [run] |
-| Uncanny Dodge | 13838 | `tool` | `attack` `hold`, then `react` `reaction: "Uncanny Dodge"`: half [run] |
+| Uncanny Dodge | 13838 | `tool` | `attack` holds the hit by itself (the trait, its Reaction unspent), then `react` `reaction: "Uncanny Dodge"`: half [run] |
 | Evasion | 13843 | `tool` | trait [run] |
 | Reliable Talent | 13798 | `tool` | trait: a proficient check's d20 is at least 10 [run] |
 | Improved Cunning Strike | 13856 | `tool` | `cunningAlso` |

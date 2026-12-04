@@ -187,7 +187,7 @@ export interface Mods {
  * by's turn once left is below 0 (until the end of by's next turn), not at a turn's start */
 export interface Lasting {
   name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true; /** a spell's or another magical effect's save (Magic Resistance); Heightened Spell's target: Disadvantage */ magic?: true; dis?: true };
-  left?: number; lapse?: "acts" | "moves" | "out"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string }; endOf?: true;
+  left?: number; lapse?: "acts" | "moves" | "out"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string; /** dealt once, when the effect ends at the end of its bearer's turn (Acid Arrow's later acid: later.ts), not at each turn's start */ end?: true }; endOf?: true;
   /** a grapple's escape DC (checks.ts) */
   escape?: number;
   /** it lasts until its bearer finishes a Long Rest (Resurrection's toll) */
@@ -234,11 +234,13 @@ export interface Lasting {
   images?: number;
   /** Sanctuary's save DC (wards.ts): a creature that targets on with an attack roll or a damaging spell makes a WIS save against it first */
   sanctuary?: number;
-  /** a spell cast with the Ready action and held by its caster's concentration (ready.ts): the slot level it was cast with; keep: the spell is
-   * itself a concentration spell of the save or attack tables, so its release goes on under the same concentration */
   /** a spell's effect: the slot level it was cast with (0: a cantrip), kept when it is above the spell's lowest or the tables don't know the
    * spell. Dispel Magic reads it (cast.ts), else the table's lowest level for the name */
   level?: number;
+  /** covered in oil (a thrown Oil flask): the next Fire damage its bearer takes deals 5 more, and it ends (later.ts) */
+  oil?: true;
+  /** a spell cast with the Ready action and held by its caster's concentration (ready.ts): the slot level it was cast with; keep: the spell is
+   * itself a concentration spell of the save or attack tables, so its release goes on under the same concentration */
   held?: { level: number; keep?: true; /** a spell made as an attack and a save (Ice Knife): "both" halves still held, else the half released: the other one comes free */ half?: "both" | "attack" | "save" };
 }
 
@@ -298,10 +300,16 @@ export interface Turn {
   light?: true;
   /** Arcane Apotheosis's free Metamagic option is used this turn (metamagic.ts) */
   apotheosis?: true;
+  /** the saves made this turn against an effect a creature saves against only once per turn (Spirit Guardians): "caster:spell:creature" (saves.ts) */
+  saved?: string[];
+  /** a Chromatic Orb that rolled a pair and can leap (attack.ts): its caster, slot level, the leaps it has left and the creatures it has targeted */
+  leap?: { by: string; name: string; level: number; left: number; hit: string[] };
+  /** the creature the actor's Unarmed Strike last hit this turn, any strike (Quivering Palm: focus.ts) */
+  fist?: string;
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */
-export interface PendingHit { /** Peerless Aim made it a hit: a reaction's AC can't turn it into a miss */ prowess?: true; /** Potent Cantrip: how many of parts are the cantrip's own dice, half of which land if it turns into a miss */ potent?: number; /** a melee weapon or Unarmed Strike hit: a smite follows it once it lands */ smitable?: true; /** Great Weapon Fighting's attack: a smite's dice are floored too */ great?: true; /** a Bonus Action's or Flurry's strike: Punch and Grab can't follow it */ outside?: true; /** the attacker chose to knock the target out instead of reducing it to 0 HP */ knockOut?: boolean; /** a melee attack roll (Parry, Fire Shield) */ melee?: boolean; /** from within 5 ft (Fire Shield) */ near?: boolean; by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
+export interface PendingHit { /** Peerless Aim made it a hit: a reaction's AC can't turn it into a miss */ prowess?: true; /** Potent Cantrip: how many of parts are the cantrip's own dice, half of which land if it turns into a miss */ potent?: number; /** a melee weapon or Unarmed Strike hit: a smite follows it once it lands */ smitable?: true; /** Great Weapon Fighting's attack: a smite's dice are floored too */ great?: true; /** a Bonus Action's or Flurry's strike: Punch and Grab can't follow it */ outside?: true; /** the attacker chose to knock the target out instead of reducing it to 0 HP */ knockOut?: boolean; /** a melee attack roll (Parry, Fire Shield) */ melee?: boolean; /** the slot level a spell attack was cast with (Acid Arrow's later acid) */ level?: number; /** what an unheld hit would have done once its damage landed, done when react lands this one: the weapon's mastery always; cunning: the Cunning Strikes its Sneak Attack paid for; brutal: Brutal Strike's effects; cleave: it was Cleave's own attack (no mastery, no new offer); off: made off its attacker's turn */ after?: { cunning?: string[]; brutal?: string[]; cleave?: true; off?: true }; /** from within 5 ft (Fire Shield) */ near?: boolean; by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
 
 /** the Combatant keys that are a creature's own state, not its stat block: a spell's form (forms.ts) leaves them alone and swaps every other */
 export type FormKept = "id" | "name" | "hp" | "maxHp" | "tempHp" | "maxHpLoss" | "conditions" | "dying" | "deathSaves" | "stable" | "dead" | "exhaustion" | "concentrating" | "concentratingAt"

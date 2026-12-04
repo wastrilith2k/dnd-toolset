@@ -50,5 +50,5 @@ test("not counted: a spell attack, an attack off its turn; C20: a creature witho
   let free = startTurn(scene(), "pc");
   free = ok(resolveAttack(free, stab, miss())).scene;
   assert.equal(free.turn?.attacks, 1);
-  assert.deepEqual(resolveAttack(free, stab, miss()), { error: "Tomas has made its 1 attack for its Attack action this turn. Only Action Surge (once a turn) gives another: extraAction: true." });
+  assert.deepEqual(resolveAttack(free, stab, miss()), { error: "Tomas has made its 1 attack for its Attack action this turn. Only Action Surge (once a turn) gives another: extraAction: true. If Tomas's sheet or stat block gives it more attacks an action (Extra Attack, Multiattack), the scene says so in its attacksPerAction, which is unset: the app sets it, this call can't." });
 });

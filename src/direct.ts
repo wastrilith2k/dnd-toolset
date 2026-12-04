@@ -4,7 +4,7 @@
 import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, exhaustion, has, inPlay, title } from "./conditions.ts";
-import { takeMagic } from "./economy.ts";
+import { legendaryOf, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { castAs } from "./cast.ts";
 import { badCondition, badDamageType } from "./names.ts";
@@ -20,7 +20,7 @@ import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
 /** damage rolled once and dealt to each target named (a creature named twice takes it twice: two darts); source names it. Magic Missile by
  * name (source) with no damage: its darts at level (its slot), a target named for each */
 /** by: Magic Missile's caster: its casting takes the Magic action and spends the slot (free: an item or a feature pays) */
-export interface DamageInput { /** targets who use Slow Fall (their Reaction) against this fall */ slowFall?: string[]; /** who casts Shield against Magic Missile */ shield?: string[]; targets: string[]; damage?: Damage[]; source?: string; level?: number; fall?: number; by?: string; free?: boolean; extraAction?: boolean }
+export interface DamageInput { /** targets who use Slow Fall (their Reaction) against this fall */ slowFall?: string[]; /** who casts Shield against Magic Missile */ shield?: string[]; targets: string[]; damage?: Damage[]; source?: string; level?: number; fall?: number; by?: string; free?: boolean; extraAction?: boolean; /** a legendary action of by's (economy.ts), as attack's */ legendaryAction?: boolean }
 export interface DamageResult { source: string; amount: number; dice: string; hits: { target: string; dealt: number; hp: number; dropped: boolean }[]; text: string }
 
 /** the damage on each target through land (its defenses, concentration, death saves). A target at 0 HP that isn't dying, or dead, is skipped */
@@ -69,6 +69,8 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     s.lasting = [...(s.lasting ?? []), { name: "Shield", by: on.id, on: on.id, mods: { ac: 5 }, left: 0 }];
     shields += ` ${on.name} casts Shield (+5 AC to the start of its turn).${paid.text}${reveal(s, on)}`;
   }
+  const lg = input.legendaryAction ? legendaryOf(s, dealer) : undefined, pass = input.free || input.legendaryAction; // (C21) a legendary action pays for the turn's part
+  if (lg) return lg;
   if (kill_) {
     const caster = find(s, input.by!), on = ons[0]!;
     if (!caster) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
@@ -77,7 +79,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (mute) return { error: `${caster.name} is in a ${mute.name}: it can't cast spells.` };
     if (input.level !== undefined && input.level !== 9) return { error: "Power Word Kill takes a level 9 slot." };
     if (on.dead) return { error: `${on.name} is dead already.` };
-    const acted = takeMagic(s, caster, "Power Word Kill", input.extraAction, input.free);
+    const acted = takeMagic(s, caster, "Power Word Kill", input.extraAction, pass);
     if (acted) return acted;
     const slot = castSlot(s, caster, "Power Word Kill", input.level ?? 9, rng, input.free, 9);
     if ("error" in slot) return slot;
@@ -97,7 +99,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     const stuck = cantAct(by), mute = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
     if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
     if (mute) return { error: `${by.name} is in a ${mute.name}: it can't cast spells.` };
-    const acted = takeMagic(s, by, "Magic Missile", input.extraAction, input.free);
+    const acted = takeMagic(s, by, "Magic Missile", input.extraAction, pass);
     if (acted) return acted;
     const slot = castSlot(s, by, "Magic Missile", mmLevel ?? 1, rng, input.free, 1);
     if ("error" in slot) return slot;
@@ -108,7 +110,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (!dealer) return { error: "level is a spell slot's: give by, the caster who spends it (Magic Missile takes its own level)." };
     const stuck = cantAct(dealer);
     if (stuck) return { error: `${dealer.name} is ${title(stuck)}: it can't act.` };
-    const cast = castAs(s, dealer, input.source?.trim() || "a spell", input.level, "action", rng, { extra: input.extraAction, free: input.free });
+    const cast = castAs(s, dealer, input.source?.trim() || "a spell", input.level, "action", rng, { extra: input.extraAction, free: input.free, pass: input.legendaryAction });
     if ("error" in cast) return cast;
     slotted = cast.text;
   }

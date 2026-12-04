@@ -70,8 +70,9 @@ export function dropHeld(s: Scene, by: Combatant, l: Lasting): void {
  * the start of c's next turn ends it through the code that ends any effect. ponytail: the trigger is the model's or the app's (as a readied
  * action's); no Metamagic at Ready (at release it is whatever the releasing tool allows, paid then: `metamagic` on act would move it); a spell
  * the tables don't know keeps no level (repeat level at release) */
-export function readySpell(s: Scene, c: Combatant, spell: string, asked: number | undefined, free: boolean | undefined, rng: Rng): { error: string } | { text: string } {
-  const k = known(c, spell), level = asked ?? k.level ?? 0;
+export function readySpell(s: Scene, c: Combatant, spell: string, asked: number | undefined, free: boolean | undefined, rng: Rng, plain?: { name: string; level: number }): { error: string } | { text: string } {
+  // plain: a spell act's own table knows (cast.ts CASTS: Dispel Magic, Dimension Door), held at its level and released by act
+  const k0 = known(c, spell), k = plain && k0.level === undefined && !k0.why ? { ...k0, ...plain } : k0, level = asked ?? k.level ?? 0;
   if (k.why) return { error: `${k.name} ${k.why}: only a spell with a casting time of an action can be readied.` };
   if (c.untrained) return { error: `${c.name} wears armor without training: it can't cast spells.` };
   const mute = (s.lasting ?? []).find((l) => l.on === c.id && l.noSpells);

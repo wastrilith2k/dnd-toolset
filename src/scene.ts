@@ -51,6 +51,14 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
   const before = on.hp, less = new Map<string, number>();
   // the Resistance cantrip: damage of its type taken falls by its die, once a turn
   let eased = "";
+  // (C21) a creature covered in oil (a thrown Oil flask) takes 5 more Fire damage from the next Fire damage it takes, and the oil is gone
+  const oil = (s.lasting ?? []).find((l) => l.on === on.id && l.oil);
+  if (oil && parts.some((p) => p.type.trim().toLowerCase() === "fire" && p.amount > 0)) {
+    parts = [...parts, { amount: o.halve ? 10 : 5, type: "fire" }]; // (the 5 is no part of what a save halves)
+    s.lasting = s.lasting!.filter((l) => l !== oil);
+    if (!s.lasting.length) delete s.lasting;
+    eased += ` Oil: the burning oil adds 5 Fire damage.`;
+  }
   for (const l of (s.lasting ?? []).filter((x) => x.on === on.id && x.reduce)) {
     const key = `${on.id}:${l.name}`, type = l.reduce!.type, of = parts.filter((p) => p.type.trim().toLowerCase() === type);
     if (s.turn?.warded?.includes(key) || defended(armored(s, on), of, o.halve).amount <= 0) continue;
