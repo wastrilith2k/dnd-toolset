@@ -9,7 +9,7 @@ import { metaName } from "./metamagic.ts";
 import { armored, bearing, endConcentration, endLasting, entry, reveal } from "./lasting.ts";
 import { find, lowerMax } from "./scene.ts";
 import { acidLater } from "./later.ts";
-import { MORE_SAVES, grown, laterCall, moreFail } from "./spells-more.ts";
+import { MORE_SAVES, grown, laterCall, moreFail, standing } from "./spells-more.ts";
 import type { SaveInput } from "./saves.ts";
 import type { Ability, Attack, Combatant, Damage, Lasting, Scene } from "./types.ts";
 
@@ -186,6 +186,7 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
   if (input.damageType && !def?.types) return { error: "damageType is for a spell whose caster chooses it (Spirit Guardians: radiant or necrotic); for any other, damage says its type." };
   if (!def) return input.ability ? { input: input as SaveInput & { ability: Ability }, text: "" } : { error: "Give the save's ability (ability), or a spell this tool knows by name as source: " + Object.values(SAVE_SPELLS).map((x) => x.name).join(", ") + "." };
   const by = input.by ? find(s, input.by) : undefined, given = !!input.damage?.length;
+  if (def.runOnly && def.options && by?.concentrating !== def.name) return { error: `${def.name}'s ${input.choice} is a later save of the running spell, and ${by?.name ?? "by"} isn't concentrating on it: cast it first with save and choice: "appears".` };
   if (def.runOnly && by?.concentrating !== def.name) return { error: `${def.name} is cast with the effect tool: this save is for a creature its running aura answers (by: the caster concentrating on it).` };
   const late = by ? laterCall(s, def, by, input) : undefined;
   if (late) return { error: late };
@@ -217,7 +218,9 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
     damage = def.damage.map((p): Damage => ({ dice: scale(p.dice, def.level ? p.per : p.dice, n), type: chosen ?? p.type }));
   }
   // a casting, or a later call that deals damage, ends the caster's Invisibility; a creature entering the Web doesn't
-  const conc = by && def.conc ? concentrate(s, by, def.name, input.cast) : undefined;
+  // (a bead that outlived its concentration explodes from its marker: the caster's current concentration is its own)
+  const loose = !!def.grows && !!by && by.concentrating !== def.name && standing(s, by, def.name);
+  const conc = by && def.conc && !loose ? concentrate(s, by, def.name, input.cast) : undefined;
   let text = by && !def.feature && (!conc || conc.fresh || !!damage?.length) ? reveal(s, by) : "";
   text += conc?.text ?? "";
   if (skipped.length) text += ` No caster given (by): ${skipped.join(", ")} isn't tracked.`;

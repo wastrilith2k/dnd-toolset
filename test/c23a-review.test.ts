@@ -152,3 +152,34 @@ test("the other new effects by name: Aura of Life, Calm Emotions, Maze, Dispel E
   ok(await m.call("damage", { targets: ["Tomas"], damage: [{ dice: "9", type: "psychic" }] }));
   assert.equal(c(m.m.scene, "pc").hp, c(m.m.scene, "pc").maxHp);
 });
+
+test("re-check: Heat Metal cast with act still deals its casting damage that turn, once", async () => {
+  const p = P();
+  ok(await p.call("act", { who: "Tomas", action: "Magic", spell: "Heat Metal" }));
+  assert.match(ok(await p.call("damage", { source: "Heat Metal", by: "Tomas", targets: ["Orc"] })), /2d8/);
+  assert.deepEqual([left(p, 2), p.m.scene.turn!.bonus], [1, undefined]);
+  no(await p.call("damage", { source: "Heat Metal", by: "Tomas", targets: ["Orc"] }), /later turns/);
+});
+
+test("re-check: a bead that lost its concentration explodes without taking the caster's current concentration", async () => {
+  const p = P();
+  ok(await p.call("act", { who: "Tomas", action: "Magic", spell: "Delayed Blast Fireball" }));
+  await round(p);
+  assert.match(ok(await p.call("save", { source: "Cloudkill", by: "Tomas", targets: ["Orc"] })), /bead explodes/);
+  ok(await p.call("turn", { actor: "Orc" }));
+  assert.doesNotMatch(ok(await p.call("save", { source: "Delayed Blast Fireball", by: "Tomas", targets: ["Goblin"] })), /Cloudkill ends/);
+  assert.deepEqual([c(p.m.scene, "pc").concentrating, left(p, 7), p.m.scene.lasting?.some((l) => l.name === "Delayed Blast Fireball") ?? false], ["Cloudkill", 1, false]);
+});
+
+test("re-check: a later-only choice with no spell running says how the spell is cast; a readied Spike Growth released on its own turn keeps its concentration quietly", async () => {
+  for (const [source, choice] of [["Storm of Vengeance", "bolts"], ["Wall of Ice", "air"], ["Wall of Thorns", "enters"]]) {
+    const out = await P().call("save", { source, by: "Tomas", targets: ["Orc"], choice });
+    no(out, /choice: "appears"/);
+    assert.doesNotMatch(String(out.error), /effect tool/);
+  }
+  const p = P();
+  ok(await p.call("act", { who: "Tomas", action: "ready", spell: "Spike Growth" }));
+  const text = ok(await p.call("damage", { source: "Spike Growth", by: "Tomas", targets: ["Orc"] }));
+  assert.doesNotMatch(text, /concentration on Spike Growth ends/);
+  assert.equal(c(p.m.scene, "pc").concentrating, "Spike Growth");
+});

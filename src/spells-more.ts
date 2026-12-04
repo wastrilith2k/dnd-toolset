@@ -279,6 +279,7 @@ export function runDamage(s: Scene, run: Run, input: { by?: string; level?: numb
   const by = input.by ? find(s, input.by) : undefined;
   if (!by) return { error: `${run.name} needs by: its caster.` };
   const held = holding(s, by, run.name), running = by.concentrating === run.name && !held; // (readied: this call releases it)
+  const key = `${by.id}:${run.name}:dealt`, dealt = () => { if (s.turn) s.turn.saved = [...(s.turn.saved ?? []), key]; };
   let text = "", level = castAt(by, run.name) ?? run.level ?? run.from ?? 0;
   if (running && input.level !== undefined && input.level !== level) return { error: `${run.name} was cast at level ${level}: leave level out.` };
   if (!running) {
@@ -289,12 +290,16 @@ export function runDamage(s: Scene, run: Run, input: { by?: string; level?: numb
     if (!Number.isInteger(level) || level < run.level || level > 9) return { error: `${run.name} takes a level ${run.level} to 9 slot.` };
     const cast = castAs(s, by, run.name, level, "action", rng, { extra: input.extraAction, free: input.free, lowest: run.level, pass: input.legendaryAction });
     if ("error" in cast) return cast;
-    text = cast.text + concentrate(s, by, run.name, true).text;
+    text = cast.text + (held ? "" : concentrate(s, by, run.name, true).text); // (readied: its hold's concentration goes on)
+    dealt();
     by.concentratingAt = { spell: run.name, level };
   } else if (run.later === "bonus") {
-    if (s.turn?.tracked && s.turn.actor === by.id && s.turn.magic === run.name) return { error: `${run.name} was cast this turn: its damage again is a Bonus Action on each of ${by.name}'s later turns.` };
-    const taken = takeBonus(s, by, run.name, !!input.free);
+    // the turn it is cast (through act, or damage): its casting's damage once, then nothing more until its caster's later turns
+    const casting = !!s.turn?.tracked && s.turn.actor === by.id && s.turn.magic === run.name;
+    if (casting && s.turn!.saved?.includes(key)) return { error: `${run.name} was cast this turn: its damage again is a Bonus Action on each of ${by.name}'s later turns.` };
+    const taken = casting ? undefined : takeBonus(s, by, run.name, !!input.free);
     if (taken) return taken;
+    dealt();
   }
   const typed = input.damage?.[0], is = (p: { dice: string; type: string }) => !!typed && input.damage!.length === 1 && typed.dice.replace(/\s/g, "") === p.dice && typed.type.trim().toLowerCase() === p.type;
   const list = run.parts.map((p) => `${p.dice} ${p.type}`).join(", ");
