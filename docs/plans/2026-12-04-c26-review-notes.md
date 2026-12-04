@@ -53,3 +53,15 @@ Listed in the commits and under "As built": expected to be fixtures that claim a
 - `casts` is optional: an item's entry without it pays for any spell, as `free: true` does.
 - Wall of Fire's two a turn is counted by creature, not by which of its two triggers each was.
 - `weaken` is taken off a save's or the `damage` tool's roll once (one damage roll for all its targets).
+
+## As built (2026-12-04)
+
+All eight items reproduced at 23adf8e and fixed; none was already fixed or supported by the SRD as it stood.
+
+- Tests: `test/c26-slots.test.ts`, `test/c26-notes.test.ts`, `test/c26-leftovers.test.ts` (helpers in `test/c26-helpers.ts`), seen failing before the code.
+- Existing tests changed, and why:
+  - `test/c25-dragon.test.ts`: its Adult Red Dragon sheet, which the test says passes the scene check with nothing listed, gains `slots: []` (the check now asks every creature for it).
+  - `test/c23a-saves.test.ts` ("Sleet Storm breaks concentration..."): it cast Sleet Storm through `save`; it now asserts that refusal, casts with `act`, then makes the same save with the same assertion.
+- New sheet fields, all optional: `uses[].casts`, `StatAction.death`, `Mods.weaken`.
+- Not counted (Q195): Heat Metal, Spike Growth and Storm of Vengeance's running damage.
+- Spider's Sting's Unconscious is applied by the tool (Q198), more than the text change asked for.

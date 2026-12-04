@@ -22,7 +22,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Brutal Strike (forgo Advantage for 1d10, Forceful or Hamstring Blow) | 5079 | `tool` | `attack` `brutal` (`forceful`, `hamstring`) with Reckless Attack: Advantage given up, +1d10, once a turn; the push and Speed are said, the app's to move [run] |
 | Relentless Rage | 5098 | `tool` | trait: CON save DC 10 (+5 each use) leaves twice its level in HP [run] |
 | Improved Brutal Strike (Staggering, Sundering Blow; 2d10 at 17) | 5110 | `tool` | `attack` `brutal` (`staggering`, `sundering`), two from level 17 with 2d10 [run] |
-| Persistent Rage: regain all Rages at Initiative | 5124 | `tool` | `regain` `Persistent Rage` (a listed `uses` entry of that name is spent) [run] |
+| Persistent Rage: regain all Rages at Initiative | 5124 | `tool` | `regain` `Persistent Rage` (a listed `uses` entry of that name is spent) [run] (C26) its by the trait, a `uses` entry or Barbarian level 15 |
 | Persistent Rage: lasts 10 minutes with no extending | 5124 | `tool` | trait: the Rage needs no extending, lasts 10 minutes, ends when Unconscious [run] |
 | Indomitable Might (a STR check's or STR save's total at least the STR score) | 5142 | `tool` | the trait and `scores.str`: `check` and `save` raise the total to the score, and spend no die on a roll it already passes [run] |
 | Primal Champion | 5158 | `app` | the sheet's numbers |
@@ -38,7 +38,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Bardic Inspiration | 5274 | `tool` | `inspire` (die by Bard level, a use, the Bonus Action); `inspired` on a failed roll adds it [run] |
 | Expertise, Jack of All Trades | 5854 | `app` | the sheet's `skills` and `checks` |
 | Font of Inspiration: uses back on a Short Rest | 5887 | `tool` | `uses` entry with `back: "short"` |
-| Font of Inspiration: a spell slot for a use | 5887 | `tool` | `regain` `Font of Inspiration` with `level` [run] |
+| Font of Inspiration: a spell slot for a use | 5887 | `tool` | `regain` `Font of Inspiration` with `level` [run] (C26) its by the trait, a `uses` entry or Bard level 5 |
 | Countercharm (reaction: reroll a failed save against Charmed or Frightened with Advantage) | 5894 | `tool` | `save` `countercharm` (the Bard) with `conditions` naming Charmed or Frightened: the first failure is rerolled with Advantage, one a call [run] |
 | Magical Secrets, Words of Creation | 5900 | `app` | spell lists |
 | Superior Inspiration (two uses back at Initiative) | 6097 | `tool` | trait: `initiative` brings the "Bardic Inspiration" `uses` entry up to two [run] |
@@ -73,7 +73,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Wild Shape | 9110 | `tool` | `wild_shape`: SRD Beasts to CR 1 by level, uses, temporary HP, the Beast's AC and attacks, no spells; `end` or 0 HP ends it [run] |
 | Wild Shape: a Beast attack's rider (a Wolf's Prone, a Constrictor Snake's grapple) | 9110 | `tool` | (C23b) the Beast tables carry each attack's rider and `attack` applies it on a hit (built in C22; the row was stale). (C23b) a grapple the form made ends with the form [run] |
 | Wild Shape: uses back (one on a Short Rest, all on a Long Rest) | 9110 | `tool` | `rest` |
-| Wild Resurgence (a slot for a use; a use for a level 1 slot) | 9235 | `tool` | `regain` `Wild Resurgence` (`level`, or `toSlot`) [run] |
+| Wild Resurgence (a slot for a use; a use for a level 1 slot) | 9235 | `tool` | `regain` `Wild Resurgence` (`level`, or `toSlot`) [run] (C26) its by the trait, a `uses` entry or Druid level 5 |
 | Elemental Fury: Primal Strike | 9249 | `tool` | (C23b) trait "Primal Strike": once on each of its turns a weapon hit, or a Beast form's in Wild Shape, adds 1d8 (2d8 at Druid level 15) Cold, or Fire, Lightning or Thunder with `strikeType` [run] |
 | Elemental Fury: Potent Spellcasting | 9247 | `tool` | trait "Potent Spellcasting", as the Cleric's (C22) |
 | Beast Spells (casting in Wild Shape, level 18) | 9265 | `tool` | `wild.level` 18: the form doesn't bar spells; a costly or consumed Material component is the app's to refuse [run] |
@@ -117,11 +117,11 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Monk's Focus: Step of the Wind | 11133 | `tool` | `focus` `use: "step_of_the_wind"`: the point and the Bonus Action; the movement is narration |
 | Focus Points back on a rest | 11109 | `tool` | `rest`, Short or Long |
 | Unarmored Movement, Acrobatic Movement | 11139 | `excluded` | distances |
-| Uncanny Metabolism (all Focus and HP back at Initiative) | 11146 | `tool` | `regain` `Uncanny Metabolism` [run] |
+| Uncanny Metabolism (all Focus and HP back at Initiative) | 11146 | `tool` | `regain` `Uncanny Metabolism` [run] (C26) its by the trait, a `uses` entry or Monk level 2 |
 | Deflect Attacks | 11154 | `tool` | `attack` holds the hit by itself (the trait, its Reaction unspent, the damage type before level 13), then `react` `reaction: "Deflect Attacks"`: 1d10 + DEX + level off [run] |
 | Deflect Attacks: the redirect (1 Focus Point, a DEX save) | 11154 | `tool` | `react` `redirect` (a creature): when the damage fell to 0 the tool spends the Focus Point, rolls the DEX save against 8 + WIS + Proficiency Bonus and two Martial Arts dice + DEX of the attack's type [run] |
 | Slow Fall | 11190 | `tool` | `damage` `fall` with `slowFall` [run] |
-| Stunning Strike | 11201 | `tool` | `save` `source: "Stunning Strike"`, `by`: a Focus Point, once a turn, Stunned or the success's rider; the DC is 8 + WIS + Proficiency Bonus from the sheet when it has both (C22) [run] |
+| Stunning Strike | 11201 | `tool` | `save` `source: "Stunning Strike"`, `by`: a Focus Point, once a turn, Stunned or the success's rider; the DC is 8 + WIS + Proficiency Bonus from the sheet when it has both (C22) [run] (C26) once a turn on any creature's turn (an Opportunity Attack's hit), not only the Monk's own |
 | Empowered Strikes | 11212 | `app` | the sheet's damage type |
 | Evasion | 11218 | `tool` | trait: none on a success, half on a failure (DEX save for half) [run] |
 | Heightened Focus | 11234 | `tool` | in `focus` by the Monk's `level` |
@@ -168,7 +168,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Tireless: temporary HP | 13048 | `tool` | `heal` `source: "Tireless"`, `by`: 1d8 + the WIS modifier (`checks.wis`) of temporary HP, at least 1 (C22); a `uses` entry is spent [run] |
 | Tireless: Exhaustion -1 on a Short Rest | 13048 | `tool` | trait: a Short Rest (`rest`) lowers Exhaustion by 1 [run] |
 | Relentless Hunter (damage can't break Hunter's Mark's concentration) | 13063 | `tool` | trait: damage asks no concentration save for Hunter's Mark [run] |
-| Nature's Veil | 13068 | `tool` | (C23b) `effect` `name: "Nature's Veil"`: the trait, a Bonus Action, a use of the `uses` entry, Invisible until the end of its next turn [run] |
+| Nature's Veil | 13068 | `tool` | (C23b) `effect` `name: "Nature's Veil"`: the trait, a Bonus Action, a use of the `uses` entry, Invisible until the end of its next turn [run] (C26) the result says "until the end of its next turn"; `auditScene` asks for its `uses` entry |
 | Precise Hunter (Advantage against the marked creature) | 13077 | `tool` | trait: Advantage on `attack` against its own Hunter's Mark [run] |
 | Foe Slayer (Hunter's Mark's die is a d10) | 13091 | `tool` | the trait: `mark` places Hunter's Mark with a d10 [run] |
 | Hunter: Colossus Slayer | 13456 | `tool` | `onceDice` with `hurtOnly`: once a turn, only on a creature missing HP [run] |
@@ -223,7 +223,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Rule | SRD line | Status | How |
 |---|---|---|---|
 | Pact Magic: slots back on a Short Rest | 16264 | `tool` | `slots` with `pact: true` [run] |
-| Magical Cunning (half the Pact slots back, once a Long Rest) | 16326 | `tool` | `regain` `Magical Cunning` [run]; (C25) held to once a Long Rest with or without a `uses` entry (the sheet's `spent`) |
+| Magical Cunning (half the Pact slots back, once a Long Rest) | 16326 | `tool` | `regain` `Magical Cunning` [run]; (C25) held to once a Long Rest with or without a `uses` entry (the sheet's `spent`) (C26) its by the trait, a `uses` entry or Warlock level 2 |
 | Contact Patron | 16350 | `app` | narration |
 | Mystic Arcanum | 16362 | `tool` | a `uses` entry with the spell's name pays before a slot |
 | Eldritch Master | 16388 | `tool` | the trait: `regain` Magical Cunning brings back every Pact slot [run] |

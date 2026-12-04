@@ -68,6 +68,7 @@ export const PATHS: Record<string, Seen> = {
   "concentration with nothing to hold": (c) => (c.tool === "save" || c.tool === "effect") && c.before.combatants.some((x) => !x.concentrating && !!named(c.after, x.id)?.concentrating && !(c.after.lasting ?? []).some((l) => l.by === x.id && l.conc)),
   "the Resistance cantrip": says(/Resistance: \d+ less\./),
   "Reduce": says(/Reduce -\d/),
+  "Ray of Enfeeblement off a damage roll": says(/Ray of Enfeeblement:? -\d/), // (C26)
   "Great Weapon Fighting": says(/\[(\d+(→\d+)?, )*[12]→3/),
   "Sorcerous Burst's 8s": says(/Sorcerous Burst's 8s add/),
   "Power Word Kill": (c) => c.tool === "damage" && c.input.source === "Power Word Kill",

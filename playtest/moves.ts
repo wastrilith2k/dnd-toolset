@@ -291,6 +291,8 @@ export function mover(random: () => number) {
     // C23b: what the rules fix, by name: a stat block's action, gear and Influence checks, the actions that are a check, hazards and trait damage
     { const tied = all.find((c) => c !== turn && c.conditions?.some((k) => ["Grappled", "Restrained", "Incapacitated"].includes(k)));
       if (turn && tied && !s.turn!.attacks && !s.turn!.magic && !s.turn!.acted && chance(0.08)) return { tool: "check", input: { who: turn.name, gear: pick(["Rope: bind", "Chain: bind", "Manacles: bind"]), bound: tied.name } }; }
+    // (C26) Ray of Enfeeblement, so its bearer's damage rolls show it
+    if (turn?.spellDc && !s.turn!.attacks && !s.turn!.magic && !s.turn!.acted && chance(0.03)) return { tool: "effect", input: { caster: turn.name, name: "Ray of Enfeeblement", targets: [other(turn).name], free: true } };
     if (turn?.slots && !s.turn!.attacks && !s.turn!.magic && !s.turn!.acted && !s.turn!.slot && chance(0.04)) return { tool: "save", input: { source: pick(["Fireball", "Burning Hands"]), by: turn.name, targets: [other(turn).name], free: "Spell Scroll" } };
     if (turn && has(turn, "Open Hand Technique") && s.turn!.flurried?.length && chance(0.5)) { const hit = all.find((c) => c.id === s.turn!.flurried![0])!.name;
       return chance(0.5) ? { tool: "save", input: { source: `Open Hand Technique: ${pick(["Topple", "Push"])}`, by: turn.name, targets: [hit] } } : { tool: "effect", input: { caster: turn.name, name: "Addle", targets: [hit] } }; }

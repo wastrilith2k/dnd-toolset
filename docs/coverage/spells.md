@@ -39,7 +39,7 @@ How to read the statuses here:
 | Burning Hands | 24743 | `tool` | `save` by name |
 | Chromatic Orb | 24889 | `tool` | `attack` by name with `level`; a pair on its d8s offers the leap, made by `attack` `leap: true` on a creature not yet targeted (no action, no slot; as many leaps as the slot's level) [run] |
 | Color Spray | 25015 | `tool` | `save` by name (`source`, `by`): Blinded to the end of the caster's next turn (C23a) |
-| Command | 25030 | `tool` | `save` by name (`source`, `by`) with `choice` (approach, drop, flee, grovel, halt), a creature a slot level; the result says what the order makes it do on its next turn (C23a) |
+| Command | 25030 | `tool` | `save` by name (`source`, `by`) with `choice` (approach, drop, flee, grovel, halt), a creature a slot level; the result says what the order makes it do on its next turn (C23a) (C26) Grovel on a creature immune to Prone: its turn says it can't be Prone |
 | Cure Wounds | 25759 | `tool` | `heal` by name |
 | Dissonant Whispers | 26125 | `tool` | `save` by name: its reaction spent fleeing |
 | Divine Favor | 26159 | `tool` | `effect` by name: +1d4 radiant on weapon hits, the Bonus Action |
@@ -87,7 +87,7 @@ How to read the statuses here:
 | Darkness | 25790 | `app` | Heavily Obscured is `mode` or Blinded; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Dragon's Breath | 26308 | `generic` | the casting is `effect` by name with `damageType` (Bonus Action, slot, concentration); the exhale is the bearer's Magic action against the caster's DC, which no call can say: `save` (DEX, 3d6 of the type) with typed dice |
 | Enhance Ability | 26475 | `tool` | `effect` by name with `choice` (the ability): Advantage on its checks, a creature a slot level (C23a) |
-| Enlarge/Reduce: Enlarge | 26492 | `tool` | `effect` `name: "Enlarge"`: +1d4 weapon damage, STR Advantage; `dc` for an unwilling creature's CON save |
+| Enlarge/Reduce: Enlarge | 26492 | `tool` | `effect` `name: "Enlarge"`: +1d4 weapon damage, STR Advantage; `dc` for an unwilling creature's CON save (C26) `act` and `effect` refuse "Enlarge/Reduce" and name the two halves |
 | Enlarge/Reduce: Reduce | 26492 | `tool` | `effect` `Reduce` (`dc` for an unwilling target): weapon damage 1d4 less, at least 1; Disadvantage on STR checks and saves. A creature's size is the app's [run] |
 | Flame Blade | 27035 | `app` | the sheet's attack entry; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Flaming Sphere | 27076 | `tool` | `save` by name; the later call is a Bonus Action |
@@ -99,10 +99,10 @@ How to read the statuses here:
 | Mind Spike | 29061 | `tool` | `save` by name |
 | Mirror Image | 29146 | `tool` | `effect` `Mirror Image`: on every hit `attack` rolls a d6 for each duplicate, and on a 3+ one takes it (`hit: false`, `mirror`); not against a Blinded attacker, Blindsight or Truesight [run] |
 | Moonbeam | 29247 | `tool` | `save` by name: a failure ends a shape-shift; one save a turn for each creature, counted with `by` on a tracked turn [run] |
-| Phantasmal Force | 29356 | `tool` | `save` by name (`source`, `by`): INT, concentration; the 2d8 each turn is `damage` by name; the Investigation check is `check` and `end` (C23a) |
+| Phantasmal Force | 29356 | `tool` | `save` by name (`source`, `by`): INT, concentration; the 2d8 each turn is `damage` by name; the Investigation check is `check` and `end` (C23a) (C26) that `damage` is refused on any creature but its target, off its caster's turn, and a second time on one turn |
 | Prayer of Healing | 29685 | `tool` | `heal` by name: once between Long Rests; its Short Rest is `rest` [run] |
 | Protection from Poison | 30028 | `tool` | `effect` by name: Poisoned ended, Resistance to Poison, Advantage on saves against Poisoned (C23a) |
-| Ray of Enfeeblement | 30076 | `tool` | `effect` by name: the CON save and its repeat, STR Disadvantage, 1d8 off weapon damage; Disadvantage on STR attacks is `mode` (C23a) |
+| Ray of Enfeeblement | 30076 | `tool` | `effect` by name: the CON save and its repeat, STR Disadvantage, 1d8 off weapon damage; Disadvantage on STR attacks is `mode` (C23a) (C26) the 1d8 comes off every damage roll of its bearer's (`attack`, a spell attack too, `save` and `damage` with it as `by`), where Reduce stays on weapons |
 | Scorching Ray | 30392 | `tool` | `attack` by name: three rays and one a level, each its own call |
 | See Invisibility | 30520 | `tool` | `effect` `See Invisibility`: Invisible gives nothing against the caster [run] |
 | Shatter | 30641 | `tool` | `save` by name: a Construct has Disadvantage |
@@ -136,10 +136,10 @@ How to read the statuses here:
 | Mass Healing Word | 28894 | `tool` | `heal` by name |
 | Protection from Energy | 29995 | `tool` | `effect` by name with `damageType` (C23a) |
 | Revivify | 30339 | `tool` | `restore` by name with `deadMinutes`. [run] |
-| Sleet Storm | 30839 | `tool` | `act` casts it; `save` by name (`source`, `by`): Prone and concentration lost (C23a) |
+| Sleet Storm | 30839 | `tool` | `act` casts it; `save` by name (`source`, `by`): Prone and concentration lost (C23a) (C26) it has no save as it appears: a `save` that would cast it is refused toward `act` (a readied one still releases) |
 | Slow | 30862 | `tool` | `effect` by name: AC and DEX saves -2, no reactions, one attack |
 | Spirit Guardians | 31029 | `tool` | `save` by name: later calls spend no slot; `damageType`; one save a turn for each creature, counted with `by` on a tracked turn [run] |
-| Stinking Cloud | 31121 | `tool` | `act` casts it; `save` by name (`source`, `by`): Poisoned to the end of the creature's turn (C23a) |
+| Stinking Cloud | 31121 | `tool` | `act` casts it; `save` by name (`source`, `by`): Poisoned to the end of the creature's turn (C23a) (C26) no save as it appears: a `save` that would cast it is refused toward `act` |
 | Vampiric Touch | 31930 | `tool` | `attack` by name: the caster regains half [run] |
 | Fly, Gaseous Form, Plant Growth, Water Walk, Wind Wall | 27149 | `excluded` | distances and positions |
 | Clairvoyance, Create Food and Water, Daylight, Glyph of Warding, Magic Circle, Major Image, Meld into Stone, Nondetection, Phantom Steed, Remove Curse, Sending, Speak with Dead, Speak with Plants, Tiny Hut, Tongues, Water Breathing | 24935 | `excluded` | narration and utility (a glyph's blast is a `save`) |
@@ -160,14 +160,14 @@ How to read the statuses here:
 | Dominate Beast | 26231 | `tool` | `save` by name (`source`, `by`): Charmed by concentration, Beasts only; the save again on damage is the tool's; its orders are narration (C23a) |
 | Fire Shield | 26997 | `tool` | `effect` by name with `choice` (warm, chill): the Resistance and the 2d8 back (C23a) [run] |
 | Freedom of Movement | 27259 | `tool` | `effect` by name: a creature a slot level; escaping a grapple is narration (C23a) |
-| Guardian of Faith | 27607 | `tool` | `act` casts it; `save` by name (`source`, `by`): 20 radiant, and the tool counts its 60 damage and ends it (C23a) |
+| Guardian of Faith | 27607 | `tool` | `act` casts it; `save` by name (`source`, `by`): 20 radiant, and the tool counts its 60 damage and ends it (C23a) (C26) a creature named after the 60 is dealt makes no save and takes nothing |
 | Greater Invisibility | 27651 | `tool` | `effect` by name |
 | Ice Storm | 28166 | `tool` | `save` by name |
 | Phantasmal Killer | 29388 | `tool` | `save` by name (`source`, `by`): 4d10 psychic, 1d10 a slot level, Disadvantage on checks and attacks, the damage again on each failed repeat (`turn`), over on a success (C23a) |
 | Polymorph | 29580 | `tool` | `effect` `form` (a Beast's name; `dc` for an unwilling target's WIS save): the Beast's whole stat block for the target's, its HP as temporary HP, the form limited by the target's `cr` or `level`; it ends at 0 temporary HP, with concentration, on death or at a rest, and the original comes back; in the form its own limited uses and traits are refused [run] |
 | Stoneskin | 31089 | `tool` | `effect` by name (C23a) [run] |
 | Vitriolic Sphere | 31974 | `tool` | `save` by name: a failure takes 5d4 more at the end of its next turn, dealt by `turn` [run] |
-| Wall of Fire | 31992 | `tool` | `save` by name (`source`, `by`): 5d8 fire, 1d8 a slot level; its side's damage with no save is `damage` by name (C23a) [run] |
+| Wall of Fire | 31992 | `tool` | `save` by name (`source`, `by`): 5d8 fire, 1d8 a slot level; its side's damage with no save is `damage` by name (C23a) [run] (C26) the side's `damage` is at most twice a turn on one creature (entering it, and ending its turn there) |
 | Compulsion, Giant Insect, Faithful Hound, Resilient Sphere | 25123 | `app` | narration, or a combatant of the app's |
 | Control Water, Dimension Door, Stone Shape | 25447 | `excluded` | distances and positions (the casting itself, its slot and action: `act` with `spell`, C20) |
 | Arcane Eye, Divination, Fabricate, Hallucinatory Terrain, Locate Creature, Private Sanctum, Secret Chest | 24226 | `excluded` | narration and utility |
@@ -208,7 +208,7 @@ How to read the statuses here:
 | Harm | 27862 | `tool` | `save` by name; a failure lowers the HP maximum by the damage. [run] |
 | Heal | 27901 | `tool` | `heal` by name: 70, ends Blinded, Deafened, Poisoned [run] |
 | Heroes' Feast | 27965 | `tool` | `effect` by name: the immunities, Resistance to Poison, 2d10 HP and maximum, a day (C23a) |
-| Irresistible Dance | 28365 | `tool` | `save` by name (`source`, `by`): Charmed by concentration, the dancer's Disadvantages; its action's save is `choice: "repeat"` (C23a) |
+| Irresistible Dance | 28365 | `tool` | `save` by name (`source`, `by`): Charmed by concentration, the dancer's Disadvantages; its action's save is `choice: "repeat"` (C23a) (C26) the repeat is the dancer's own action on its own turn: the tool takes it |
 | Sunbeam | 31247 | `tool` | `save` by name: Blinded to the start of the caster's next turn |
 | Wall of Ice, Wall of Thorns | 32042 | `tool` | `save` by name (`source`, `by`) with `choice` (appears, air; appears, enters): each one's dice by the slot (C23a) |
 | Contingency, Create Undead, Forbiddance, Globe of Invulnerability, True Seeing | 25405 | `app` | what they stop or add is the app's to hold |
