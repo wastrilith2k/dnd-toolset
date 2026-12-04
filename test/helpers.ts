@@ -12,7 +12,8 @@ export const faces = (...fs: [number, number][]): Rng => {
   };
 };
 
-/** Tomas (Eldritch Blast, 2 beams; Rapier), a Goblin and an Orc */
+/** Tomas (Eldritch Blast, 2 beams; Rapier), a Goblin and an Orc. Bare on purpose (nothing is switched on, so a test adds only what it tests): never the
+ * model for an app's mapping. That is src/example.ts, which auditScene passes with nothing listed. */
 export const scene = (): Scene => ({
   combatants: [
     { id: "pc", name: "Tomas", ac: 15, hp: 30, maxHp: 30, attacks: [

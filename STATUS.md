@@ -16,6 +16,7 @@ Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the 
 - C22 (finding 4 apart from the generic spell rows: sheet spell numbers and level, fixed dice refused, computed features, hit riders and the Beast tables' riders, four healing spells; plan `docs/plans/2026-12-04-c22-fixed-numbers.md`) merged 2026-12-04; its guesses are Q100 to Q114.
 - C23a (finding 4's spell rows: 66 of the 72 `generic` rows of `docs/coverage/spells.md` by name through `MORE_SAVES`, `RUNS`, `MORE_EFFECTS`; plan `docs/plans/2026-12-04-c23a-generic-spells.md`) merged 2026-12-04; Q120 to Q131 are unreviewed.
 - C23b (finding 4, the `generic` rows that aren't spells: 65 of 66 now `tool`; stat block actions, `free` naming its payer, strikes by trait, feature effects, gear and Influence checks; plan `docs/plans/2026-12-04-c23b-generic-features.md`) merged 2026-12-04; its guesses are Q150 to Q159. 9 rows stay `generic`.
+- C24 (findings 6 and 9 and adoption readiness: `status`, `help`, `auditScene`, `examplePc`/`exampleMonster`, tool definitions 44,990 characters from 103,835; plan `docs/plans/2026-12-04-c24-usable.md`) built 2026-12-04, in review; its guesses are Q160 to Q168. Left after it: the re-evaluation.
 - C17's 12 guesses are Q27 to Q38 in `docs/completion.md`.
 - C18's 9 guesses are Q39 to Q47 in `docs/completion.md`.
 - C19 (the shape-changing spells: Polymorph, Animal Shapes, Shapechange, True Polymorph through `effect` `form`; `Scene.forms`, `Combatant.cr`, `HIGH_BEASTS`): its 10 guesses are Q50 to Q59.
