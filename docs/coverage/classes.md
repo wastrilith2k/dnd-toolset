@@ -223,7 +223,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Rule | SRD line | Status | How |
 |---|---|---|---|
 | Pact Magic: slots back on a Short Rest | 16264 | `tool` | `slots` with `pact: true` [run] |
-| Magical Cunning (half the Pact slots back, once a Long Rest) | 16326 | `tool` | `regain` `Magical Cunning` [run] |
+| Magical Cunning (half the Pact slots back, once a Long Rest) | 16326 | `tool` | `regain` `Magical Cunning` [run]; (C25) held to once a Long Rest with or without a `uses` entry (the sheet's `spent`) |
 | Contact Patron | 16350 | `app` | narration |
 | Mystic Arcanum | 16362 | `tool` | a `uses` entry with the spell's name pays before a slot |
 | Eldritch Master | 16388 | `tool` | the trait: `regain` Magical Cunning brings back every Pact slot [run] |

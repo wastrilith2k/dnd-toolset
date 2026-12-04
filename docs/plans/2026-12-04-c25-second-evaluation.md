@@ -36,3 +36,16 @@ Kept as a list in the commits and the report: each is a fixture that used a feat
 - Stunning Strike's hit is any hit of the Monk's on the target this turn (the sheet has no Monk-weapon flag), checked on tracked turns.
 - One replaced attack a turn; which stat block action a legendary action is, is still the call's word.
 - `act` records concentration and no effect on any creature: what the spell does stays the model's narration.
+
+## As built (2026-12-04)
+
+- Step 1 as planned, with two additions: Turn Undead and Divine Spark are also a Channel Divinity `uses` entry's or trait's on a sheet with no `levels` (the common Cleric mapping; with `levels`, Cleric 2), and `Turn.hitters` is kept only against Multiattack Defense and for a creature that could use Stunning Strike (its turn object is otherwise as before). Shield as a reaction needs `slots`, the trait or a `uses` entry. Intimidating Presence and Hurl Through Hell pay a Rage use or a Pact slot after their one use.
+- Step 2 differs in its data: `Combatant.swaps` (`string[]`: a spell, a stat action, or "Spellcasting") and `Combatant.versions` (`{ "scorching ray": 3 }`) in place of `replaceSpells`, because a version's level is the spell's on the stat block, in its Multiattack and as a legendary action alike. `takeMagic` and `actionPay` count the swap as one attack, once a turn; `castSlot` says so. A legendary beam spell's rays are `Turn.rays` on the turn it follows.
+- Step 3: `act` records; nothing is refused but a slot below the spell's level.
+- Step 4: the note is on castings (`castSlot`); the off-turn refusal no longer names `free`. No reason string is required (Q179).
+- Step 5: Command only (the one table spell whose failure is "on its next turn"); Grovel's Prone is given at that turn's start.
+- Step 6: `builtAttack`; Chromatic Orb and Sorcerous Burst keep needing the entry. Spiritual Weapon is marked a melee spell attack.
+- Step 7: all but Legendary Resistance's default, which stays (Q182: the SRD's "can choose"); `fightOver` is a note in the result, not a refusal (Q183: the scene has no sides).
+- Step 8 as planned.
+- Playtest: the Dragon's `swaps`, moves and six paths for the new rules; a targeted move for an item's own DC and likelier odds for "Animal Shapes again", which the shifted seeds no longer reached within the gate's 400 fights.
+- Tool definitions: 44,988 characters.
