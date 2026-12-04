@@ -91,9 +91,12 @@ test("what the check lists is real: a Fireball with no slots, Rage with no uses 
   const bare = (more: Partial<Combatant> = {}) => { const s = exampleScene(); const c = s.combatants[0]!; delete c.slots; c.uses = []; Object.assign(c, more); return startTurn(s, "aria", seeded(1)); };
   assert.ok(fields(bare(), "Aria").includes("slots") && fields(bare(), "Aria").includes("uses"));
   assert.equal((await call(bare(), "save", { source: "Fireball", by: "Aria", targets: ["Dire Wolf"] })).out.error, undefined);
-  assert.equal((await call(bare(), "effect", { caster: "Aria", name: "Rage" })).out.error, undefined);
-  assert.equal((await call(bare(), "heal", { by: "Aria", targets: ["Aria"], source: "Lay on Hands", amount: 500 })).out.error, undefined);
-  assert.equal((await call(bare({ levels: { monk: 5 } }), "save", { source: "Stunning Strike", by: "Aria", targets: ["Dire Wolf"] })).out.error, undefined);
+  // (C25) a feature needs its owner: the trait says Aria has it, and with no uses entry or pool it is still uncounted
+  assert.match(String((await call(bare(), "effect", { caster: "Aria", name: "Rage" })).out.error), /Aria has no Rage/);
+  assert.equal((await call(bare({ traits: ["Rage"] }), "effect", { caster: "Aria", name: "Rage" })).out.error, undefined);
+  assert.equal((await call(bare({ traits: ["Lay on Hands"] }), "heal", { by: "Aria", targets: ["Aria"], source: "Lay on Hands", amount: 500 })).out.error, undefined);
+  const struck = bare({ levels: { monk: 5 } }); struck.turn!.hitters = ["aria:wolf"];
+  assert.equal((await call(struck, "save", { source: "Stunning Strike", by: "Aria", targets: ["Dire Wolf"] })).out.error, undefined);
   // switched on, the same calls are counted
   const on = () => { const s = exampleScene(); s.combatants[0]!.slots = []; s.combatants[0]!.uses!.push({ name: "Rage", left: 0, max: 2 }); return startTurn(s, "aria", seeded(1)); };
   assert.match(String((await call(on(), "save", { source: "Fireball", by: "Aria", targets: ["Dire Wolf"] })).out.error), /slot/);

@@ -9,6 +9,7 @@ import { find, names } from "./scene.ts";
 import { restWild } from "./wildshape.ts";
 import { restForms } from "./forms.ts";
 import { restUses } from "./uses.ts";
+import { SHORT_BACK } from "./freecast.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 import { has } from "./conditions.ts";
 import { classLevel } from "./sheet.ts";
@@ -104,6 +105,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     }
     if (input.kind === "long") delete c.prayed; // Prayer of Healing can reach it again
     if (input.kind === "long") delete c.spent; // (C23b) the once-a-Long-Rest traits
+    else if (c.spent) { c.spent = c.spent.filter((x) => !SHORT_BACK.includes(x.trim().toLowerCase())); if (!c.spent.length) delete c.spent; } // (C25)
     // (C23b) Resourceful: "You gain Heroic Inspiration whenever you finish a Long Rest"
     if (input.kind === "long" && has(c.traits, "resourceful") && !c.heroic) { c.heroic = true; lines.push(`Resourceful: ${c.name} has Heroic Inspiration.`); }
     for (const r of c.recharge ?? []) delete r.spent; // a Recharge part comes back on either rest

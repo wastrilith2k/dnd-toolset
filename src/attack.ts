@@ -8,7 +8,8 @@ import { COVER, cantAct, conditionSources, exhaustion, has, inPlay } from "./con
 import { acOf, againstOf, armored, bearing, checkActs, d20Dis, endLasting, entry, reveal, rollDice, seesInvisible } from "./lasting.ts";
 import { graze, onHit, rollMode, study } from "./masteries.ts";
 import { FREE, metaName, payMeta, rerollLowest, rollEmpowered, spendMeta, transmuted, incarnate, apotheosis } from "./metamagic.ts";
-import { bonusStrike, eitherOnly, hasted, pair, paired, takeBonus, takeMagic } from "./economy.ts";
+import { bonusStrike, countAttack, eitherOnly, hasted, pair, paired, takeBonus, takeMagic } from "./economy.ts";
+import { owns } from "./owns.ts";
 import { castSlot } from "./slots.ts";
 import { spendHalf, spendUse } from "./uses.ts";
 import { beginTurn, defended, find, land, names, notPlayer, retaliate, drain } from "./scene.ts";
@@ -155,35 +156,6 @@ export function cleaveOffer(by: Combatant, on: Combatant, atk: Attack, turn: Tur
   if (atk.mod === undefined) return ` Cleave not applied: ${atk.name} has no mod in the scene.`;
   turn.cleave = { from: [...(turn.cleave?.attack === atk.name ? turn.cleave.from : []), on.id], attack: atk.name }; // Extra Attack's hits each count
   return ` Cleave: ${by.name} can make one more ${atk.name} attack roll on a second creature within 5 ft of ${on.name} (attack with cleave: true).`;
-}
-
-/** one of by's Attack-action attacks on its turn (attacksPerAction: per), counted (mutates turn): extraAction opens another Attack action once
- * the first one's attacks are made (Action Surge, once a turn). text: " Attack 2 of 3." */
-export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?: boolean, one?: string, haste?: boolean): { text: string } | { error: string } {
-  if (one && turn.bonus) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${turn.bonus}).` };
-  // after the Magic action, the Attack action itself is Action Surge's
-  const surging = !turn.attacks && !!(turn.magic || turn.acted);
-  if (surging && (!extraAction || turn.surged) && haste && !turn.hasted) { // Haste's one attack, after Hide or a spell
-    turn.hasted = true;
-    return { text: " Haste's one attack." };
-  }
-  if (surging && (!extraAction || turn.surged)) return { error: `${by.name} has taken ${turn.magic ? "its Magic action" : "its action"} this turn (${turn.magic ?? turn.acted}): ${turn.surged ? "Action Surge is used" : "only Action Surge (once a turn) gives another action: extraAction: true"}.` };
-  const more = !surging && !!extraAction && !turn.surged && (turn.actions ?? 1) < 2 && (turn.attacks ?? 0) >= per * (turn.actions ?? 1);
-  const actions = (turn.actions ?? 1) + (more ? 1 : 0);
-  if ((turn.attacks ?? 0) >= per * actions && haste && !turn.hasted && !surging && !more) { // Haste's action: one attack, apart from the Attack action's
-    turn.hasted = true;
-    return { text: " Haste's one attack." };
-  }
-  if ((turn.attacks ?? 0) >= per * actions)
-    return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 && !turn.surged ? " Only Action Surge (once a turn) gives another: extraAction: true." : turn.surged && actions < 2 ? " Action Surge is used." : ""}${by.attacksPerAction === undefined ? ` If ${by.name}'s sheet or stat block gives it more attacks an action (Extra Attack, Multiattack), the scene says so in its attacksPerAction, which is unset: the app sets it, this call can't.` : ""}` };
-  if (surging || more) {
-    const paid = spendUse(by, "Action Surge");
-    if ("error" in paid) return paid;
-    turn.surged = true;
-  }
-  turn.actions = actions;
-  turn.attacks = (turn.attacks ?? 0) + 1;
-  return { text: ` Attack ${turn.attacks} of ${per * actions}.` };
 }
 
 /** attacker's attack (by name) on target. A natural 20 hits and doubles every damage part's dice; a natural 1 misses; else total >= AC hits.
@@ -541,7 +513,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
     return { scene: s, result: { ...base, hit: false, crit: false, mirror: { d6: dup.d6, left: dup.left }, hp: on.hp, dropped: false, text: `Hit: ${total} vs AC ${ac} (${rolled}${why && `; ${why}`}), but${dup.text}${beamText}` } };
   }
   if (dup) beamText += dup.text;
-  if (has(on.traits, "multiattack defense")) { const t = s.turn ?? turn; t.hitters = [...(t.hitters ?? []), `${by.id}:${on.id}`]; } // (C23b) its later attack rolls against on this turn: strikes.ts
+  if (has(on.traits, "multiattack defense") || by.focus || owns(by, "Stunning Strike")) { const t = s.turn ?? turn; t.hitters = [...(t.hitters ?? []), `${by.id}:${on.id}`]; } // (C23b) its later attack rolls against on this turn (Multiattack Defense: strikes.ts); (C25) the hit a Monk's Stunning Strike follows
   const marks = (s.marks ?? []).filter((mk) => mk.by === by.id && mk.on === on.id);
   // Cleave's attack and the off-hand attack add no ability modifier unless it is negative: the first part's dice carry it, so take it back off
   const lose = (input.cleave || (input.offhand && !has(by.traits, "two-weapon fighting"))) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : ""; // Two-Weapon Fighting keeps it

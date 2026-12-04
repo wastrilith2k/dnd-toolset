@@ -17,6 +17,7 @@ import { afterHurt } from "./forms.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 import { preserveLife } from "./preserve.ts";
 import { fixHeal } from "./fixed.ts";
+import { lacks } from "./owns.ts";
 import { sheetMod } from "./sheet.ts";
 import type { NotSheet } from "./sheet.ts";
 
@@ -126,6 +127,9 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
   // a listed feature's healing names who uses it, or its pool and uses would go uncounted
   const named = input.source?.trim().toLowerCase();
   if (!by && (named === "lay on hands" || named === "second wind") && s.combatants.some((x) => usesOf(x, named))) return { error: `${input.source!.trim()} spends its user's uses: give by.` };
+  // (C25) the features with no table row: their creature has them (owns.ts)
+  const stranger = feature === "lay on hands" ? lacks(by!, "Lay on Hands") : feature === "channel divinity" ? lacks(by!, "Channel Divinity") : undefined;
+  if (stranger) return stranger;
   if (feature === "lay on hands" || feature === "second wind" || feature === "divine spark") {
     const stuck = cantAct(by!);
     if (stuck) return { error: `${by!.name} is ${title(stuck)}: it can't act.` };

@@ -13,6 +13,7 @@ const c = (s: Scene, id: string) => s.combatants.find((x) => x.id === id)!;
 const fighter = (): Scene => {
   const s = scene();
   c(s, "pc").attacksPerAction = 2;
+  c(s, "pc").traits = ["Action Surge"]; // (C25) a feature needs its owner
   c(s, "pc").attacks!.push({ name: "Dagger", toHit: 5, damage: [{ dice: "1d4+3", type: "piercing" }], mod: 3, finesse: true });
   Object.assign(c(s, "orc"), { hp: 100, maxHp: 100 });
   return startTurn(s, "pc");
@@ -50,5 +51,5 @@ test("not counted: a spell attack, an attack off its turn; C20: a creature witho
   let free = startTurn(scene(), "pc");
   free = ok(resolveAttack(free, stab, miss())).scene;
   assert.equal(free.turn?.attacks, 1);
-  assert.deepEqual(resolveAttack(free, stab, miss()), { error: "Tomas has made its 1 attack for its Attack action this turn. Only Action Surge (once a turn) gives another: extraAction: true. If Tomas's sheet or stat block gives it more attacks an action (Extra Attack, Multiattack), the scene says so in its attacksPerAction, which is unset: the app sets it, this call can't." });
+  assert.deepEqual(resolveAttack(free, stab, miss()), { error: "Tomas has made its 1 attack for its Attack action this turn. If Tomas's sheet or stat block gives it more attacks an action (Extra Attack, Multiattack), the scene says so in its attacksPerAction, which is unset: the app sets it, this call can't." });
 });

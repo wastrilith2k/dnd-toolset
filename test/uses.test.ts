@@ -47,6 +47,7 @@ test("Rage spends a use and is refused with none, changing nothing; a feature no
   assert.deepEqual(dry, before);
   const free = hero();
   delete c(free, "pc").uses;
+  c(free, "pc").traits = ["Rage"]; // (C25) not counted, and its own: with neither the uses entry nor the trait it is refused (c25-owns)
   ok(resolveEffect(free, { caster: "pc", name: "Rage" }));
 });
 

@@ -43,7 +43,7 @@ test("Steady Aim is the current turn's only", async () => {
 });
 
 test("Staggering Blow's Disadvantage waits for the next save; no Opportunity Attacks until the Barbarian's next turn", async () => {
-  const barbarian = mine(set(fight(), "pc", { level: 13, traits: ["Brutal Strike", "Improved Brutal Strike"] }));
+  const barbarian = mine(set(fight(), "pc", { level: 13, traits: ["Brutal Strike", "Improved Brutal Strike", "Reckless Attack"] }));
   const p = play(barbarian);
   await p.call("effect", { caster: "Tomas", name: "Reckless Attack" });
   assert.equal((await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc", brutal: ["staggering"] })).error, undefined);

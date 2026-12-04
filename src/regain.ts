@@ -1,12 +1,13 @@
 // Features that bring a resource back off a rest: Font of Inspiration, Wild Resurgence, Magical Cunning, Uncanny Metabolism and Persistent Rage. Each is the
-// trait; a listed use is spent. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
+// trait; a listed use is spent, and with none listed the once-a-Long-Rest ones are held to once all the same (C25). Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { cantAct, has, title } from "./conditions.ts";
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { bearing } from "./lasting.ts";
 import { find, names } from "./scene.ts";
-import { spendUse, usesOf } from "./uses.ts";
+import { once as onceUse } from "./freecast.ts";
+import { usesOf } from "./uses.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
 export const REGAINS = ["Font of Inspiration", "Wild Resurgence", "Magical Cunning", "Uncanny Metabolism", "Persistent Rage"] as const;
@@ -43,7 +44,9 @@ export function resolveRegain(scene: Scene, input: RegainInput, rng: Rng = Math.
   if (stuck) return { error: `${c.name} is ${title(stuck)}: it can't use ${input.feature}.` };
   if (input.toSlot && input.feature !== "Wild Resurgence") return { error: "toSlot is Wild Resurgence's." };
   const done = (text: string): Outcome<RegainResult> => ({ scene: s, result: { who: c.name, text: `${input.feature}: ${text.replace(/[;.]$/, "")}.` } });
-  const once = () => spendUse(c, input.feature);
+  // (C25) "Once you use this feature, you can't do so again until you finish a Long Rest" (Magical Cunning, Persistent Rage, Uncanny
+  // Metabolism, Wild Resurgence's slot): the uses entry when listed, else the sheet's spent list, which a Long Rest clears
+  const once = () => onceUse(c, input.feature);
   if (input.feature === "Font of Inspiration") {
     const slot = pay(c, input.level, input.feature);
     if ("error" in slot) return slot;

@@ -23,7 +23,7 @@ const n = (k: number, f: number, sides: number) => Array.from({ length: k }, () 
 /** Tomas, level 5, one attack an Attack action (counted), Rapier, Eldritch Blast (2 beams), Spiritual Weapon, Vampiric Touch */
 const caster = (per: number | null = 1): Scene => {
   const s = scene(), pc = c(s, "pc");
-  Object.assign(pc, { level: 5, checks: { str: 2, dex: 2 }, prof: 3, hp: 20, maxHp: 30, ...(per === null ? {} : { attacksPerAction: per }) });
+  Object.assign(pc, { level: 5, checks: { str: 2, dex: 2 }, prof: 3, hp: 20, maxHp: 30, traits: ["Action Surge", "Rage"], ...(per === null ? {} : { attacksPerAction: per }) });
   pc.attacks!.push({ name: "Spiritual Weapon", toHit: 5, damage: [{ dice: "1d8+3", type: "force" }], spell: true },
     { name: "Vampiric Touch", toHit: 5, damage: [{ dice: "3d6", type: "necrotic" }], spell: true });
   c(s, "orc").hp = c(s, "orc").maxHp = 300;

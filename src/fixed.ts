@@ -8,6 +8,8 @@ import { scale } from "./dice.ts";
 import { has } from "./conditions.ts";
 import { entry } from "./lasting.ts";
 import { find } from "./scene.ts";
+import { lacks } from "./owns.ts";
+import { usesOf } from "./uses.ts";
 import { abilityDc, classLevel, sheetDc, sheetMod } from "./sheet.ts";
 import { actionAlso, actionPay, actionRefused, notSpell, statAction } from "./actions.ts";
 import type { Pay } from "./actions.ts";
@@ -41,6 +43,18 @@ export interface FeatureSave extends Dice {
   until?: "start" | "end"; only?: string; spares?: string; targets?: number | ((by: Combatant) => number); magical?: true;
 }
 
+/** (C25) "Once you use this feature, you can't use it again until you finish a Long Rest unless you expend a use of your Rage (no action
+ * required) to restore your use of it" (Intimidating Presence); "unless you expend a Pact Magic spell slot" (Hurl Through Hell). A uses
+ * entry of its name is the save tool's to spend; with none, the sheet's spent list holds the one use and alt pays for another */
+const again = (name: string, alt: (by: Combatant) => string | undefined): Pay => (_s, by, o) => {
+  if (!by || o.free || usesOf(by, name)) return undefined;
+  if (!has(by.spent, name.toLowerCase())) { by.spent = [...(by.spent ?? []), name]; return { text: ` ${name}: used until ${by.name} finishes a Long Rest.` }; }
+  const paid = alt(by);
+  return paid ? { text: paid } : { error: `${by.name} has used ${name}: it comes back when it finishes a Long Rest${name === "Hurl Through Hell" ? ", or for a Pact Magic slot (it has none left in the scene)" : ", or for a use of its Rage (it has none left in the scene's uses)"}.` };
+};
+const rageUse = (by: Combatant) => { const u = usesOf(by, "Rage"); if (!u || u.left < 1 || u.away) return undefined; u.left -= 1; return ` Intimidating Presence again, for a use of Rage (${u.left} of ${u.max} left).`; };
+const pactSlot = (by: Combatant) => { const p = by.slots?.find((x) => x.pact && x.left > 0); if (!p) return undefined; p.left -= 1; return ` Hurl Through Hell again, for a Pact Magic slot (${p.left} left).`; };
+
 export const FEATURE_SAVES: Record<string, FeatureSave> = {
   // Sear Undead (the trait): WIS modifier d8s (at least one) of Radiant damage on a failure, which doesn't end the turning (it lands first)
   "turn undead": { name: "Turn Undead", ability: "wis", dc: "spell", conditions: ["Frightened", "Incapacitated"], rounds: 10, hurtEnds: true, only: "undead", half: false, types: ["radiant"],
@@ -50,9 +64,9 @@ export const FEATURE_SAVES: Record<string, FeatureSave> = {
     says: "1d8 to 4d8 (by Cleric level: 2d8 at 7, 3d8 at 13, 4d8 at 18) plus the WIS modifier", needs: "level, and checks.wis or spellMod" },
   "breath weapon": { name: "Breath Weapon", ability: "dex", dc: "con", types: "breath", magical: true, dice: (by) => (by.level === undefined ? undefined : `${tier(by.level)}d10`), shape: /^[1-4]d10$/,
     says: "1d10 to 4d10 (by character level: 2d10 at 5, 3d10 at 11, 4d10 at 17)", needs: "level" },
-  "intimidating presence": { name: "Intimidating Presence", ability: "wis", dc: "str", conditions: ["Frightened"], rounds: 10, repeat: true },
+  "intimidating presence": { name: "Intimidating Presence", ability: "wis", dc: "str", conditions: ["Frightened"], rounds: 10, repeat: true, pay: again("Intimidating Presence", rageUse) },
   ...MORE_SAVES,
-  "hurl through hell": { name: "Hurl Through Hell", ability: "cha", dc: "spell", types: ["psychic"], half: false, conditions: ["Incapacitated"], until: "end", spares: "fiend", targets: 1, dice: () => "8d10" },
+  "hurl through hell": { name: "Hurl Through Hell", ability: "cha", dc: "spell", types: ["psychic"], half: false, conditions: ["Incapacitated"], until: "end", spares: "fiend", targets: 1, dice: () => "8d10", pay: again("Hurl Through Hell", pactSlot) },
 };
 
 /** a feature's healing or temporary HP (temp); min1: at least 1 */
@@ -132,6 +146,9 @@ export function fixSave(s: Scene, given: SaveInput): FixedSave | { error: string
   if (f) {
     if (!by && typeof f.dc !== "number") return { error: `${f.name} needs by: who uses it.` };
     if (f.trait && by && !has(by.traits, f.trait.toLowerCase())) return { error: `${by.name} has no ${f.trait} (the trait).` };
+    // (C25) a class or species feature with no trait row is its creature's by its uses entry, the trait or its class level (owns.ts)
+    const stranger = by && !f.trait && typeof f.dc !== "number" ? lacks(by, f.name, f.name === "Breath Weapon" && !!by.breath) : undefined;
+    if (stranger) return stranger;
     pay = f.pay; also = f.also; own = true;
     if (f.note) notes.push(f.note);
     if (req.level !== undefined) return { error: `${f.name} is a feature, not a spell: leave level out (it spends its own use, never a spell slot).` };
@@ -249,6 +266,8 @@ export function fixHeal(s: Scene, input: HealInput): { dice: string; temp: boole
   if (!f) return undefined;
   const by = input.by ? find(s, input.by) : undefined;
   if (f.trait && by && !has(by.traits, f.trait.toLowerCase())) return { error: `${by.name} has no ${f.trait} (the trait).` };
+  const stranger = by && !f.trait ? lacks(by, f.name) : undefined; // (C25) Second Wind, Wholeness of Body, Tireless: owns.ts
+  if (stranger) return stranger;
   if (f.self && by && input.targets.some((t) => find(s, t) !== by)) return { error: `${f.name} is for ${by.name} only, who uses it.` };
   if (input.dice !== undefined && input.amount !== undefined) return { error: "Give dice or amount, not both." };
   const d = fixDice(f, by, input.dice ?? (input.amount === undefined ? undefined : `${input.amount}`));

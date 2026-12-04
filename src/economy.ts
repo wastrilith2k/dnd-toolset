@@ -6,8 +6,9 @@ import type { Rng } from "./dice.ts";
 import { bearing } from "./lasting.ts";
 import { dropHeld, holding } from "./ready.ts";
 import { beginTurn } from "./scene.ts";
+import { lacks, owns } from "./owns.ts";
 import { spendUse } from "./uses.ts";
-import type { Combatant, Scene } from "./types.ts";
+import type { Combatant, Scene, Turn } from "./types.ts";
 
 /** what lets by take an action or a Bonus Action on a turn, not both ("Slow", "Dazed"), if anything does */
 export const eitherOnly = (s: Scene, by: Combatant): string | undefined =>
@@ -51,7 +52,7 @@ export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean
   const one = t.bonus ? eitherOnly(s, by) : undefined;
   if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${t.bonus}).` };
   if (t.attacks || t.acted) {
-    if (!extra || t.surged) return { error: `${by.name} ${t.attacks ? "has attacked" : `has taken its action (${t.acted})`} this turn: ${what} takes the Magic action too.${t.surged ? " Action Surge is used." : " Only Action Surge (once a turn) gives another action: extraAction: true."}` };
+    if (!extra || t.surged) return { error: `${by.name} ${t.attacks ? "has attacked" : `has taken its action (${t.acted})`} this turn: ${what} takes the Magic action too.${t.surged ? " Action Surge is used." : hint(by, " Only Action Surge (once a turn) gives another action: extraAction: true.")}` };
     const paid = surge(s, by);
     if (paid) return paid;
   }
@@ -59,12 +60,44 @@ export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean
   return undefined;
 }
 
-/** Action Surge used for this turn (mutates s): its use, when by lists it (uses.ts) */
+/** (C25) what a refusal says of Action Surge: nothing to a creature that has none (owns.ts) */
+const hint = (by: Combatant, text: string) => (owns(by, "Action Surge") ? text : "");
+
+/** Action Surge used for this turn (mutates s): by must have it (owns.ts); its use is spent when by lists it (uses.ts) */
 function surge(s: Scene, by: Combatant): { error: string } | undefined {
-  const paid = spendUse(by, "Action Surge");
+  const paid = lacks(by, "Action Surge") ?? spendUse(by, "Action Surge");
   if ("error" in paid) return paid;
   s.turn!.surged = true;
   return undefined;
+}
+
+/** one of by's Attack-action attacks on its turn (attacksPerAction: per), counted (mutates turn): extraAction opens another Attack action once
+ * the first one's attacks are made (Action Surge, once a turn). text: " Attack 2 of 3." */
+export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?: boolean, one?: string, haste?: boolean): { text: string } | { error: string } {
+  if (one && turn.bonus) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${turn.bonus}).` };
+  // after the Magic action, the Attack action itself is Action Surge's
+  const surging = !turn.attacks && !!(turn.magic || turn.acted);
+  if (surging && (!extraAction || turn.surged) && haste && !turn.hasted) { // Haste's one attack, after Hide or a spell
+    turn.hasted = true;
+    return { text: " Haste's one attack." };
+  }
+  if (surging && (!extraAction || turn.surged)) return { error: `${by.name} has taken ${turn.magic ? "its Magic action" : "its action"} this turn (${turn.magic ?? turn.acted}): ${turn.surged ? "Action Surge is used" : owns(by, "Action Surge") ? "only Action Surge (once a turn) gives another action: extraAction: true" : "that is its one action"}.` };
+  const more = !surging && !!extraAction && !turn.surged && (turn.actions ?? 1) < 2 && (turn.attacks ?? 0) >= per * (turn.actions ?? 1);
+  const actions = (turn.actions ?? 1) + (more ? 1 : 0);
+  if ((turn.attacks ?? 0) >= per * actions && haste && !turn.hasted && !surging && !more) { // Haste's action: one attack, apart from the Attack action's
+    turn.hasted = true;
+    return { text: " Haste's one attack." };
+  }
+  if ((turn.attacks ?? 0) >= per * actions)
+    return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 && !turn.surged ? (owns(by, "Action Surge") ? " Only Action Surge (once a turn) gives another: extraAction: true." : "") : turn.surged && actions < 2 ? " Action Surge is used." : ""}${by.attacksPerAction === undefined ? ` If ${by.name}'s sheet or stat block gives it more attacks an action (Extra Attack, Multiattack), the scene says so in its attacksPerAction, which is unset: the app sets it, this call can't.` : ""}` };
+  if (surging || more) {
+    const paid = lacks(by, "Action Surge") ?? spendUse(by, "Action Surge");
+    if ("error" in paid) return paid;
+    turn.surged = true;
+  }
+  turn.actions = actions;
+  turn.attacks = (turn.attacks ?? 0) + 1;
+  return { text: ` Attack ${turn.attacks} of ${per * actions}.` };
 }
 
 /** legendaryAction on a call that may name no creature (heal, damage): by is needed, able to act, and its legendary action is taken */
@@ -98,7 +131,7 @@ export function takeAction(s: Scene, by: Combatant, what: string, extra?: boolea
   if (had) {
     if (!extra && hasteOk && hasted(s, by) && !t.hasted) t.hasted = true; // Haste's extra action: Hide, Dash, Disengage, Utilize, or one attack
     else {
-      if (!extra || t.surged) return { error: `${by.name} has taken its action this turn (${had}): ${what} needs another.${t.surged ? " Action Surge is used." : " Only Action Surge (once a turn) gives one: extraAction: true."}${hasted(s, by) && !t.hasted ? " Haste's action takes only Hide, Dash, Disengage, Utilize or one attack." : ""}` };
+      if (!extra || t.surged) return { error: `${by.name} has taken its action this turn (${had}): ${what} needs another.${t.surged ? " Action Surge is used." : hint(by, " Only Action Surge (once a turn) gives one: extraAction: true.")}${hasted(s, by) && !t.hasted ? " Haste's action takes only Hide, Dash, Disengage, Utilize or one attack." : ""}` };
       const paid = surge(s, by);
       if (paid) return paid;
     }

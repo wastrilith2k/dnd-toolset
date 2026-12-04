@@ -12,6 +12,7 @@ import type { Thrown } from "./saves.ts";
 import { takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { spendCounter, spendUse, usesOf } from "./uses.ts";
 import { castSlot } from "./slots.ts";
+import { GRANTS, lacks } from "./owns.ts";
 import { badCondition, badDamageType } from "./names.ts";
 import { apotheosis, spendMeta, incarnate } from "./metamagic.ts";
 import { reshapes, shapes, shift, unshift } from "./forms.ts";
@@ -402,6 +403,8 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
   if (def.conc && !def.noSpells && rage) return { error: `${by.name} is in a ${rage.name}: it can't concentrate.` };
   if (def.thisTurn && s.turn?.tracked && s.turn.actor !== by.id) return { error: `${def.name} is taken on ${by.name}'s own turn.` };
   if (def.trait && !has(by.traits, def.trait.toLowerCase()) && !usesOf(by, def.trait)) return { error: `${by.name} has no ${def.trait} (the trait).` };
+  const stranger = !def.trait && Object.hasOwn(GRANTS, def.name.toLowerCase()) ? lacks(by, def.name) : undefined; // (C25) Rage, Reckless Attack, Aura of Protection: owns.ts
+  if (stranger) return stranger;
   const pick = (input.choice ?? input.damageType)?.trim().toLowerCase();
   if (def.picks && !def.picks.includes(pick ?? "")) return { error: `${def.name} needs ${def.picks.includes("fire") ? "damageType" : "choice"}: ${def.picks.join(", ")}.` };
   if (!def.picks && input.choice !== undefined) return { error: `choice is for a spell whose caster picks (Enhance Ability, Fire Shield): ${def.name} has none.` };

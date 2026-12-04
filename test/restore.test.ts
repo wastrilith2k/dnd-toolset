@@ -173,7 +173,7 @@ test("a creature that can't act can't use a listed ability through save, and Rec
   const breath = { targets: ["Tomas"], ability: "dex", dc: 20, by: "Orc", source: "Fire Breath", damage: [{ dice: "2d6", type: "fire" }] };
   assert.match(String((await play(dragon()).call("save", breath)).error), /Stunned|can't act/);
   const reckless = async (attack: string, extra: Partial<Combatant> = {}) => {
-    const p = play(startTurn(set(set(fight(), "pc", { checks: { str: 3, dex: 1 }, attacks: [
+    const p = play(startTurn(set(set(fight(), "pc", { checks: { str: 3, dex: 1 }, traits: ["Reckless Attack"], attacks: [
       { name: "Maul", toHit: 5, damage: [{ dice: "1d8", type: "bludgeoning" }] }, { name: "Dagger", toHit: 5, finesse: true, damage: [{ dice: "1d4", type: "piercing" }] },
       { name: "Javelin", toHit: 5, ranged: true, ability: "str", damage: [{ dice: "1d6", type: "piercing" }] }, { name: "Shortbow", toHit: 5, ranged: true, damage: [{ dice: "1d6", type: "piercing" }] }] }), "pc", extra), "pc", seeded(1)), seeded(5));
     await p.call("effect", { caster: "Tomas", name: "Reckless Attack" });

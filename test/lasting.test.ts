@@ -21,7 +21,7 @@ const party = (): Scene => {
   c(s, "pc").saves = { str: 0, dex: 3, con: 1, int: 2, wis: 1, cha: 5 };
   Object.assign(c(s, "goblin"), { saves: { str: -1, dex: 2, con: 0, int: 0, wis: -1, cha: -1 }, attacks: [{ name: "Scimitar", toHit: 4, damage: [{ dice: "1d6+2", type: "slashing" }] }] });
   Object.assign(c(s, "orc"), { hp: 40, maxHp: 40, saves: { str: 3, dex: 1, con: 3, int: -2, wis: 0, cha: 0 } });
-  s.combatants.push({ id: "brann", name: "Brann", ac: 14, hp: 40, maxHp: 40, saves: { str: 5, dex: 1, con: 5, int: 0, wis: 1, cha: 0 },
+  s.combatants.push({ id: "brann", name: "Brann", ac: 14, hp: 40, maxHp: 40, traits: ["Rage", "Reckless Attack"], saves: { str: 5, dex: 1, con: 5, int: 0, wis: 1, cha: 0 },
     attacks: [{ name: "Greataxe", toHit: 5, damage: [{ dice: "1d12+3", type: "slashing" }], mod: 3 }] });
   return s;
 };

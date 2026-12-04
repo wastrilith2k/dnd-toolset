@@ -177,6 +177,8 @@ export function resolveReaction(scene: Scene, input: ReactionInput, rng: Rng = M
     case "none": return resolvePending(scene, { kind: "none" }, rng);
     case "shield":
       if ((scene.lasting ?? []).some((l) => l.on === on.id && l.name === "Shield")) return { error: `${on.name} has Shield up already: its AC is in this hit (react none lands it, or Uncanny Dodge and the rest).` };
+      // (C25) Shield is a spell: a creature that casts it has slots, the trait (an innate one) or a "Shield" entry in uses
+      if (!input.free && !on.slots && !has(traits, "shield") && !usesOf(on, "Shield")) return { error: `${on.name} has no Shield: nothing on its sheet casts it (slots, the trait "Shield", or a "Shield" entry in uses). The hit lands as it is: react with reaction "none".` };
       return resolvePending(scene, { kind: "ac", ac: 5, name: "Shield", ...(input.free ? { free: true } : {}) }, rng);
     case "uncanny dodge": return need("uncanny dodge") ?? resolvePending(scene, { kind: "halve" }, rng);
     case "deflect attacks": return resolvePending(scene, { kind: "deflect", ...(input.redirect !== undefined ? { redirect: input.redirect } : {}) }, rng);

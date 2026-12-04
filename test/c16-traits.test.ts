@@ -10,7 +10,7 @@ const swing = { attacker: "Tomas", attack: "Greatsword", target: "Orc" };
 const dice = (out: Record<string, unknown>) => (out.d20 as number[]).length;
 
 test("Brutal Strike gives up Reckless Attack's Advantage for 1d10 and an effect; two at 17; Sundering and Staggering follow", async () => {
-  const brute = (level = 13) => mine(set(fight(), "pc", { level, traits: ["Brutal Strike", "Improved Brutal Strike"], attacksPerAction: 2 }));
+  const brute = (level = 13) => mine(set(fight(), "pc", { level, traits: ["Brutal Strike", "Improved Brutal Strike", "Reckless Attack"], attacksPerAction: 2 }));
   assert.match(String((await play(brute()).call("attack", { ...swing, brutal: ["hamstring"] })).error), /Reckless/);
   const p = play(brute(), faces([15, 20], [4, 6], [4, 6], [7, 10], [10, 20], [4, 12]));
   await p.call("effect", { caster: "Tomas", name: "Reckless Attack" });

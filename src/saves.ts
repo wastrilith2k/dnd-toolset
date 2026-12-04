@@ -12,7 +12,8 @@ import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollD
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { defended, find, land, names, notPlayer, drain } from "./scene.ts";
 import { eitherOnly, hasted, offTurn, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
-import { countAttack } from "./attack.ts";
+import { countAttack } from "./economy.ts";
+import { lacks } from "./owns.ts";
 import { castSlot } from "./slots.ts";
 import { badCondition, badDamageType } from "./names.ts";
 import { spendAbility, spendCounter, spendHalf, spendUse, usesOf } from "./uses.ts";
@@ -329,6 +330,8 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
       const ability = def?.name ?? asked.source?.trim() ?? "";
       if (!def && /^divine spark$/i.test(ability) && asked.targets.length > 1) return { error: "Divine Spark takes one creature." };
       if (divine) {
+        const stranger = /^channel divinity$/i.test(ability) ? lacks(by, "Channel Divinity") : undefined; // (C25) owns.ts; the other two are fixed.ts's
+        if (stranger) return stranger;
         const magic = takeMagic(s, by, ability, asked.extraAction, pass);
         if (magic) return magic;
       }
@@ -363,7 +366,17 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     input.dc = g.dc;
     focused = g.text;
   } else if (def?.gear) focused = `${def.name} with no thrower (by): no throw was counted against anyone's Attack action, and the DC is the call's.`;
-  // Stunning Strike: a Monk with Focus Points in the scene spends one, once a turn
+  // (C25) Stunning Strike is a Monk's (its Focus Points, the trait or Monk level 5: owns.ts), and it follows a hit: "Once per turn when you
+  // hit a creature with a Monk weapon or an Unarmed Strike, you can expend 1 Focus Point to attempt a stunning strike".
+  // ponytail: any hit of its user's on the target this turn (the sheet has no Monk-weapon flag), checked on a tracked turn; untracked play
+  // has no turn to look in
+  if (by && def?.name === "Stunning Strike") {
+    const stranger = lacks(by, "Stunning Strike", !!by.focus);
+    if (stranger) return stranger;
+    const miss = s.turn?.tracked ? ons.find((on) => !s.turn!.hitters?.includes(`${by.id}:${on.id}`)) : undefined;
+    if (miss) return { error: `Stunning Strike follows a hit: ${by.name} hasn't hit ${miss.name} with an attack this turn (attack first; a hit held for a reaction lands with react).` };
+  }
+  // a Monk with Focus Points in the scene spends one, once a turn
   if (by?.focus && def?.name === "Stunning Strike") {
     const own = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined;
     if (own?.stunned) return { error: "Stunning Strike is once a turn." };

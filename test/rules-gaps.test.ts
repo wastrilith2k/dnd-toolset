@@ -74,6 +74,7 @@ test("a new casting starts afresh", () => {
 test("the better of two Auras of Protection counts", () => {
   const s = scene();
   c(s, "goblin").saves = { wis: 0 };
+  c(s, "pc").traits = c(s, "orc").traits = ["Aura of Protection"]; // (C25) a feature needs its owner
   const a = ok(resolveEffect(s, { caster: "pc", name: "Aura of Protection", mod: 1, targets: ["Goblin"] })).scene;
   const b = ok(resolveEffect(a, { caster: "orc", name: "Aura of Protection", mod: 5, targets: ["Goblin"] })).scene;
   assert.equal(ok(resolveSave(b, { targets: ["Goblin"], ability: "wis", dc: 10, }, faces([5, 20]))).result.saves[0]!.total, 10);

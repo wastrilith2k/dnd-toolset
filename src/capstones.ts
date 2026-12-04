@@ -4,7 +4,8 @@
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { has } from "./conditions.ts";
 import { bearing, endLasting } from "./lasting.ts";
-import { spendUse, usesOf } from "./uses.ts";
+import { once } from "./freecast.ts";
+import { usesOf } from "./uses.ts";
 import type { Ability, Combatant, Scene } from "./types.ts";
 
 /** Indomitable Might: c's total for a Strength check or Strength saving throw is at least its Strength score (scores.str: a modifier can't give
@@ -33,8 +34,8 @@ export function rally(s: Scene, who: Combatant): string {
 /** why c can't use Stroke of Luck: no trait, or its listed use is spent (checked before anything is rolled) */
 export function strokeRefused(c: Combatant): { error: string } | undefined {
   if (!has(c.traits, "stroke of luck")) return { error: `${c.name} has no Stroke of Luck (the trait).` };
-  const u = usesOf(c, "Stroke of Luck");
-  return u && u.left < 1 ? { error: `${c.name} has used its Stroke of Luck (a Short or Long Rest brings it back).` } : undefined;
+  const u = usesOf(c, "Stroke of Luck"); // (C25) with no uses entry it is once all the same: the sheet's spent list (freecast.ts once)
+  return (u ? u.left < 1 : has(c.spent, "stroke of luck")) ? { error: `${c.name} has used its Stroke of Luck (a Short or Long Rest brings it back).` } : undefined;
 }
 
 /** Stroke of Luck on c's failed D20 Test (total, its kept d20): the d20 becomes a 20, the dice already added staying (mutates c: the use is
@@ -43,6 +44,6 @@ export function strokeRefused(c: Combatant): { error: string } | undefined {
 export function stroke(c: Combatant, total: number, kept: number, wins: (total: number) => boolean): { total: number; text: string; turned: boolean } {
   const now = total - kept + 20;
   if (!wins(now)) return { total, text: "; Stroke of Luck can't turn it (kept)", turned: false };
-  spendUse(c, "Stroke of Luck");
+  once(c, "Stroke of Luck");
   return { total: now, text: `; Stroke of Luck: the d20 becomes 20 = ${now}`, turned: true };
 }

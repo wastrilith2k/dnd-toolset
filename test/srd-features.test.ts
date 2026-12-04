@@ -28,7 +28,7 @@ const rng = () => seeded(7);
 /** Tomas a level 9 caster with every Metamagic option and 9 Sorcery Points; the Goblin and the Orc with saves */
 const caster = (): Scene => {
   const s = scene();
-  set(s, "pc", { level: 9, prof: 4, checks: { cha: 3, str: 1, dex: 3 }, sorcery: { left: 9, max: 9 }, metamagic: ["Careful", "Extended", "Heightened", "Quickened"] });
+  set(s, "pc", { level: 9, prof: 4, traits: ["Rage", "Channel Divinity", "Aura of Protection"], checks: { cha: 3, str: 1, dex: 3 }, sorcery: { left: 9, max: 9 }, metamagic: ["Careful", "Extended", "Heightened", "Quickened"] });
   set(s, "goblin", { saves: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 } });
   set(s, "orc", { saves: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 } });
   return s;

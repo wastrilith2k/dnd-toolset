@@ -69,7 +69,8 @@ test("check: Guidance's d4 on its skill only; Rage's Advantage on STR checks; Re
   assert.equal(ok(resolveCheck(g, { who: "Tomas", ability: "dex", skill: "stealth" }, faces([10, 20], [2, 4]))).result.total, 19);
   assert.equal(ok(resolveCheck(g, { who: "Tomas", ability: "str", skill: "Athletics" }, faces([10, 20]))).result.total, 14, "another skill: no d4");
   assert.deepEqual(resolveEffect(party(), { caster: "Tomas", name: "Guidance" }, faces()), { error: "Guidance needs the skill it helps (skill)." });
-  const rage = ok(resolveEffect(party(), { caster: "Orc", name: "Rage" }, faces())).scene;
+  const horde = party(); c(horde, "orc").traits = ["Rage"]; // (C25) a feature needs its owner
+  const rage = ok(resolveEffect(horde, { caster: "Orc", name: "Rage" }, faces())).scene;
   assert.deepEqual(ok(resolveCheck(rage, { who: "Orc", ability: "str" }, faces([3, 20], [12, 20]))).result.d20, [3, 12]);
   const s = party();
   c(s, "pc").traits = ["Reliable Talent"];

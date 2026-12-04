@@ -28,7 +28,7 @@ test("Beast Spells: the Druid's own spell attacks stay in the form, and its atta
 });
 
 test("Peerless Aim's hit, held: Shield's AC can't turn it into a miss", async () => {
-  const s = set(set(fight(), "pc", { traits: ["Boon of Combat Prowess"] }), "orc", { ac: 48 });
+  const s = set(set(fight(), "pc", { traits: ["Boon of Combat Prowess"] }), "orc", { ac: 48, traits: ["Shield"] });
   const p = play(s, faces([5, 20], [3, 6], [4, 6]));
   await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc", prowess: true, hold: true });
   const out = await p.call("react", { reaction: "Shield" });

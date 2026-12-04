@@ -2,7 +2,7 @@
 // + its Proficiency Bonus; a failure is Grappled (by the attacker, until it escapes or the attacker can't act) or Prone, or a 5 ft push. Each is
 // one of the Attack action's attacks. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { countAttack } from "./attack.ts";
+import { countAttack } from "./economy.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { resolveCondition } from "./direct.ts";

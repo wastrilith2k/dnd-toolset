@@ -9,7 +9,7 @@ import { c, fight, mine, play, set, uses } from "./features-helpers.ts";
 const used = (s: Parameters<typeof c>[0], name: string) => c(s, "pc").uses!.find((u) => u.name === name)!.left;
 
 test("Disciple of Life adds 2 + the slot level; Supreme Healing takes the dice at their maximum", async () => {
-  const cleric = (traits: string[]) => set(set(fight(), "pc", { traits }), "orc", { hp: 1 });
+  const cleric = (traits: string[]) => set(set(fight(), "pc", { traits: [...traits, "Channel Divinity"] }), "orc", { hp: 1 }); // (C25) a feature needs its owner
   const cure = { targets: ["Orc"], spell: "Cure Wounds", by: "Tomas", level: 1, mod: 3 };
   const life = play(cleric(["Disciple of Life"]), faces([4, 8], [4, 8]));
   await life.call("heal", cure);

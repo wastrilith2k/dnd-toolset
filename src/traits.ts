@@ -7,6 +7,9 @@ import type { Scene } from "./types.ts";
 /** every trait a rule reads (test/c20-nonsense.test.ts checks the source against it). Any case; a curly apostrophe is read as a straight one.
  * A reaction of a creature's own (react's "a reaction the target has as a trait") and act's feature take any name, so they aren't here */
 export const TRAITS = [
+  // (C25) the class and species features a tool runs by name, held by the trait when no uses entry or class level says so (owns.ts)
+  "Action Surge", "Adrenaline Rush", "Aura of Protection", "Bardic Inspiration", "Breath Weapon", "Channel Divinity", "Dark One's Blessing", "Divine Spark", "Hurl Through Hell", "Intimidating Presence",
+  "Lay on Hands", "Rage", "Reckless Attack", "Second Wind", "Stunning Strike", "Turn Undead", "Wholeness of Body",
   // (C23b)
   "Abjure Foes", "Aura of Courage", "Aura of Devotion", "Blessed Healer", "Boon of the Night Spirit", "Divine Intervention", "Divine Strike", "Escape the Horde", "Fast Hands", "Fiendish Vigor", "Fire's Burn", "Frenzy",
   "Frost's Chill", "Gift of the Protectors", "Gnomish Cunning", "Heroic Warrior", "Hill's Tumble", "Holy Nimbus", "Improved Blessed Strikes", "Improved Elemental Fury", "Land's Aid", "Large Form", "Lifedrinker",

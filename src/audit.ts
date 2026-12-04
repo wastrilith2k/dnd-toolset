@@ -1,6 +1,6 @@
 // The scene check (C24): what the tools will not count, will pass unchecked, will roll at +0 or will ask the model for, creature by creature,
 // from the fields the handlers read. Enforcement is per creature and silent when a field is missing (a Fireball with no `slots` spends
-// nothing; a Rage with no "Rage" entry in `uses` is never refused), so an app runs this over its mapping once, and the status tool shows the
+// nothing; a Barbarian's Rage with no "Rage" entry in `uses` is never counted), so an app runs this over its mapping once, and the status tool shows the
 // lines to the model. Nothing is listed for src/example.ts. The class features and the levels they come at are from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
@@ -19,7 +19,7 @@ const KNOWN_BACK = ["rage", "second wind", "channel divinity", "action surge", "
 
 type Need = { field: string; from?: number; has: (c: Combatant) => boolean; note: string };
 const uses = (name: string, from?: number): Need => ({ field: "uses", ...(from ? { from } : {}), has: (c) => !!usesOf(c, name),
-  note: `no "${name}" entry in uses: ${name} is never counted or refused` });
+  note: `no "${name}" entry in uses: ${name} is never counted (it has it, with no limit on its uses)` });
 const SLOTS: Need = { field: "slots", has: (c) => c.slots !== undefined || !!c.atWill?.length, note: "no slots: a leveled spell it casts spends nothing and is never refused" };
 /** what each SRD class's sheet must carry for its features to be counted, from the level the class gets it.
  * ponytail: the SRD's twelve classes by name; a homebrew class in levels is not checked (add a row) */
@@ -29,9 +29,9 @@ const CLASS: Record<string, Need[]> = {
   cleric: [uses("Channel Divinity", 2), SLOTS],
   druid: [{ field: "wild", from: 2, has: (c) => !!c.wild, note: "no wild: Wild Shape is refused" }, SLOTS],
   fighter: [uses("Second Wind"), uses("Action Surge", 2), { field: "indomitable", from: 9, has: (c) => c.indomitable !== undefined, note: "no indomitable: Indomitable is refused" }],
-  monk: [{ field: "focus", from: 2, has: (c) => !!c.focus, note: "no focus: Stunning Strike costs nothing, and Flurry of Blows, Patient Defense and Step of the Wind are refused" }],
+  monk: [{ field: "focus", from: 2, has: (c) => !!c.focus, note: "no focus: Stunning Strike costs nothing, and Flurry of Blows, Patient Defense and Step of the Wind are refused" }, uses("Wholeness of Body", 6)],
   paladin: [uses("Lay on Hands"), uses("Channel Divinity", 3), SLOTS],
-  ranger: [SLOTS],
+  ranger: [SLOTS, uses("Tireless", 10)],
   rogue: [{ field: "sneak", has: (c) => !!c.sneak, note: "no sneak: Sneak Attack is never added" }],
   sorcerer: [{ field: "sorcery", from: 2, has: (c) => !!c.sorcery, note: "no sorcery: Metamagic and Font of Magic are refused" }, SLOTS],
   warlock: [SLOTS],
@@ -39,6 +39,9 @@ const CLASS: Record<string, Need[]> = {
 };
 /** a trait whose rule reads another field and passes silently without it */
 const TRAIT_NEEDS: Record<string, Need> = {
+  // (C25) a feature held by its trait (owns.ts) is counted only by its uses entry
+  ...Object.fromEntries(["Action Surge", "Second Wind", "Rage", "Lay on Hands", "Channel Divinity", "Bardic Inspiration", "Adrenaline Rush", "Wholeness of Body", "Tireless", "Breath Weapon"].map((n) => [n.toLowerCase(), uses(n)])),
+  "turn undead": uses("Channel Divinity"), "divine spark": uses("Channel Divinity"),
   "stroke of luck": uses("Stroke of Luck"), "boon of fate": uses("Boon of Fate"), "tactical mind": uses("Second Wind"), "uncanny metabolism": uses("Uncanny Metabolism"),
   "innate sorcery": uses("Innate Sorcery"), "cutting words": uses("Bardic Inspiration"), "peerless skill": uses("Bardic Inspiration"),
   "indomitable might": { field: "scores", has: (c) => c.scores?.str !== undefined, note: "no scores.str: Indomitable Might is not applied" },
@@ -73,7 +76,7 @@ export function auditScene(scene: Scene): SceneNote[] {
     for (const u of c.uses ?? []) if (c.cr === undefined && !u.back && !KNOWN_BACK.includes(key(u.name))) add("uses", `"${u.name}" has no back: it returns only on a Long Rest (say back: "long", "short" or "short-one")`);
     // class resources, by the classes the sheet names
     const classes = Object.entries(c.levels ?? {});
-    if (c.level !== undefined && !classes.length) add("levels", "no levels (its classes by name: { fighter: 5 }): this check can't tell which class resources are missing, and a feature with no uses entry (Rage, Second Wind, Lay on Hands, Channel Divinity, Bardic Inspiration, Action Surge) is never counted or refused");
+    if (c.level !== undefined && !classes.length) add("levels", "no levels (its classes by name: { fighter: 5 }): this check can't tell which class resources are missing, and a class feature (Rage, Second Wind, Lay on Hands, Channel Divinity, Bardic Inspiration, Action Surge) is refused unless its uses entry or trait is mapped");
     const told = new Set<string>();
     const need = (n: Need) => { if (!n.has(c) && !told.has(n.note)) { told.add(n.note); if (!(n === SLOTS && out.some((x) => x.who === c.name && x.field === "slots"))) add(n.field, n.note); } };
     for (const [cls, lv] of classes) for (const n of CLASS[key(cls)] ?? []) if (lv >= (n.from ?? 1)) need(n);

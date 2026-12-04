@@ -32,10 +32,10 @@ test("Radiant Strikes on every melee hit; Divine Strike once on each of its turn
 test("Primal Strike by the trait; Frenzy needs Rage and Reckless Attack, and rolls the Rage Damage bonus in d6s", async () => {
   const p = play(mine(pc({ traits: ["Primal Strike"], levels: { druid: 15 } })), seeded(3));
   assert.match(String(ok(await p.call("attack", swing("Greatsword", "Orc", { strikeType: "thunder" }))).text), /Primal Strike 2d8 = .+? thunder/);
-  const q = play(mine(pc({ traits: ["Frenzy"], attacksPerAction: 2 })), seeded(3));
+  const q = play(mine(pc({ traits: ["Frenzy", "Rage", "Reckless Attack"], attacksPerAction: 2 })), seeded(3));
   ok(await q.call("effect", { caster: "Tomas", name: "Rage" }));
   assert.doesNotMatch(String(ok(await q.call("attack", swing())).text), /Frenzy/);
-  const r = play(mine(pc({ traits: ["Frenzy"], attacksPerAction: 2 })), seeded(3));
+  const r = play(mine(pc({ traits: ["Frenzy", "Rage", "Reckless Attack"], attacksPerAction: 2 })), seeded(3));
   ok(await r.call("effect", { caster: "Tomas", name: "Rage" }));
   ok(await r.call("effect", { caster: "Tomas", name: "Reckless Attack" }));
   assert.match(String(ok(await r.call("attack", swing("Greatsword", "Orc", { d20: [15, 15] }))).text), /Frenzy 3d6 = .+? slashing/);
@@ -137,7 +137,7 @@ test("Blessed Healer heals the Cleric 2 + the slot's level; Smite of Protection 
   const p = play(set(pc({ traits: ["Blessed Healer"], hp: 10, spellMod: 3, slots: [{ level: 2, left: 1, max: 1 }] }), "goblin", { hp: 1 }), seeded(3));
   assert.match(String(ok(await p.call("heal", { targets: ["Goblin"], spell: "Cure Wounds", by: "Tomas", level: 2 })).text), /Blessed Healer: Tomas regains 4 HP/);
   assert.equal(c(p.m.scene, "pc").hp, 14);
-  const q = play(mine(pc({ traits: ["Smite of Protection"], slots: [{ level: 1, left: 1, max: 1 }] })), seeded(3));
+  const q = play(mine(pc({ traits: ["Smite of Protection", "Aura of Protection"], slots: [{ level: 1, left: 1, max: 1 }] })), seeded(3));
   ok(await q.call("effect", { caster: "Tomas", name: "Aura of Protection", targets: ["Tomas", "Goblin"] }));
   ok(await q.call("attack", swing()));
   assert.match(String(ok(await q.call("smite", { caster: "Tomas", spell: "Divine Smite", level: 1 })).text), /Smite of Protection/);
@@ -164,13 +164,13 @@ test("Powerful Build on the escape check; Mindless Rage with Rage; Aura of Coura
   const p = play(pc({ traits: ["Powerful Build"] }), seeded(3));
   ok(await p.call("condition", { who: "Tomas", add: ["Grappled"], by: "Orc", escape: 10 }));
   assert.match(String(ok(await p.call("check", { who: "Tomas", ability: "str", skill: "Athletics", ends: "Grappled" })).text), /Powerful Build: Advantage/);
-  const q = play(pc({ traits: ["Mindless Rage"], conditions: ["Frightened"] }), seeded(3));
+  const q = play(pc({ traits: ["Mindless Rage", "Rage"], conditions: ["Frightened"] }), seeded(3));
   assert.match(String(ok(await q.call("effect", { caster: "Tomas", name: "Rage" })).text), /no longer Frightened/);
   assert.match(String(ok(await q.call("condition", { who: "Tomas", add: ["Charmed"] })).text), /immune/);
-  const r = play(pc({ traits: ["Aura of Courage", "Aura of Devotion"] }), seeded(3));
+  const r = play(pc({ traits: ["Aura of Courage", "Aura of Devotion", "Aura of Protection"] }), seeded(3));
   ok(await r.call("effect", { caster: "Tomas", name: "Aura of Protection", targets: ["Tomas", "Goblin"] }));
   assert.match(String(ok(await r.call("condition", { who: "Goblin", add: ["Frightened", "Charmed"] })).text), /can't be Frightened \(immune\).*can't be Charmed \(immune\)/);
-  const plain = play(fight(), seeded(3));
+  const plain = play(pc({ traits: ["Aura of Protection"] }), seeded(3));
   ok(await plain.call("effect", { caster: "Tomas", name: "Aura of Protection", targets: ["Goblin"] }));
   assert.deepEqual(ok(await plain.call("condition", { who: "Goblin", add: ["Frightened"] })).added, ["Frightened"]);
 });

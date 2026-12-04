@@ -4,6 +4,7 @@
 // reroll a die right after rolling it, the new roll standing; the tools reroll a failed d20 when asked (heroic). Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { takeBonus } from "./economy.ts";
+import { lacks } from "./owns.ts";
 import { spendUse } from "./uses.ts";
 import { d20s, roll } from "./dice.ts";
 import type { RollResult, Rng } from "./dice.ts";
@@ -77,6 +78,8 @@ export function resolveInspire(scene: Scene, input: { bard?: string; target: str
   if (!Number.isInteger(level) || level < 1 || level > 20) return { error: "level is the Bard's level, 1 to 20." };
   const stuck = cantAct(by);
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
+  const stranger = lacks(by, "Bardic Inspiration"); // (C25) owns.ts
+  if (stranger) return stranger;
   const taken = takeBonus(s, by, "Bardic Inspiration");
   if (taken) return taken;
   const paid = spendUse(by, "Bardic Inspiration");

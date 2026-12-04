@@ -69,6 +69,7 @@ test("Feral Instinct: Advantage on Initiative", () => {
 test("Aura of Protection: the Paladin's CHA modifier (at least +1) on its creatures' saves", () => {
   const s = scene();
   c(s, "goblin").saves = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
+  c(s, "pc").traits = ["Aura of Protection"]; // (C25) a feature needs its owner
   const aura = ok(resolveEffect(s, { caster: "pc", name: "Aura of Protection", mod: 3, targets: ["Tomas", "Goblin"] }));
   assert.equal(aura.scene.lasting!.length, 2);
   const save = ok(resolveSave(aura.scene, { targets: ["Goblin"], ability: "wis", dc: 12 }, faces([8, 20])));
@@ -81,6 +82,7 @@ test("Aura of Protection: the Paladin's CHA modifier (at least +1) on its creatu
 test("Aura of Protection adds to a death save too", () => {
   const s = scene();
   Object.assign(c(s, "pc"), { hp: 0, dying: true, deathSaves: { success: 0, fail: 0 }, conditions: ["Unconscious"] });
+  c(s, "goblin").traits = ["Aura of Protection"]; // (C25) a feature needs its owner
   const aura = ok(resolveEffect(s, { caster: "goblin", name: "Aura of Protection", mod: 2, targets: ["Tomas"] }));
   const r = ok(resolveDeathSave(aura.scene, { who: "Tomas" }, faces([8, 20])));
   assert.equal(r.result.total, 10, "8 + 2 is a success");

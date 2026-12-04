@@ -6,7 +6,8 @@ import { has } from "./conditions.ts";
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { find, names } from "./scene.ts";
-import { spendUse, usesOf } from "./uses.ts";
+import { once } from "./freecast.ts";
+import { usesOf } from "./uses.ts";
 import type { Combatant, Scene } from "./types.ts";
 
 /** the creature whose Boon of Fate answers a roll (it may be the roller), or why not: checked before anything is rolled. ponytail: that it is
@@ -16,8 +17,8 @@ export function fateHolder(s: Scene, name: string): Combatant | { error: string 
   if (!c) return { error: `No combatant "${name}". In the scene: ${names(s)}.` };
   if (!has(c.traits, "boon of fate")) return { error: `${c.name} has no Boon of Fate (the trait).` };
   if (c.dead) return { error: `${c.name} is dead: no Boon of Fate.` };
-  const u = usesOf(c, "Boon of Fate");
-  return u && u.left < 1 ? { error: `${c.name} has used its Boon of Fate (it comes back when it rolls Initiative or finishes a Short or Long Rest).` } : c;
+  const u = usesOf(c, "Boon of Fate"); // (C25) with no uses entry it is once all the same: the sheet's spent list (freecast.ts once)
+  return (u ? u.left < 1 : has(c.spent, "boon of fate")) ? { error: `${c.name} has used its Boon of Fate (it comes back when it rolls Initiative or finishes a Short or Long Rest).` } : c;
 }
 
 /** Improve Fate on a D20 Test (total, needing need; won: it succeeded): holder's 2d4 as a bonus on a failure, or with penalty as a penalty on a
@@ -28,7 +29,7 @@ export function fate(holder: Combatant | undefined, penalty: boolean | undefined
   if (!holder || won !== !!penalty) return { total, text: "" };
   if (stuck || (penalty ? total - 8 >= need : total + 8 < need)) return { total, text: `; ${holder.name}'s Boon of Fate can't turn it (kept)` };
   const r = roll("2d4", rng), now = total + (penalty ? -r.total : r.total);
-  spendUse(holder, "Boon of Fate");
+  once(holder, "Boon of Fate");
   return { total: now, text: `; ${holder.name}'s Boon of Fate ${penalty ? "-" : "+"}${r.text}: ${now}` };
 }
 

@@ -12,6 +12,8 @@ const ok = (out: Record<string, unknown>) => { assert.equal(out.error, undefined
 const no = (out: Record<string, unknown>, re: RegExp) => assert.match(String(out.error), re);
 const mage = (more: Partial<Combatant> = {}) => set(fight(), "pc", { spellDc: 15, spellMod: 3, spellAbility: "int", ...more });
 const bare = (more: Partial<Combatant> = {}) => { const s = set(fight(), "pc", more); delete c(s, "pc").level; return s; };
+/** (C25) a feature needs its owner: Tomas with the Barbarian's and the Bard's */
+const bard = (s: Scene = fight()) => set(s, "pc", { traits: ["Rage", "Bardic Inspiration"] });
 const ball = { targets: ["Orc"], source: "Fireball", by: "Tomas" };
 const on = (s: Scene, name: string) => (s.lasting ?? []).find((l) => l.name === name) as Lasting;
 
@@ -77,19 +79,19 @@ test("Dispel Magic's check uses the sheet's spellcasting ability", async () => {
 });
 
 test("Rage and Bardic Inspiration read the sheet's level; a call can't claim another", async () => {
-  const p = play(fight(), seeded(3)); // Tomas is level 9
+  const p = play(bard(), seeded(3)); // Tomas is level 9
   ok(await p.call("effect", { caster: "Tomas", name: "Rage" }));
   assert.equal(on(p.m.scene, "Rage").mods!.damage!.dice, "+3");
-  no(await play(fight(), seeded(3)).call("effect", { caster: "Tomas", name: "Rage", level: 20 }), /level 9 on its sheet/);
-  ok(await play(fight(), seeded(3)).call("effect", { caster: "Tomas", name: "Rage", level: 9 }));
+  no(await play(bard(), seeded(3)).call("effect", { caster: "Tomas", name: "Rage", level: 20 }), /level 9 on its sheet/);
+  ok(await play(bard(), seeded(3)).call("effect", { caster: "Tomas", name: "Rage", level: 9 }));
   // no level on the sheet: the call's, as before
-  const q = play(bare(), seeded(3));
+  const q = play(bard(bare()), seeded(3));
   ok(await q.call("effect", { caster: "Tomas", name: "Rage", level: 16 }));
   assert.equal(on(q.m.scene, "Rage").mods!.damage!.dice, "+4");
-  assert.equal(ok(await play(fight(), seeded(3)).call("inspire", { bard: "Tomas", target: "Goblin" })).die, "1d8");
-  no(await play(fight(), seeded(3)).call("inspire", { bard: "Tomas", target: "Goblin", level: 15 }), /level 9 on its sheet/);
-  assert.equal(ok(await play(bare(), seeded(3)).call("inspire", { bard: "Tomas", target: "Goblin", level: 15 })).die, "1d12");
-  no(await play(bare(), seeded(3)).call("inspire", { bard: "Tomas", target: "Goblin" }), /level/);
+  assert.equal(ok(await play(bard(), seeded(3)).call("inspire", { bard: "Tomas", target: "Goblin" })).die, "1d8");
+  no(await play(bard(), seeded(3)).call("inspire", { bard: "Tomas", target: "Goblin", level: 15 }), /level 9 on its sheet/);
+  assert.equal(ok(await play(bard(bare()), seeded(3)).call("inspire", { bard: "Tomas", target: "Goblin", level: 15 })).die, "1d12");
+  no(await play(bard(bare()), seeded(3)).call("inspire", { bard: "Tomas", target: "Goblin" }), /level/);
 });
 
 test("a spell the table knows takes no typed dice, ability, half or conditions: Fireball 20d6, a running Moonbeam 20d10", async () => {
@@ -140,7 +142,7 @@ test("boost: the class features that add to a table spell's damage, by the trait
 
 // Stunning Strike: "The DC for the save equals 8 plus your Wisdom modifier and Proficiency Bonus" (Monk's Focus)
 test("Stunning Strike's DC is 8 + WIS + Proficiency Bonus from the sheet; a typed one is used only when the sheet lacks them", async () => {
-  const monk = (more: Partial<Combatant> = {}) => mine(set(fight(), "pc", { focus: { left: 5, max: 5 }, ...more })); // prof 4, WIS +1
+  const monk = (more: Partial<Combatant> = {}) => { const s = mine(set(fight(), "pc", { focus: { left: 5, max: 5 }, ...more })); s.turn!.hitters = ["pc:orc"]; return s; }; // prof 4, WIS +1; (C25) after a hit on the Orc
   const strike = { targets: ["Orc"], source: "Stunning Strike", by: "Tomas" };
   assert.equal(ok(await play(monk(), seeded(3)).call("save", strike)).dc, 13);
   const typed = ok(await play(monk(), seeded(3)).call("save", { ...strike, dc: 30 }));

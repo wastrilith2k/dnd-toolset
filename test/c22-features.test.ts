@@ -22,7 +22,7 @@ test("Second Wind: 1d10 + the sheet's level, with no dice typed; 5d10+50 is refu
   assert.equal(c(p.m.scene, "pc").uses![0]!.left, 1);
   no(await p.call("heal", { ...wind, dice: "5d10+50" }), /1d10\+9/);
   ok(await p.call("heal", { ...wind, dice: "1d10+9" }));
-  const q = play(bare(), seeded(3));
+  const q = play(bare({ traits: ["Second Wind"] }), seeded(3));
   ok(await q.call("heal", { ...wind, dice: "1d10+5" }));
   no(await q.call("heal", { ...wind, dice: "5d10+50" }), /1d10 \+ its level/);
   no(await q.call("heal", wind), /level/);
@@ -30,7 +30,7 @@ test("Second Wind: 1d10 + the sheet's level, with no dice typed; 5d10+50 is refu
 
 // "Roll 1d8 and add your Wisdom modifier ... an additional d8 when you reach Cleric levels 7 (2d8), 13 (3d8), and 18 (4d8)"
 test("Divine Spark: its d8s by level and the WIS modifier, healing or a CON save against the spell save DC for half", async () => {
-  const p = play(set(hurt({ spellDc: 15 }), "goblin", { hp: 1 }), seeded(3));
+  const p = play(set(hurt({ spellDc: 15, traits: ["Channel Divinity"] }), "goblin", { hp: 1 }), seeded(3));
   assert.match(String(ok(await p.call("heal", { targets: ["Goblin"], source: "Divine Spark", by: "Tomas" })).text), /Divine Spark: 2d8\+1 /);
   no(await p.call("heal", { targets: ["Goblin"], source: "Divine Spark", by: "Tomas", dice: "9d8+3" }), /2d8\+1/);
   const save = ok(await p.call("save", { targets: ["Orc"], source: "Divine Spark", by: "Tomas", damageType: "necrotic" }));
@@ -39,14 +39,14 @@ test("Divine Spark: its d8s by level and the WIS modifier, healing or a CON save
   no(await p.call("save", { targets: ["Orc"], source: "Divine Spark", by: "Tomas", damage: [{ dice: "9d8+3", type: "radiant" }] }), /2d8\+1/);
   no(await p.call("save", { targets: ["Orc"], source: "Divine Spark", by: "Tomas", damageType: "fire" }), /radiant or necrotic/);
   // no level on the sheet: typed, in the rule's shape
-  const q = play(bare({ spellDc: 15 }), seeded(3));
+  const q = play(bare({ spellDc: 15, traits: ["Channel Divinity"] }), seeded(3));
   ok(await q.call("save", { targets: ["Orc"], source: "Divine Spark", by: "Tomas", damage: [{ dice: "3d8+4", type: "radiant" }] }));
   no(await q.call("save", { targets: ["Orc"], source: "Divine Spark", by: "Tomas", damage: [{ dice: "9d8+3", type: "radiant" }] }), /1d8 to 4d8/);
 });
 
 // "Each Undead of your choice ... Wisdom saving throw. If the creature fails its save, it has the Frightened and Incapacitated conditions for 1 minute"
 test("Turn Undead: Undead only, a WIS save against the spell save DC, Frightened and Incapacitated for 10 rounds until damage, all the tool's", async () => {
-  const s = weak(set(set(hurt({ spellDc: 15 }), "goblin", { type: "undead" }), "orc", { type: "humanoid" }));
+  const s = weak(set(set(hurt({ spellDc: 15, traits: ["Channel Divinity"] }), "goblin", { type: "undead" }), "orc", { type: "humanoid" }));
   const p = play(s, seeded(3));
   no(await p.call("save", { targets: ["Orc"], source: "Turn Undead", by: "Tomas" }), /Orc is humanoid.*Undead/);
   no(await p.call("save", { targets: ["Goblin"], source: "Turn Undead", by: "Tomas", conditions: ["Stunned"] }), /conditions/);
@@ -59,7 +59,7 @@ test("Turn Undead: Undead only, a WIS save against the spell save DC, Frightened
 
 // "roll a number of d8s equal to your Wisdom modifier (minimum of 1d8) ... takes Radiant damage ... This damage doesn't end the turn effect"
 test("Sear Undead (the trait): WIS modifier d8s of Radiant damage on a failure, and the turning stays", async () => {
-  const s = weak(set(hurt({ spellDc: 15, traits: ["Sear Undead"], checks: { wis: 3 } }), "goblin", { type: "undead" }));
+  const s = weak(set(hurt({ spellDc: 15, traits: ["Sear Undead", "Channel Divinity"], checks: { wis: 3 } }), "goblin", { type: "undead" }));
   const p = play(s, seeded(3));
   const out = ok(await p.call("save", { targets: ["Goblin"], source: "Turn Undead", by: "Tomas" }));
   assert.match(String(out.text), /3d8 = .* radiant/);
@@ -84,7 +84,8 @@ test("a Dragonborn's Breath Weapon: DEX, DC 8 + CON + PB, its d10s by level in t
 });
 
 test("the smaller ones: Adrenaline Rush, Wholeness of Body, Tireless, Dark One's Blessing, Intimidating Presence, Hurl Through Hell", async () => {
-  const p = play(weak(set(hurt({ spellDc: 15 }), "orc", { type: "fiend" }), "orc"), seeded(3));
+  const SMALL = ["Adrenaline Rush", "Dark One's Blessing", "Tireless", "Wholeness of Body", "Intimidating Presence", "Hurl Through Hell"]; // (C25) a feature needs its owner
+  const p = play(weak(set(hurt({ spellDc: 15, traits: SMALL }), "orc", { type: "fiend" }), "orc"), seeded(3));
   const temp = async (source: string) => { ok(await p.call("heal", { targets: ["Tomas"], source, by: "Tomas", replaceTemp: true })); return c(p.m.scene, "pc").tempHp; };
   assert.equal(await temp("Adrenaline Rush"), 4); // its Proficiency Bonus
   assert.equal(await temp("Dark One's Blessing"), 12); // CHA 3 + level 9
@@ -94,11 +95,13 @@ test("the smaller ones: Adrenaline Rush, Wholeness of Body, Tireless, Dark One's
   const fear = ok(await p.call("save", { targets: ["Orc"], source: "Intimidating Presence", by: "Tomas" }));
   assert.deepEqual([fear.ability, fear.dc], ["wis", 15]); // 8 + STR 3 + PB 4
   assert.deepEqual(p.m.scene.lasting?.find((l) => l.name === "Intimidating Presence")?.repeat?.ability, "wis");
-  const q = play(weak(weak(set(hurt({ spellDc: 15 }), "orc", { type: "fiend" }), "orc")), seeded(3));
+  const hells = () => play(weak(weak(set(hurt({ spellDc: 15, traits: SMALL }), "orc", { type: "fiend" }), "orc")), seeded(3));
+  let q = hells();
   const hell = ok(await q.call("save", { targets: ["Goblin"], source: "Hurl Through Hell", by: "Tomas" }));
   assert.deepEqual([hell.ability, hell.dc], ["cha", 15]);
   assert.match(String(hell.text), /8d10 = .* psychic/);
   assert.ok(c(q.m.scene, "goblin").conditions?.includes("Incapacitated"));
+  q = hells(); // (C25) once a Long Rest: the second throw is another day's
   const fiend = ok(await q.call("save", { targets: ["Orc"], source: "Hurl Through Hell", by: "Tomas" }));
   assert.equal(c(q.m.scene, "orc").hp, 200); // "if it isn't a Fiend"
   assert.match(String(fiend.text), /Fiend/);

@@ -178,6 +178,7 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
     const own = faces && playerFaces(faces, r.m.mode, `${c.name}'s Initiative`, r.m.note, rng);
     if (own && "error" in own) return own;
     const lk = luck(c, roll(r.expr, own || rng), rng), d = lk.d; // (Halfling Luck)
+    if (has(c.spent, "boon of fate")) { c.spent = c.spent!.filter((x) => x.trim().toLowerCase() !== "boon of fate"); if (!c.spent.length) delete c.spent; } // (C25) the unlisted use
     const boon = usesOf(c, "Boon of Fate"); // its use comes back when its holder rolls Initiative
     if (boon) boon.left = boon.max;
     // (C21) what comes back "when you roll Initiative", by its trait: Bardic Inspiration up to two uses (Superior Inspiration), Focus Points up

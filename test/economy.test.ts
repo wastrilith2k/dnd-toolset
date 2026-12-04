@@ -79,7 +79,8 @@ test("Pack Tactics: Advantage with an ally next to the target", () => {
 });
 
 test("timed save effects: Stunning Strike until the start of the Monk's next turn; Turn Undead for 10 rounds, ended by damage", () => {
-  const s = ok(nextTurn(lair(), "pc")).scene;
+  const cleric = lair(); c(cleric, "pc").traits = ["Stunning Strike", "Turn Undead"]; // (C25) a feature needs its owner, and Stunning Strike a hit
+  const s = ok(nextTurn(cleric, "pc")).scene; s.turn!.hitters = ["pc:goblin"];
   const stun = ok(resolveSave(s, { targets: ["Goblin"], ability: "con", dc: 13, source: "Stunning Strike", by: "Tomas", until: "start", conditions: ["Stunned"] }, faces([2, 20])));
   assert.match(stun.result.text, /Goblin is Stunned \(until the start of Tomas's next turn\)\.$/);
   assert.deepEqual(c(ok(nextTurn(stun.scene, "goblin")).scene, "goblin").conditions, ["Stunned"]);

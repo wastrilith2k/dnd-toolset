@@ -15,7 +15,7 @@ const SAVES = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
 /** Tomas a level 9 caster (slots, STR +3, DEX +1) with a Rapier and a Javelin; the Orc and the Goblin with a Greataxe and a Scimitar */
 const fight = (): Scene => {
   const s = scene();
-  set(s, "pc", { level: 9, prof: 4, checks: { str: 3, dex: 1, cha: 3 }, saves: SAVES, slots: [{ level: 1, left: 3, max: 3 }, { level: 2, left: 2, max: 2 }, { level: 4, left: 1, max: 1 }],
+  set(s, "pc", { level: 9, prof: 4, traits: ["Rage"], checks: { str: 3, dex: 1, cha: 3 }, saves: SAVES, slots: [{ level: 1, left: 3, max: 3 }, { level: 2, left: 2, max: 2 }, { level: 4, left: 1, max: 1 }],
     attacks: [{ name: "Rapier", toHit: 20, finesse: true, damage: [{ dice: "1d8", type: "piercing" }] }, { name: "Greatsword", toHit: 20, damage: [{ dice: "1d10", type: "slashing" }] },
       { name: "Javelin", toHit: 20, ranged: true, ability: "str", damage: [{ dice: "1d6", type: "piercing" }] }, { name: "Shortbow", toHit: 20, ranged: true, damage: [{ dice: "1d6", type: "piercing" }] }] });
   set(s, "orc", { hp: 300, maxHp: 300, saves: SAVES, attacks: [{ name: "Greataxe", toHit: 20, damage: [{ dice: "1d12", type: "slashing" }] }] });

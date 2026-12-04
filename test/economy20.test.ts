@@ -132,12 +132,14 @@ test("Patient Defense and Step of the Wind: free, or a point for more; no points
 test("Stunning Strike spends a Focus Point, once a turn", () => {
   const s = hero();
   c(s, "orc").saves = { con: 0 };
+  s.turn!.hitters = ["pc:orc"]; // (C25) Stunning Strike follows a hit
   const o = ok(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Stunning Strike", by: "pc" }, faces([2, 20])));
   assert.equal(c(o.scene, "pc").focus!.left, 1);
   assert.match(o.result.text, /1 Focus Point spent, 1 left/);
   assert.match(err(resolveSave(o.scene, { targets: ["Orc"], dc: 14, source: "Stunning Strike", by: "pc" }, faces())), /once a turn/);
   const dry = hero();
   c(dry, "pc").focus!.left = 0;
+  dry.turn!.hitters = ["pc:orc"];
   assert.match(err(resolveSave(dry, { targets: ["Orc"], dc: 14, source: "Stunning Strike", by: "pc" }, faces())), /no Focus Points left/);
 });
 
@@ -149,6 +151,7 @@ test("a Short Rest brings the Focus Points back", () => {
 test("review: Stunning Strike on a creature that's down spends nothing", () => {
   const s = hero();
   c(s, "orc").hp = 0;
+  s.turn!.hitters = ["pc:orc"]; // (C25) Stunning Strike follows a hit
   assert.match(err(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Stunning Strike", by: "pc" }, faces())), /still up/);
 });
 

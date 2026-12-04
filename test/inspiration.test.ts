@@ -13,13 +13,15 @@ import { faces, scene } from "./helpers.ts";
 const ok = <R>(o: Outcome<R>) => { if ("error" in o) throw new Error(o.error); return o; };
 const c = (s: Scene, id: string) => s.combatants.find((x) => x.id === id)!;
 /** the Goblin (a Bard of level 5) inspires Tomas: a d8 */
-const inspiredTomas = () => ok(resolveInspire(scene(), { bard: "Goblin", target: "Tomas", level: 5 })).scene;
+/** (C25) a feature needs its owner: the Goblin is the Bard */
+const band = () => { const s = scene(); c(s, "goblin").traits = ["Bardic Inspiration"]; c(s, "pc").traits = ["Bardic Inspiration"]; return s; };
+const inspiredTomas = () => ok(resolveInspire(band(), { bard: "Goblin", target: "Tomas", level: 5 })).scene;
 const rapier = { attacker: "pc", attack: "Rapier", target: "orc", inspired: true };
 
 test("inspire: the die by the Bard's level, on another creature", () => {
   assert.deepEqual([1, 4, 5, 9, 10, 14, 15, 20].map(inspirationDie), ["1d6", "1d6", "1d8", "1d8", "1d10", "1d10", "1d12", "1d12"]);
   assert.equal(c(inspiredTomas(), "pc").inspiration, "1d8");
-  assert.deepEqual(resolveInspire(scene(), { bard: "Tomas", target: "Tomas", level: 5 }), { error: "Bardic Inspiration goes to another creature, not the Bard." });
+  assert.deepEqual(resolveInspire(band(), { bard: "Tomas", target: "Tomas", level: 5 }), { error: "Bardic Inspiration goes to another creature, not the Bard." });
 });
 
 test("an attack that misses adds the die (spent) and may hit; a hit or a natural 1 keeps it", () => {

@@ -28,13 +28,16 @@ export const SCROLL = "spell scroll";
 /** the call is a Spell Scroll's casting (scene.freeCast) */
 export const scrolled = (s: Scene) => key(s.freeCast ?? "") === SCROLL;
 
-/** a use of by's once-a-Long-Rest feature name (mutates by): its uses entry when listed, else its trait and the sheet's spent list */
+/** the once-a-rest features a Short Rest brings back too (rest.ts); the Boon of Fate's also when its holder rolls Initiative (checks.ts) */
+export const SHORT_BACK = ["stroke of luck", "boon of fate"];
+
+/** a use of by's once-a-rest feature name (mutates by): its uses entry when listed, else its trait and the sheet's spent list */
 export function once(by: Combatant, name: string): { error: string } | { text: string } {
   if (usesOf(by, name)) return spendUse(by, name);
   if (!has(by.traits, key(name))) return { error: `${by.name} has no ${name} (the trait, or an entry in uses).` };
-  if (has(by.spent, key(name))) return { error: `${by.name} has used ${name}: it comes back when it finishes a Long Rest.` };
+  if (has(by.spent, key(name))) return { error: `${by.name} has used ${name}: it comes back when it finishes a ${SHORT_BACK.includes(key(name)) ? "Short or Long" : "Long"} Rest.` };
   by.spent = [...(by.spent ?? []), name];
-  return { text: ` ${name}: used until ${by.name} finishes a Long Rest.` };
+  return { text: ` ${name}: used until ${by.name} finishes a ${SHORT_BACK.includes(key(name)) ? "Short or Long" : "Long"} Rest.` };
 }
 
 /** the casting of what at level paid by scene.freeCast (mutates s: the name is consumed, the use spent). lowest: the spell's own level */

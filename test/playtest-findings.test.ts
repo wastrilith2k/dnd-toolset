@@ -91,7 +91,8 @@ test("review: an effect that outlives its source still forces its lasting save, 
 
 test("temporary healing of nothing says 0, and Lay on Hands gives none", () => {
   assert.match(ok(resolveHeal(scene(), { targets: ["Goblin"], amount: 0, temp: true }, faces())).result.text, /keeps its 0 temporary HP/);
-  assert.match(err(resolveHeal(scene(), { targets: ["Goblin"], amount: 3, temp: true, source: "Lay on Hands", by: "pc" }, faces())), /no temporary HP/);
+  const paladin = scene(); paladin.combatants[0]!.traits = ["Lay on Hands"]; // (C25) a feature needs its owner
+  assert.match(err(resolveHeal(paladin, { targets: ["Goblin"], amount: 3, temp: true, source: "Lay on Hands", by: "pc" }, faces())), /no temporary HP/);
 });
 
 test("a creature that can't act forces no save of its own", () => {
