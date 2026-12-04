@@ -87,8 +87,8 @@ test("A plain cast listed in uses spends the use, and free: true spends nothing 
 
 // "Any ongoing spell of level 3 or lower on the target ends. For each ongoing spell of level 4 or higher on the target, make an ability check
 // using your spellcasting ability (DC 10 plus that spell's level)."
-const spelled = (): Scene => ({ ...set(caster(), "goblin", { concentrating: "Stoneskin" }), marks: [{ spell: "Hex", by: "goblin", on: "orc", die: "1d6", type: "necrotic" }],
-  lasting: [{ name: "Bless", by: "goblin", on: "orc", mods: { attack: "+1d4" }, level: 1 }, { name: "Stoneskin", by: "goblin", on: "orc", conc: true, mods: { resist: ["slashing"] }, level: 4 },
+const spelled = (): Scene => ({ ...set(caster(), "goblin", { concentrating: "Ironhide" }), marks: [{ spell: "Hex", by: "goblin", on: "orc", die: "1d6", type: "necrotic" }],
+  lasting: [{ name: "Bless", by: "goblin", on: "orc", mods: { attack: "+1d4" }, level: 1 }, { name: "Ironhide", by: "goblin", on: "orc", conc: true, mods: { resist: ["slashing"] }, level: 4 },
     { name: "Hold Person", by: "goblin", on: "orc", conditions: ["Paralyzed"] }, { name: "Rage", by: "orc", on: "orc", noSpells: true }, { name: "Bless", by: "goblin", on: "pc", mods: { attack: "+1d4" }, level: 1 }] });
 const names = (s: Scene, on = "orc") => (s.lasting ?? []).filter((l) => l.on === on).map((l) => l.name);
 
@@ -97,7 +97,7 @@ test("Dispel Magic ends every spell of its slot's level or lower on the target, 
   const out = ok(await p.call("act", { who: "Tomas", action: "Magic", spell: "Dispel Magic", target: "Orc", ability: "int" }));
   assert.deepEqual([names(p.m.scene), p.m.scene.marks, left(p.m.scene, 3), p.m.scene.turn?.magic, c(p.m.scene, "goblin").concentrating], [["Rage"], undefined, 1, "Dispel Magic", undefined]);
   assert.deepEqual([names(p.m.scene, "pc"), c(p.m.scene, "orc").conditions], [["Bless"], undefined]); // another creature's Bless stays; Hold Person's Paralyzed goes
-  assert.match(String(out.text), /Stoneskin.*DC 14.*success/);
+  assert.match(String(out.text), /Ironhide.*DC 14.*success/);
 });
 
 test("Dispel Magic's failed check leaves the higher spell; a slot of its level ends it with no roll; ability is asked only when a check is due", async () => {
@@ -105,7 +105,7 @@ test("Dispel Magic's failed check leaves the higher spell; a slot of its level e
   no(await p.call("act", { who: "Tomas", action: "Magic", spell: "Dispel Magic", target: "Orc" }), /ability/);
   assert.equal(left(p.m.scene, 3), 2);
   ok(await p.call("act", { who: "Tomas", action: "Magic", spell: "Dispel Magic", target: "Orc", ability: "int" }));
-  assert.deepEqual([names(p.m.scene), c(p.m.scene, "goblin").concentrating], [["Stoneskin", "Rage"], "Stoneskin"]);
+  assert.deepEqual([names(p.m.scene), c(p.m.scene, "goblin").concentrating], [["Ironhide", "Rage"], "Ironhide"]);
   const q = play(mine(spelled()), faces());
   ok(await q.call("act", { who: "Tomas", action: "Magic", spell: "Dispel Magic", target: "Orc", level: 4 }));
   assert.deepEqual([names(q.m.scene), left(q.m.scene, 4)], [["Rage"], 0]);
@@ -122,13 +122,13 @@ test("effect, save and mark record the slot a spell was cast with, for Dispel Ma
 });
 
 // finding 3: a level always means a casting
-const wall = { targets: ["Orc"], dc: 13, ability: "dex", source: "Wall of Fire", by: "Tomas", damage: [{ dice: "5d8", type: "fire" }], concentration: true };
+const wall = { targets: ["Orc"], dc: 13, ability: "dex", source: "Wall of Embers", by: "Tomas", damage: [{ dice: "5d8", type: "fire" }], concentration: true };
 
 test("save: a concentration spell the table doesn't know needs its level; with it, the Magic action and the slot, once", async () => {
   const p = play(mine(caster()), seeded(3));
   no(await p.call("save", wall), /level/);
   ok(await p.call("save", { ...wall, level: 4 })); // no spell: true: the level says it is one
-  assert.deepEqual([left(p.m.scene, 4), p.m.scene.turn?.magic, p.m.scene.turn?.slot, c(p.m.scene, "pc").concentrating], [0, "Wall of Fire", "Wall of Fire", "Wall of Fire"]);
+  assert.deepEqual([left(p.m.scene, 4), p.m.scene.turn?.magic, p.m.scene.turn?.slot, c(p.m.scene, "pc").concentrating], [0, "Wall of Embers", "Wall of Embers", "Wall of Embers"]);
   ok(await p.call("save", { ...wall, targets: ["Goblin"] })); // the running spell again: nothing more to pay
   assert.equal(left(p.m.scene, 4), 0);
 });
@@ -163,7 +163,7 @@ test("damage honours level: a source with by and level is a spell cast, its slot
 
 test("effect: level on a custom effect with no spellLevel is refused", async () => {
   const p = play(mine(caster()), seeded(3));
-  no(await p.call("effect", { caster: "Tomas", name: "Stoneskin", level: 4, custom: { resist: ["slashing"] } }), /spellLevel/);
+  no(await p.call("effect", { caster: "Tomas", name: "Ironhide", level: 4, custom: { resist: ["slashing"] } }), /spellLevel/);
 });
 
 test("Searing Smite needs the caster's spell save DC: the burn it promises always runs", async () => {

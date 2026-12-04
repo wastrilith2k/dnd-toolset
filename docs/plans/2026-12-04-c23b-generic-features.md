@@ -89,3 +89,8 @@ Fixed, each with a test in `test/c23b-review.test.ts`:
 7. Large Form and Holy Nimbus are once a Long Rest with no `uses` entry too (`spent`).
 
 Also: the bind text says how to add Restrained. Not taken: a `uses` entry of any name still pays for any spell (the tool can't tell a wand's entry from Second Wind's: the model's to name the right one); a passive action can be repeated while its creature lives; the Hunting Trap, Nature's Veil and Spider's Sting text points.
+
+## 11. Re-check and the merge of C23a (af4c2ba)
+
+- A held Flurry hit that lands marks `Turn.flurried` too (`PendingHit.flurry`), and `flurried` is a list: one effect for each hit.
+- C23a merged in: `rollDice` takes both the weapon (Sacred Weapon) and the spell flag (Magic Weapon); a spell of a stat action's name is looked up through `saveSpell` only when the creature has no such action; `effect` reads `effectDef`, then the feature effects; `Mods.advVs` was added by both batches with the same meaning, and one of the two identical loops in `saveThrow` was dropped. The playtest got one move for Font of Inspiration, which the merged move order no longer reached within the gate's 400 fights. No test of either batch was changed for the merge.

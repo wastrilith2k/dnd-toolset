@@ -22,7 +22,7 @@ const NOT_YOURS = /not Tomas's turn/;
 const OFF_TURN: [string, string, Record<string, unknown>][] = [
   ["a save spell (Fireball)", "save", { targets: ["Orc"], dc: 13, source: "Fireball", by: "Tomas" }],
   ["a save cantrip (Sacred Flame)", "save", { targets: ["Orc"], dc: 13, source: "Sacred Flame", by: "Tomas" }],
-  ["a save spell the table doesn't know", "save", { targets: ["Orc"], dc: 13, ability: "dex", source: "Wall of Fire", by: "Tomas", spell: true, level: 4, damage: [{ dice: "5d8", type: "fire" }] }],
+  ["a save spell the table doesn't know", "save", { targets: ["Orc"], dc: 13, ability: "dex", source: "Wall of Embers", by: "Tomas", spell: true, level: 4, damage: [{ dice: "5d8", type: "fire" }] }],
   ["Cure Wounds", "heal", { targets: ["Tomas"], spell: "Cure Wounds", by: "Tomas" }],
   ["Healing Word", "heal", { targets: ["Tomas"], spell: "Healing Word", by: "Tomas" }],
   ["Second Wind", "heal", { targets: ["Tomas"], dice: "1d10+5", source: "Second Wind", by: "Tomas" }],
@@ -32,7 +32,7 @@ const OFF_TURN: [string, string, Record<string, unknown>][] = [
   ["Shield of Faith", "effect", { caster: "Tomas", name: "Shield of Faith" }],
   ["Dodge", "effect", { caster: "Tomas", name: "Dodge" }],
   ["Rage", "effect", { caster: "Tomas", name: "Rage" }],
-  ["a custom spell", "effect", { caster: "Tomas", name: "Stoneskin", custom: { spellLevel: 4, concentration: true, resist: ["slashing"] } }],
+  ["a custom spell", "effect", { caster: "Tomas", name: "Ironhide", custom: { spellLevel: 4, concentration: true, resist: ["slashing"] } }],
   ["Hex", "mark", { caster: "Tomas", spell: "Hex", target: "Orc" }],
   ["Bardic Inspiration", "inspire", { bard: "Tomas", target: "Goblin", level: 5 }],
   ["Wild Shape", "wild_shape", { who: "Tomas", beast: "Wolf" }],
@@ -77,7 +77,7 @@ test("Off its turn a legendary action casts, and spends one legendary action", a
 
 test("Off its turn free: true lets an effect nothing pays for through, and spends nothing", async () => {
   const p = play(mine(caster(), "orc"), seeded(3));
-  ok(await p.call("save", { targets: ["Orc"], dc: 13, ability: "dex", source: "Guardian of Faith", by: "Tomas", spell: true, free: true, damage: [{ dice: "20", type: "radiant" }] }));
+  ok(await p.call("save", { targets: ["Orc"], dc: 13, ability: "dex", source: "Watchful Spirit", by: "Tomas", spell: true, free: true, damage: [{ dice: "20", type: "radiant" }] }));
   assert.deepEqual([total(p.m.scene), c(p.m.scene, "pc").reacted, p.m.scene.turn?.magic], [9, undefined, undefined]);
 });
 

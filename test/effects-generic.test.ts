@@ -30,40 +30,40 @@ const play = (s: Scene, seed = 3) => {
   return { m, call };
 };
 
-test("a name the table doesn't know takes custom mods: Stoneskin's Resistance, a slot, concentration", async () => {
+test("a name the table doesn't know takes custom mods: Ironhide's Resistance, a slot, concentration", async () => {
   const { m, call } = play(fight());
-  const out = await call("effect", { caster: "Tomas", name: "Stoneskin", level: 4, targets: ["Orc"], custom: { spellLevel: 4, concentration: true, rounds: 600, resist: ["bludgeoning", "piercing", "slashing"] } });
+  const out = await call("effect", { caster: "Tomas", name: "Ironhide", level: 4, targets: ["Orc"], custom: { spellLevel: 4, concentration: true, rounds: 600, resist: ["bludgeoning", "piercing", "slashing"] } });
   assert.equal(out.error, undefined);
-  assert.equal(c(m.scene, "pc").concentrating, "Stoneskin");
+  assert.equal(c(m.scene, "pc").concentrating, "Ironhide");
   assert.equal(c(m.scene, "pc").slots!.find((x) => x.level === 4)!.left, 0);
   const hit = await call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" });
   assert.match(String(hit.text), /Resistance|resist/i);
-  assert.equal(await call("effect", { caster: "Tomas", name: "Fire Shield", level: 4, custom: { spellLevel: 4 } }).then((x) => typeof x.error), "string", "no slot left");
+  assert.equal(await call("effect", { caster: "Tomas", name: "Thorn Mantle", level: 4, custom: { spellLevel: 4 } }).then((x) => typeof x.error), "string", "no slot left");
 });
 
-test("Protection from Energy, Magic Weapon, Aid, Fire Shield: each custom mod does its job", async () => {
+test("Ember Ward, Keen Edge, Bolster, Thorn Mantle: each custom mod does its job", async () => {
   const s = fight();
   const { m, call } = play(s);
-  await call("effect", { caster: "Tomas", name: "Magic Weapon", level: 2, targets: ["Tomas"], custom: { spellLevel: 2, bonusAction: true, rounds: 600, attack: "+1", damage: { dice: "+1" } } });
+  await call("effect", { caster: "Tomas", name: "Keen Edge", level: 2, targets: ["Tomas"], custom: { spellLevel: 2, bonusAction: true, rounds: 600, attack: "+1", damage: { dice: "+1" } } });
   const hit = String((await call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" })).text);
-  assert.match(hit, /Magic Weapon/);
-  await call("effect", { caster: "Tomas", name: "Aid", level: 2, targets: ["Tomas", "Goblin"], custom: { spellLevel: 2, rounds: 4800, maxHp: 5 } });
+  assert.match(hit, /Keen Edge/);
+  await call("effect", { caster: "Tomas", name: "Bolster", level: 2, targets: ["Tomas", "Goblin"], custom: { spellLevel: 2, rounds: 4800, maxHp: 5 } });
   assert.deepEqual([c(m.scene, "pc").maxHp, c(m.scene, "pc").hp], [35, 35]);
-  await call("end", { who: "Tomas", what: "Aid" });
+  await call("end", { who: "Tomas", what: "Bolster" });
   assert.deepEqual([c(m.scene, "pc").maxHp, c(m.scene, "pc").hp], [30, 30]);
   const burning = play(fight());
-  await burning.call("effect", { caster: "Tomas", name: "Fire Shield", level: 4, custom: { spellLevel: 4, rounds: 100, resist: ["cold"], retaliate: { dice: "2d8", type: "fire" } } });
+  await burning.call("effect", { caster: "Tomas", name: "Thorn Mantle", level: 4, custom: { spellLevel: 4, rounds: 100, resist: ["cold"], retaliate: { dice: "2d8", type: "fire" } } });
   const hurt = await burning.call("attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas" });
-  assert.match(String(hurt.text), /Fire Shield/);
+  assert.match(String(hurt.text), /Thorn Mantle/);
   assert.ok(c(burning.m.scene, "orc").hp < 300 - 0, "the attacker takes 2d8 fire");
 });
 
-test("Death Ward: the first drop to 0 HP leaves 1 HP, and the spell ends", async () => {
+test("Last Breath: the first drop to 0 HP leaves 1 HP, and the spell ends", async () => {
   const { m, call } = play(set(fight(), "pc", { hp: 5 }));
-  await call("effect", { caster: "Tomas", name: "Death Ward", level: 4, custom: { spellLevel: 4, rounds: 4800, ward: true } });
+  await call("effect", { caster: "Tomas", name: "Last Breath", level: 4, custom: { spellLevel: 4, rounds: 4800, ward: true } });
   await call("damage", { targets: ["Tomas"], damage: [{ dice: "20", type: "fire" }] });
   assert.equal(c(m.scene, "pc").hp, 1);
-  assert.equal((m.scene.lasting ?? []).some((l) => l.name === "Death Ward"), false);
+  assert.equal((m.scene.lasting ?? []).some((l) => l.name === "Last Breath"), false);
   await call("damage", { targets: ["Tomas"], damage: [{ dice: "20", type: "fire" }] });
   assert.equal(c(m.scene, "pc").hp, 0);
 });
@@ -163,17 +163,17 @@ test("the model is told about custom", () => {
 });
 
 // from the review
-test("Fire Shield erupts on a held hit too, and on a melee spell attack", async () => {
+test("Thorn Mantle erupts on a held hit too, and on a melee spell attack", async () => {
   const shielded = () => {
     const s = set(fight(), "pc", { traits: ["Uncanny Dodge"] });
-    s.lasting = [{ name: "Fire Shield", by: "pc", on: "pc", mods: { resist: ["cold"] }, retaliate: { dice: "2d8", type: "fire" } }];
+    s.lasting = [{ name: "Thorn Mantle", by: "pc", on: "pc", mods: { resist: ["cold"] }, retaliate: { dice: "2d8", type: "fire" } }];
     return s;
   };
   const held = play(shielded());
   await held.call("attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas", hold: true });
   assert.equal(c(held.m.scene, "orc").hp, 300);
   const out = await held.call("react", { reaction: "none" });
-  assert.match(String(out.text), /Fire Shield/);
+  assert.match(String(out.text), /Thorn Mantle/);
   assert.ok(c(held.m.scene, "orc").hp < 300, "the attacker takes 2d8 fire");
   const touch = play(set(shielded(), "orc", { attacks: [{ name: "Shocking Grasp", toHit: 20, spell: true, damage: [{ dice: "1d8", type: "lightning" }] }] }));
   await touch.call("attack", { attacker: "Orc", attack: "Shocking Grasp", target: "Tomas" });
@@ -210,14 +210,14 @@ test("a rest doesn't leave Haste's target lethargic", async () => {
   assert.equal(m.scene.lasting, undefined);
 });
 
-test("a custom mod's dice are bounded, Aid lifts a dying creature, and the effects describe themselves", async () => {
+test("a custom mod's dice are bounded, Bolster lifts a dying creature, and the effects describe themselves", async () => {
   const { m, call } = play(set(fight(), "pc", { hp: 0, dying: true, deathSaves: { success: 0, fail: 1 }, conditions: ["Unconscious"] }));
   assert.match(String((await call("effect", { caster: "Goblin", name: "Odd", custom: { attack: "+60d6" } })).error), /more than 10 dice/);
-  const aid = await call("effect", { caster: "Goblin", name: "Aid", level: 2, targets: ["Tomas"], custom: { spellLevel: 2, rounds: 4800, maxHp: 5 } });
+  const aid = await call("effect", { caster: "Goblin", name: "Bolster", level: 2, targets: ["Tomas"], custom: { spellLevel: 2, rounds: 4800, maxHp: 5 } });
   assert.match(String(aid.text), /HP maximum/);
   assert.equal(c(m.scene, "pc").hp, 5);
   assert.equal(c(m.scene, "pc").dying, undefined);
-  const ward = await call("effect", { caster: "Goblin", name: "Death Ward", level: 4, targets: ["Tomas"], custom: { spellLevel: 4, ward: true } });
+  const ward = await call("effect", { caster: "Goblin", name: "Last Breath", level: 4, targets: ["Tomas"], custom: { spellLevel: 4, ward: true } });
   assert.match(String(ward.text), /first drop to 0 HP/);
 });
 

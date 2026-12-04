@@ -8,6 +8,7 @@ import { exhaustion, has, inPlay } from "./conditions.ts";
 import { bearing, checkActs, endLasting } from "./lasting.ts";
 import { kill, revive } from "./death.ts";
 import { saveThrow } from "./saves.ts";
+import { repeated, turnRolls } from "./spells-more.ts";
 import type { Thrown } from "./saves.ts";
 import { beginTurn, countDown, find, land, names } from "./scene.ts";
 import type { Combatant, Lasting, Outcome, Scene } from "./types.ts";
@@ -16,6 +17,8 @@ import type { Combatant, Lasting, Outcome, Scene } from "./types.ts";
  * with no more saves. text, " Hold Person: Orc WIS save ...: success. Hold Person ends on Orc. ..." */
 function repeatSave(s: Scene, on: Combatant, l: Lasting, rng: Rng): string {
   const t = saveThrow(s, on, l.repeat!.ability, l.repeat!.dc, rng, { against: l.conditions, spell: !!l.repeat!.magic, dis: l.repeat!.dis ? ["Heightened Spell: Disadvantage"] : [] }) as Thrown; // no player's faces: never an error
+  const more = repeated(s, on, l, t.saved, rng); // (C23a) a tally of three, a failed repeat's damage
+  if (more !== undefined) return ` ${l.name}: ${t.text}.${more}`;
   if (t.saved) return ` ${l.name}: ${t.text}. ${l.name} ends on ${on.name}.${endLasting(s, (x) => x === l)}`;
   if (!l.then) return ` ${l.name}: ${t.text}.`;
   const next = l.then, held = (s.lasting ?? []).filter((x) => x !== l && x.on === on.id).flatMap((x) => x.conditions ?? []).map((k) => k.toLowerCase());
@@ -55,8 +58,8 @@ export function endTurn(s: Scene, who: Combatant, rng: Rng): string {
     acid += ` ${l.name}: ${who.name} gains a level of Exhaustion (${who.exhaustion}${who.exhaustion >= 6 ? ": it dies" : ""}).${who.exhaustion >= 6 ? kill(s, who) : ""}`;
   }
   let text = spent + acid + over.map((l) => ` ${l.name} ends on ${s.combatants.find((c) => c.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => over.includes(l));
-  for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.repeat && !x.repeat.start)) if (s.lasting?.includes(l) && who.hp > 0) text += repeatSave(s, who, l, rng);
-  return text;
+  for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.repeat && !x.repeat.start && !x.repeat.hurtOnly)) if (s.lasting?.includes(l) && who.hp > 0) text += repeatSave(s, who, l, rng);
+  return text + turnRolls(s, who, "end", rng);
 }
 
 /** the start of who's turn, after beginTurn (mutates s): its spent Recharge abilities roll their d6, Heroism's temporary HP (kept when it already
@@ -70,7 +73,7 @@ export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
   }
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.mend)) { // (C22) Regenerate: 1 HP at the start of each of its turns
     const block = who.dead ? "dead" : has(who.traits, "swarm") ? "a swarm" : bearing(s, who).find((x) => x.noHeal)?.name;
-    if (block || who.hp >= who.maxHp || !inPlay(who)) continue;
+    if (block || who.hp >= who.maxHp || !inPlay(who) || (l.at0 && who.hp > 0)) continue;
     const up = who.hp <= 0;
     who.hp = Math.min(who.maxHp, who.hp + l.mend!);
     if (up) revive(who);
@@ -93,7 +96,7 @@ export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
     }
     if (l.repeat?.start && who.hp > 0) text += repeatSave(s, who, l, rng);
   }
-  return text;
+  return text + turnRolls(s, who, "start", rng);
 }
 
 /** the creature after the current one in the scene's initiative order, skipping the dead and those out at 0 HP (a dying one still takes its

@@ -13,7 +13,7 @@ import { actionAlso, actionPay, actionRefused, notSpell, statAction } from "./ac
 import type { Pay } from "./actions.ts";
 import { isEvocation, scroll, scrolled } from "./freecast.ts";
 import { MORE_HEALS, MORE_SAVES } from "./hazards.ts";
-import { SAVE_SPELLS, tier } from "./spells.ts";
+import { saveSpell, tier } from "./spells.ts";
 import type { SaveInput } from "./saves.ts";
 import type { HealInput } from "./heal.ts";
 import type { Ability, Combatant, Damage, Lasting, Scene } from "./types.ts";
@@ -112,7 +112,7 @@ export function fixSave(s: Scene, given: SaveInput): FixedSave | { error: string
   let req = given;
   const by = req.by ? find(s, req.by) : undefined, notes: string[] = [];
   // (C23b) a creature's own action of that name (actions, a Recharge part) is never the spell: a Giant Spider's Web
-  const act = statAction(by, req.source), def = req.source && !notSpell(by, req.source) ? entry(SAVE_SPELLS, req.source) : undefined;
+  const act = statAction(by, req.source), def = req.source && !notSpell(by, req.source) ? saveSpell(req.source, req.choice) : undefined;
   if (/^channel divinity$/i.test(req.source?.trim() ?? "") && req.notSheet) return { error: "Channel Divinity's DC is its user's spell save DC: notSheet is for a spell from an item or a second spellcasting ability." };
   let pay: Pay | undefined, also: Partial<Lasting> | undefined, own = false;
   // a creature's own listed ability of the same name (a monster's Recharge "Breath Weapon") is its stat block's, typed as before

@@ -67,6 +67,13 @@ export const PATHS: Record<string, Seen> = {
   "Punch and Grab": (c) => c.tool === "grapple" && !!c.input.punch,
   "a Healer's Kit": (c) => c.tool === "check" && !!c.input.kit,
   "a custom effect": (c) => c.tool === "effect" && !!c.input.custom,
+  // (C23a) the rest of the SRD's spells by name
+  "a save spell with its caster's choice": (c) => c.tool === "save" && !!c.input.choice,
+  "an effect with its caster's pick": says(/^(?!.*custom).*(Fire Shield|Enhance Ability|Protection from Energy|Conjure Minor Elementals|Dragon's Breath) on /),
+  "a spell cast with no target": says(/is in place: when a creature meets it/),
+  "a running spell's damage with no save": (c) => c.tool === "damage" && /^(Heat Metal|Spike Growth|Wall of Fire|Phantasmal Force|Storm of Vengeance)$/.test(String(c.input.source)),
+  "what a spell leaves to the model is said": says(/yours to narrate|narrate that|is yours|are yours/),
+
   "Haste's lethargy": says(/Haste's lethargy/),
   "Rage ends unextended": says(/no attack roll, forced save or Bonus Action extended it/),
   "a Death Ward": says(/drops to 1 HP instead, and it ends/),

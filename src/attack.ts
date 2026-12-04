@@ -473,7 +473,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   let m = rollMode(s, by.id, on.id, input.mode, { adv: [...cond.adv, ...ag.adv, ...reckless, ...own("advantage")], dis: [...cond.dis, ...ag.dis, ...own("disadvantage"), ...d20Dis(s, by), ...foiled(s, by, on, off && !legendary && !readied)], noAdv: elusive });
   if (brutal) { m = { mode: "normal", note: "Brutal Strike: Advantage given up" }; turn.brutal = true; }
   const sunder = (s.lasting ?? []).find((l) => l.on === on.id && l.mods?.plus && l.by !== by.id)?.mods!.plus ?? 0;
-  const fx = rollDice(s, by, "attack", atk.name), exh = exhaustion(by), cov = input.cover ? COVER[input.cover] : 0, armor = acOf(s, on), ac = armor.ac + cov;
+  const fx = rollDice(s, by, "attack", atk.name, !!atk.spell), exh = exhaustion(by), cov = input.cover ? COVER[input.cover] : 0, armor = acOf(s, on), ac = armor.ac + cov;
   const why = [m.note, ...fx.notes, sunder && `Sundering Blow: +${sunder}`, exh && `Exhaustion ${exh}: -${2 * exh}`, armor.note, cov && `${input.cover} cover: AC +${cov}`].filter(Boolean).join("; ");
   const unplayed = input.d20 ? notPlayer(s, by) : undefined;
   if (unplayed) return unplayed;

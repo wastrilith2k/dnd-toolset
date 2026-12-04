@@ -219,8 +219,10 @@ export interface Mods {
   saves?: Partial<Record<Ability, number>>;
   /** a number on all its saving throws, death saves included (Aura of Protection) */
   saveAll?: number;
-  /** (C23b) attack applies only to attack rolls with the attack of this name (Sacred Weapon); advVs: Advantage on saves against these conditions (Antitoxin) */
-  with?: string; advVs?: string[];
+  /** (C23b) attack applies only to attack rolls with the attack of this name (Sacred Weapon) */
+  with?: string;
+  /** (C23a) Advantage on saves against these conditions (Protection from Poison); any healing it receives is the dice's maximum (Beacon of Hope) */
+  advVs?: string[]; maxHeal?: true;
 }
 
 /** a spell's or feature's lasting effect: by (its caster or user) put it on on (ids). conc: it ends with by's concentration. conditions: the ones
@@ -231,7 +233,9 @@ export interface Mods {
  * tick: damage it takes at the start of each of its turns (Searing Smite), before a repeat save made then (repeat.start). endOf: it ends at the end of
  * by's turn once left is below 0 (until the end of by's next turn), not at a turn's start */
 export interface Lasting {
-  name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true; /** a spell's or another magical effect's save (Magic Resistance); Heightened Spell's target: Disadvantage */ magic?: true; dis?: true };
+  name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true; /** a spell's or another magical effect's save (Magic Resistance); Heightened Spell's target: Disadvantage */ magic?: true; dis?: true;
+    /** (C23a) hurt: a failed repeat deals this (Phantasmal Killer); tally: the repeats stop at need successes (it ends) or need failures (its conditions become then, or it stays with no more saves); hurtOnly: repeated only when it takes damage, not at its turn's end; plain: that one has no Advantage (Dominate Person) */
+    hurt?: { dice: string; type: string }; tally?: { need: number; wins: number; fails: number; then?: string[] }; hurtOnly?: true; plain?: true };
   left?: number; lapse?: "acts" | "moves" | "out"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string; /** (C23b) dealt at the start of each of by's turns, not its bearer's (a Swallow's acid) */ by?: true; /** dealt once, when the effect ends at the end of its bearer's turn (Acid Arrow's later acid: later.ts), not at each turn's start */ end?: true }; endOf?: true;
   /** a grapple's escape DC (checks.ts) */
   escape?: number;
@@ -250,6 +254,8 @@ export interface Lasting {
   maxHp?: number;
   /** HP the bearer regains at the start of each of its turns (Regenerate: 1) */
   mend?: number;
+  /** (C23a) mend only at 0 HP (Aura of Life); each: a die its bearer rolls every turn (spells-more.ts turnRolls: Confusion's d10 at the start, Blink's d6 at the end); budget: the damage its spell can still deal before it ends (Guardian of Faith) */
+  at0?: true; each?: "confusion" | "blink"; budget?: number;
   /** drops the bearer to 1 HP instead of 0, once, and ends (Death Ward) */
   ward?: true;
   /** a melee attacker within 5 ft who hits the bearer takes this (Fire Shield) */

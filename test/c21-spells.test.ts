@@ -31,7 +31,7 @@ test("Spirit Guardians: a creature makes its save only once per turn", async () 
 });
 
 test("every spell the SRD says it of, the tables' or not: Moonbeam and Cloudkill", async () => {
-  const p = play(mine(caster()), seeded(8)), cloud = { source: "Cloudkill", by: "Tomas", level: 5, ability: "con", dc: 13, concentration: true, damage: [{ dice: "5d8", type: "poison" }], targets: ["Orc"] };
+  const p = play(mine(caster()), seeded(8)), cloud = { source: "Cloudkill", by: "Tomas", level: 5, dc: 13, targets: ["Orc"] }; // (C23a) by name: its dice and concentration are the tool's
   ok(await p.call("save", cloud));
   no(await p.call("save", { ...cloud, level: undefined }), /once (per|a) turn/i);
   const q = play(mine(caster()), seeded(8)), beam = { source: "Moonbeam", by: "Tomas", targets: ["Orc"], dc: 13 };

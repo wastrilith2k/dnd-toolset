@@ -186,9 +186,9 @@ test("review: a running concentration spell is called at the level it was cast w
 });
 
 test("review: a running concentration spell the table doesn't know spends once; cast: true casts it again", () => {
-  const fear = (s: Scene, o: object = {}) => resolveSave(s, { targets: ["Orc"], dc: 14, ability: "wis", source: "Fear", by: "pc", spell: true, level: 3, concentration: true, conditions: ["Frightened"], ...o }, faces([20, 20]));
+  const fear = (s: Scene, o: object = {}) => resolveSave(s, { targets: ["Orc"], dc: 14, ability: "wis", source: "Wailing Dirge", by: "pc", spell: true, level: 3, concentration: true, conditions: ["Frightened"], ...o }, faces([20, 20]));
   const a = ok(fear(wizard())).scene;
-  assert.equal(c(a, "pc").concentrating, "Fear");
+  assert.equal(c(a, "pc").concentrating, "Wailing Dirge");
   assert.equal(left(a, 3), 0);
   assert.equal(left(ok(fear(a)).scene, 3), 0);
   assert.match(err(fear(a, { cast: true })), /no level 3 slot/);
@@ -213,7 +213,7 @@ test("review: a spell's cast level goes when concentration ends, and never appli
   const moon = ok(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Moonbeam", by: "pc", level: 2 }, faces(...n(2, 1, 10), [20, 20]))).scene;
   const ended = ok(resolveEnd(moon, { who: "pc" })).scene;
   assert.equal(c(ended, "pc").concentratingAt, undefined);
-  const fear = (x: Scene) => resolveSave(x, { targets: ["Orc"], dc: 14, ability: "wis", source: "Fear", by: "pc", spell: true, level: 3, concentration: true, conditions: ["Frightened"] }, faces([1, 20]));
+  const fear = (x: Scene) => resolveSave(x, { targets: ["Orc"], dc: 14, ability: "wis", source: "Wailing Dirge", by: "pc", spell: true, level: 3, concentration: true, conditions: ["Frightened"] }, faces([1, 20]));
   ok(fear(ok(fear(moon)).scene));
   const app = structuredClone(moon);
   c(app, "pc").concentrating = "Spirit Guardians"; // set by the app itself
@@ -221,8 +221,8 @@ test("review: a spell's cast level goes when concentration ends, and never appli
 });
 
 test("review: a later call of a running spell the table doesn't know spends nothing, concentration said or not; Magic Missile ends Invisibility", () => {
-  const first = ok(resolveSave(wizard(), { targets: ["Orc"], dc: 14, ability: "wis", source: "Fear", by: "pc", spell: true, level: 3, concentration: true, conditions: ["Frightened"] }, faces([20, 20]))).scene;
-  const later = ok(resolveSave(first, { targets: ["Orc"], dc: 14, ability: "wis", source: "Fear", by: "pc", spell: true }, faces([20, 20])));
+  const first = ok(resolveSave(wizard(), { targets: ["Orc"], dc: 14, ability: "wis", source: "Wailing Dirge", by: "pc", spell: true, level: 3, concentration: true, conditions: ["Frightened"] }, faces([20, 20]))).scene;
+  const later = ok(resolveSave(first, { targets: ["Orc"], dc: 14, ability: "wis", source: "Wailing Dirge", by: "pc", spell: true }, faces([20, 20])));
   assert.deepEqual(c(later.scene, "pc").slots!.map((x) => x.left), [4, 2, 0]);
   const hidden = ok(resolveEffect(wizard(), { caster: "pc", name: "Invisibility" })).scene;
   const shot = ok(resolveDamage(hidden, { targets: ["Orc", "Orc", "Orc"], source: "Magic Missile", by: "pc" }, faces(...n(3, 1, 4))));
@@ -240,10 +240,10 @@ test("review: Ice Knife's burst before any turn starts the caster's turn, as its
 test("review: Quickened on a running spell the table doesn't know is an error, not a crash", () => {
   const s = wizard();
   Object.assign(c(s, "pc"), { sorcery: { left: 4, max: 5 }, metamagic: ["Quickened"] });
-  const fear = { targets: ["Orc"], dc: 14, ability: "wis" as const, source: "Fear", by: "pc", spell: true, level: 3, concentration: true, conditions: ["Frightened"] };
+  const fear = { targets: ["Orc"], dc: 14, ability: "wis" as const, source: "Wailing Dirge", by: "pc", spell: true, level: 3, concentration: true, conditions: ["Frightened"] };
   const first = ok(resolveSave(s, fear, faces([20, 20]))).scene;
-  assert.match(err(resolveSave(first, { ...fear, metamagic: ["quickened"] }, faces())), /Fear is already running/);
-  assert.match(err(resolveSave(first, { ...fear, concentration: undefined, metamagic: ["quickened"] }, faces())), /Fear is already running/);
+  assert.match(err(resolveSave(first, { ...fear, metamagic: ["quickened"] }, faces())), /Wailing Dirge is already running/);
+  assert.match(err(resolveSave(first, { ...fear, concentration: undefined, metamagic: ["quickened"] }, faces())), /Wailing Dirge is already running/);
 });
 
 test("review: the turn Ice Knife's burst starts rolls its recharges and says what happened", () => {

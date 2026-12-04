@@ -21,6 +21,7 @@ import { apotheosis, rollEmpowered, spendMeta, transmuted, incarnate } from "./m
 import { fate, fateHolder, pierces } from "./boons.ts";
 import { might, stroke, strokeRefused } from "./capstones.ts";
 import { ONCE_A_TURN, castAt, castSave, failRider, spellThrow, winRider } from "./spells.ts";
+import { afterSave, lastingMore, repeatNote, standing, stand } from "./spells-more.ts";
 import { PALM, thrown } from "./gear.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
 import { boost, boostRefused } from "./boosts.ts";
@@ -80,14 +81,14 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
     if (ability === "dex" && has(on.conditions, "restrained")) dis.push("Restrained: Disadvantage");
     if (o.spell && has(on.traits, "magic resistance")) adv.push("Magic Resistance: Advantage");
     if (ability === "dex" && !cantAct(on) && has(on.traits, "danger sense")) adv.push("Danger Sense: Advantage");
-    // (C23b) Gnomish Cunning; Antitoxin (advVs); Holy Nimbus's Holy Ward: "any saving throw you are forced to make by a Fiend or an Undead"
+    // (C23b) Gnomish Cunning; Holy Nimbus's Holy Ward: "any saving throw you are forced to make by a Fiend or an Undead"
     if (ability !== "str" && ability !== "dex" && ability !== "con" && has(on.traits, "gnomish cunning")) adv.push("Gnomish Cunning: Advantage");
-    for (const l of bearing(s, on)) if (l.mods?.advVs?.some((k) => o.against?.some((x) => x.trim().toLowerCase() === k))) adv.push(`${l.name}: Advantage`);
     if (o.from && /^(?:fiend|undead)$/i.test(o.from.type?.trim() ?? "") && bearing(s, on).some((l) => l.name === "Holy Nimbus" && l.by === on.id)) adv.push("Holy Nimbus: Advantage");
     for (const [k, trait] of RESILIENT) if (has(on.traits, trait.toLowerCase()) && o.against?.some((x) => x.trim().toLowerCase() === k)) adv.push(`${trait}: Advantage`);
     if (on.untrained && (ability === "str" || ability === "dex")) dis.push("Armor without training: Disadvantage");
     for (const l of bearing(s, on)) if (l.mods?.disSaves?.includes(ability)) dis.push(`${l.name}: Disadvantage`);
     for (const l of bearing(s, on)) if (l.mods?.advSaves?.includes(ability)) adv.push(`${l.name}: Advantage`);
+    for (const l of bearing(s, on)) if (l.mods?.advVs?.some((k) => o.against?.some((x) => x.trim().toLowerCase() === k))) adv.push(`${l.name}: Advantage`);
     const m = fold(adv, dis, o.mode), fx = rollDice(s, on, "save"), exh = exhaustion(on), cov = ability === "dex" && o.cover ? COVER[o.cover] : 0, bonus = on.saves?.[ability];
     const flat = bearing(s, on).map((l) => ({ name: l.name, n: (l.mods?.saves?.[ability] ?? 0) + (l.mods?.saveAll ?? 0) })).filter((x) => x.n), plus = flat.reduce((n, x) => n + x.n, 0);
     const why = [m.note, ...fx.notes, ...flat.map((x) => `${x.name}: ${x.n < 0 ? "" : "+"}${x.n}`), exh && `Exhaustion ${exh}: -${2 * exh}`,
@@ -146,7 +147,7 @@ export interface SaveInput {
   /** the typed dc is an item's own or a second spellcasting ability's, used instead of the sheet's (sheet.ts) */ notSheet?: NotSheet;
   /** (C23b) Sculpt Spells: the creatures its caster protects (fixed.ts) */ sculpt?: string[];
   targets: string[]; ability?: Ability; /** left out: by's sheet's (a spell's: spellDc; a feature's own), fixed.ts */ dc?: number; /** a class feature that adds to a table spell's damage (fixed.ts BOOSTS) */ boost?: "Empowered Evocation" | "Elemental Affinity" | "Overchannel"; level?: number; source?: string; spell?: boolean; /** a spell the table doesn't know, cast with a Bonus Action */ bonus?: boolean; /** a magical effect that isn't a spell (Magic Resistance) */ magical?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
-  mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
+  mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean; /** the caster's pick among a table spell's effects (Command, Blindness/Deafness) */ choice?: string;
   until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; /** a Grappled failure's escape DC (checks.ts): by holds it */ escape?: number; /** the damage type of a spell whose caster chooses it */ damageType?: string; inspired?: string[]; indomitable?: string[]; heroic?: string[];
   /** a new casting of a concentration spell by already concentrates on (a second Web): the first one ends */
   cast?: boolean;
@@ -201,7 +202,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   if (named) return named;
   // a concentration spell already running (by concentrates on it, not cast anew) is called at the level it was cast with
   const holder = request.by ? find(scene, request.by) : undefined;
-  const again = !request.cast && !!holder?.concentrating && holder.concentrating.trim().toLowerCase() === request.source?.trim().toLowerCase();
+  const again = !request.cast && ((!!holder?.concentrating && holder.concentrating.trim().toLowerCase() === request.source?.trim().toLowerCase()) || standing(scene, holder, request.source));
   const at = again ? castAt(holder, request.source) : undefined;
   if (at !== undefined && request.level !== undefined && request.level !== at) return { error: `${holder!.concentrating} was cast at level ${at}: its later calls can't be at level ${request.level} (leave level out; a new casting says cast: true).` };
   const asked: SaveInput = at === undefined ? request : { ...request, level: at };
@@ -307,15 +308,15 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     if (typeof half === "object") return half;
     if (!half) {
       // a spell the table does not know runs too, when the call says it concentrates
-      const going = again && (def ? !!def.conc : true);
+      const going = again && (def ? !!def.conc || (!!def.stands && standing(s, by, def.name)) : true); // (a readied area spell isn't standing yet: its release sets it down)
       // (C20) a new concentration the table doesn't know costs something: a slot (level), a cantrip's action (spell: true), a listed use, a
       // legendary action, or nothing of the caster's (free)
       if (!def && input.concentration && !going && !casts && !ownAbility && !pass) return { error: `${asked.source} is concentrated on, so it is cast: give its slot level (level), spell: true alone for a cantrip, or free: true when nothing of ${by.name}'s pays for it (an item). A feature listed in its uses pays by itself.` };
       const late = going ? ["quickened", "extended", "heightened"].find((k) => meta?.has(k)) : undefined;
       if (late) return { error: `${title(late)} Spell changes a spell as it is cast: ${def?.name ?? asked.source} is already running.` };
-      const acts = def ? !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic") && !entered : casts && !going && !meta?.has("quickened") && !asked.bonus;
+      const acts = def ? !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic") && !entered && !(def.bonus && !going) : casts && !going && !meta?.has("quickened") && !asked.bonus;
       // (C20 review) bonus: a Bonus Action spell the table doesn't know (Ensnaring Strike after its hit, Divine Word)
-      const quick = !def && casts && !going && asked.bonus ? takeBonus(s, by, asked.source?.trim() ?? "a spell", pass) : undefined;
+      const quick = (def?.bonus && !going) || (!def && casts && !going && asked.bonus) ? takeBonus(s, by, def?.name ?? asked.source?.trim() ?? "a spell", pass) : undefined;
       if (quick) return quick;
       const refused = acts ? takeMagic(s, by, def?.name ?? asked.source?.trim() ?? "a spell", asked.extraAction, pass) : undefined;
       if (refused) return refused;
@@ -323,6 +324,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
       if ("error" in slot) return slot;
       slotted = slot.text.trim();
       if (def?.burst) turnStart = pair(s, by, def.name, "save", level, rng);
+      if (def?.stands && !going) stand(s, by, def, level);
       // an ability with its own uses (a monster's X/Day), and Channel Divinity's two saves (the Magic action). A spell of level 1 or higher paid above
       const ability = def?.name ?? asked.source?.trim() ?? "";
       if (!def && /^divine spark$/i.test(ability) && asked.targets.length > 1) return { error: "Divine Spark takes one creature." };
@@ -381,7 +383,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   if (meta?.has("extended") && input.rounds) input.rounds = Math.min(input.rounds * 2, 14400);
   const wanted = [...new Set((input.conditions ?? []).map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = wanted.includes("exhaustion");
   const wants = wanted.filter((k) => k !== "exhaustion").map(title);
-  if ((input.repeat || input.until || input.rounds || input.hurtEnds) && !wants.length) return { error: `A lasting failure makes its conditions last: name them (conditions).` };
+  if ((input.repeat || input.until || input.rounds || input.hurtEnds) && !wants.length && !def?.bare) return { error: `A lasting failure makes its conditions last: name them (conditions).` };
   if (by?.untrained && input.spell) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   const rage = by && (input.concentration || input.spell) ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells && !(again && l.was)) : undefined;
   if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };
@@ -458,9 +460,9 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
       line += ` ${evasion ? "Evasion: half. " : x === "half" ? "Half: " : ""}${l.text}`;
       if (def?.fail !== "drain") line += drain(s, on, l.dealt, parts, input.lowersMax); // a Life Drain (Harm drains on its own)
     }
-    if (!t.saved && (wants.length || tired) && inPlay(on)) {
+    if (!t.saved && (wants.length || tired || def?.bare) && inPlay(on)) {
       const given = wants.filter((k) => !has(armored(s, on, by).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
-      const note = lasts ? ` (${[input.repeat && `a ${input.ability.toUpperCase()} save at the end of each of its turns ends it`, input.concentration && `${by!.name}'s concentration`,
+      const note = lasts ? ` (${[input.repeat && repeatNote(input.ability, lastingMore(def, 0).again), input.concentration && `${by!.name}'s concentration`,
         input.until && `until the ${input.until} of ${by!.name}'s next turn`, input.rounds && `for ${input.rounds} round${input.rounds === 1 ? "" : "s"}`, input.hurtEnds && "taking damage ends it", input.escape !== undefined && `escape DC ${input.escape}`].filter(Boolean).join("; ")})` : "";
       if (given.length) { on.conditions = [...(on.conditions ?? []), ...given]; line += ` ${on.name} is ${given.join(" and ")}${note}.`; }
       for (const k of wants.filter((k) => !given.includes(k))) line += has(armored(s, on, by).immune, k.toLowerCase()) ? ` ${on.name} can't be ${k} (immune).` : ` ${on.name} is already ${k}.`;
@@ -470,9 +472,11 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
         if (on.exhaustion >= 6) line += kill(s, on);
       }
       const holds = wants.filter((k) => !has(armored(s, on, by).immune, k.toLowerCase())); // it holds them even where another effect gave them first
-      if (lasts && holds.length) {
-        s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by?.id ?? on.id, on: on.id, ...fixed.also, ...(spellAt !== undefined ? { level: spellAt } : {}), ...(input.concentration ? { conc: true as const } : {}), conditions: holds,
-          ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc, ...(magic ? { magic: true as const } : {}), ...(pressed ? { dis: true as const } : {}) } } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}),
+      if (def?.bare && lasts && !given.length) line += ` ${on.name} is under ${def.name}${note}.`;
+      if (lasts && (holds.length || def?.bare)) { // (C23b: by?.id ?? on.id and fixed.also, a hazard's own lasting)
+        const more = lastingMore(def, spellAt ?? def?.level ?? 0, input.damage);
+        s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by?.id ?? on.id, on: on.id, ...fixed.also, ...(spellAt !== undefined ? { level: spellAt } : {}), ...(input.concentration ? { conc: true as const } : {}), ...(holds.length ? { conditions: holds } : {}), ...more.extra,
+          ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc, ...(magic ? { magic: true as const } : {}), ...(pressed ? { dis: true as const } : {}), ...more.again } } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}),
           ...(input.rounds ? { left: input.rounds - 1 } : {}), ...(input.hurtEnds ? { hurtEnds: true as const } : {}), ...(input.escape !== undefined ? { escape: input.escape } : {}), ...(def?.then ? { then: def.then } : {}), ...(def?.area ? { area: true as const } : {}) }];
         held = true;
       }
@@ -487,8 +491,12 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   }
   const freed = by && saves.some((x) => (x.damage?.dealt ?? 0) > 0) ? unward(s, by).trim() : ""; // dealing damage ends a Sanctuary on the dealer
   if (freed) lines.push(freed);
+  const mine = by?.concentrating;
+  const after = afterSave(s, def, by, saves, request.choice).trim(); // (C23a) a spent Guardian of Faith, a spell with no one left to hold, what is left to the model
+  if (after) lines.push(after);
   // a spell with nothing to hold on anyone (Wall of Fire, Heat Metal) is concentrated on all the same
-  if (input.concentration && (held || castOwn !== undefined || !wants.length)) {
+  const over = !!mine && mine === input.source && by!.concentrating !== mine; // (C23a review) the spell ended in this call: it holds no one, it exploded
+  if (!over && input.concentration && (held || castOwn !== undefined || !wants.length)) {
     if (castOwn !== undefined && by!.concentrating && by!.concentrating !== input.source) endConcentration(s, by!);
     by!.concentrating = input.source!;
     if (castOwn) by!.concentratingAt = { spell: input.source!, level: castOwn };

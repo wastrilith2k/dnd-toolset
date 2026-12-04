@@ -55,18 +55,18 @@ test("On its caster's own later turn, Moonbeam's move still takes the Magic acti
   }
 });
 
-// Ensnaring Strike: "Casting Time: Bonus Action, which you take immediately after hitting a creature with a weapon"
+// Snaring Blow: "Casting Time: Bonus Action, which you take immediately after hitting a creature with a weapon"
 test("A Bonus Action save spell the table doesn't know is cast after the hit with bonus: true: the Bonus Action and its slot", async () => {
   const p = play(mine(caster()));
   ok(await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" }));
-  const snare = { targets: ["Orc"], dc: 13, ability: "str", source: "Ensnaring Strike", by: "Tomas", level: 1, concentration: true, conditions: ["Restrained"] };
+  const snare = { targets: ["Orc"], dc: 13, ability: "str", source: "Snaring Blow", by: "Tomas", level: 1, concentration: true, conditions: ["Restrained"] };
   assert.match(String((await p.call("save", snare)).error), /Magic action/);
   const before = total(p.m.scene);
   const out = ok(await p.call("save", { ...snare, bonus: true }));
   assert.equal(total(p.m.scene), before - 1);
-  assert.deepEqual([p.m.scene.turn!.bonus, p.m.scene.turn!.magic], ["Ensnaring Strike", undefined]);
+  assert.deepEqual([p.m.scene.turn!.bonus, p.m.scene.turn!.magic], ["Snaring Blow", undefined]);
   assert.match(String(out.text), /Level 1 slot spent/);
-  assert.match(String((await p.call("save", { ...snare, source: "Divine Word", level: 3, bonus: true, concentration: undefined })).error), /Bonus Action/, "one Bonus Action a turn");
+  assert.match(String((await p.call("save", { ...snare, source: "Holy Shout", level: 3, bonus: true, concentration: undefined })).error), /Bonus Action/, "one Bonus Action a turn");
 });
 
 test("bonus is for a spell the table doesn't know, and is cast: refused on a table spell and without level or spell", async () => {

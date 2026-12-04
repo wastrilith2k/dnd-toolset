@@ -155,7 +155,7 @@ test("Indomitable rerolls a failed death save, with the Fighter level added", ()
 
 test("a raging creature casts no spell through save, whether the table knows it or not", () => {
   const raging = ok(resolveEffect(caster(), { caster: "pc", name: "Rage", level: 9 })).scene;
-  assert.match(err(resolveSave(raging, { targets: ["orc"], ability: "wis", dc: 15, by: "pc", source: "Command", spell: true, level: 1 }, rng())), /Rage/);
+  assert.match(err(resolveSave(raging, { targets: ["orc"], ability: "wis", dc: 15, by: "pc", source: "Bark Order", spell: true, level: 1 }, rng())), /Rage/);
 });
 
 test("Cunning Strike is a level 5 feature", () => {
