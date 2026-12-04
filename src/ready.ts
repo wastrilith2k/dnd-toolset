@@ -11,6 +11,7 @@ import { beginTurn, find } from "./scene.ts";
 import { castSlot } from "./slots.ts";
 import { SMITES } from "./smite.ts";
 import { ATTACK_SPELLS, SAVE_SPELLS, saveSpell } from "./spells.ts";
+import { RUNS } from "./spells-more.ts";
 import type { Combatant, Lasting, Scene } from "./types.ts";
 
 const norm = (n: string) => n.trim().toLowerCase().replace(/’/g, "'");
@@ -21,9 +22,11 @@ const BONUS = "is cast as a Bonus Action", REACTION = "is cast as a Reaction", N
  * the rest); one they don't know is readied as named, at the level given */
 function known(c: Combatant, spell: string): { name: string; level?: number; why?: string; keep?: boolean; burst?: boolean } {
   const save = saveSpell(spell), attack = entry(ATTACK_SPELLS, spell), effect = effectDef(spell), heal = entry(HEALS, spell), restore = entry(RESTORES, spell);
-  if (save) return { name: save.name, level: save.level, why: save.feature ? NOT : save.reaction ? REACTION : undefined, keep: !!save.conc, burst: !!save.burst };
+  if (save) return { name: save.name, level: save.level, why: save.feature ? NOT : save.reaction ? REACTION : save.bonus ? BONUS : undefined, keep: !!save.conc, burst: !!save.burst };
   if (attack) return { name: attack.name, level: attack.level, why: attack.name === "Spiritual Weapon" ? BONUS : undefined, keep: !!attack.conc };
-  if (effect) return { name: effect.name, level: effect.level, why: !effect.level && !effect.cantrip ? NOT : effect.bonus ? BONUS : undefined };
+  if (effect) return { name: effect.name, level: effect.level, why: !effect.level && !effect.cantrip ? NOT : effect.bonus ? BONUS : effect.slow ? `takes ${effect.slow} to cast` : undefined };
+  const run = entry(RUNS, spell); // (C23a) a spell whose damage has no save: the damage tool releases it
+  if (run?.level) return { name: run.name, level: run.level, keep: true };
   if (heal) return { name: heal.name, level: heal.level, why: !heal.level ? NOT : heal.bonus ? BONUS : heal.slow ? "takes 10 minutes to cast" : undefined };
   if (restore) return { name: restore.name, level: restore.level, why: restore.bonus ? BONUS : restore.slow ? "takes 1 hour to cast" : undefined };
   const quick = entry(MARK_SPELLS, spell) ?? entry(SMITES, spell);
@@ -46,7 +49,7 @@ export function spellLevel(name: string): number | undefined {
   const save = saveSpell(name), effect = effectDef(name);
   if (save) return save.feature ? undefined : save.level;
   if (effect) return effect.level || effect.cantrip ? effect.level : undefined;
-  return entry(ATTACK_SPELLS, name)?.level ?? entry(SMITES, name)?.level ?? (entry(MARK_SPELLS, name) || norm(name) === "shield" ? 1 : undefined);
+  return entry(ATTACK_SPELLS, name)?.level ?? entry(RUNS, name)?.level ?? entry(SMITES, name)?.level ?? (entry(MARK_SPELLS, name) || norm(name) === "shield" ? 1 : undefined);
 }
 
 /** the spell by holds, readied, under this name */

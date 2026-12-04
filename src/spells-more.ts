@@ -8,6 +8,7 @@ import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay } from "./conditions.ts";
 import { kill } from "./death.ts";
 import { takeBonus } from "./economy.ts";
+import { holding } from "./ready.ts";
 import { castAs } from "./cast.ts";
 import { armored, checkActs, endConcentration, endLasting, entry } from "./lasting.ts";
 import { find, land } from "./scene.ts";
@@ -54,12 +55,12 @@ export const MORE_SAVES: Record<string, SaveSpell> = {
   "conjure animals": { name: "Conjure Animals", level: 3, ability: "dex", damage: [d("3d10", "slashing", "1d10")], half: false, conc: true, quiet: true, says: "The caster has Advantage on STR saves while within 5 feet of the pack (mode); moving the pack 30 feet goes with the caster's own move." },
   "fear": { name: "Fear", level: 3, ability: "wis", conditions: ["Frightened"], holds: "conc", conc: true, options: {
     cast: { says: "A creature that failed drops whatever it is holding. While Frightened it takes the Dash action and moves away from the caster by the safest route on each of its turns. When one ends its turn with no line of sight to the caster, call save again with choice: \"repeat\": a success ends the spell on it." },
-    repeat: { conditions: undefined, holds: undefined } } },
+    repeat: { conditions: undefined, holds: undefined, rerun: true } } },
   "sleet storm": { name: "Sleet Storm", level: 3, ability: "dex", conditions: ["Prone"], conc: true, quiet: true, fail: "unfocus", says: "A creature saves when it enters the storm for the first time on a turn or starts its turn there. The area is Heavily Obscured and Difficult Terrain." },
   "stinking cloud": { name: "Stinking Cloud", level: 3, ability: "con", conc: true, quiet: true, fail: "stink", says: "Only a creature that starts its turn in the cloud saves: call save at the start of its turn. Poisoned this way, it can't take an action or a Bonus Action that turn." },
   // level 4
   "banishment": { name: "Banishment", level: 4, ability: "cha", targets: 1, more: true, conditions: ["Incapacitated"], holds: "conc", conc: true, lone: true, says: "A banished creature is on a harmless demiplane until the spell ends: nothing can target it. An Aberration, Celestial, Elemental, Fey or Fiend doesn't return if the spell lasts its full minute." },
-  "black tentacles": { name: "Black Tentacles", level: 4, ability: "str", damage: [d("3d6", "bludgeoning")], half: false, conditions: ["Restrained"], holds: "conc", conc: true, area: true, says: "A Restrained creature can take an action for a Strength (Athletics) check against the caster's spell save DC to end it on itself. The area is Difficult Terrain." },
+  "black tentacles": { name: "Black Tentacles", rerun: true, level: 4, ability: "str", damage: [d("3d6", "bludgeoning")], half: false, conditions: ["Restrained"], holds: "conc", conc: true, area: true, says: "A Restrained creature can take an action for a Strength (Athletics) check against the caster's spell save DC to end it on itself. The area is Difficult Terrain." },
   "charm monster": { name: "Charm Monster", level: 4, ability: "wis", targets: 1, more: true, conditions: ["Charmed"], rounds: 600, hurtEnds: true, says: `${FIGHT} ${HURT} The Charmed creature is Friendly to the caster.` },
   "confusion": { name: "Confusion", level: 4, ability: "wis", conc: true, holds: "conc", bare: true, repeat: true, extra: { each: "confusion" }, says: "A confused creature can't take Bonus Actions or Reactions. The turn tool rolls its d10 at the start of each of its turns and says what it does, and its save at the end of each." },
   "conjure woodland beings": { name: "Conjure Woodland Beings", level: 4, ability: "wis", damage: [d("5d8", "force", "1d8")], conc: true, quiet: true, says: "While it lasts the caster can take the Disengage action as a Bonus Action." },
@@ -69,18 +70,18 @@ export const MORE_SAVES: Record<string, SaveSpell> = {
     extra: { mods: { own: "disadvantage", disChecks: [...ABILITIES] } }, again: { hurt: { dice: "", type: "" } } },
   "wall of fire": { name: "Wall of Fire", level: 4, ability: "dex", damage: [d("5d8", "fire", "1d8")], conc: true, says: "Afterward its chosen side deals the same damage with no save to a creature that ends its turn within 10 feet of that side or inside the wall, or enters the wall for the first time on a turn: call damage (source: \"Wall of Fire\", by the caster), no dice." },
   // level 5
-  "cloudkill": { name: "Cloudkill", level: 5, ability: "con", damage: [d("5d8", "poison", "1d8")], conc: true, says: "The Sphere moves 10 feet away from the caster at the start of each of its turns; a creature it moves onto saves too." },
-  "conjure elemental": { name: "Conjure Elemental", level: 5, ability: "dex", damage: [d("8d8", "lightning", "1d8")], types: ["lightning", "thunder", "fire", "cold"], half: false, targets: 1, conditions: ["Restrained"], holds: "conc", conc: true, quiet: true, area: true, repeat: true,
+  "cloudkill": { name: "Cloudkill", rerun: true, level: 5, ability: "con", damage: [d("5d8", "poison", "1d8")], conc: true, says: "The Sphere moves 10 feet away from the caster at the start of each of its turns; a creature it moves onto saves too." },
+  "conjure elemental": { name: "Conjure Elemental", oneHeld: true, level: 5, ability: "dex", damage: [d("8d8", "lightning", "1d8")], types: ["lightning", "thunder", "fire", "cold"], half: false, targets: 1, conditions: ["Restrained"], holds: "conc", conc: true, quiet: true, area: true, repeat: true,
     again: { start: true, hurt: { dice: "4d8", type: "" } }, says: "The spirit holds one creature at a time: force this save only while no one is Restrained by it. The held creature saves again at the start of each of its turns (the tool rolls it): 4d8 on a failure, free on a success." },
   "contagion": { name: "Contagion", level: 5, ability: "con", damage: [d("11d8", "necrotic")], half: false, targets: 1, conditions: ["Poisoned"], repeat: true, again: { tally: { need: 3, wins: 0, fails: 0 } },
     options: Object.fromEntries(ABILITIES.map((a) => [a, { extra: { mods: { disSaves: [a] } } }])),
     says: "choice is the ability whose saves the Poisoned target makes with Disadvantage. It saves at the end of each of its turns (the tool rolls and counts): three successes end the spell, three failures make it last 7 days. An effect that would end its Poisoned condition first needs a CON save from it against this DC." },
   "dominate person": dominate("Dominate Person", 5, ["humanoid"]),
-  "insect plague": { name: "Insect Plague", level: 5, ability: "con", damage: [d("4d10", "piercing", "1d10")], conc: true },
-  "telekinesis": { name: "Telekinesis", level: 5, ability: "str", targets: 1, conditions: ["Restrained"], until: "end", conc: true, later: "magic", says: "A creature (Huge or smaller) that failed is moved up to 30 feet in any direction within range. Moving an object nobody wears or carries needs no save; one worn or carried is this save with no condition (narrate it)." },
+  "insect plague": { name: "Insect Plague", rerun: true, level: 5, ability: "con", damage: [d("4d10", "piercing", "1d10")], conc: true },
+  "telekinesis": { name: "Telekinesis", rerun: true, level: 5, ability: "str", targets: 1, conditions: ["Restrained"], until: "end", conc: true, later: "magic", says: "A creature (Huge or smaller) that failed is moved up to 30 feet in any direction within range. Moving an object nobody wears or carries needs no save; one worn or carried is this save with no condition (narrate it)." },
   // level 6
-  "blade barrier": { name: "Blade Barrier", level: 6, ability: "dex", damage: [d("6d10", "force")], conc: true, says: "The wall gives Three-Quarters Cover and its space is Difficult Terrain." },
-  "eyebite": { name: "Eyebite", level: 6, ability: "wis", targets: 1, holds: "conc", conc: true, later: "magic", options: {
+  "blade barrier": { name: "Blade Barrier", rerun: true, level: 6, ability: "dex", damage: [d("6d10", "force")], conc: true, says: "The wall gives Three-Quarters Cover and its space is Difficult Terrain." },
+  "eyebite": { name: "Eyebite", rerun: true, level: 6, ability: "wis", targets: 1, holds: "conc", conc: true, later: "magic", options: {
     asleep: { conditions: ["Unconscious"], hurtEnds: true, says: "Asleep: it wakes if it takes damage (the tool's) or another creature takes an action to shake it awake (end)." },
     panicked: { conditions: ["Frightened"], says: "Panicked: on each of its turns it must take the Dash action and move away from the caster by the safest and shortest route; it ends if it gets at least 60 feet away where it can't see the caster (end)." },
     sickened: { conditions: ["Poisoned"] } },
@@ -90,13 +91,13 @@ export const MORE_SAVES: Record<string, SaveSpell> = {
   "freezing sphere": { name: "Freezing Sphere", level: 6, ability: "con", damage: [d("10d6", "cold", "1d6")], says: "Water it strikes freezes for 1 minute, and a creature swimming at its surface is Restrained until an action's Strength (Athletics) check against the caster's spell save DC frees it (condition, check). A globe held back instead explodes when thrown, or after 1 minute: call this save then, free: true." },
   "irresistible dance": { name: "Irresistible Dance", level: 6, ability: "wis", targets: 1, conditions: ["Charmed"], holds: "conc", conc: true, lone: true, options: {
     cast: { extra: { mods: { disSaves: ["dex"], own: "disadvantage", against: "advantage" } }, says: "A creature that succeeds still dances in place until the end of its next turn, spending all its movement. A Charmed dancer uses all its movement to dance; on each of its turns it can take an action to repeat the save: call save with choice: \"repeat\"." },
-    repeat: { conditions: undefined, holds: undefined } } },
+    repeat: { conditions: undefined, holds: undefined, rerun: true } } },
   "wall of ice": { name: "Wall of Ice", level: 6, ability: "dex", conc: true, options: {
     appears: { damage: [d("10d6", "cold", "2d6")], says: "Each 10-foot section is an object with AC 12, 30 HP, Immunity to Cold, Poison and Psychic and Vulnerability to Fire; a destroyed section leaves frigid air (choice: \"air\" for a creature moving through it for the first time on a turn)." },
-    air: { ability: "con", damage: [d("5d6", "cold", "1d6")] } } },
+    air: { ability: "con", damage: [d("5d6", "cold", "1d6")], rerun: true, runOnly: true } } },
   "wall of thorns": { name: "Wall of Thorns", level: 6, ability: "dex", conc: true, options: {
     appears: { damage: [d("7d8", "piercing", "1d8")], says: "Later, the first time a creature enters the wall on a turn or ends its turn there: choice: \"enters\". Each foot moved through it costs 4 feet of movement." },
-    enters: { damage: [d("7d8", "slashing", "1d8")] } } },
+    enters: { damage: [d("7d8", "slashing", "1d8")], rerun: true, runOnly: true } } },
   // level 7
   "conjure celestial": { name: "Conjure Celestial", level: 7, ability: "dex", damage: [d("6d12", "radiant", "1d12")], conc: true, quiet: true, says: "This is the Searing Light. The Healing Light (4d12 plus the spellcasting modifier, 1d12 more a slot level above 7) is a heal call; a creature is affected by either only once per turn." },
   "delayed blast fireball": { name: "Delayed Blast Fireball", level: 7, ability: "dex", damage: [d("12d6", "fire", "1d6")], conc: true, quiet: true, grows: true, ends: true,
@@ -109,16 +110,16 @@ export const MORE_SAVES: Record<string, SaveSpell> = {
     says: "A creature that failed can't cast spells or take the Magic action. It repeats the save at the end of every 30 days; Greater Restoration, Heal or Wish ends it (end)." },
   "dominate monster": dominate("Dominate Monster", 8),
   "earthquake": { name: "Earthquake", level: 8, ability: "dex", conc: true, options: {
-    tremor: { conditions: ["Prone"], fail: "unfocus", says: "Each creature on the ground in the area saves again at the end of each of the caster's turns: call save again (at no cost). The ground is Difficult Terrain. Fissures (1d6 of them, each 1d10 x 10 feet deep) and the 50 Bludgeoning to structures each turn are yours to place; a creature in a fissure's space makes a DEX save or falls in." },
-    collapse: { damage: [d("12d6", "bludgeoning")], conditions: ["Prone"], says: "A creature that failed is buried: a DC 20 Strength (Athletics) check as an action to escape." } } },
-  "holy aura": { name: "Holy Aura", level: 8, ability: "con", conc: true, runOnly: true, targets: 1, fail: "dazzle", kinds: ["fiend", "undead"] },
-  "incendiary cloud": { name: "Incendiary Cloud", level: 8, ability: "dex", damage: [d("10d8", "fire")], conc: true, says: "The cloud moves 10 feet away from the caster, in a direction it chooses, at the start of each of its turns." },
+    tremor: { rerun: true, conditions: ["Prone"], fail: "unfocus", says: "Each creature on the ground in the area saves again at the end of each of the caster's turns: call save again (at no cost). The ground is Difficult Terrain. Fissures (1d6 of them, each 1d10 x 10 feet deep) and the 50 Bludgeoning to structures each turn are yours to place; a creature in a fissure's space makes a DEX save or falls in." },
+    collapse: { rerun: true, damage: [d("12d6", "bludgeoning")], conditions: ["Prone"], says: "A creature that failed is buried: a DC 20 Strength (Athletics) check as an action to escape." } } },
+  "holy aura": { name: "Holy Aura", rerun: true, level: 8, ability: "con", conc: true, runOnly: true, targets: 1, fail: "dazzle", kinds: ["fiend", "undead"] },
+  "incendiary cloud": { name: "Incendiary Cloud", rerun: true, level: 8, ability: "dex", damage: [d("10d8", "fire")], conc: true, says: "The cloud moves 10 feet away from the caster, in a direction it chooses, at the start of each of its turns." },
   // level 9
   "prismatic wall": { name: "Prismatic Wall", level: 9, ability: "dex", stands: 100, quiet: true, options: { ...RAYS, blinds: { ability: "con", conditions: ["Blinded"], rounds: 10, says: "For a creature that can see the wall and moves within 20 feet of it or starts its turn there." } },
     says: "A creature reaching into or passing through the wall crosses its layers one at a time, red to violet: one save call for each layer still standing (choice: the colour). What destroys each layer is yours to track." },
   "storm of vengeance": { name: "Storm of Vengeance", level: 9, ability: "con", conc: true, options: {
-    appears: { damage: [d("2d6", "thunder")], half: false, conditions: ["Deafened"], holds: "conc", says: "At the start of each of the caster's later turns: turn 2, 4d6 Acid; turn 4, 2d6 Bludgeoning; turns 5 to 10, 1d6 Cold, each with no save (damage, source: \"Storm of Vengeance\", by the caster, that turn's dice); turn 3, six bolts (choice: \"bolts\", six different creatures)." },
-    bolts: { ability: "dex", damage: [d("10d6", "lightning")], targets: 6 } } },
+    appears: { damage: [d("2d6", "thunder")], half: false, conditions: ["Deafened"], holds: "conc", says: "At the start of each of the caster's later turns: turn 2, 4d6 Acid; turn 4, 2d6 Bludgeoning; turns 5 to 10, 1d6 Cold, each with no save (damage, source: \"Storm of Vengeance\", by the caster, that turn's dice); turn 3, six bolts (choice: \"bolts\", six different creatures, once)." },
+    bolts: { ability: "dex", damage: [d("10d6", "lightning")], targets: 6, half: undefined, conditions: undefined, holds: undefined, rerun: true, runOnly: true, once: true } } },
   "weird": { name: "Weird", level: 9, ability: "wis", damage: [d("10d10", "psychic")], conditions: ["Frightened"], holds: "conc", conc: true, repeat: true, again: { hurt: { dice: "5d10", type: "psychic" } } },
 };
 
@@ -241,6 +242,7 @@ export function afterSave(s: Scene, def: SaveSpell | undefined, by: Combatant | 
     const on = s.combatants.find((c) => c.name === x.target), mine = (l: Lasting) => l.by === by.id && l.on === on?.id && same(l.name, def.name);
     if (on && (s.lasting ?? []).some(mine)) text += ` ${def.name} ends on ${on.name}.${endLasting(s, mine)}`;
   }
+  if (def.once && by) s.lasting = [...(s.lasting ?? []), { name: onceName(def, choice), by: by.id, on: by.id, conc: true }];
   const m = marker(s, by, def.name);
   if (m?.budget !== undefined) {
     m.budget -= saves.reduce((n, x) => n + (x.damage?.dealt ?? 0), 0);
@@ -266,7 +268,7 @@ export function castQuiet(s: Scene, by: Combatant, q: NonNullable<ReturnType<typ
   let text = cast.text;
   if (q.conc) { text += concentrate(s, by, q.name, true).text; by.concentratingAt = { spell: q.name, level }; }
   if (q.stands) stand(s, by, q as SaveSpell, level);
-  if (q.grows) s.lasting = [...(s.lasting ?? []), { name: q.name, by: by.id, on: by.id, conc: true, area: true, left: 9 }];
+  if (q.grows) { endLasting(s, (l) => l === marker(s, by, q.name)); s.lasting = [...(s.lasting ?? []), { name: q.name, by: by.id, on: by.id, area: true, left: 9 }]; } // not conc: the bead outlives its concentration, to explode
   const tool = entry(MORE_SAVES, q.name) ? "save" : "damage";
   return { name: q.name, how: q.bonus ? "its Bonus Action" : "its action", text: `${text} ${q.name} is in place: when a creature meets it, call ${tool} (source: "${q.name}", by: ${by.name}), which spends nothing more.` };
 }
@@ -276,20 +278,21 @@ export function castQuiet(s: Scene, by: Combatant, q: NonNullable<ReturnType<typ
 export function runDamage(s: Scene, run: Run, input: { by?: string; level?: number; damage?: Damage[]; free?: boolean; extraAction?: boolean; legendaryAction?: boolean }, rng: Rng): { damage: Damage[]; text: string } | { error: string } {
   const by = input.by ? find(s, input.by) : undefined;
   if (!by) return { error: `${run.name} needs by: its caster.` };
-  const running = by.concentrating === run.name;
+  const held = holding(s, by, run.name), running = by.concentrating === run.name && !held; // (readied: this call releases it)
   let text = "", level = castAt(by, run.name) ?? run.level ?? run.from ?? 0;
   if (running && input.level !== undefined && input.level !== level) return { error: `${run.name} was cast at level ${level}: leave level out.` };
   if (!running) {
     const stuck = cantAct(by) ?? ((s.lasting ?? []).some((l) => l.on === by.id && l.noSpells) ? "unable to cast spells" : undefined);
     if (stuck) return { error: `${by.name} is ${stuck}: it can't cast ${run.name}.` };
     if (!run.level) return { error: `${by.name} isn't concentrating on ${run.name}: cast it with save first (source: "${run.name}").` };
-    level = input.level ?? run.level;
+    level = input.level ?? (held?.held!.level || run.level);
     if (!Number.isInteger(level) || level < run.level || level > 9) return { error: `${run.name} takes a level ${run.level} to 9 slot.` };
     const cast = castAs(s, by, run.name, level, "action", rng, { extra: input.extraAction, free: input.free, lowest: run.level, pass: input.legendaryAction });
     if ("error" in cast) return cast;
     text = cast.text + concentrate(s, by, run.name, true).text;
     by.concentratingAt = { spell: run.name, level };
   } else if (run.later === "bonus") {
+    if (s.turn?.tracked && s.turn.actor === by.id && s.turn.magic === run.name) return { error: `${run.name} was cast this turn: its damage again is a Bonus Action on each of ${by.name}'s later turns.` };
     const taken = takeBonus(s, by, run.name, !!input.free);
     if (taken) return taken;
   }
@@ -300,3 +303,22 @@ export function runDamage(s: Scene, run: Run, input: { by?: string; level?: numb
   const p = run.parts.find(is) ?? run.parts[0]!;
   return { damage: [{ dice: scale(p.dice, p.per, level - (run.level ?? run.from ?? level)), type: p.type }], text: `${text}${run.says ? ` ${run.says}` : ""}` };
 }
+
+const onceName = (def: SaveSpell, choice?: string) => `${def.name}: ${choice?.trim().toLowerCase() ?? "later"}`;
+/** why a call of a row its caster already concentrates on is refused (mutates nothing); undefined: it runs. The SRD gives a running spell only
+ * some saves after its casting (rerun); a spell with none takes a new casting (cast: true), which pays */
+export function laterCall(s: Scene, def: SaveSpell, by: Combatant, input: { cast?: boolean; choice?: string }): string | undefined {
+  if (!entry(MORE_SAVES, def.name) || input.cast || !def.conc || by.concentrating !== def.name || holding(s, by, def.name)) return undefined;
+  if (!def.rerun && !def.quiet) return `${def.name} is already running (${by.name} concentrates on it), and the spell gives it no new save${def.options ? ` with this choice (${Object.entries(def.options).filter(([, o]) => o.rerun).map(([k]) => k).join(", ") || "none"} come later)` : ""}: what it does on later turns is in its casting's result. A new casting says cast: true, and pays.`;
+  if (def.once && (s.lasting ?? []).some((l) => l.by === by.id && l.name === onceName(def, input.choice))) return `${def.name}'s ${input.choice} come once a casting: they have been.`;
+  const holds = def.oneHeld ? (s.lasting ?? []).find((l) => l.by === by.id && l.on !== by.id && same(l.name, def.name) && !!l.conditions?.length) : undefined;
+  return holds ? `${def.name} holds ${s.combatants.find((c) => c.id === holds.on)?.name ?? "a creature"}: one creature at a time.` : undefined;
+}
+
+/** how a failure's note names its repeat save: the row's own ability and moment */
+export const repeatNote = (ability: string, again: Partial<NonNullable<Lasting["repeat"]>>): string =>
+  `a ${(again.ability ?? ability).toUpperCase()} save ${again.hurtOnly ? "whenever it takes damage" : again.start ? "at the start of each of its turns" : "at the end of each of its turns"} ${again.tally ? `(${again.tally.need} successes end it, ${again.tally.need} failures${again.tally.then ? `: ${again.tally.then.join(" and ")}` : " leave it"})` : "ends it"}`;
+
+/** what the end of by's concentration on spell leaves to do: a Delayed Blast Fireball's bead explodes */
+export const lingers = (s: Scene, by: Combatant, spell: string): string =>
+  entry(MORE_SAVES, spell)?.grows && marker(s, by, spell) ? ` The bead explodes: call save (source: "${spell}", by: ${by.name}) for the creatures in its 20-foot radius, at no cost.` : "";

@@ -9,7 +9,7 @@ import { metaName } from "./metamagic.ts";
 import { armored, bearing, endConcentration, endLasting, entry, reveal } from "./lasting.ts";
 import { find, lowerMax } from "./scene.ts";
 import { acidLater } from "./later.ts";
-import { MORE_SAVES, grown, moreFail } from "./spells-more.ts";
+import { MORE_SAVES, grown, laterCall, moreFail } from "./spells-more.ts";
 import type { SaveInput } from "./saves.ts";
 import type { Ability, Attack, Combatant, Damage, Lasting, Scene } from "./types.ts";
 
@@ -51,6 +51,9 @@ export interface SaveSpell {
   // no target; grows: dice its damage gains at the end of each of its caster's turns (Delayed Blast Fireball); ends: its save ends the spell;
   // runOnly: only a call of the running spell (Holy Aura, cast with effect); spares: creature types that succeed unrolled; advBig: a Large
   // or larger creature saves with Advantage
+  /** rerun: the SRD gives this row saves after its casting (an area, a later action): a later call by its concentrating caster runs free; without
+   * it a later call is refused (a new casting says cast: true). once: such a later call comes once a casting. oneHeld: it holds one creature at a time */
+  rerun?: true; once?: true; oneHeld?: true;
   lone?: true; quiet?: true; grows?: true; ends?: true; runOnly?: true; spares?: string[]; advBig?: true;
 }
 
@@ -184,6 +187,8 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
   if (!def) return input.ability ? { input: input as SaveInput & { ability: Ability }, text: "" } : { error: "Give the save's ability (ability), or a spell this tool knows by name as source: " + Object.values(SAVE_SPELLS).map((x) => x.name).join(", ") + "." };
   const by = input.by ? find(s, input.by) : undefined, given = !!input.damage?.length;
   if (def.runOnly && by?.concentrating !== def.name) return { error: `${def.name} is cast with the effect tool: this save is for a creature its running aura answers (by: the caster concentrating on it).` };
+  const late = by ? laterCall(s, def, by, input) : undefined;
+  if (late) return { error: late };
   const needs = !def.level && !def.feature && !given && def.damage ? "level, which sets its dice" : "";
   if (!by && (input.by || needs)) return { error: input.by ? `No combatant "${input.by}".` : `${def.name} needs by: who casts it (its ${needs}).` };
   const lasts = !!(def.holds || def.until || def.rounds || def.repeat || def.hurtEnds);

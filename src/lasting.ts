@@ -21,6 +21,7 @@ import { BOND, rebond } from "./wards.ts";
 import { sheetDc, sheetLevel, sheetMod } from "./sheet.ts";
 import type { NotSheet } from "./sheet.ts";
 import { MORE_EFFECTS } from "./effects-more.ts";
+import { lingers } from "./spells-more.ts";
 import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.ts";
 
 /** a curated effect. level: its lowest slot (0: a feature or an action, whose level input is its class level); save: the ability a target saves
@@ -30,6 +31,7 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
  * target (a combatant whose type is set and isn't it is refused) */
 export interface Def {
   /** (C23a: effects-more.ts) picks: what its caster chooses among (choice, or damageType), handed to mods; says: what the rules leave to the model; maxHpPer: more HP maximum a slot level above its lowest; maxHpDice: rolled (Heroes' Feast); cures: conditions it ends; each: a die its bearer rolls every turn (Blink); revive: 1 HP at the start of a turn begun at 0 HP (Aura of Life) */
+  /** slow: a casting time longer than an action ("1 minute"): no action is taken, the result says so, and it can't be readied */ slow?: string;
   picks?: string[]; says?: string; maxHpPer?: number; maxHpDice?: string; cures?: string[]; each?: "blink"; revive?: true;
   name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string, mod?: number, pick?: string) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
   /** a feature's effect needs the trait (or lists its uses); next: it is spent by the next attack roll; thisTurn: on its user's own turn, gone when the next one starts */ trait?: string; next?: "attack"; thisTurn?: true;
@@ -120,8 +122,8 @@ export const seesInvisible = (s: Scene, c: Combatant) => ["see invisibility", "t
 export const d20Dis = (s: Scene, c: Combatant): string[] => bearing(s, c).filter((l) => l.mods?.d20dis).map((l) => `${l.name}: Disadvantage`);
 
 /** the dice c's effects add to its attack rolls or saves ("+1d4-1d4") and their notes ("Bless +1d4") */
-export function rollDice(s: Scene, c: Combatant, kind: "attack" | "save"): { dice: string; notes: string[] } {
-  const fx = bearing(s, c).filter((l) => l.mods?.[kind]);
+export function rollDice(s: Scene, c: Combatant, kind: "attack" | "save", spell?: boolean): { dice: string; notes: string[] } {
+  const fx = bearing(s, c).filter((l) => l.mods?.[kind] && !(spell && l.mods.damage?.weapon)); // (a weapon's bonus, Magic Weapon, isn't on a spell attack)
   return { dice: fx.map((l) => l.mods![kind]!).join(""), notes: fx.map((l) => `${l.name} ${l.mods![kind]}`) };
 }
 
@@ -236,7 +238,7 @@ export function endConcentration(s: Scene, c: Combatant, why = ""): string {
   delete c.concentratingAt;
   delete c.concMeta;
   if (s.marks?.some((m) => m.by === c.id && m.spell === spell)) s.marks = s.marks.filter((m) => m.by !== c.id || m.spell !== spell);
-  return ` ${c.name}'s concentration on ${spell} ends${why}.${endLasting(s, (l) => l.by === c.id && !!l.conc)}`;
+  return ` ${c.name}'s concentration on ${spell} ends${why}.${endLasting(s, (l) => l.by === c.id && !!l.conc)}${lingers(s, c, spell)}`;
 }
 
 /** c lets go (mutates s), once it can't act or has dropped: the grapples it holds, its Wild Shape, its Rage and the Undead it turned. A spell's
@@ -448,7 +450,7 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
     slotted = own.text.trim();
   }
   if (def.level || def.cantrip) { // a spell: the Magic action unless it's a Bonus Action, and a slot unless a cantrip
-    const refused = !def.bonus && !quick ? takeMagic(s, by, def.name, input.extraAction, pass) : undefined;
+    const refused = !def.bonus && !quick && !def.slow ? takeMagic(s, by, def.name, input.extraAction, pass) : undefined;
     if (refused) return refused;
     const slot = castSlot(s, by, def.name, def.level ? level : 0, rng, input.free, def.level, quick);
     if ("error" in slot) return slot;
@@ -519,6 +521,7 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
     ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed; a spell it casts with a Somatic component fails 25% of the time (roll that yourself: the tools don't know components)"] : []), ...(def.thisTurn ? ["this turn only"] : def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
   lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}${what.length ? `: ${what.join("; ")}` : " (recorded)"}.` : `${def.name} takes hold on no one.`);
   if (def.says && took.length) lines.push(def.says);
+  if (def.slow) lines.push(`${def.name} takes ${def.slow} to cast (not within a fight's turn: no action was taken).`);
   for (const on of took) { const t = checkActs(s, on); if (t) lines.push(t.trim()); }
   if (!took.includes(by)) { const t = checkActs(s, by).trim(); if (t) lines.push(t); } // the caster's Haste ended as it cast: Incapacitated
   text = [began, ...sheet, slotted, meta?.text, text, old.trim(), shown.trim(), ...lines].filter(Boolean).join(" ");

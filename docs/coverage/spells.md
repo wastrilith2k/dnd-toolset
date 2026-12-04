@@ -244,7 +244,7 @@ How to read the statuses here:
 | Mind Blank | 29044 | `tool` | `effect` by name: Immunity to Psychic and Charmed, a day (C23a) |
 | Power Word Stun | 29669 | `tool` | `effect` `Power Word Stun` (`dc`): 150 HP or fewer is Stunned with a CON save at the end of each of its turns; else the text says Speed 0 [run] |
 | Sunburst | 31294 | `tool` | `save` by name: Blinded, a CON save each turn |
-| Tsunami | 31864 | `generic` | `save` (STR, 6d10 bludgeoning); concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Tsunami | 31864 | `generic` | `save` (STR, 6d10 bludgeoning); concentration: `save` `concentration` or `effect` `custom` `concentration`; by name it would need dice that shrink 1d10 a round to the spell's end, which nothing counts down |
 | Antimagic Field | 24153 | `app` | suppressing spells and magical effects is the app's |
 | Antipathy/Sympathy, Clone, Control Weather, Demiplane, Glibness | 24177 | `excluded` | narration and utility |
 

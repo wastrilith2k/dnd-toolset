@@ -40,12 +40,12 @@ export const MORE_EFFECTS: Record<string, Def> = {
   "stoneskin": { name: "Stoneskin", level: 4, conc: true, targets: 1, mods: { resist: ["bludgeoning", "piercing", "slashing"] } },
   "dispel evil and good": { name: "Dispel Evil and Good", level: 5, conc: true, targets: "self", mods: { against: "disadvantage", foes: OUTSIDERS },
     says: "Its caster can end it early with a Magic action: Break Enchantment (a touched creature is no longer possessed, Charmed or Frightened by those creature types: end) or Dismissal (one of those types within 5 feet makes a CHA save or is sent back to its home plane: save, ability cha, by the caster, spell: true, free: true); then end the spell." },
-  // ponytail: the 10 minutes' casting and the hour's eating aren't counted: the call is the feast's end, when its benefits set in; one 2d10 for all who ate
-  "heroes' feast": { name: "Heroes' Feast", level: 6, targets: 12, left: 14399, maxHpDice: "2d10", mods: { resist: ["poison"], immune: ["frightened", "poisoned"] } },
+  // ponytail: the 10 minutes' casting and the hour's eating aren't counted (the result says them): the call is the feast's end, when its benefits set in; one 2d10 for all who ate
+  "heroes' feast": { name: "Heroes' Feast", slow: "10 minutes", level: 6, targets: 12, left: 14399, maxHpDice: "2d10", mods: { resist: ["poison"], immune: ["frightened", "poisoned"] } },
   "holy aura": { name: "Holy Aura", level: 8, conc: true, targets: "area", mods: { advSaves: SIX, against: "disadvantage" },
     says: "When a Fiend or an Undead hits a bearer with a melee attack roll, call save (source: \"Holy Aura\", by the caster, the attacker as target): the tool rolls its CON save and blinds it until the end of its next turn." },
   "maze": { name: "Maze", level: 8, conc: true, targets: 1, says: "The target is in a demiplane until the spell ends: nothing here can target it. Its Study action is a DC 20 Intelligence (Investigation) check (check): on a success it escapes and the spell ends (end)." },
   "mind blank": { name: "Mind Blank", level: 8, targets: 1, left: 14399, mods: { immune: ["psychic", "charmed"] } },
-  "foresight": { name: "Foresight", level: 9, targets: 1, left: 4799, mods: { own: "advantage", against: "disadvantage", advSaves: SIX, advChecks: SIX },
+  "foresight": { name: "Foresight", slow: "1 minute", level: 9, targets: 1, left: 4799, mods: { own: "advantage", against: "disadvantage", advSaves: SIX, advChecks: SIX },
     says: "Advantage on every D20 Test: the tool gives it on attack rolls, saves and ability checks; say mode: \"advantage\" on its Initiative and death saves. Casting it again ends this one." },
 };

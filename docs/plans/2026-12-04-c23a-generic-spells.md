@@ -52,7 +52,7 @@ The new tables are not merged into `SAVE_SPELLS` and `EFFECTS`: those two are li
 - **Bestow Curse**: three of its four curses need state nothing holds (Disadvantage on attacks against one creature, a save that forces the Dodge action, extra damage from one caster's hits and spells), and its concentration depends on the slot.
 - **Conjure Fey**: its attack is the sheet's spell attack entry; its later Bonus Action attack and its Frightened rider would need `attack.ts`'s Spiritual Weapon path generalized (C23b's shared file).
 - **Conjure Celestial**: the Searing Light is by name; the Healing Light (4d12 + modifier from a running spell, no slot) is still `heal` with typed dice.
-- **Tsunami**: its later damage shrinks by 1d10 a round and nothing counts a spell's rounds for a save.
+- **Tsunami**: its later damage shrinks by 1d10 a round. The bead's marker counts a caster's turns upward (`grows`); dice that count down to the spell's end are not built.
 - **True Polymorph, creature into object**: unchanged (the object's statistics are the app's).
 
 ## 5. Judgement calls (Q120 onward in `docs/completion.md`)
@@ -82,10 +82,26 @@ The new tables are not merged into `SAVE_SPELLS` and `EFFECTS`: those two are li
 No assertion weakened. Each change is a call that used an SRD spell as "a spell the tool doesn't know", which this batch makes known:
 
 - `test/act.test.ts`, `c20-cast.test.ts`, `c20-economy.test.ts`, `c20-review.test.ts`, `effects-generic.test.ts`, `metamagic.test.ts`, `srd-features.test.ts`: the example spell renamed to an invented one (Wall of Fire to Wall of Embers, Stoneskin to Ironhide, Heat Metal to Scald Iron, Aid to Bolster, Death Ward to Last Breath, Fire Shield to Thorn Mantle, Magic Weapon to Keen Edge, Charm Person to Beguile, Ensnaring Strike to Snaring Blow, Divine Word to Holy Shout, Command to Bark Order, Guardian of Faith to Watchful Spirit), so the generic path is still tested.
+- `test/slots.test.ts` (review fixes): Fear, used as an unknown concentration spell, renamed to Wailing Dirge.
 - `test/c21-spells.test.ts`: Cloudkill's once-a-turn call drops its typed ability, dice and concentration (the tool's now).
 
 The playtest's generic moves were renamed the same way, and a willing Reduce was added so its path is still reached.
 
+## 7a. Review fixes (2026-12-04)
+
+Tests in `test/c23a-review.test.ts`, each seen failing first.
+
+- A later call of a running row does only what the SRD gives later: rows with later saves carry `rerun` (the areas, Eyebite, Telekinesis, Fear's and Irresistible Dance's `repeat`, Wall of Ice's `air`, Wall of Thorns' `enters`, Earthquake); any other is refused, and `cast: true` is a new casting that pays. Storm of Vengeance's bolts need the running storm and come once (`once`); Conjure Elemental holds one creature (`oneHeld`).
+- A spell that ended in the call (it holds no one, it exploded) is not concentrated on again.
+- Ready: RUNS spells are held at their level and released by `damage`; a Bonus Action row and a `slow` effect are refused; a released Guardian of Faith is set down with its 60.
+- Heat Metal's damage again is refused on the turn it is cast.
+- Magic Weapon's bonus is not on spell attacks (`rollDice`'s `spell`).
+- Delayed Blast Fireball's bead outlives its concentration: the end of concentration says it explodes, and the save by name is free.
+- A failure's note names the row's own repeat save (on damage, at the start of its turns, its own ability, a tally).
+- Foresight (1 minute) and Heroes' Feast (10 minutes) are `slow`: no action taken, said in the result.
+
+Not taken from the optional list: a per-turn or target check on RUNS damage, Guardian of Faith's overshoot of 60, Irresistible Dance's action for its repeat, Stinking Cloud's and Sleet Storm's save at a casting through `save`, Ray of Enfeeblement on non-weapon damage.
+
 ## 8. Verification
 
-`npx tsc --noEmit`, `npm test`, `npm run build`, `npm run playtest -- 1500 400 381000`.
+`npx tsc --noEmit`, `npm test`, `npm run build`, `npm run playtest -- 1500 400 381000`; after the review fixes, `npm run playtest -- 1500 400 401000`.
