@@ -10,7 +10,7 @@ import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollDice, endLasting } from "./lasting.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { defended, find, land, names, notPlayer, drain } from "./scene.ts";
-import { eitherOnly, hasted, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
+import { eitherOnly, hasted, offTurn, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { countAttack } from "./attack.ts";
 import { castSlot } from "./slots.ts";
 import { badCondition, badDamageType } from "./names.ts";
@@ -135,7 +135,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
  * holds the conditions), repeat (a save at the end of each of the target's turns ends them), until (the start or end of by's next turn: Stunning
  * Strike), rounds (counted on by's turn starts: 1 minute is 10), hurtEnds (taking damage ends them: Turn Undead) */
 export interface SaveInput {
-  targets: string[]; ability?: Ability; dc: number; level?: number; source?: string; spell?: boolean; /** a magical effect that isn't a spell (Magic Resistance) */ magical?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
+  targets: string[]; ability?: Ability; dc: number; level?: number; source?: string; spell?: boolean; /** a spell the table doesn't know, cast with a Bonus Action */ bonus?: boolean; /** a magical effect that isn't a spell (Magic Resistance) */ magical?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
   mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
   until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; /** a Grappled failure's escape DC (checks.ts): by holds it */ escape?: number; /** the damage type of a spell whose caster chooses it */ damageType?: string; inspired?: string[]; indomitable?: string[]; heroic?: string[];
   /** a new casting of a concentration spell by already concentrates on (a second Web): the first one ends */
@@ -194,7 +194,10 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   const { def } = cast, input = { ...cast.input };
   // Flaming Sphere moved and rammed again: a later call of the spell its caster already concentrates on takes the Bonus Action
   const caster = asked.by ? find(scene, asked.by) : undefined;
-  if (def?.later === "bonus" && !asked.cast && caster?.concentrating === def.name) {
+  // (C20 review) off its caster's turn a running spell with a save on other turns (Moonbeam, Flaming Sphere: enters) spends nothing
+  const entered = !!def?.enters && !asked.cast && caster?.concentrating === def.name && offTurn(s, caster);
+  if (asked.bonus && (def || !asked.by || !(asked.spell || asked.level !== undefined))) return { error: def ? `bonus is for a spell this tool doesn't know by name: ${def.name}'s casting time is the table's.` : "bonus is a casting's Bonus Action: give by (the caster) and level (its slot; spell: true alone for a cantrip)." };
+  if (def?.later === "bonus" && !asked.cast && caster?.concentrating === def.name && !entered) {
     const taken = takeBonus(s, find(s, asked.by!)!, def.name, !!asked.free);
     if (taken) return taken;
   }
@@ -273,7 +276,10 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       if (!def && input.concentration && !going && !casts && !ownAbility && !pass) return { error: `${asked.source} is concentrated on, so it is cast: give its slot level (level), spell: true alone for a cantrip, or free: true when nothing of ${by.name}'s pays for it (an item). A feature listed in its uses pays by itself.` };
       const late = going ? ["quickened", "extended", "heightened"].find((k) => meta?.has(k)) : undefined;
       if (late) return { error: `${title(late)} Spell changes a spell as it is cast: ${def?.name ?? asked.source} is already running.` };
-      const acts = def ? !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic") : casts && !going && !meta?.has("quickened");
+      const acts = def ? !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic") && !entered : casts && !going && !meta?.has("quickened") && !asked.bonus;
+      // (C20 review) bonus: a Bonus Action spell the table doesn't know (Ensnaring Strike after its hit, Divine Word)
+      const quick = !def && casts && !going && asked.bonus ? takeBonus(s, by, asked.source?.trim() ?? "a spell", pass) : undefined;
+      if (quick) return quick;
       const refused = acts ? takeMagic(s, by, def?.name ?? asked.source?.trim() ?? "a spell", asked.extraAction, pass) : undefined;
       if (refused) return refused;
       const slot = castSlot(s, by, def?.name ?? asked.source ?? "the spell", going ? 0 : level, rng, asked.free, def?.level, !!meta?.has("quickened"));

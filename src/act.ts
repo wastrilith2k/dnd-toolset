@@ -35,6 +35,7 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
   if (!action) return { error: `"${input.action.slice(0, 30)}" isn't an action this tool counts: ${ACTS.join(", ")}. Attacks, spells, Dodge, Hide, grapples and checks have their own tools.` };
   const spell = input.spell?.trim() || undefined;
   const casts = !!spell && action !== "Ready"; // a plain cast (cast.ts), which keeps the turn itself (a Reaction, a readied release)
+  if (spell && action === "Ready" && entry(CASTS, spell) && entry(CASTS, spell)!.time !== "action") return { error: `${entry(CASTS, spell)!.name} can't be readied: Ready holds a spell with a casting time of an action.` };
   if (spell && action === "Ready" && input.bonus) return { error: 'A readied spell goes with the Ready action itself (action: "Ready", not a Bonus Action).' };
   if (casts && !["Magic", "Bonus Action", "Reaction"].includes(action)) return { error: `spell casts a spell no other tool resolves: with action "Magic" (bonus: true for a Bonus Action spell), "Bonus Action" or "Reaction"; or it is the spell the Ready action holds. ${action} takes none.` };
   if (casts && input.feature?.trim()) return { error: "One of spell or feature: a spell is cast, a feature is used." };

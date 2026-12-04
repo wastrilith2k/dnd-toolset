@@ -59,6 +59,11 @@ export function mover(random: () => number) {
     // C20: a creature that can't act has its turn pass; one with a condition spends its action on ending it
     if (turn && (turn.hp <= 0 || turn.conditions?.some((k) => ["Unconscious", "Stunned", "Paralyzed", "Incapacitated"].includes(k))) && chance(0.5)) return { tool: "turn", input: {} };
     if (turn?.conditions?.length && !s.turn!.attacks && !s.turn!.magic && !s.turn!.acted && chance(0.1)) return { tool: "check", input: { who: turn.name, ability: ability(), dc: int(5, 14), ends: pick(turn.conditions) } };
+    // C20 review: a running Moonbeam or Flaming Sphere forces its save on other creatures' turns; a Bonus Action spell the table doesn't know
+    { const beamer = all.find((c) => c.concentrating === "Moonbeam" || c.concentrating === "Flaming Sphere");
+      if (beamer && chance(0.25)) return { tool: "save", input: { targets: [other(beamer).name], dc: 14, source: beamer.concentrating, by: beamer.name } }; }
+    if (turn?.slots && !s.turn!.bonus && chance(0.04)) return chance(0.5) ? { tool: "save", input: { targets: [other(turn).name], dc: 14, source: pick(["Moonbeam", "Flaming Sphere"]), by: turn.name } }
+      : { tool: "save", input: { targets: [other(turn).name], dc: 14, ability: "str", source: "Ensnaring Strike", by: turn.name, level: 1, bonus: true, concentration: true, conditions: ["Restrained"] } };
     // C20: a damaging spell the tools don't know, cast by its level
     if (turn?.slots && !s.turn!.attacks && !s.turn!.magic && !s.turn!.acted && chance(0.03)) return { tool: "damage", input: { targets: targets(), damage: [{ dice: "4d6", type: "radiant" }], by: turn.name, source: "Flame Strike", level: int(1, 3) } };
     // C20: on a counted turn the rarer castings need their caster's own turn: Metamagic on an effect or a save, a Wild Shape to spend

@@ -158,6 +158,8 @@ export const PATHS: Record<string, Seen> = {
   "Dispel Magic ends a spell": says(/Dispel Magic on [^:]+: .*\(level \d\) ends\./),
   "Dispel Magic's check": says(/Dispel Magic on [^:]+: .*check .* vs DC 1\d/),
   "a spell the tools don't know, cast by its level": (c) => (c.tool === "heal" || c.tool === "damage") && c.input.level !== undefined && !c.input.spell && c.input.source !== "Magic Missile" && /Level \d slot spent/.test(c.text) && !c.before.turn?.magic && !!c.after.turn?.magic,
+  "a running spell's save off its caster's turn": (c) => c.tool === "save" && ["Moonbeam", "Flaming Sphere"].includes(String(c.input.source)) && named(c.before, c.input.by)?.concentrating === c.input.source && named(c.before, c.input.by)?.id !== c.before.turn?.actor && !!c.before.turn?.tracked,
+  "a Bonus Action save spell the table doesn't know": (c) => c.tool === "save" && !!c.input.bonus && !c.before.turn?.bonus && c.after.turn?.bonus === c.input.source && /Level \d slot spent/.test(c.text),
   "a rest once the fight is over": (c) => c.tool === "rest" && !!c.before.turn?.tracked && !c.after.turn && /The fight is over/.test(c.text),
   "a turn out of order names the skipped": says(/Skipped in the initiative order/),
   "a skill on another ability": says(/(STR|WIS|CHA) \(Stealth\)/),

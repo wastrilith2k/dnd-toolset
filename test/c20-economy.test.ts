@@ -122,7 +122,7 @@ test("attacksPerAction still sets the count, and untracked play counts nothing",
   for (let i = 0; i < 3; i++) ok(await q.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" }));
 });
 
-// finding 5: "A monster dies as soon as it drops to 0 Hit Points"
+// finding 5: "A monster dies the instant it drops to 0 Hit Points"
 const DOWN: [string, Record<string, unknown>][] = [
   ["turn", { actor: "Goblin" }],
   ["attack", { attacker: "Goblin", attack: "Scimitar", target: "Tomas" }],

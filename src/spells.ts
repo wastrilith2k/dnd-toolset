@@ -25,6 +25,9 @@ interface SaveSpell {
   name: string; level: number; ability: Ability; damage?: Part[]; half?: false; targets?: number; more?: true; conditions?: string[]; holds?: "conc";
   // later: what a later call of its concentration costs its caster on its own turn
   later?: "bonus" | "magic";
+  // enters: it also forces its save on other turns (a creature enters the area or ends its turn there): off its caster's turn a running
+  // call costs nothing. Call Lightning and Sunbeam have no such save: their later call is the Magic action only
+  enters?: true;
   // burst: the save half of a spell that also makes an attack (Ice Knife): one casting
   burst?: true;
   until?: "start"; rounds?: number; repeat?: true; hurtEnds?: true; conc?: true; noCover?: true; dis?: string; fails?: string; reaction?: true;
@@ -49,9 +52,9 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
   "ice knife": { name: "Ice Knife", level: 1, ability: "dex", damage: [d("2d6", "cold", "1d6")], half: false, burst: true },
   "inflict wounds": { name: "Inflict Wounds", level: 1, ability: "con", damage: [d("2d10", "necrotic", "1d10")], targets: 1 },
   "thunderwave": { name: "Thunderwave", level: 1, ability: "con", damage: [d("2d8", "thunder", "1d8")], fail: "push" },
-  "flaming sphere": { name: "Flaming Sphere", level: 2, ability: "dex", damage: [d("2d6", "fire", "1d6")], conc: true, later: "bonus" },
+  "flaming sphere": { name: "Flaming Sphere", level: 2, ability: "dex", damage: [d("2d6", "fire", "1d6")], conc: true, later: "bonus", enters: true },
   "mind spike": { name: "Mind Spike", level: 2, ability: "wis", damage: [d("3d8", "psychic", "1d8")], targets: 1, conc: true },
-  "moonbeam": { name: "Moonbeam", level: 2, ability: "con", damage: [d("2d10", "radiant", "1d10")], conc: true, later: "magic", fail: "revert" },
+  "moonbeam": { name: "Moonbeam", level: 2, ability: "con", damage: [d("2d10", "radiant", "1d10")], conc: true, later: "magic", enters: true, fail: "revert" },
   "sleep": { name: "Sleep", level: 1, ability: "wis", conditions: ["Incapacitated"], holds: "conc", conc: true, repeat: true, then: ["Unconscious"], hurtEnds: true, sleeps: true },
   "stunning strike": { name: "Stunning Strike", level: 0, feature: true, ability: "con", targets: 1, conditions: ["Stunned"], until: "start", win: "stun" },
   "shatter": { name: "Shatter", level: 2, ability: "con", damage: [d("3d8", "thunder", "1d8")], dis: "construct" },

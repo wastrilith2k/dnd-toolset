@@ -17,7 +17,7 @@ const set = (c: Combatant) => { const k = new Set((c.conditions ?? []).map((x) =
 export const has = (l: string[] | undefined, x: string) => !!l?.some((y) => { const k = y.trim().toLowerCase().replace(/’/g, "'"); return k === x || TRAIT_ALIASES[k] === x; });
 /** c is still in the fight: up, or at 0 HP making death saves (dying, or a tally the app keeps) or regenerating from 0 (a Troll), and not dead */
 export const inPlay = (c: Combatant) => !c.dead && (c.hp > 0 || !!c.dying || !!c.deathSaves || !!c.regenerate?.zero);
-/** what stops c acting at all (lower case): "dead"; "at 0 HP" (a monster that makes no death saves is out, as dead: "A monster dies as soon as
+/** what stops c acting at all (lower case): "dead"; "at 0 HP" (a monster that makes no death saves is out, as dead: "A monster dies the instant
  * it drops to 0 Hit Points"); or its condition (Incapacitated, or one that includes it). Else undefined */
 export const cantAct = (c: Combatant) => { if (c.dead) return "dead"; if (!inPlay(c)) return "at 0 HP"; const a = set(c); return CANT_ACT.find((k) => a.has(k)); };
 /** c's Exhaustion level, 0 to 6: -2 per level on its d20 Tests */

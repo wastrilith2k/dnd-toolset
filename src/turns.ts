@@ -100,6 +100,8 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): 
   // to their turns still runs out, what lasts to a turn's end too. The same actor again is a round only on a tracked turn
   // (C20) a named actor out of order: the creatures still in play whose places are passed over get no turn, and the result says who
   const order = s.order ?? [], from = prev ? order.indexOf(prev.id) : -1, to = order.indexOf(who.id), skipped: string[] = [];
+  // (C20 review) the fight's first turn, named: everyone before it in the order is passed over
+  if (!prev && to > 0) for (const id of order.slice(0, to)) { const gone = find(s, id); if (gone && inPlay(gone)) skipped.push(gone.name); }
   if (from >= 0 && to >= 0 && (from !== to || s.turn?.tracked)) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) {
     const gone = find(s, order[i]!);
     if (gone && inPlay(gone) && s.turn?.tracked) skipped.push(gone.name);

@@ -116,6 +116,7 @@ const saveInput = z.strictObject({
   dc: z.number().int().min(1).max(40).describe("The save's DC (a spell's: its caster's spell save DC)"),
   source: z.string().optional().describe(`What forces the save: "Fireball", "the pit trap". A spell the tool knows by name brings its ability, dice, targets and failure (give by and level): ${known(SAVE_SPELLS)}`),
   level: slot.optional().describe("The spell's slot level. Left out: a spell the tool knows by name is cast at its lowest. For any other leveled spell give it: a level always means a casting by by (the Magic action and the slot). A cantrip takes none: its dice grow with by's level"),
+  bonus: z.boolean().optional().describe("true: a spell this tool doesn't know by name is cast with a Bonus Action, not the Magic action (Ensnaring Strike right after its weapon hit, Divine Word). With by and level (or spell: true for a cantrip)"),
   spell: z.boolean().optional().describe("true: a spell is being cast (Magic Resistance gives Advantage on its saves); with by it takes the Magic action, and with no level it is a cantrip the tool doesn't know. A magical effect that isn't a spell takes magical instead"),
   magical: z.boolean().optional().describe("true: a magical effect that isn't a spell (a monster's magical glare or burst): Magic Resistance gives Advantage on it, and nothing is cast"),
   damage: z.array(z.strictObject({ dice: z.string().describe('"8d6", "2d10+4"'), type: dtype("fire") })).optional()
