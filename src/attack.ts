@@ -25,6 +25,7 @@ import { fate, fateHolder, overwhelm, pierces } from "./boons.ts";
 import { stroke, strokeRefused } from "./capstones.ts";
 import { holding } from "./ready.ts";
 import { mirrored, sanctuary } from "./wards.ts";
+import { reactionsOf } from "./reactions.ts";
 
 /** Potent Cantrip (the trait): whether this attack is a damage cantrip that deals half on a miss */
 const potent = (by: Combatant, atk: Attack, level: number) => !!atk.spell && level === 0 && !!atk.damage.length && has(by.traits, "potent cantrip");
@@ -76,7 +77,8 @@ export const CUNNING: Record<string, { name: string; cost: number; save?: "con" 
  * turn. flurry: one of Flurry of Blows' Unarmed Strikes; martialArts: a Monk's Unarmed Strike as its Bonus Action. ponytail: Light is checked only
  * on weapons whose light is set, and not that the off-hand weapon is a different one.
  * ally: an ally of the attacker (not Incapacitated) is within 5 ft of the target, for Sneak Attack (the app knows the positions, or asks).
- * hold: on a hit, roll the damage but leave it on scene.pending for the target's reaction (Shield, Uncanny Dodge: pending.ts).
+ * hold: on a hit, roll the damage but leave it on scene.pending for the target's reaction (Shield, Uncanny Dodge: pending.ts); left out, a hit
+ * is held when the target has a reaction the tool knows and can take it (reactions.ts); false: never.
  * cover: the target's, +2 or +5 to its AC. legendaryAction: a legendary action's attack, off the attacker's turn, spending one of
  * its legendary actions instead of its reaction. extraAction: this attack opens another Attack action (Action Surge), for an attacker whose
  * attacksPerAction is counted. cunning: a Rogue's Cunning Strike on this hit's Sneak Attack (one d6 fewer): Poison, Trip or Withdraw.
@@ -88,6 +90,7 @@ export type Cunning = "poison" | "trip" | "withdraw" | "daze" | "knockout" | "ob
 export interface AttackInput { /** the attacker moved straight toward the target right before this hit (a rider's charge: riders.ts) */ charged?: boolean; /** who is attacked instead if the attacker fails Sanctuary's save (wards.ts); left out, the attack is lost */ instead?: string;
   /** Stroke of Luck: a miss's d20 becomes a 20 (capstones.ts); prowess: the Boon of Combat Prowess's Peerless Aim, a miss is a hit, once until the attacker's next turn starts; fate: the Boon of Fate's holder, its 2d4 a bonus on a miss or with fatePenalty a penalty on a hit (boons.ts) */ strokeOfLuck?: boolean; prowess?: boolean; fate?: string; fatePenalty?: boolean;
   /** Brutal Strike's effects (brutal.ts) */ brutal?: Blow[]; /** the Bard whose Cutting Words answers: off the roll, or with cutDamage off the damage */ cuttingWords?: string; cutDamage?: boolean;
+  /** Chromatic Orb's leap: the same casting's attack on another creature, after a hit that rolled a pair (no action, no slot) */ leap?: boolean;
   /** Peerless Skill: the Bard's own die on a miss */ peerless?: boolean; /** Horde Breaker: one more attack with the same weapon on a creature not attacked this turn */ horde?: boolean; /** a melee attack that would reduce the target to 0 HP knocks it out instead (1 HP, Unconscious) */ knockOut?: boolean; /** reroll the lowest die of the hit's weapon damage with Heroic Inspiration */ heroicDamage?: boolean; /** the attacker is within 5 ft of the target (left out: a melee attack is) */ within5?: boolean; level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean; free?: boolean }
 
 export interface AttackResult {
@@ -117,6 +120,31 @@ export interface AttackResult {
 
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 
+/** (C21) the Unarmed Strike of a creature that lists none: "your bonus to the roll equals your Strength modifier plus your Proficiency Bonus.
+ * On a hit, your target takes Bludgeoning damage equal to 1 plus your Strength modifier". A Monk's (Dexterity, its Martial Arts die) and a
+ * monster's natural weapons are their sheets': list them */
+function bareFist(by: Combatant): Attack | { error: string } {
+  const str = by.checks?.str, lacks = str === undefined ? "checks.str" : by.prof === undefined ? "prof" : undefined;
+  if (lacks) return { error: `${by.name} lists no Unarmed Strike, and the scene has no ${lacks} to make one from (Strength modifier + Proficiency Bonus to hit, 1 + Strength modifier Bludgeoning). Its attacks: ${by.attacks?.map((a) => a.name).join(", ") || "none"}.` };
+  return { name: "Unarmed Strike", toHit: str! + by.prof!, damage: [{ dice: `${Math.max(0, 1 + str!)}`, type: "bludgeoning" }] };
+}
+
+/** what a hit does once its damage has landed, an unheld one here and a held one when react lands it (pending.ts): Brutal Strike's effects, the
+ * weapon's mastery (not on Cleave's own attack), the Cunning Strikes its Sneak Attack paid for (Knock Out last: an Unconscious target would
+ * fail a Trip's save unrolled) */
+export function followHit(s: Scene, by: Combatant, on: Combatant, atk: Attack, dealt: number, a: { cunning?: string[]; brutal?: string[]; cleave?: true }, rng: Rng): string {
+  const struck = (a.cunning ?? []).slice().sort((x, y) => Number(x === "knockout") - Number(y === "knockout")).map((k) => strike(s, by, on, k as Cunning, rng)).join("");
+  return (a.brutal ? blows(s, by, on, a.brutal as Blow[]) : "") + (a.cleave ? "" : onHit(s, by, on, atk, dealt, rng)) + struck;
+}
+
+/** Cleave's offer after a hit with a Cleave weapon on by's own turn (mutates turn), or undefined: not a Cleave weapon, or Cleave is used */
+export function cleaveOffer(by: Combatant, on: Combatant, atk: Attack, turn: Turn): string | undefined {
+  if (atk.mastery !== "Cleave" || turn.cleave === "used") return undefined;
+  if (atk.mod === undefined) return ` Cleave not applied: ${atk.name} has no mod in the scene.`;
+  turn.cleave = { from: [...(turn.cleave?.attack === atk.name ? turn.cleave.from : []), on.id], attack: atk.name }; // Extra Attack's hits each count
+  return ` Cleave: ${by.name} can make one more ${atk.name} attack roll on a second creature within 5 ft of ${on.name} (attack with cleave: true).`;
+}
+
 /** one of by's Attack-action attacks on its turn (attacksPerAction: per), counted (mutates turn): extraAction opens another Attack action once
  * the first one's attacks are made (Action Surge, once a turn). text: " Attack 2 of 3." */
 export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?: boolean, one?: string, haste?: boolean): { text: string } | { error: string } {
@@ -135,7 +163,7 @@ export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?
     return { text: " Haste's one attack." };
   }
   if ((turn.attacks ?? 0) >= per * actions)
-    return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 && !turn.surged ? " Only Action Surge (once a turn) gives another: extraAction: true." : turn.surged && actions < 2 ? " Action Surge is used." : ""}` };
+    return { error: `${by.name} has made its ${per * actions} attack${per * actions === 1 ? "" : "s"} for its Attack action${actions > 1 ? "s" : ""} this turn.${actions < 2 && !turn.surged ? " Only Action Surge (once a turn) gives another: extraAction: true." : turn.surged && actions < 2 ? " Action Surge is used." : ""}${by.attacksPerAction === undefined ? ` If ${by.name}'s sheet or stat block gives it more attacks an action (Extra Attack, Multiattack), the scene says so in its attacksPerAction, which is unset: the app sets it, this call can't.` : ""}` };
   if (surging || more) {
     const paid = spendUse(by, "Action Surge");
     if ("error" in paid) return paid;
@@ -151,15 +179,28 @@ export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?
  * lasting effects (lasting.ts) count: the attacker's dice (Bless, Bane), the target's AC (Shield of Faith, Barkskin), Advantage or Disadvantage
  * against the target (Faerie Fire, Blur, Dodge), Reckless Attack's, a weapon hit's extra damage (Rage, Enlarge, Divine Favor); Invisibility ends
  * once its bearer has attacked. */
-export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.random): Outcome<AttackResult> {
+export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Math.random): Outcome<AttackResult> {
+  let input = request;
   const wait = scene.pending && find(scene, scene.pending.by) && find(scene, scene.pending.on) ? scene.pending : undefined; // (a hit whose creature is gone blocks nothing)
   if (wait) return { error: `A hit on ${find(scene, wait.on)!.name} is waiting for its reaction: call react (none lands it as it is) before another attack.` };
   const s = structuredClone(scene), by = find(s, input.attacker), on = find(s, input.target);
   if (!by) return { error: `No combatant "${input.attacker}". In the scene: ${names(s)}.` };
   if (!on) return { error: `No combatant "${input.target}". In the scene: ${names(s)}.` };
   if (on === by) return { error: `${by.name} can't attack itself: name another target.` };
-  const found = by.attacks?.find((a) => a.name.toLowerCase() === input.attack.trim().toLowerCase());
+  const found = by.attacks?.find((a) => a.name.toLowerCase() === input.attack.trim().toLowerCase()) ?? (/^unarmed strike$/i.test(input.attack.trim()) ? bareFist(by) : undefined);
   if (!found) return { error: `${by.name} has no attack "${input.attack}". Its attacks: ${by.attacks?.map((a) => a.name).join(", ") || "none"}.` };
+  if ("error" in found) return found;
+  // (C21) Chromatic Orb's leap: the same casting's next attack, on a creature it hasn't targeted. Taken off the turn here; a hit with a pair
+  // and a leap left puts it back (below)
+  const lp = input.leap ? s.turn?.leap : undefined;
+  if (input.leap) {
+    if (!lp || lp.by !== by.id || s.turn!.actor !== by.id || lp.name.toLowerCase() !== found.name.toLowerCase()) return { error: `No leap to make: leap: true follows a Chromatic Orb hit of ${by.name}'s whose result said the orb leaps, on the same turn and before its next attack.` };
+    if (lp.hit.includes(on.id)) return { error: `The orb leaps to a different target: this casting has targeted ${on.name} already, and it can target each creature only once.` };
+    if (input.level !== undefined && input.level !== lp.level) return { error: `This Chromatic Orb was cast at level ${lp.level}: its leap is at that level (leave level out).` };
+    if (input.metamagic?.length || input.transmute || input.reaction || input.legendaryAction) return { error: "A leap is the same casting going on: no Metamagic, Reaction or legendary action goes with it." };
+    delete s.turn!.leap;
+    input = { ...input, level: lp.level };
+  }
   if (!found.damage.length) return { error: `${found.name} has no damage roll: an ability with a saving throw (a breath weapon) goes through save.` };
   // a dying creature (a PC, an ally making death saves) can be attacked: the app counts the failures, the conditions make it Advantage and a crit
   if (on.dead) return { error: `${on.name} is dead: choose another target.` };
@@ -275,6 +316,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (off && (atk.beams ?? 1) > 1) return { error: `${atk.name} can't be made off ${by.name}'s turn.` };
   const turn: Turn = off ? { actor: by.id } : s.turn!;
   if (!off) turn.engaged = true; // an attack roll on its own turn extends its Rage
+  if (!off) delete turn.leap; // an orb's leap not taken before the next attack is given up
   // the Attack action's attacks, counted on a tracked turn (attacksPerAction of them, one when it is unset): weapon attacks on its own turn but
   // Cleave's and the off-hand one
   const slowed = bearing(s, by).some((l) => l.noReact); // Slow: one attack an Attack action
@@ -318,7 +360,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // (C20, every tracked turn now counted) a casting's beams all made, and no Quickened second casting open: said before another action is asked for
   const beamsOf = mine?.beamsOf?.[atk.name] ?? atk.beams ?? 1;
   if (made > 0 && made >= beamsOf && (atk.beams ?? 1) > 1 && (mine!.recast?.includes(atk.name) || !(quick || mine!.quickBeams?.includes(atk.name)))) return { error: `No beams left this turn (${atk.name}: ${made} of ${beamsOf} used).` };
-  if (atk.spell && !running) {
+  if (atk.spell && !running && !lp) {
     const level = input.level ?? cast.def?.level ?? 0, going = !!cast.def?.conc && by.concentrating === cast.def.name;
     const half = cast.def?.burst ? paired(s, by, cast.def.name, "attack", level) : false;
     if (typeof half === "object") return half;
@@ -342,7 +384,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const counted = counts && !theSaveActed ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by), hasted(s, by)) : { text: "" };
   if ("error" in counted) return counted;
-  const count = counted.text + nick + slotted;
+  const count = counted.text + nick + slotted + (lp ? ` ${atk.name}'s leap: no action, no slot.` : "");
   if (legendary && tracked) { by.legendarySpent = (by.legendarySpent ?? 0) + 1; by.legendaryTurn = s.turn!.actor; }
   else if (off && !legendary && tracked) by.reacted = true;
   if (charge) charge.spent = true;
@@ -401,7 +443,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (atk.spell) reckless.push(...bearing(s, by).filter((l) => l.mods?.advSpell).map((l) => `${l.name}: Advantage`));
   const brutal = input.brutal?.length ? input.brutal : undefined;
   if (brutal) {
-    const refused = input.hold ? { error: "A held hit carries no Brutal Strike." } : brutalRefused(s, by, brutal, strong && !atk.spell, off, turn);
+    const refused = brutalRefused(s, by, brutal, strong && !atk.spell, off, turn);
     if (refused) return refused;
   }
   if (input.peerless) { const refused = boostRefused(by, ["peerless"]); if (refused) return refused; }
@@ -459,6 +501,11 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (!hit) {
     unhid();
     const g = graze(atk), miss = `Miss: ${total} vs AC ${ac} (${rolled}${why && `; ${why}`}).${study(s, by, on)}`;
+    if (cast.def?.miss === "half") { // (C21) Acid Arrow: "on a miss, the arrow splashes the target with acid for half as much of the initial damage only"
+      const rolled = atk.damage.map((p) => ({ type: transmuteTo ? transmuted(p.type, transmuteTo) : p.type, r: rollPart(p.dice, rng) })), parts = rolled.map((p) => ({ type: p.type, amount: p.r.total }));
+      const l = land(s, on, parts, rng, { halve: true, by });
+      return { scene: s, result: { ...base, damage: { parts, dealt: l.dealt }, hp: on.hp, dropped: l.dropped, text: `${miss} ${atk.name} splashes it for half its initial damage, and no more later: ${rolled.map((p) => `${p.r.text} ${p.type}`).join(", ")}. ${l.text}${beamText}` } };
+    }
     if (potent(by, atk, input.level ?? cast.def?.level ?? 0)) {
       const rolled = atk.damage.map((p) => ({ type: transmuteTo ? transmuted(p.type, transmuteTo) : p.type, r: rollPart(p.dice, rng) })), parts = rolled.map((p) => ({ type: p.type, amount: p.r.total }));
       const l = land(s, on, parts, rng, { halve: true, by });
@@ -548,10 +595,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // against Undead Fortitude a blow that drops it may not keep it down: Sneak Attack raises the save's DC, so it isn't held back
   const fortitude = has(on.traits, "undead fortitude") && !crit && type.trim().toLowerCase() !== "radiant";
   if (qualifies && lands && !(used.sneak ?? []).includes(by.id) && (fortitude || stealth || defended(dfn, parts.map((p) => ({ amount: p.r.total, type: p.type })), false, undefined, pierces(by)).amount - (dulled?.off ?? 0) < on.hp + (on.tempHp ?? 0))) {
-    // Cunning Strike: its dice come off before the roll (all of them, when there are just enough). Not on a held hit: its effect would come after a
-    // reaction it can't wait for
+    // Cunning Strike: its dice come off before the roll (all of them, when there are just enough). A held hit's lands with it (pending.ts)
     const n = /^\s*(\d+)d6\s*$/.exec(by.sneak!);
-    cunning = !!wants.length && !input.hold && !!n && Number(n[1]) >= price;
+    cunning = !!wants.length && !!n && Number(n[1]) >= price;
     const sneak = cunning ? `${Number(n![1]) - price}d6` : by.sneak!;
     if (!sneak.startsWith("0d")) parts.push({ dice: sneak, type, label: "Sneak Attack", r: roll(crit ? doubled(sneak) : sneak, rng) });
     used.sneak = [...(used.sneak ?? []), by.id];
@@ -568,28 +614,37 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
     }
   }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
-  if (input.hold) { // ponytail: no mastery or Cleave on a held hit (a foe's, on a PC who can react); a spell's rider lands with it (pending.ts)
-    s.pending = { ...(input.charged ? { charged: true as const } : {}), ...(aimed ? { prowess: true as const } : {}), ...(input.knockOut ? { knockOut: true } : {}), ...(potent(by, atk, input.level ?? cast.def?.level ?? 0) ? { potent: atk.damage.length } : {}), ...(melee ? { smitable: true as const } : {}), ...(great ? { great: true as const } : {}), ...(outside ? { outside: true as const } : {}), melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
+  // (C21) Chromatic Orb: "If you roll the same number on two or more of the d8s, the orb leaps to a different target of your choice within 30
+  // feet of the target", at most as many leaps as the slot's level, each creature once. The d8s are the spell's own, as rolled (a Critical
+  // Hit's too). ponytail: offered at the roll, so also when a reaction then turns a held hit into a miss; not off the caster's turn (a readied
+  // Orb's release: the leap lives on the turn)
+  if (cast.def?.leaps && !off) {
+    const level = lp?.level ?? input.level ?? cast.def.level, left = lp ? lp.left - 1 : level, seen = rolls[0]!.dice;
+    if (new Set(seen).size < seen.length && left > 0) {
+      turn.leap = { by: by.id, name: atk.name, level, left, hit: [...(lp?.hit ?? []), on.id] };
+      beamText += ` ${atk.name} leaps to a different target within 30 ft of ${on.name}: two of its d8s match. Attack again with leap: true on a creature this casting hasn't targeted (no action, no slot; ${left} leap${left === 1 ? "" : "s"} left), or let it go.`;
+    }
+  }
+  const unpaid = wants.length && !cunning ? ` Cunning Strike not applied: it needs this hit's Sneak Attack, with at least the ${price}d6 it costs.` : "";
+  const meleeRoll = !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee);
+  // (C21) a hit on a creature that can answer it with a reaction the tool knows waits by itself (reactions.ts): hold left out. hold: false
+  // lands it (the target declines); hold: true holds it for a reaction of the target's own (a trait the tool can't read)
+  const can = input.hold === undefined ? reactionsOf(s, on, { melee: meleeRoll, types: parts.map((p) => p.type) }) : [];
+  if (input.hold || can.length) { // what follows the damage (the mastery, Cunning Strike, Brutal Strike, Cleave's offer, a spell's rider) lands with it: pending.ts
+    const after = { ...(cunning ? { cunning: wants } : {}), ...(brutal ? { brutal } : {}), ...(input.cleave ? { cleave: true as const } : {}), ...(off ? { off: true as const } : {}) };
+    s.pending = { ...(input.charged ? { charged: true as const } : {}), ...(aimed ? { prowess: true as const } : {}), ...(input.knockOut ? { knockOut: true } : {}), ...(potent(by, atk, input.level ?? cast.def?.level ?? 0) || cast.def?.miss === "half" ? { potent: atk.damage.length } : {}), ...(melee ? { smitable: true as const } : {}), ...(great ? { great: true as const } : {}), ...(outside ? { outside: true as const } : {}), ...(atk.spell && input.level !== undefined ? { level: input.level } : {}), ...(Object.keys(after).length ? { after } : {}), melee: meleeRoll, near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
+    const waits = can.length ? `${on.name} can answer it with its Reaction: ${can.join(", ")}. Ask its player (or decide for a monster), then call react with that reaction, or with "none" to land the hit as it is.` : `It waits for ${on.name}'s reaction.`;
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
-      text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), tail.slice(2), why].filter(Boolean).join("; ") && ` (${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), tail.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${strong20.note}${beamText}${luckyDamage}${paid && ` ${paid}.`}` } };
+      text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), tail.slice(2), why].filter(Boolean).join("; ") && ` (${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), tail.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. ${waits}${unpaid}${strong20.note}${beamText}${luckyDamage}${paid && ` ${paid}.`}` } };
   }
   const l = land(s, on, parts.map((p) => ({ amount: p.r.total, type: p.type })), rng, { crit, knockOut: input.knockOut, by });
   // Fire Shield: a melee attack roll from within 5 ft makes the shield erupt on the attacker
-  const meleeRoll = !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee);
   const retort = (meleeRoll && near ? retaliate(s, by, on, rng) : "") + drain(s, on, l.dealt, parts.map((x) => ({ amount: x.r.total, type: x.type })), atk.lowersMax); // Fire Shield; Life Drain
   if (!off && !outside && /unarmed strike/i.test(atk.name)) turn.unarmed = on.id; // Punch and Grab can follow it
+  if (!off && /unarmed strike/i.test(atk.name)) turn.fist = on.id; // Quivering Palm can follow any of them (focus.ts)
   if (!off && melee) turn.lastHit = { ...(great ? { great: true as const } : {}), by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}), ...(input.knockOut ? { knockOut: true } : {}) }; // a smite can follow it (smite.ts)
-  // Knock Out is rolled last: an Unconscious target would fail a Trip's save unrolled
-  const struck = cunning ? [...wants].sort((a, b) => Number(a === "knockout") - Number(b === "knockout")).map((k) => strike(s, by, on, k, rng)).join("")
-    : wants.length ? ` Cunning Strike not applied: it needs this hit's Sneak Attack, with at least the ${price}d6 it costs.` : "";
-  let mastery = (brutal ? blows(s, by, on, brutal) : "") + (input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng)) + struck + hitRider(s, cast.def, by, on, l.dealt) + hitRiders(s, by, on, atk, { charged: input.charged, crit }, rng);
-  if (atk.mastery === "Cleave" && !input.cleave && !off && turn.cleave !== "used") {
-    if (atk.mod === undefined) mastery = ` Cleave not applied: ${atk.name} has no mod in the scene.`;
-    else {
-      turn.cleave = { from: [...(turn.cleave?.attack === atk.name ? turn.cleave.from : []), on.id], attack: atk.name }; // Extra Attack's hits each count
-      mastery = ` Cleave: ${by.name} can make one more ${atk.name} attack roll on a second creature within 5 ft of ${on.name} (attack with cleave: true).`;
-    }
-  }
+  let mastery = followHit(s, by, on, atk, l.dealt, { ...(cunning ? { cunning: wants } : {}), ...(brutal ? { brutal } : {}), ...(input.cleave ? { cleave: true as const } : {}) }, rng) + unpaid + hitRider(s, cast.def, by, on, l.dealt, input.level) + hitRiders(s, by, on, atk, { charged: input.charged, crit }, rng); // (C22) a stat block's riders
+  mastery = (!input.cleave && !off ? cleaveOffer(by, on, atk, turn) : undefined) ?? mastery;
   const head = [lk.text.slice(2), h.text.slice(2), bi.text.slice(2), tail.slice(2), why].filter(Boolean).join("; ");
   const text = `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${head && ` (${head})`}. Damage: ${dice}. ` +
     `${l.text}${retort}${mastery}${strong20.note}${beamText}${luckyDamage}${paid && ` ${paid}.`}`;

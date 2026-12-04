@@ -20,7 +20,8 @@ import { spendFocus } from "./focus.ts";
 import { apotheosis, rollEmpowered, spendMeta, transmuted, incarnate } from "./metamagic.ts";
 import { fate, fateHolder, pierces } from "./boons.ts";
 import { might, stroke, strokeRefused } from "./capstones.ts";
-import { castAt, castSave, failRider, spellThrow, winRider } from "./spells.ts";
+import { ONCE_A_TURN, castAt, castSave, failRider, spellThrow, winRider } from "./spells.ts";
+import { PALM, thrown } from "./gear.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
 import { boost, boostRefused } from "./boosts.ts";
 import { boosted, fixSave } from "./fixed.ts";
@@ -67,7 +68,7 @@ function rescued(s: Scene, on: Combatant, dc: number, was: Thrown, rng: Rng, o: 
  * Restrained: Disadvantage on DEX saves; Magic Resistance: Advantage on a spell's; Danger Sense: Advantage on DEX saves unless it can't act;
  * its effects (lasting.ts): Bless's and Bane's dice, Haste's and Dodge's Advantage; cover on DEX saves; Exhaustion -2 per level. No save bonus in
  * the scene rolls +0, and the text says so. Legendary Resistance, while it has a use, turns a failure into a success. ponytail: it's spent on any
- * failure that changes something (resolveSave's keep); a DM may keep it for a bigger save, add a choice when an app asks */
+ * failure that changes something, unless the call keeps it (resolveSave's keep: nothing to change, or keepLegendary names the creature) */
 export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number, rng: Rng, o: ThrowOpts = {}): Thrown | { error: string } {
   const a = ability.toUpperCase(), cond = ability === "str" || ability === "dex" ? AUTO_FAIL.find((k) => has(on.conditions, k)) : undefined, auto = o.careful ? undefined : cond ? title(cond) : o.fails; // Careful Spell beats an automatic failure
   let r: Thrown, reroll: Reroll | undefined, kept = 0; // kept: the d20 of the roll that stands (Stroke of Luck turns it)
@@ -107,6 +108,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
       const again = reroll(on.level);
       r = { ...again, text: `${r.text}; Indomitable (+${on.level}, ${on.indomitable} left): ${again.text}` };
     }
+    else if (!saved && o.indomitable && !o.moot) r = { ...r, text: `${r.text}; Indomitable: no use left, no reroll` }; // (C21) said, not passed over
   }
   endLasting(s, (l) => l.on === on.id && l.next === "save"); // Staggering Blow: only the next one, rolled or not
   if (!r.saved && !o.moot && reroll) r = rescued(s, on, dc, r, rng, o, reroll);
@@ -160,6 +162,8 @@ export interface SaveInput {
   countered?: "action" | "bonus" | "reaction";
   /** the damage taken lowers the HP maximum, whether or not the save succeeds (Draining Kiss; for the Wight's Life Drain give half: false); a damage type: that type's only */
   lowersMax?: boolean | string;
+  /** targets with Legendary Resistance that choose not to spend it on this save ("it can choose to succeed instead") */
+  keepLegendary?: string[];
 }
 /** one target's save: damage: its share before and after its defenses; conditions: the ones a failure gave it (none when immune or already in them) */
 export interface TargetSave {
@@ -225,11 +229,27 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   for (const x of input.cover ?? []) { const on = pick(x.target, "cover"); if ("error" in on) return on; covers.set(on.id, x.cover); }
   for (const x of input.rolls ?? []) { const on = pick(x.target, "a player's roll"); if ("error" in on) return on; const unplayed = notPlayer(s, on); if (unplayed) return unplayed; faces.set(on.id, x.d20); }
   for (const x of input.inspired ?? []) { const on = pick(x, "a Bardic Inspiration die"); if ("error" in on) return on; }
-  for (const x of input.indomitable ?? []) { const on = pick(x, "Indomitable"); if ("error" in on) return on; }
+  // (C21) Indomitable asked of a creature that can't have it is refused, not passed over: none in the scene, or no Fighter level to add. One
+  // with its uses spent rolls on, and the text says no reroll was made (it is asked before the roll, so a spent Fighter isn't an error)
+  for (const x of input.indomitable ?? []) {
+    const on = pick(x, "Indomitable");
+    if ("error" in on) return on;
+    if (on.indomitable === undefined) return { error: `${on.name} has no Indomitable (indomitable, its uses, in the scene): leave it out of indomitable.` };
+    if (!on.level) return { error: `Indomitable adds ${on.name}'s Fighter level to the new roll: it has no level in the scene.` };
+  }
+  const keepers: Combatant[] = [];
+  for (const x of input.keepLegendary ?? []) { const on = pick(x, "keepLegendary"); if ("error" in on) return on; keepers.push(on); }
   for (const x of input.heroic ?? []) { const on = pick(x, "Heroic Inspiration"); if ("error" in on) return on; }
   if (input.escape !== undefined && !input.conditions?.some((k) => k.trim().toLowerCase() === "grappled")) return { error: "escape is a grapple's escape DC: Grappled goes among the conditions." };
   const lasts = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds || input.escape !== undefined), by = input.by ? find(s, input.by) : undefined;
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
+  // (C21) "A creature makes this save only once per turn": Spirit Guardians and the other spells that say it (spells.ts ONCE_A_TURN), by caster,
+  // spell and creature. ponytail: kept on a tracked turn and with by (the count lives on the turn); untracked play has no turn to count in
+  if (by && s.turn?.tracked && ONCE_A_TURN.includes(input.source?.trim().toLowerCase() ?? "")) {
+    const key = (on: Combatant) => `${by.id}:${input.source!.trim().toLowerCase()}:${on.id}`, again = ons.find((on) => s.turn!.saved?.includes(key(on)));
+    if (again) return { error: `${again.name} has made its save against ${input.source!.trim()} this turn: a creature makes that save only once per turn (when it enters the area or the area comes onto it, or when it ends its turn there). Name the others, or wait for the next turn.` };
+    s.turn.saved = [...(s.turn.saved ?? []), ...ons.map(key)];
+  }
   if (lasts && (!by || !input.source)) return { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds, escape) needs by (its caster) and source (the spell's name)." };
   // casting a spell, concentrating or using Channel Divinity takes a creature that can act. Another effect with a source may outlast it (a death
   // burst, a lingering aura). ponytail: so a monster's own ability forced while it can't act is the app's to refuse
@@ -323,8 +343,15 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
       else if (!going && !def && input.concentration && slot.text) castOwn = level;
     }
   }
-  // Stunning Strike: a Monk with Focus Points in the scene spends one, once a turn
+  // (C21) thrown gear and Quivering Palm's end: one of the Attack action's attacks, against the thrower's or the Monk's own DC (gear.ts)
   let focused = "";
+  if ((def?.gear && by) || def?.name === PALM) { // (gear with no thrower is a hazard's or a trap's: the call's DC, no attack counted)
+    const g = thrown(s, def.name, by, ons[0]!, asked.extraAction);
+    if ("error" in g) return g;
+    input.dc = g.dc;
+    focused = g.text;
+  }
+  // Stunning Strike: a Monk with Focus Points in the scene spends one, once a turn
   if (by?.focus && def?.name === "Stunning Strike") {
     const own = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined;
     if (own?.stunned) return { error: "Stunning Strike is once a turn." };
@@ -353,7 +380,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     rolled = rolls.map((r, i) => ({ type: types[i]!, r }));
   }
   catch (e) { return { error: `${(e as Error).message}: give dice as "8d6" or "2d10+4".` }; }
-  const potent = def?.level === 0 && !!input.damage?.length && has(by?.traits, "potent cantrip"); // half on a success
+  const potent = def?.level === 0 && !def.feature && !!input.damage?.length && has(by?.traits, "potent cantrip"); // half on a success
   const half = potent || (input.half ?? true), parts = rolled.map((p) => ({ type: p.type, amount: p.r.total })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
   const saves: TargetSave[] = [], lines: string[] = [turnStart.trim(), ...fixed.notes, cast.text.trim(), slotted, meta?.text, focused,meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
   // a concentration spell's later call (a creature entering the Web) continues it; another spell replaces it
@@ -391,6 +418,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   for (const on of ons) {
     const pressed = (meta?.has("heightened") && on === first) || marked === on.id;
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
+    if (def?.only && !def.only.includes(on.type?.trim().toLowerCase() ?? "")) { lines.push(`${def.name} does nothing to ${on.name}: it harms only a ${def.only.join(" or ")}${on.type ? "" : " (no type in the scene)"}.`); continue; }
     // Sanctuary (wards.ts): a damaging spell aimed at the warded creature asks its caster's WIS save first; an area never does. ponytail: the
     // aimed spells are the table's own with targets (a damaging spell it doesn't know doesn't ask: an `aimed` flag would), and a failure loses
     // the spell on that creature with no new target (`instead` here, as attack has)
@@ -403,7 +431,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     // a rider that would change something (Moonbeam's only a shape-shifted creature)
     const rides = !!def?.fail && (def.fail !== "revert" || !!(s.lasting ?? []).some((l) => l.on === on.id && l.was));
     const lands = tired || wants.some((k) => !has(armored(s, on, by).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase()));
-    const t = saveThrow(s, on, input.ability, input.dc, rng, { stroke: struck.includes(on), ...(seer && on === fatedOn ? { fate: { holder: seer, penalty: input.fatePenalty } } : {}), darkLuck: lucky.includes(on), survivor: tough.includes(on), charm: song, against: wants, spell: magic, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: !lands && !rides && hurts(share(false)) === hurts(share(true)),
+    const t = saveThrow(s, on, input.ability, input.dc, rng, { stroke: struck.includes(on), ...(seer && on === fatedOn ? { fate: { holder: seer, penalty: input.fatePenalty } } : {}), darkLuck: lucky.includes(on), survivor: tough.includes(on), charm: song, against: wants, spell: magic, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: keepers.includes(on) || (!lands && !rides && hurts(share(false)) === hurts(share(true))),
       moot: (parts.length > 0 || wants.length > 0 || tired) && !lands && !rides && hurts(share(false)) === hurts(share(true)),
       inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), heroic: (input.heroic ?? []).some((x) => find(s, x) === on),
       ...(care ? { succeeds: "Careful Spell", careful: true } : {}), ...spellThrow(def, on), ...(pressed ? { dis: ["Heightened Spell: Disadvantage", ...(spellThrow(def, on).dis ?? [])] } : {}) });

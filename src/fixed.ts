@@ -148,7 +148,12 @@ export function fixSave(s: Scene, req: SaveInput): FixedSave | { error: string }
   const casting = (!!def && !def.feature) || !!req.spell || req.level !== undefined || !!req.bonus || /^channel divinity$/i.test(req.source?.trim() ?? "");
   const own = f && f.dc !== "spell" ? f.dc : def?.name === "Stunning Strike" ? "wis" : undefined;
   let dc = req.dc;
-  if (own && by) {
+  // (C21) thrown gear and Quivering Palm's end: the thrower's or the Monk's own DC, set by saves.ts (gear.ts) whatever the call says, so none is asked for here
+  const gear = (!!def?.gear && !!by) || def?.name === "Quivering Palm";
+  if (gear) {
+    if (req.notSheet) return { error: `${def!.name}'s DC is its user's own (8 + modifier + Proficiency Bonus): notSheet is for a spell from an item or a second spellcasting ability.` };
+    dc ??= 0;
+  } else if (own && by) {
     const n = abilityDc(by, own);
     if (n !== undefined && dc !== undefined && dc !== n) notes.push(`${by.name}'s ${f?.name ?? def!.name} DC is ${n} (8 + ${own.toUpperCase()} + Proficiency Bonus): the ${dc} given is not used.`);
     dc = n ?? dc;

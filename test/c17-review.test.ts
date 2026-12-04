@@ -15,7 +15,7 @@ test("a Boon of Fate penalty that can't turn an Indomitable Might save leaves it
 });
 
 test("Beast Spells: the Druid's own spell attacks stay in the form, and its attacks come back after it", async () => {
-  const p = play(set(fight(), "pc", { wild: { level: 18, left: 4 } }), faces([15, 20], [6, 10]));
+  const p = play(set(fight(), "pc", { wild: { level: 18, left: 4 } }), faces([15, 20], [6, 10], [6, 10])); // (C21) a level 9 caster's Fire Bolt is 2d10
   await p.call("wild_shape", { who: "Tomas", beast: "Wolf" });
   assert.deepEqual(c(p.m.scene, "pc").attacks!.map((a) => a.name), ["Bite", "Fire Bolt"]);
   const bolt = await p.call("attack", { attacker: "Tomas", attack: "Fire Bolt", target: "Orc" });
@@ -53,7 +53,7 @@ test("Arcane Apotheosis on Seeking and Empowered frees Empowered", async () => {
   const s = set(fight(), "pc", { traits: ["Arcane Apotheosis"], sorcery: { left: 5, max: 5 }, metamagic: ["Seeking", "Empowered"] });
   s.lasting = [{ name: "Innate Sorcery", by: "pc", on: "pc", left: 10 }];
   s.turn = { actor: "pc" };
-  const p = play(s, faces([15, 20], [6, 10])), out = await p.call("attack", { attacker: "Tomas", attack: "Fire Bolt", target: "Orc", metamagic: ["seeking", "empowered"] });
+  const p = play(s, faces([15, 20], [6, 10], [6, 10])), out = await p.call("attack", { attacker: "Tomas", attack: "Fire Bolt", target: "Orc", metamagic: ["seeking", "empowered"] }); // (C21) 2d10 at level 9
   assert.match(String(out.text), /Empowered Spell: free \(Arcane Apotheosis\)/);
   assert.equal(c(p.m.scene, "pc").sorcery!.left, 5, "Seeking, never used on a hit, cost nothing");
 });

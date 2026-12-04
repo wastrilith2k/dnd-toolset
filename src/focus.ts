@@ -1,18 +1,34 @@
 // A Monk's Focus Points (2024): Flurry of Blows, Patient Defense and Step of the Wind, each a Bonus Action (Stunning Strike's point is save's,
-// Martial Arts' strike attack's). Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
+// Martial Arts' strike attack's, Deflect Attacks' redirect react's), and Quivering Palm's four after an Unarmed Strike hits. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { cantAct, title } from "./conditions.ts";
+import { cantAct, has, title } from "./conditions.ts";
 import { takeBonus } from "./economy.ts";
 import { resolveEffect } from "./lasting.ts";
 import { beginTurn, find, names } from "./scene.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
-export type FocusUse = "flurry" | "patient_defense" | "step_of_the_wind";
-const NAMES: Record<FocusUse, string> = { flurry: "Flurry of Blows", patient_defense: "Patient Defense", step_of_the_wind: "Step of the Wind" };
-/** spend: Patient Defense and Step of the Wind with a Focus Point (Flurry of Blows always takes one) */
-export interface FocusInput { who: string; use: FocusUse; spend?: boolean }
+export type FocusUse = "flurry" | "patient_defense" | "step_of_the_wind" | "quivering_palm";
+const NAMES: Record<FocusUse, string> = { flurry: "Flurry of Blows", patient_defense: "Patient Defense", step_of_the_wind: "Step of the Wind", quivering_palm: "Quivering Palm" };
+/** spend: Patient Defense and Step of the Wind with a Focus Point (Flurry of Blows always takes one); target: Quivering Palm's creature */
+export interface FocusInput { who: string; use: FocusUse; spend?: boolean; target?: string }
+
+/** Quivering Palm (Warrior of the Open Hand, level 17: the trait): "When you hit a creature with an Unarmed Strike, you can expend 4 Focus
+ * Points to start these imperceptible vibrations", in one creature at a time. No action of its own: it rides the hit (turn.fist, which
+ * attack and react set). Ending them is save's (source "Quivering Palm": gear.ts); ending them harmlessly is the end tool's.
+ * ponytail: the vibrations' days (the Monk's level) aren't counted, and a strike off the Monk's own turn can't start them (no turn to read) */
+function palm(s: Scene, c: Combatant, target: string | undefined): Outcome<FocusResult> {
+  if (!has(c.traits, "quivering palm")) return { error: `${c.name} has no Quivering Palm (the trait).` };
+  const on = target === undefined ? undefined : find(s, target);
+  if (!on) return { error: target === undefined ? "Quivering Palm takes target: the creature the Unarmed Strike just hit." : `No combatant "${target}". In the scene: ${names(s)}.` };
+  if (s.turn?.actor !== c.id || s.turn.fist !== on.id) return { error: `Quivering Palm follows a hit with an Unarmed Strike: ${c.name}'s Unarmed Strike hasn't hit ${on.name} this turn.` };
+  if (c.focus!.left < 4) return { error: `Quivering Palm takes 4 Focus Points: ${c.name} has ${c.focus!.left}.` };
+  c.focus!.left -= 4;
+  const old = (s.lasting ?? []).filter((l) => l.name === "Quivering Palm" && l.by === c.id);
+  s.lasting = [...(s.lasting ?? []).filter((l) => !old.includes(l)), { name: "Quivering Palm", by: c.id, on: on.id }];
+  return { scene: s, result: { who: c.name, use: "quivering_palm", left: c.focus!.left, text: `Quivering Palm: ${c.name} sets the vibrations in ${on.name}${old.length ? " (the earlier ones end: one creature at a time)" : ""}. Ending them (save with source "Quivering Palm" and by, in place of one attack or as its action) makes it roll a CON save: 10d12 Force, half on a success. 4 Focus Points spent, ${c.focus!.left} left.` } };
+}
 export interface FocusResult { who: string; use: FocusUse; left: number; text: string }
 
 /** a Focus Point of c's spent (mutates c), or why it can't be. text: " 1 Focus Point spent, 1 left." */
@@ -35,6 +51,8 @@ export function resolveFocus(scene: Scene, input: FocusInput, rng: Rng = Math.ra
   if (!c.focus) return { error: `${c.name} has no Focus Points in the scene (focus).` };
   const stuck = cantAct(c);
   if (stuck) return { error: `${c.name} is ${title(stuck)}: it can't act.` };
+  if (input.use === "quivering_palm") return palm(s, c, input.target);
+  if (input.target !== undefined) return { error: "target is Quivering Palm's: the creature the Unarmed Strike hit." };
   if (s.turn?.tracked && s.turn.actor !== c.id) return { error: `It's not ${c.name}'s turn: ${name} is a Bonus Action.` };
   const began = !s.turn?.tracked && s.turn?.actor !== c.id ? beginTurn(s, c.id, rng) : "";
   if (!s.turn) return { error: "No turn to act in." };

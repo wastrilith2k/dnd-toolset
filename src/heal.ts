@@ -6,7 +6,7 @@ import { rollPart, scale } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { revive } from "./death.ts";
-import { takeBonus, takeMagic } from "./economy.ts";
+import { legendaryOf, takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { castAs } from "./cast.ts";
 import { heldLevel } from "./ready.ts";
@@ -47,7 +47,7 @@ export const HEALS: Record<string, Heal> = {
  * Second Wind), amount (a number: Lay on Hands). temp: temporary HP instead (dice or amount; a temp spell is one already). source names it */
 /** by: who casts a healing spell (refused while it can't cast: Rage, Wild Shape) or uses a potion. With it, Healing Word, Mass Healing Word
  * and a potion take its Bonus Action; leave it out for a feature */
-export interface HealInput { /** the typed mod is an item's own or a second spellcasting ability's, used instead of the sheet's (sheet.ts) */ notSheet?: NotSheet; /** Preserve Life: each target's share, in order */ split?: number[]; /** take the new temporary HP even when they're fewer */ replaceTemp?: boolean; targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string; extraAction?: boolean; free?: boolean; cure?: string | string[] }
+export interface HealInput { /** the typed mod is an item's own or a second spellcasting ability's, used instead of the sheet's (sheet.ts) */ notSheet?: NotSheet; /** Preserve Life: each target's share, in order */ split?: number[]; /** take the new temporary HP even when they're fewer */ replaceTemp?: boolean; targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string; extraAction?: boolean; free?: boolean; /** a legendary action of by's (economy.ts), as attack's */ legendaryAction?: boolean; cure?: string | string[] }
 export interface HealResult { source: string; rolled: number; dice: string; healed: { target: string; amount: number; hp: number; tempHp?: number; up?: true }[]; text: string }
 
 /** the heal, rolled once for all its targets: each regains HP up to its maximum (a dying one wakes), or temporary HP that stay only when higher.
@@ -82,9 +82,11 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
   const down = by && spell ? cantAct(by) : undefined; // casting, or drinking
   if (down) return { error: `${by!.name} is ${title(down)}: it can't act.` };
   // ponytail: Prayer of Healing's 10 minutes is said, not refused (a tracked turn can outlast its fight, and the library can't tell)
-  const taken = by && h?.bonus ? takeBonus(s, by, h.name, input.free) : undefined; // Healing Word, a potion
+  const lg = input.legendaryAction ? legendaryOf(s, by) : undefined, pass = input.free || input.legendaryAction; // (C21) a legendary action pays for the turn's part
+  if (lg) return lg;
+  const taken = by && h?.bonus ? takeBonus(s, by, h.name, pass) : undefined; // Healing Word, a potion
   if (taken) return taken;
-  const acted = by && h?.level && !h.bonus && !h.minute ? takeMagic(s, by, h.name, input.extraAction, input.free) : undefined; // a healing spell
+  const acted = by && h?.level && !h.bonus && !h.minute ? takeMagic(s, by, h.name, input.extraAction, pass) : undefined; // a healing spell
   if (acted) return acted;
   const slot = by && h?.level ? castSlot(s, by, h.name, level, rng, input.free, h.level) : { text: "" };
   if ("error" in slot) return slot;
@@ -114,7 +116,7 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
     if (feature && (usesOf(by, feature) || ["lay on hands", "second wind", "divine spark", "channel divinity"].includes(feature))) return { error: `level is a spell slot's: ${input.source!.trim()} is a feature, which spends its own uses. Leave level out.` };
     const stuck = cantAct(by);
     if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
-    const cast = castAs(s, by, input.source?.trim() || "a healing spell", input.level, "action", rng, { extra: input.extraAction, free: input.free });
+    const cast = castAs(s, by, input.source?.trim() || "a healing spell", input.level, "action", rng, { extra: input.extraAction, free: input.free, pass: input.legendaryAction });
     if ("error" in cast) return cast;
     used = cast.text;
   }

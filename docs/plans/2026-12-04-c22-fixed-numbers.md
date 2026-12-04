@@ -85,3 +85,14 @@ A number the rules fix is read from the sheet or a table, never from the call.
 5. Also: a Breath Weapon with no `breath` takes only acid, cold, fire, lightning or poison; Aura of Protection says when a typed `mod` isn't used.
 6. Not taken: Empowered Evocation's school and Elemental Affinity's type (no school or ancestry in the tables: Q111); a Giant Spider's Web resolving as the spell (the save table is read by name in `saves.ts`, C21's file); a rider's grapple outliving its form; per-class levels (Q102: a Fighter 2 / Wizard 5's Second Wind reads level 7); `notSheet` on `smite`.
 
+## 9. Merged with C21 (origin/main bfcf8e7)
+
+Both batches' behaviour is kept; `test/c21-c22.test.ts` runs the crossings.
+
+- A hit the tool holds by itself (C21) carries its stat block's riders (C22): `pending.ts` applies `hitRiders` after `followHit` when the hit lands (by `react`, or by `startTurn`), with `PendingHit.charged`; a reaction that turns it into a miss applies none (Graze's damage still lands).
+- A Cleave offer replaces the mastery text as before, and with it a rider's (a weapon with Cleave has no stat block rider).
+- Thrown gear and Quivering Palm keep C21's own DC: `fixSave` asks for no `dc` and doesn't read `spellDc` for them, and refuses `notSheet` there.
+- An attack cantrip rolls its caster's level's dice (C21); `damage` under its name is refused (C22).
+- The playtest: C22's sheet levels made Rage and Bardic Inspiration succeed more often, which starved two paths (Lay on Hands' cure; a Short Rest's return with `back` unset): each has a move of its own now. Nothing was removed from `PATHS`.
+- Coverage recounted from the rows: 365 tool, 138 generic, 108 app, 666 rows, 298 run.
+

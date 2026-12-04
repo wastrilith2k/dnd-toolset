@@ -8,6 +8,7 @@ import { kill } from "./death.ts";
 import { metaName } from "./metamagic.ts";
 import { armored, bearing, endConcentration, endLasting, entry, reveal } from "./lasting.ts";
 import { find, lowerMax } from "./scene.ts";
+import { acidLater } from "./later.ts";
 import type { SaveInput } from "./saves.ts";
 import type { Ability, Attack, Combatant, Damage, Lasting, Scene } from "./types.ts";
 
@@ -31,15 +32,18 @@ interface SaveSpell {
   // burst: the save half of a spell that also makes an attack (Ice Knife): one casting
   burst?: true;
   until?: "start"; rounds?: number; repeat?: true; hurtEnds?: true; conc?: true; noCover?: true; dis?: string; fails?: string; reaction?: true;
-  fail?: "mock" | "flee" | "push" | "dust" | "revert" | "drain" | "counter"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
+  fail?: "mock" | "flee" | "push" | "dust" | "revert" | "drain" | "counter" | "acid" | "burn" | "oil" | "net"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
+  // gear: thrown adventuring gear, one of the Attack action's attacks against its thrower's DC (gear.ts); only: the creature types it harms
+  // (Holy Water); big: a Huge or larger creature succeeds (a Net)
+  gear?: true; only?: string[]; big?: true;
   // area: the spell stays with no one held in it; types: the damage types its caster chooses between (the first by default)
   area?: true; types?: string[];
 }
 
 const d = (dice: string, type: string, per?: string): Part => ({ dice, type, ...(per ? { per } : {}) });
 
-// ponytail: Vitriolic Sphere's later 5d4, Harm's lower HP maximum and Dragon's Breath (its type is the caster's choice: give damage) aren't the
-// table's; Sleep's two saves and Blindness/Deafness's choice go through save's conditions
+// ponytail: Dragon's Breath (its type is the caster's choice: give damage) isn't the table's; Sleep's two saves and Blindness/Deafness's choice
+// go through save's conditions
 export const SAVE_SPELLS: Record<string, SaveSpell> = {
   "acid splash": { name: "Acid Splash", level: 0, ability: "dex", damage: [d("1d6", "acid")], half: false },
   "sacred flame": { name: "Sacred Flame", level: 0, ability: "dex", damage: [d("1d8", "radiant")], half: false, targets: 1, noCover: true },
@@ -66,7 +70,7 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
   "spirit guardians": { name: "Spirit Guardians", level: 3, ability: "wis", damage: [d("3d8", "radiant", "1d8")], conc: true, types: ["radiant", "necrotic"] },
   "blight": { name: "Blight", level: 4, ability: "con", damage: [d("8d8", "necrotic", "1d8")], targets: 1, fails: "plant" },
   "ice storm": { name: "Ice Storm", level: 4, ability: "dex", damage: [d("2d10", "bludgeoning", "1d10"), d("4d6", "cold")] },
-  "vitriolic sphere": { name: "Vitriolic Sphere", level: 4, ability: "dex", damage: [d("10d4", "acid", "2d4")] },
+  "vitriolic sphere": { name: "Vitriolic Sphere", level: 4, ability: "dex", damage: [d("10d4", "acid", "2d4")], fail: "acid" },
   "cone of cold": { name: "Cone of Cold", level: 5, ability: "con", damage: [d("8d8", "cold", "1d8")] },
   "flame strike": { name: "Flame Strike", level: 5, ability: "dex", damage: [d("5d6", "fire", "1d6"), d("5d6", "radiant", "1d6")] },
   "chain lightning": { name: "Chain Lightning", level: 6, ability: "dex", damage: [d("10d8", "lightning")], targets: 4, more: true },
@@ -78,25 +82,42 @@ export const SAVE_SPELLS: Record<string, SaveSpell> = {
   "fire storm": { name: "Fire Storm", level: 7, ability: "dex", damage: [d("7d10", "fire")] },
   "sunburst": { name: "Sunburst", level: 8, ability: "con", damage: [d("12d6", "radiant")], conditions: ["Blinded"], rounds: 10, repeat: true },
   "meteor swarm": { name: "Meteor Swarm", level: 9, ability: "dex", damage: [d("20d6", "fire"), d("20d6", "bludgeoning")] },
+  // (C21) a Monk's Quivering Palm, ended (gear.ts), and the gear thrown in place of one of the Attack action's attacks: features, no slot
+  "quivering palm": { name: "Quivering Palm", level: 0, feature: true, ability: "con", damage: [d("10d12", "force")], targets: 1 },
+  "acid": { name: "Acid", level: 0, feature: true, gear: true, ability: "dex", damage: [d("2d6", "acid")], half: false, targets: 1 },
+  "alchemist's fire": { name: "Alchemist's Fire", level: 0, feature: true, gear: true, ability: "dex", damage: [d("1d4", "fire")], half: false, targets: 1, fail: "burn" },
+  "holy water": { name: "Holy Water", level: 0, feature: true, gear: true, ability: "dex", damage: [d("2d8", "radiant")], half: false, targets: 1, only: ["fiend", "undead"] },
+  "net": { name: "Net", level: 0, feature: true, gear: true, ability: "dex", targets: 1, conditions: ["Restrained"], fail: "net", big: true },
+  "oil": { name: "Oil", level: 0, feature: true, gear: true, ability: "dex", targets: 1, fail: "oil" },
 };
+
+/** the spells whose text says "A creature makes this save only once per turn" (an emanation or an area that asks its save when a creature
+ * enters it and when it ends its turn there), the table's own and those save takes dice for: saves.ts keeps the count */
+export const ONCE_A_TURN = ["black tentacles", "blade barrier", "cloudkill", "conjure animals", "conjure celestial", "conjure woodland beings", "incendiary cloud", "insect plague", "moonbeam", "spirit guardians", "wall of thorns"];
 
 /** an attack spell. level: its lowest slot (0: a cantrip); per: what each slot level above it adds to its first damage part; rays: its rays at its
  * lowest level, one more a slot level above (each its own attack call, counted as beams); beams: its beams grow with its caster's level
- * (Eldritch Blast); hit: its rider on a hit */
-interface AttackSpell { /** a melee spell attack (touch): within 5 ft unless the call says not */ melee?: true; name: string; level: number; per?: string; rays?: number; beams?: true; conc?: true; hit?: "guiding" | "chill" | "sickness" | "shock" | "frost" | "vampiric"; burst?: true }
+ * (Eldritch Blast); hit: its rider on a hit; miss: half its damage on a miss (Acid Arrow); leaps: a pair on its damage dice sends it on to
+ * another creature (Chromatic Orb: attack.ts) */
+interface AttackSpell { /** a melee spell attack (touch): within 5 ft unless the call says not */ melee?: true; name: string; level: number; per?: string; rays?: number; beams?: true; conc?: true; hit?: "guiding" | "chill" | "sickness" | "shock" | "frost" | "vampiric" | "acid" | "wisp"; burst?: true; miss?: "half"; leaps?: true }
 
-// ponytail: Acid Arrow's miss and later damage, Chromatic Orb's leap, Sorcerous Burst's exploding d8s and Starry Wisp's light are the DM's; a
-// cantrip's dice are the attacks list's (an app's sheet has them at the caster's level)
+// A cantrip's first damage part has its caster's level's number of dice (Cantrip Upgrade: castAttack), when the scene has the level.
+// ponytail: True Strike (a weapon's attack with the spell's extra dice) is its sheet's entry
 export const ATTACK_SPELLS: Record<string, AttackSpell> = {
   "chill touch": { name: "Chill Touch", melee: true, level: 0, hit: "chill" },
   "eldritch blast": { name: "Eldritch Blast", level: 0, beams: true },
+  "fire bolt": { name: "Fire Bolt", level: 0 },
+  "poison spray": { name: "Poison Spray", level: 0 },
+  "produce flame": { name: "Produce Flame", level: 0 },
   "ray of frost": { name: "Ray of Frost", level: 0, hit: "frost" },
   "shocking grasp": { name: "Shocking Grasp", melee: true, level: 0, hit: "shock" },
-  "chromatic orb": { name: "Chromatic Orb", level: 1, per: "1d8" },
+  "sorcerous burst": { name: "Sorcerous Burst", level: 0 },
+  "starry wisp": { name: "Starry Wisp", level: 0, hit: "wisp" },
+  "chromatic orb": { name: "Chromatic Orb", level: 1, per: "1d8", leaps: true },
   "ice knife": { name: "Ice Knife", level: 1, burst: true },
   "guiding bolt": { name: "Guiding Bolt", level: 1, per: "1d6", hit: "guiding" },
   "ray of sickness": { name: "Ray of Sickness", level: 1, per: "1d8", hit: "sickness" },
-  "acid arrow": { name: "Acid Arrow", level: 2, per: "1d4" },
+  "acid arrow": { name: "Acid Arrow", level: 2, per: "1d4", hit: "acid", miss: "half" },
   "scorching ray": { name: "Scorching Ray", level: 2, rays: 3 },
   "spiritual weapon": { name: "Spiritual Weapon", level: 2, per: "1d8", conc: true },
   "vampiric touch": { name: "Vampiric Touch", melee: true, level: 3, per: "1d6", conc: true, hit: "vampiric" },
@@ -139,7 +160,7 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
   if (input.damageType && !def?.types) return { error: "damageType is for a spell whose caster chooses it (Spirit Guardians: radiant or necrotic); for any other, damage says its type." };
   if (!def) return input.ability ? { input: input as SaveInput & { ability: Ability }, text: "" } : { error: "Give the save's ability (ability), or a spell this tool knows by name as source: " + Object.values(SAVE_SPELLS).map((x) => x.name).join(", ") + "." };
   const by = input.by ? find(s, input.by) : undefined, given = !!input.damage?.length;
-  const needs = !def.level && !given && def.damage ? "level, which sets its dice" : "";
+  const needs = !def.level && !def.feature && !given && def.damage ? "level, which sets its dice" : "";
   if (!by && (input.by || needs)) return { error: input.by ? `No combatant "${input.by}".` : `${def.name} needs by: who casts it (its ${needs}).` };
   const lasts = !!(def.holds || def.until || def.rounds || def.repeat || def.hurtEnds);
   const skipped = by ? [] : [def.conc && "its concentration", lasts && "how long its failure lasts", def.reaction && "the caster's reaction"].filter(Boolean);
@@ -160,8 +181,8 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
   }
   let damage = input.damage;
   if (!given && def.damage) {
-    if (!def.level && by!.level === undefined) return { error: `${def.name}'s dice grow with its caster's level, and ${by!.name} has no level in the scene: give damage (at level 5, 2 of its dice).` };
-    const n = def.level ? level - def.level : tier(by!.level!) - 1;
+    if (!def.level && !def.feature && by!.level === undefined) return { error: `${def.name}'s dice grow with its caster's level, and ${by!.name} has no level in the scene: give damage (at level 5, 2 of its dice).` };
+    const n = def.feature ? 0 : def.level ? level - def.level : tier(by!.level!) - 1; // (a feature's dice, a flask's, are its own)
     const chosen = input.damageType?.trim().toLowerCase() ?? (running && by!.concentratingAt?.spell === def.name ? by!.concentratingAt.type : undefined);
     if (chosen && !def.types?.includes(chosen)) return { error: `${def.name}'s damageType is ${def.types!.join(" or ")}.` };
     damage = def.damage.map((p): Damage => ({ dice: scale(p.dice, def.level ? p.per : p.dice, n), type: chosen ?? p.type }));
@@ -183,6 +204,7 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
  * success for one that doesn't sleep (Sleep) */
 export const spellThrow = (def: SaveSpell | undefined, on: Combatant): { dis?: string[]; fails?: string; succeeds?: string } => ({
   ...(def?.sleeps && (has(on.traits, "trance") || has(on.immune, "exhaustion")) ? { succeeds: `${def.name}: it doesn't sleep` } : {}),
+  ...(def?.big && (on.size === "Huge" || on.size === "Gargantuan") ? { succeeds: `${def.name}: a Huge or larger creature` } : {}),
   ...(def?.dis && on.type?.trim().toLowerCase() === def.dis ? { dis: [`${def.name}: a ${def.dis} has Disadvantage`] } : {}),
   ...(def?.fails && on.type?.trim().toLowerCase() === def.fails ? { fails: `${def.name}: a ${def.fails} fails` } : {}),
 });
@@ -217,6 +239,18 @@ export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | 
       return endLasting(s, (l) => l.on === on.id && !!l.was);
     case "dust":
       return dropped ? ` ${on.name} is disintegrated into dust.${on.dead ? "" : kill(s, on)}` : "";
+    case "acid": // Vitriolic Sphere: 5d4 more at the end of its next turn (the slot's level adds to the first damage only)
+      return on.dead ? "" : acidLater(s, on, def.name, "5d4", "acid");
+    case "burn": // Alchemist's Fire: the Burning hazard, 1d4 Fire at the start of each of its turns until it is put out
+      if (on.dead) return "";
+      replace(s, { name: "Burning", by: on.id, on: on.id, tick: { dice: "1d4", type: "fire" } });
+      return ` ${on.name} is burning: 1d4 Fire at the start of each of its turns, until it takes an action to put the fire out (it has the Prone condition after) or is doused (end, what: "Burning").`;
+    case "oil": // covered in oil for 1 minute: the next Fire damage it takes deals 5 more (scene.ts land)
+      if (on.dead || !by) return "";
+      replace(s, { name: "Oil", by: by.id, on: on.id, left: 9, oil: true });
+      return ` ${on.name} is covered in oil for 1 minute: the next Fire damage it takes deals 5 more.`;
+    case "net":
+      return has(on.conditions, "restrained") ? ` It stays Restrained until it or a creature within 5 ft takes an action and makes a DC 10 Strength (Athletics) check (check with ends: "restrained", dc 10; end when another frees it or the net is destroyed: AC 10, 5 HP).` : "";
     default:
       return "";
   }
@@ -238,14 +272,18 @@ export function castAttack(atk: Attack, by: Combatant, level?: number): { atk: A
   const bad = slot(def.name, def.level, level, by);
   if (bad) return { error: bad };
   const n = (level ?? def.level) - def.level, out = { ...atk, damage: atk.damage.map((p, i) => (i || !def.per ? p : { ...p, dice: scale(p.dice, def.per, n) })) };
+  // Cantrip Upgrade: the first part's dice are the caster's level's number of them, whatever count the sheet gave (1d10 or 2d10 at level 5:
+  // 2d10). Without a level in the scene the sheet's dice stand; Eldritch Blast grows in beams instead
+  if (!def.level && !def.beams && by.level !== undefined && out.damage[0]) out.damage = out.damage.map((p, i) => (i ? p : { ...p, dice: p.dice.trim().replace(/^\d*(?=d\d)/, `${tier(by.level!)}`) }));
   if (def.rays) out.beams = def.rays + n;
   if (def.beams && atk.beams === undefined && by.level !== undefined) out.beams = tier(by.level);
   return { atk: out, def };
 }
 
-/** a table attack spell's rider on a hit that dealt dealt (mutates s): text */
-export function hitRider(s: Scene, def: AttackSpell | undefined, by: Combatant, on: Combatant, dealt: number): string {
+/** a table attack spell's rider on a hit that dealt dealt (mutates s): text. level: the slot it was cast with (Acid Arrow's later acid) */
+export function hitRider(s: Scene, def: AttackSpell | undefined, by: Combatant, on: Combatant, dealt: number, level?: number): string {
   if (!def?.hit) return "";
+  if (def.hit === "acid") return on.dead ? "" : acidLater(s, on, def.name, scale("2d4", "1d4", (level ?? def.level) - def.level), "acid");
   if (def.hit === "vampiric") {
     const back = Math.min(Math.floor(dealt / 2), by.maxHp - by.hp), block = bearing(s, by).find((l) => l.noHeal);
     if (by.hp <= 0 || back <= 0) return "";
@@ -274,6 +312,9 @@ export function hitRider(s: Scene, def: AttackSpell | undefined, by: Combatant, 
       return ` ${on.name} can't make Opportunity Attacks until the start of its next turn.`;
     case "frost":
       return ` ${on.name}'s Speed is 10 ft lower until the start of ${by.name}'s next turn.`;
+    case "wisp": // Starry Wisp: it sheds light and can't benefit from the Invisible condition
+      replace(s, { name: def.name, ...next, mods: { noInvisible: true } });
+      return ` ${on.name} sheds Dim Light in a 10 ft radius and can't benefit from the Invisible condition until the end of ${by.name}'s next turn.`;
   }
 }
 

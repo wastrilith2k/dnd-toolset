@@ -51,12 +51,12 @@ Part of the [coverage table](index.md): the status key is there. Magic items are
 | Rule | SRD line | Status | How |
 |---|---|---|---|
 | Potion of Healing (and Greater, Superior, Supreme) | 21632 | `tool` | `heal` `spell: "Potion of Healing"`: 2d4+2 (4d4+4, 8d4+8, 10d4+20), the Bonus Action with `by`; the app removes the potion [run] |
-| Acid, Alchemist's Fire, Holy Water (thrown in place of an attack) | 21407 | `generic` | `save` (DEX, DC 8 + DEX + PB) with the damage; that it replaces one attack isn't counted |
-| Alchemist's Fire: burning | 21417 | `generic` | `damage` 1d4 fire at the start of each turn until put out |
-| Oil | 21548 | `generic` | `damage` 5 fire when it burns |
+| Acid, Alchemist's Fire, Holy Water (thrown in place of an attack) | 21407 | `tool` | `save` by name with `by` (the thrower) and one target: one of the Attack action's attacks, DC 8 + DEX + Proficiency Bonus computed (`checks.dex`, `prof`), the damage and Holy Water's Fiend or Undead only [run] |
+| Alchemist's Fire: burning | 21417 | `tool` | a failed save leaves "Burning": 1d4 Fire at the start of each of its turns (`turn`), until `end` `what: "Burning"` (its action, or doused) [run] |
+| Oil | 21548 | `tool` | `save` `source: "Oil"` with `by`: a failure covers it for 1 minute, and the next Fire damage it takes from any tool deals 5 more [run] |
 | Poison, Basic | 21596 | `generic` | `save` (CON, DC 13) for 1d4 poison after the hit |
 | Antitoxin | 21933 | `generic` | `mode: "advantage"` on saves against Poisoned for an hour |
-| Net | 21536 | `generic` | `save` (DEX, Restrained); `check` `ends: "Restrained"` (DC 10 Athletics) frees it |
+| Net | 21536 | `tool` | `save` `source: "Net"` with `by`: one attack, the computed DC, Restrained on a failure, a Huge or larger creature succeeds; `check` `ends: "Restrained"` (DC 10 Athletics) frees it [run] |
 | Caltrops, Ball Bearings, Hunting Trap | 21614 | `generic` | `save` with `damage` and `conditions` |
 | Manacles, Chain, Rope, Lock | 21502 | `generic` | `check` against the item's DC |
 | Healer's Kit: Stable without a check | 21842 | `tool` | `check` `stabilize` with `kit`: Stable with no check, a listed use spent [run] |

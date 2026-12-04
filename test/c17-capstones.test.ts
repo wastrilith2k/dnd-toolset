@@ -134,7 +134,7 @@ test("Stealth Attack keeps Hidden only when its Sneak Attack paid the die", asyn
   assert.ok(!isHidden(miss.m.scene), "a miss");
   const held = play(hidden(), faces([10, 20], [12, 20], [2, 4], [3, 6], [3, 6], [3, 6]));
   assert.equal((await held.call("attack", { ...stab, cunning: "stealth", hold: true })).pending, true);
-  assert.ok(!isHidden(held.m.scene), "a held hit pays no Cunning Strike");
+  assert.ok(isHidden(held.m.scene), "(C21) a held hit carries its Cunning Strike: the Stealth Attack is paid, and Hidden stays");
   assert.match(String((await play(hidden({ traits: [] }), none).call("attack", { ...stab, cunning: "stealth" })).error), /Supreme Sneak/);
   const open = hidden();
   delete open.lasting;

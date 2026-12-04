@@ -40,7 +40,14 @@ export function endTurn(s: Scene, who: Combatant, rng: Rng): string {
     if (kept) { l.rage!.left -= 1; continue; }
     spent += ` ${l.name} ends on ${who.name}: ${l.rage!.left > 1 ? "no attack roll, forced save or Bonus Action extended it" : "10 minutes"}.${endLasting(s, (x) => x === l)}`;
   }
-  let text = spent + over.map((l) => ` ${l.name} ends on ${s.combatants.find((c) => c.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => over.includes(l));
+  // damage due at the end of this turn (Acid Arrow's and Vitriolic Sphere's later acid: later.ts), dealt as its effect ends
+  let acid = "";
+  for (const l of over.filter((x) => x.tick?.end && x.on === who.id)) {
+    if (!inPlay(who)) continue;
+    const r = rollPart(l.tick!.dice, rng), hit = land(s, who, [{ amount: r.total, type: l.tick!.type }], rng);
+    acid += ` ${l.name}: ${r.text} ${l.tick!.type}. ${hit.text}`;
+  }
+  let text = spent + acid + over.map((l) => ` ${l.name} ends on ${s.combatants.find((c) => c.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => over.includes(l));
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.repeat && !x.repeat.start)) if (s.lasting?.includes(l) && who.hp > 0) text += repeatSave(s, who, l, rng);
   return text;
 }
@@ -62,7 +69,7 @@ export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
     if (up) revive(who);
     text += ` ${l.name}: ${who.name} regains ${l.mend} HP: ${who.hp}/${who.maxHp}${up ? ", and wakes" : ""}.`;
   }
-  for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && (x.tick || x.repeat?.start))) {
+  for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && ((x.tick && !x.tick.end) || x.repeat?.start))) {
     if (!s.lasting?.includes(l) || !inPlay(who)) continue; // a dying creature burns too: a death save failure
     if (l.tick) {
       const r = rollPart(l.tick.dice, rng), hit = land(s, who, [{ amount: r.total, type: l.tick.type }], rng);
@@ -110,7 +117,8 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): 
   // (C20) a named actor out of order: the creatures still in play whose places are passed over get no turn, and the result says who
   const order = s.order ?? [], from = prev ? order.indexOf(prev.id) : -1, to = order.indexOf(who.id), skipped: string[] = [];
   // (C20 review) the fight's first turn, named: everyone before it in the order is passed over
-  if (!prev && to > 0) for (const id of order.slice(0, to)) { const gone = find(s, id); if (gone && inPlay(gone)) skipped.push(gone.name); }
+  // (C21) so is everyone before it when the only turn so far was an untracked attack's: no tracked turn has been taken yet
+  if ((!prev || !s.turn?.tracked) && to > 0) for (const id of order.slice(0, to)) { const gone = find(s, id); if (gone && inPlay(gone)) skipped.push(gone.name); }
   if (from >= 0 && to >= 0 && (from !== to || s.turn?.tracked)) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) {
     const gone = find(s, order[i]!);
     if (gone && inPlay(gone) && s.turn?.tracked) skipped.push(gone.name);

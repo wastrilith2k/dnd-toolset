@@ -80,11 +80,11 @@ const piercer = (more = {}) => set(fight(), "pc", { traits: ["Boon of Irresistib
 
 test("Boon of Irresistible Offense, Overcome Defenses: its Bludgeoning, Piercing and Slashing damage ignores Resistance", async () => {
   const tough = (more: Record<string, unknown>) => set(piercer(), "orc", more);
-  const p = play(tough({ resist: ["slashing", "fire"] }), faces([15, 20], [3, 6], [4, 6], [15, 20], [6, 10])), out = await p.call("attack", swing);
+  const p = play(tough({ resist: ["slashing", "fire"] }), faces([15, 20], [3, 6], [4, 6], [15, 20], [3, 10], [3, 10])), out = await p.call("attack", swing);
   assert.equal(c(p.m.scene, "orc").hp, 190);
   assert.match(String(out.text), /Resistance ignored: slashing/);
   await p.call("attack", { attacker: "Tomas", attack: "Fire Bolt", target: "Orc" });
-  assert.equal(c(p.m.scene, "orc").hp, 190 - 3, "fire is still resisted"); // Fire Bolt's 1d10 here: 6, halved
+  assert.equal(c(p.m.scene, "orc").hp, 190 - 3, "fire is still resisted"); // Fire Bolt's 2d10 here (C21: a level 9 caster's): 6, halved
   const stone = play(tough({ conditions: ["Petrified"] }), faces([15, 20], [15, 20], [3, 6], [4, 6]));
   await stone.call("attack", swing);
   assert.equal(c(stone.m.scene, "orc").hp, 190, "Petrified's Resistance too");

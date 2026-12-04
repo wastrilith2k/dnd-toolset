@@ -9,11 +9,11 @@ import type { Scene } from "./types.ts";
 export const TRAITS = [
   "Arcane Apotheosis", "Blindsight", "Bloodied Fury", "Boon of Combat Prowess", "Boon of Fate", "Boon of Irresistible Offense", "Boon of Spell Recall", "Brave", "Brutal Strike", "Countercharm",
   "Cunning Action", "Cutting Words", "Danger Sense", "Dark One's Own Luck", "Deflect Attacks", "Disciple of Life", "Disciplined Survivor", "Dwarven Resilience", "Eldritch Master", "Elemental Affinity", "Empowered Evocation",
-  "Eldritch Smite", "Elusive", "Evasion", "Feral Instinct", "Fey Ancestry", "Foe Slayer", "Font of Inspiration", "Grappler", "Great Weapon Fighting", "Halfling Luck", "Horde Breaker",
+  "Eldritch Smite", "Elusive", "Evasion", "Evergreen Wild Shape", "Feral Instinct", "Fey Ancestry", "Foe Slayer", "Font of Inspiration", "Grappler", "Great Weapon Fighting", "Halfling Luck", "Horde Breaker",
   "Immutable Form", "Improved Brutal Strike", "Improved Critical", "Indomitable Might", "Innate Sorcery", "Magic Resistance", "Magical Cunning", "Martial Arts", "Nimble Escape", "Overchannel",
-  "Pack Tactics", "Parry", "Peerless Skill", "Persistent Rage", "Potent Cantrip", "Potent Spellcasting", "Precise Hunter", "Preserve Life", "Relentless Hunter", "Relentless Rage", "Reliable Talent",
-  "Remarkable Athlete", "Restoring Touch", "Savage Attacker", "Sear Undead", "See Invisibility", "Slow Fall", "Sorcery Incarnate", "Steady Aim", "Stone's Endurance", "Stroke of Luck",
-  "Studied Attacks", "Superior Critical", "Superior Hunter's Defense", "Supreme Healing", "Supreme Sneak", "Survivor", "Swarm", "Tactical Mind", "Tireless", "Trance", "Truesight",
+  "Pack Tactics", "Parry", "Peerless Skill", "Perfect Focus", "Persistent Rage", "Potent Cantrip", "Potent Spellcasting", "Precise Hunter", "Preserve Life", "Quivering Palm", "Relentless Hunter", "Relentless Rage", "Reliable Talent",
+  "Remarkable Athlete", "Restoring Touch", "Savage Attacker", "Sear Undead", "See Invisibility", "Shield", "Slow Fall", "Sorcery Incarnate", "Steady Aim", "Stone's Endurance", "Stroke of Luck",
+  "Studied Attacks", "Superior Critical", "Superior Hunter's Defense", "Superior Inspiration", "Supreme Healing", "Supreme Sneak", "Survivor", "Swarm", "Tactical Mind", "Tireless", "Trance", "Truesight",
   "Two-Weapon Fighting", "Uncanny Dodge", "Uncanny Metabolism", "Undead Fortitude", "War Caster", "Wild Resurgence",
 ] as const;
 

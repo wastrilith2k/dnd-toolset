@@ -177,6 +177,7 @@ test("Fire Shield erupts on a held hit too, and on a melee spell attack", async 
   assert.ok(c(held.m.scene, "orc").hp < 300, "the attacker takes 2d8 fire");
   const touch = play(set(shielded(), "orc", { attacks: [{ name: "Shocking Grasp", toHit: 20, spell: true, damage: [{ dice: "1d8", type: "lightning" }] }] }));
   await touch.call("attack", { attacker: "Orc", attack: "Shocking Grasp", target: "Tomas" });
+  await touch.call("react", { reaction: "none" }); // (C21) Tomas has Uncanny Dodge: the hit waited for it by itself
   assert.ok(c(touch.m.scene, "orc").hp < 300, "a melee attack roll, spell or not");
   const bow = play(set(shielded(), "orc", { attacks: [{ name: "Bow", toHit: 20, ranged: true, damage: [{ dice: "1d6", type: "piercing" }] }] }));
   await bow.call("attack", { attacker: "Orc", attack: "Bow", target: "Tomas" });

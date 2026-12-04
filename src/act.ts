@@ -6,7 +6,7 @@
 import { CASTS, castPlain, dispel, dispelChecks } from "./cast.ts";
 import { cantAct, has, title } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
-import { takeAction, takeBonus, takeMagic } from "./economy.ts";
+import { takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { bearing, entry } from "./lasting.ts";
 import { heldLevel, readySpell } from "./ready.ts";
 import { beginTurn, find, names } from "./scene.ts";
@@ -27,7 +27,7 @@ const OWN_TOOL = ["rage", "action surge", "second wind", "lay on hands", "channe
  * ally and skill: Help's check. ponytail: a readied action's trigger is the app's (it takes its reaction later); who is the helper's ally too.
  * spell (with level, its slot): Ready's spell, cast now and held (ready.ts): the spell's own tool releases it. With Magic, Bonus Action (or
  * bonus) or Reaction: a spell no other tool resolves, cast (cast.ts); Dispel Magic takes target and, for a spell above its slot, ability */
-export interface ActInput { ability?: Ability; spell?: string; level?: number; who: string; action: string; bonus?: boolean; feature?: string; target?: string; ally?: string; skill?: string; extraAction?: boolean; free?: boolean }
+export interface ActInput { ability?: Ability; spell?: string; level?: number; who: string; action: string; bonus?: boolean; feature?: string; target?: string; ally?: string; skill?: string; extraAction?: boolean; free?: boolean; /** a legendary action of who's (economy.ts), as attack's */ legendaryAction?: boolean }
 
 export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random): Outcome<{ who: string; action: string; text: string }> {
   const s = structuredClone(scene), c = find(s, input.who), action = ACTS.find((a) => a.toLowerCase() === input.action.trim().toLowerCase());
@@ -43,7 +43,9 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
   if (input.ability !== undefined && !(casts && entry(CASTS, spell!)?.name === "Dispel Magic")) return { error: "ability is Dispel Magic's: its caster's spellcasting ability, for the check on a spell above its slot." };
   const stuck = cantAct(c);
   if (stuck) return { error: `${c.name} is ${title(stuck)}: it can't act.` };
-  if (!casts && s.turn?.tracked && s.turn.actor !== c.id && action !== "Reaction") return { error: `It's not ${c.name}'s turn: ${action} is taken on its own turn.` };
+  const lg = !!input.legendaryAction;
+  if (lg && action === "Reaction") return { error: "One of a Reaction or a legendary action." };
+  if (!casts && !lg && s.turn?.tracked && s.turn.actor !== c.id && action !== "Reaction") return { error: `It's not ${c.name}'s turn: ${action} is taken on its own turn.` };
   const feature = input.feature?.trim() || undefined;
   if (feature && OWN_TOOL.includes(feature.toLowerCase())) return { error: `${feature} has its own tool, which spends it: use that.` };
   const readied = feature?.toLowerCase() === "ready" && action === "Reaction"; // the readied action, taken
@@ -63,7 +65,9 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
     if (!dm && (target || ally || input.skill !== undefined)) return { error: "target is Help's or Dispel Magic's, ally and skill are Help's: a spell cast here has nothing the tools resolve on a creature." };
     if (dm && (ally || input.skill !== undefined)) return { error: "ally and skill are Help's." };
     if (dm && input.ability === undefined && c.spellAbility === undefined && dispelChecks(s, target!, slot)) return { error: `${target!.name} bears a spell above level ${slot}: Dispel Magic ends it on an ability check with the caster's spellcasting ability. Give ability ("int", "wis", "cha").` };
-    const cast = castPlain(s, c, spell!, { level: input.level, time: action === "Reaction" ? "reaction" : action === "Bonus Action" || input.bonus ? "bonus" : "action", extra: input.extraAction, free: input.free }, rng);
+    const spent = lg ? takeLegendary(s, c) : undefined;
+    if (spent) return spent;
+    const cast = castPlain(s, c, spell!, { level: input.level, time: action === "Reaction" ? "reaction" : action === "Bonus Action" || input.bonus ? "bonus" : "action", extra: input.extraAction, free: input.free, pass: lg }, rng);
     if ("error" in cast) return cast;
     const ended = dm ? dispel(s, c, target!, slot, c.spellAbility ?? input.ability, rng) : "";
     return { scene: s, result: { who: c.name, action: cast.name, text: `${c.name} uses ${cast.how}: ${cast.name}.${cast.text}${ended}` } };
@@ -71,6 +75,8 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
   const granted = feature ? GRANTS[feature.toLowerCase()] : undefined;
   if (granted && action !== "Bonus Action" && action !== "Reaction" && !granted.includes(action)) return { error: `${feature} lets only ${granted.join(" or ")} be taken as a Bonus Action (and Hide, through hide).` };
   let how: string;
+  const spent = lg ? takeLegendary(s, c) : undefined;
+  if (spent) return spent;
   if (action === "Reaction") {
     if (!feature) return { error: "A reaction names the feature that is it (a trait, or an entry in uses)." };
     if (bearing(s, c).some((l) => l.noReact)) return { error: `${c.name} can't take reactions (Slow).` };
@@ -83,13 +89,13 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
     const cunning = CUNNING.includes(action) && has(c.traits, "cunning action");
     if (action === "Bonus Action" && !feature) return { error: "A Bonus Action names the feature that grants it (a trait, or an entry in uses)." };
     if (input.bonus && !feature && !cunning) return { error: `${action} as a Bonus Action takes what grants it: ${CUNNING.includes(action) ? "Cunning Action (the trait), or " : ""}a feature (feature).` };
-    const taken = takeBonus(s, c, feature ?? "Cunning Action");
+    const taken = takeBonus(s, c, feature ?? "Cunning Action", lg);
     if (taken) return taken;
     how = "its Bonus Action";
   } else {
-    const taken = action === "Magic" ? takeMagic(s, c, feature ?? "a magic action", input.extraAction) : takeAction(s, c, action, input.extraAction, HASTE.includes(action));
+    const taken = action === "Magic" ? takeMagic(s, c, feature ?? "a magic action", input.extraAction, lg) : takeAction(s, c, action, input.extraAction, HASTE.includes(action), lg);
     if (taken) return taken;
-    how = "its action";
+    how = lg ? "a legendary action" : "its action";
   }
   let used = "";
   if (feature && !input.free) {
@@ -113,7 +119,7 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
     more += ` ${ally.name}'s next ${input.skill?.trim() || "ability"} check before ${c.name}'s next turn has Advantage.`;
   }
   if (action === "Ready" && spell) {
-    const held = readySpell(s, c, spell, input.level, input.free, rng);
+    const held = readySpell(s, c, spell, input.level, input.free, rng, entry(CASTS, spell));
     if ("error" in held) return held;
     more = held.text;
   }

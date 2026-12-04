@@ -8,7 +8,7 @@ import { checkRoll } from "./checks.ts";
 import { takeBonus, takeMagic } from "./economy.ts";
 import { luck } from "./inspiration.ts";
 import { bearing, endConcentration, endLasting, entry, reveal } from "./lasting.ts";
-import { heldLevel, spellLevel, toolOf } from "./ready.ts";
+import { heldLevel, holding, spellLevel, toolOf } from "./ready.ts";
 import { castSlot } from "./slots.ts";
 import type { Ability, Combatant, Lasting, Scene } from "./types.ts";
 
@@ -31,7 +31,7 @@ const HOW: Record<CastTime, string> = { action: "its action", bonus: "its Bonus 
 /** by casts name at level (0: a cantrip) with its casting time (mutates s): the Magic action, the Bonus Action or the Reaction (spent and
  * checked here), then the slot or a listed use (castSlot: the turn's one slot, a readied release), and its Invisibility ends. lowest: the
  * spell's own level, when known. free: nothing pays (and off its turn it passes: economy.ts) */
-export function castAs(s: Scene, by: Combatant, name: string, level: number, time: CastTime, rng: Rng, o: { extra?: boolean; free?: boolean; lowest?: number } = {}): { error: string } | { text: string } {
+export function castAs(s: Scene, by: Combatant, name: string, level: number, time: CastTime, rng: Rng, o: { extra?: boolean; free?: boolean; lowest?: number; /** a legendary action pays for the turn's part (not the slot) */ pass?: boolean } = {}): { error: string } | { text: string } {
   const mute = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
   if (mute) return { error: `${by.name} is in a ${mute.name}: it can't cast spells.` };
   if (time === "reaction") {
@@ -39,7 +39,7 @@ export function castAs(s: Scene, by: Combatant, name: string, level: number, tim
     if (s.turn?.tracked && by.reacted) return { error: `${by.name} has used its reaction this round: it comes back at the start of its turn.` };
     if (s.turn?.tracked) by.reacted = true;
   }
-  const taken = time === "bonus" ? takeBonus(s, by, name, o.free) : time === "action" ? takeMagic(s, by, name, o.extra, o.free) : undefined;
+  const taken = time === "bonus" ? takeBonus(s, by, name, o.free || o.pass) : time === "action" ? takeMagic(s, by, name, o.extra, o.free || o.pass) : undefined;
   if (taken) return taken;
   const slot = castSlot(s, by, name, level, rng, o.free, o.lowest);
   return "error" in slot ? slot : { text: slot.text + reveal(s, by) };
@@ -47,13 +47,14 @@ export function castAs(s: Scene, by: Combatant, name: string, level: number, tim
 
 /** a spell no other tool resolves, cast by by (mutates s). A name CASTS knows brings its level and casting time, whatever the call says; any
  * other is cast as asked: level (none: a cantrip) and time */
-export function castPlain(s: Scene, by: Combatant, spell: string, o: { level?: number; time: CastTime; extra?: boolean; free?: boolean }, rng: Rng): { error: string } | { name: string; how: string; text: string } {
+export function castPlain(s: Scene, by: Combatant, spell: string, o: { level?: number; time: CastTime; extra?: boolean; free?: boolean; pass?: boolean }, rng: Rng): { error: string } | { name: string; how: string; text: string } {
   const def = entry(CASTS, spell), tool = def?.name === "Goodberry" ? undefined : toolOf(by, spell), name = def?.name ?? spell.trim(), level = o.level ?? heldLevel(s, by.id, name) ?? def?.level ?? 0, time = def?.time ?? o.time;
   if (tool) return { error: `${name} is resolved by the ${tool} tool, which casts it (its action and its slot): call ${tool}.` };
   if (def && (level < def.level || level > 9)) return { error: `${def.name} takes a level ${def.level} to 9 slot.` };
-  const cast = castAs(s, by, name, level, time, rng, { extra: o.extra, free: o.free, lowest: def?.level });
+  const readied = !!holding(s, by, name); // a readied spell's release is its Reaction, whatever its casting time
+  const cast = castAs(s, by, name, level, time, rng, { extra: o.extra, free: o.free, lowest: def?.level, pass: o.pass });
   if ("error" in cast) return cast;
-  return { name, how: HOW[time], text: `${cast.text}${!def && !level ? " (No level given: cast as a cantrip, no slot.)" : ""}${time === "minute" ? " It takes 1 minute to cast (not in a fight)." : ""}` };
+  return { name, how: readied ? HOW.reaction : HOW[time], text: `${cast.text}${!def && !level ? " (No level given: cast as a cantrip, no slot.)" : ""}${time === "minute" ? " It takes 1 minute to cast (not in a fight)." : ""}` };
 }
 
 const levelOf = (l: Lasting) => l.level ?? spellLevel(l.name);

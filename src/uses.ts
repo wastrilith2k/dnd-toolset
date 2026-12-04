@@ -40,13 +40,20 @@ export function spendUse(c: Combatant, name: string, n = 1): { error: string } |
   return { text: ` ${u.name}: ${u.left} of ${u.max} left.` };
 }
 
+/** what a Short Rest returns of a feature when its uses entry leaves back out, by the feature's own text: one expended use (Rage, Second Wind,
+ * Channel Divinity) or all (Action Surge, Stroke of Luck, Adrenaline Rush). A set back wins. ponytail: by name, the SRD's class and species
+ * features; another feature's entry says its own back */
+const BACK: Record<string, "short" | "short-one"> = { "rage": "short-one", "second wind": "short-one", "channel divinity": "short-one", "action surge": "short", "stroke of luck": "short", "adrenaline rush": "short" };
+
 /** c's uses back for a rest (mutates c), by each entry's back: "long" (unset): all on a Long Rest; "short": all on either; "short-one": one on a
  * Short Rest, all on a Long Rest. Then Sorcerous Restoration on a Short Rest, when listed with a use: Sorcery Points back, up to half the maximum.
  * text: what came back, "" for nothing */
 export function restUses(c: Combatant, kind: "short" | "long"): string {
   const back: string[] = [];
   for (const u of c.uses ?? []) {
-    const now = kind === "long" || u.back === "short" ? u.max : u.back === "short-one" ? Math.min(u.max, u.left + 1) : u.left;
+    // (C21) an entry with no back, named for a feature whose own text says what a Short Rest returns, gets that
+    const by = u.back ?? BACK[key(u.name)] ?? (key(u.name) === "bardic inspiration" && c.traits?.some((t) => key(t) === "font of inspiration") ? "short" : undefined);
+    const now = kind === "long" || by === "short" ? u.max : by === "short-one" ? Math.min(u.max, u.left + 1) : u.left;
     if (now > u.left) { u.left = now; back.push(`${u.name} ${u.left}/${u.max}`); }
   }
   let text = back.length ? `${c.name}'s uses: ${back.join(", ")}.` : "";

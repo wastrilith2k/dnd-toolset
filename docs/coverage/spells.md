@@ -17,14 +17,14 @@ How to read the statuses here:
 | Acid Splash | 23869 | `tool` | `save` by name; dice by the caster's `level` [run] |
 | Chill Touch | 24874 | `tool` | `attack` by name: no HP regained until the end of the caster's next turn |
 | Eldritch Blast | 26452 | `tool` | `attack`: beams by `level`, each its own call, counted [run] |
-| Fire Bolt, Poison Spray, Produce Flame, Starry Wisp | 26980 | `tool` | the sheet's attack; Starry Wisp's "no Invisible" isn't applied |
+| Fire Bolt, Poison Spray, Produce Flame, Starry Wisp | 26980 | `tool` | `attack` by name: the first part's dice are the caster's `level`'s (Cantrip Upgrade), whatever count the sheet lists; Starry Wisp's "no Invisible" lasts to the end of the caster's next turn [run] |
 | Guidance | 27731 | `tool` | `effect` by name, `skill`: 1d4 on that skill's checks [run] |
 | Ray of Frost | 30095 | `tool` | `attack` by name; the Speed drop is said |
 | Resistance (1d4 off one damage type, once a turn) | 30255 | `tool` | `effect` `Resistance` with `damageType`: 1d4 off that damage, once a turn [run] |
 | Sacred Flame | 30367 | `tool` | `save` by name; cover doesn't help |
 | Shillelagh, True Strike | 30687 | `app` | the sheet's weapon attack entry with the spell's ability and dice |
 | Shocking Grasp | 30725 | `tool` | `attack` by name: no Opportunity Attacks until its next turn |
-| Sorcerous Burst | 30885 | `tool` | an `attack` by that name: each 8 adds a d8, up to `checks.cha` [run] |
+| Sorcerous Burst | 30885 | `tool` | an `attack` by that name: each 8 adds a d8, up to `checks.cha` [run]; its dice by the caster's `level` (C21) |
 | Spare the Dying | 30906 | `tool` | `restore` by name: Stable. [run] |
 | Vicious Mockery | 31948 | `tool` | `save` by name: Disadvantage on its next attack roll |
 | Dancing Lights, Druidcraft, Elementalism, Light, Mage Hand, Mending, Message, Minor Illusion, Prestidigitation, Thaumaturgy | 25772 | `excluded` | narration and utility |
@@ -37,7 +37,7 @@ How to read the statuses here:
 | Bane | 24484 | `tool` | `effect` by name: CHA saves, -1d4 [run] |
 | Bless | 24673 | `tool` | `effect` by name: +1d4, three creatures and one more a level [run] |
 | Burning Hands | 24743 | `tool` | `save` by name |
-| Chromatic Orb | 24889 | `tool` | `attack` by name with `level`; the leap on matching dice is the model's |
+| Chromatic Orb | 24889 | `tool` | `attack` by name with `level`; a pair on its d8s offers the leap, made by `attack` `leap: true` on a creature not yet targeted (no action, no slot; as many leaps as the slot's level) [run] |
 | Color Spray | 25015 | `generic` | `save` (CON, Blinded, `until: "end"`) |
 | Command | 25030 | `generic` | `save` (WIS); what the creature does is narration |
 | Cure Wounds | 25759 | `tool` | `heal` by name |
@@ -78,7 +78,7 @@ How to read the statuses here:
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Acid Arrow | 23851 | `tool` | `attack` by name with `level`; half on a miss and the end-of-turn acid are `damage`, the model's [run] |
+| Acid Arrow | 23851 | `tool` | `attack` by name with `level`: half the initial damage on a miss, and 2d4 (1d4 more a level) at the end of the target's next turn, dealt by `turn` [run] |
 | Aid | 23885 | `generic` | `custom` `maxHp: 5` (per level), `rounds: 4800` [run] |
 | Barkskin | 24524 | `tool` | `effect` by name: AC at least 17 |
 | Blindness/Deafness | 24686 | `generic` | `save` (CON, Blinded, `repeat`, `rounds: 10`) [run] |
@@ -98,7 +98,7 @@ How to read the statuses here:
 | Magic Weapon | 28773 | `generic` | `custom` `attack: "+1"`, `damage: { dice: "+1" }` [run] |
 | Mind Spike | 29061 | `tool` | `save` by name |
 | Mirror Image | 29146 | `tool` | `effect` `Mirror Image`: on every hit `attack` rolls a d6 for each duplicate, and on a 3+ one takes it (`hit: false`, `mirror`); not against a Blinded attacker, Blindsight or Truesight [run] |
-| Moonbeam | 29247 | `tool` | `save` by name: a failure ends a shape-shift |
+| Moonbeam | 29247 | `tool` | `save` by name: a failure ends a shape-shift; one save a turn for each creature, counted with `by` on a tracked turn [run] |
 | Phantasmal Force | 29356 | `generic` | `save` (INT); the 2d8 each turn is `damage`; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Prayer of Healing | 29685 | `tool` | `heal` by name: once between Long Rests; its Short Rest is `rest` [run] |
 | Protection from Poison | 30028 | `generic` | `end` Poisoned, `custom` `resist: ["poison"]`; the Advantage is `mode` |
@@ -125,7 +125,7 @@ How to read the statuses here:
 | Bestow Curse | 24574 | `generic` | `save` (WIS); the curse's effect through `custom` or `mode` |
 | Blink | 24704 | `generic` | `roll` the d6 at the end of each turn; the vanishing is the app's |
 | Call Lightning | 24759 | `tool` | `save` by name; later bolts are the Magic action |
-| Conjure Animals | 25203 | `generic` | `save` (DEX, 3d10 slashing) when a creature is near the pack; concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Conjure Animals | 25203 | `generic` | `save` (DEX, 3d10 slashing) when a creature is near the pack; concentration: `save` `concentration` or `effect` `custom` `concentration`; with `by` on a tracked turn the tool keeps the spell's "only once per turn" for each creature (C21) |
 | Counterspell | 25599 | `tool` | `save` by name: the caster's CON save; on a failure the spell has no effect and its slot isn't expended; spends the reaction and a slot [run] |
 | Dispel Magic | 26106 | `tool` | `act` `Magic` with `spell`, `target` (`ability` for the check): the target's spells of the slot's level or lower end, a higher one on the check against DC 10 + its level (C20); a spell on no creature is `end` [run] |
 | Fear | 26741 | `generic` | `save` (WIS, Frightened, `concentration`); the Dash away is narration |
@@ -138,7 +138,7 @@ How to read the statuses here:
 | Revivify | 30339 | `tool` | `restore` by name with `deadMinutes`. [run] |
 | Sleet Storm | 30839 | `generic` | `save` (DEX, Prone); a concentration `check` for casters inside; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Slow | 30862 | `tool` | `effect` by name: AC and DEX saves -2, no reactions, one attack |
-| Spirit Guardians | 31029 | `tool` | `save` by name: later calls spend no slot; `damageType` [run] |
+| Spirit Guardians | 31029 | `tool` | `save` by name: later calls spend no slot; `damageType`; one save a turn for each creature, counted with `by` on a tracked turn [run] |
 | Stinking Cloud | 31121 | `generic` | `save` (CON, Poisoned, `concentration`); "no action" is narration |
 | Vampiric Touch | 31930 | `tool` | `attack` by name: the caster regains half [run] |
 | Fly, Gaseous Form, Plant Growth, Water Walk, Wind Wall | 27149 | `excluded` | distances and positions |
@@ -150,12 +150,12 @@ How to read the statuses here:
 |---|---|---|---|
 | Aura of Life | 24442 | `generic` | `custom` `resist: ["necrotic"]`; 1 HP at 0 is `heal` |
 | Banishment | 24502 | `generic` | `save` (CHA, Incapacitated, `concentration`); the creature leaves in the narration [run] |
-| Black Tentacles | 24614 | `generic` | `save` (STR, 3d6 bludgeoning, Restrained, `concentration`) |
+| Black Tentacles | 24614 | `generic` | `save` (STR, 3d6 bludgeoning, Restrained, `concentration`); with `by` on a tracked turn the tool keeps the spell's "only once per turn" for each creature (C21) |
 | Blight | 24612 | `tool` | `save` by name: a Plant fails |
 | Charm Monster | 24834 | `generic` | `save` (WIS, Charmed, `by`) |
 | Confusion | 25164 | `generic` | `save` (WIS, `repeat`), then `roll` the d10 each turn |
 | Conjure Minor Elementals | 25315 | `generic` | `custom` `damage: { dice: "2d8" }`, `concentration` |
-| Conjure Woodland Beings | 25331 | `generic` | `save` (WIS, 5d8 force); concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Conjure Woodland Beings | 25331 | `generic` | `save` (WIS, 5d8 force); concentration: `save` `concentration` or `effect` `custom` `concentration`; with `by` on a tracked turn the tool keeps the spell's "only once per turn" for each creature (C21) |
 | Death Ward | 25850 | `generic` | `custom` `ward: true` [run] |
 | Dominate Beast | 26231 | `generic` | `save` (WIS, Charmed, `concentration`); the save again on damage is a new `save` |
 | Fire Shield | 26997 | `generic` | `custom` `resist`, `retaliate: { dice: "2d8", type }` [run] |
@@ -166,7 +166,7 @@ How to read the statuses here:
 | Phantasmal Killer | 29388 | `generic` | `save` (WIS, 4d10 psychic, `repeat`); concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Polymorph | 29580 | `tool` | `effect` `form` (a Beast's name; `dc` for an unwilling target's WIS save): the Beast's whole stat block for the target's, its HP as temporary HP, the form limited by the target's `cr` or `level`; it ends at 0 temporary HP, with concentration, on death or at a rest, and the original comes back; in the form its own limited uses and traits are refused [run] |
 | Stoneskin | 31089 | `generic` | `custom` `resist`, `concentration` [run] |
-| Vitriolic Sphere | 31974 | `tool` | `save` by name; the 5d4 at the end of its next turn is `damage` |
+| Vitriolic Sphere | 31974 | `tool` | `save` by name: a failure takes 5d4 more at the end of its next turn, dealt by `turn` [run] |
 | Wall of Fire | 31992 | `generic` | `save` (DEX, 5d8 fire); concentration: `save` `concentration` or `effect` `custom` `concentration` [run] |
 | Compulsion, Giant Insect, Faithful Hound, Resilient Sphere | 25123 | `app` | narration, or a combatant of the app's |
 | Control Water, Dimension Door, Stone Shape | 25447 | `excluded` | distances and positions (the casting itself, its slot and action: `act` with `spell`, C20) |
@@ -176,7 +176,7 @@ How to read the statuses here:
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Cloudkill | 24995 | `generic` | `save` (CON, 5d8 poison); concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Cloudkill | 24995 | `generic` | `save` (CON, 5d8 poison); concentration: `save` `concentration` or `effect` `custom` `concentration`; with `by` on a tracked turn the tool keeps the spell's "only once per turn" for each creature (C21) |
 | Cone of Cold | 25143 | `tool` | `save` by name |
 | Conjure Elemental | 25260 | `generic` | `save` (DEX, 8d8, Restrained); concentration: `save` `concentration` or `effect` `custom` `concentration` when no one is held |
 | Contagion | 25378 | `generic` | `save` (CON, 11d8 necrotic, Poisoned); the three saves are the model's tally |
@@ -185,7 +185,7 @@ How to read the statuses here:
 | Flame Strike | 27058 | `tool` | `save` by name |
 | Greater Restoration | 27663 | `tool` | `restore` by name with `remove`: Exhaustion, Charmed, Petrified, HP maximum. [run] |
 | Hold Monster | 28051 | `tool` | `effect` by name |
-| Insect Plague | 28319 | `generic` | `save` (CON, 4d10 piercing); concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Insect Plague | 28319 | `generic` | `save` (CON, 4d10 piercing); concentration: `save` `concentration` or `effect` `custom` `concentration`; with `by` on a tracked turn the tool keeps the spell's "only once per turn" for each creature (C21) |
 | Mass Cure Wounds | 28865 | `tool` | `heal` by name [run] |
 | Raise Dead | 30055 | `tool` | `restore` by name: 1 HP, -4 on D20 Tests, a Long Rest takes 1 off. [run] |
 | Telekinesis | 31383 | `generic` | `save` (STR) each turn it holds a creature; Restrained through `condition`; concentration: `save` `concentration` or `effect` `custom` `concentration` |
@@ -197,7 +197,7 @@ How to read the statuses here:
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Blade Barrier | 24651 | `generic` | `save` (DEX, 6d10 force); concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Blade Barrier | 24651 | `generic` | `save` (DEX, 6d10 force); concentration: `save` `concentration` or `effect` `custom` `concentration`; with `by` on a tracked turn the tool keeps the spell's "only once per turn" for each creature (C21) |
 | Chain Lightning | 24813 | `tool` | `save` by name: four creatures and one a level |
 | Circle of Death | 24918 | `tool` | `save` by name |
 | Conjure Fey | 25290 | `generic` | the sheet's attack entry; Frightened through `condition`; concentration: `save` `concentration` or `effect` `custom` `concentration` |
@@ -210,7 +210,7 @@ How to read the statuses here:
 | Heroes' Feast | 27965 | `generic` | `custom` `immune: ["frightened", "poisoned"]`, `resist: ["poison"]`, `maxHp` |
 | Irresistible Dance | 28365 | `generic` | `save` (WIS, Charmed, `repeat`, `concentration`); the dancer's Disadvantage is `mode` |
 | Sunbeam | 31247 | `tool` | `save` by name: Blinded to the start of the caster's next turn |
-| Wall of Ice, Wall of Thorns | 32042 | `generic` | `save` with their damage; concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Wall of Ice, Wall of Thorns | 32042 | `generic` | `save` with their damage; concentration: `save` `concentration` or `effect` `custom` `concentration`; with `by` on a tracked turn the tool keeps Wall of Thorns' "only once per turn" for each creature (C21) |
 | Contingency, Create Undead, Forbiddance, Globe of Invulnerability, True Seeing | 25405 | `app` | what they stop or add is the app's to hold |
 | Find the Path, Guards and Wards, Instant Summons, Magic Jar, Mass Suggestion, Move Earth, Planar Ally, Programmed Illusion, Transport via Plants, Wind Walk, Word of Recall | 26905 | `excluded` | narration and utility |
 
@@ -218,7 +218,7 @@ How to read the statuses here:
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Conjure Celestial | 25228 | `generic` | `heal` or `save` (DEX, 6d12 radiant) each turn; concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Conjure Celestial | 25228 | `generic` | `heal` or `save` (DEX, 6d12 radiant) each turn; concentration: `save` `concentration` or `effect` `custom` `concentration`; with `by` on a tracked turn the tool keeps the spell's "only once per turn" for each creature (C21) |
 | Delayed Blast Fireball | 25864 | `generic` | `save` (DEX, 12d6 and 1d6 a turn held); concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Divine Word | 26184 | `generic` | `save` (CHA), then `condition` by the creature's HP; killing one at 20 HP or fewer is `damage` |
 | Finger of Death | 26946 | `tool` | `save` by name |
@@ -239,7 +239,7 @@ How to read the statuses here:
 | Dominate Monster | 26256 | `generic` | as Dominate Beast |
 | Earthquake | 26381 | `generic` | `save` (DEX, Prone); concentration `check`s; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Holy Aura | 28088 | `generic` | `custom` `advSaves` (all six), `against: "disadvantage"`, `concentration` |
-| Incendiary Cloud | 28284 | `generic` | `save` (DEX, 10d8 fire); concentration: `save` `concentration` or `effect` `custom` `concentration` |
+| Incendiary Cloud | 28284 | `generic` | `save` (DEX, 10d8 fire); concentration: `save` `concentration` or `effect` `custom` `concentration`; with `by` on a tracked turn the tool keeps the spell's "only once per turn" for each creature (C21) |
 | Maze | 28935 | `generic` | `check` (INT, DC 20) to leave; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Mind Blank | 29044 | `generic` | `custom` `immune: ["charmed"]`, `resist: ["psychic"]` (Immunity to a damage type has no mod) |
 | Power Word Stun | 29669 | `tool` | `effect` `Power Word Stun` (`dc`): 150 HP or fewer is Stunned with a CON save at the end of each of its turns; else the text says Speed 0 [run] |
