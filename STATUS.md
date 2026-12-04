@@ -12,6 +12,7 @@ Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the 
 - The completion run (`docs/completion.md`, C1 to C19; nothing left `deferred` or `gap`) is on main: rules gaps, the turn's actions, spell slots, limited uses, a seeded playtest in `npm test`, a docs audit, the built rules checked against the SRD 5.2.1 text (`docs/srd-audit.md`), and the independent evaluation's findings (`docs/evaluation-2026-12-02.md`): reactions as tools, a generic lasting effect, Haste/Rage/Faerie Fire, crit range and reroll traits, legendary saves, knock-out, a `restore` tool, a `player` marker. `docs/coverage/` says rule by rule what is a tool, generic, the app's, excluded or still a gap.
 
 ## Next
+- Independent evaluation of 24edeb0 (2026-12-04, `docs/evaluation-2026-12-04.md`): not complete. Casting off the actor's turn is uncounted, Misty Step/Dispel Magic and the like can't be cast, a monster at 0 HP acts, nonsense input passes, many `generic` rows. Fixes (C20) await the owner's go-ahead.
 - C17's 12 guesses are Q27 to Q38 in `docs/completion.md`.
 - C18's 9 guesses are Q39 to Q47 in `docs/completion.md`.
 - C19 (the shape-changing spells: Polymorph, Animal Shapes, Shapechange, True Polymorph through `effect` `form`; `Scene.forms`, `Combatant.cr`, `HIGH_BEASTS`): its 10 guesses are Q50 to Q59.
