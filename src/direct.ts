@@ -17,6 +17,7 @@ import { ATTACK_SPELLS, SAVE_SPELLS, darts } from "./spells.ts";
 import { FEATURE_SAVES, ownAction } from "./fixed.ts";
 import { entry } from "./lasting.ts";
 import { sanctuary, unward } from "./wards.ts";
+import { featureCondition, featureDamage } from "./features.ts";
 import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
 
 /** damage rolled once and dealt to each target named (a creature named twice takes it twice: two darts); source names it. Magic Missile by
@@ -31,6 +32,8 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   if (!input.targets.length) return { error: "Name at least one creature the damage hits." };
   const typed = badDamageType(input.damage?.map((p) => p.type));
   if (typed) return typed;
+  const fd = featureDamage(s, input, find); // (C23b) a feature's or stat block's damage the rules fix (features.ts)
+  if (fd && "error" in fd) return fd;
   const kill_ = /^power word kill$/i.test(input.source?.trim() ?? "");
   if (kill_ && (!input.by || input.targets.length !== 1 || input.damage?.length)) return { error: "Power Word Kill takes its caster (by) and one target, and no damage: the tool goes by the target's HP." };
   // (C22) a spell the tools know by name never comes through here with typed dice
@@ -48,7 +51,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   if (input.fall !== undefined && input.damage?.length) return { error: "Give fall or damage, not both." };
   const fallen = input.fall === undefined ? 0 : Math.min(20, Math.floor(input.fall / 10));
   if (input.fall !== undefined && !fallen) return { error: `A fall of ${input.fall} ft deals no damage (1d6 a 10 ft).` };
-  const damage = missile ?? (kill_ ? [{ dice: "12d12", type: "psychic" }] : undefined) ?? (fallen ? [{ dice: `${fallen}d6`, type: "bludgeoning" }] : input.damage ?? []);
+  const damage = fd?.damage ?? missile ?? (kill_ ? [{ dice: "12d12", type: "psychic" }] : undefined) ?? (fallen ? [{ dice: `${fallen}d6`, type: "bludgeoning" }] : input.damage ?? []);
   if (!damage.length) return { error: "Give the damage: its dice and type." };
   for (const t of input.targets) {
     const on = find(s, t);
@@ -59,7 +62,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   if (input.by && !dealer) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   const charmer = dealer && ons.find((on) => charmedBy(s, dealer, on));
   if (charmer) return { error: `${dealer!.name} is Charmed by ${charmer.name}: it can't target it with damage.` };
-  let slotted = "", shields = "";
+  let slotted = fd?.text ?? "", shields = "";
   const darted = !!missile || /^magic missile$/i.test(input.source?.trim() ?? ""); // its damage given or the tool's
   if (input.shield?.length && !darted) return { error: "shield names who casts Shield against Magic Missile: against an attack it answers a held hit." };
   for (const name of input.shield ?? []) {
@@ -158,7 +161,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     lines.push(l.text + (prone ? ` ${on.name} lands Prone.` : ""));
   }
   const freed = dealer && hits.some((h) => h.dealt > 0) ? unward(s, dealer) : ""; // dealing damage ends a Sanctuary on the dealer
-  const source = missile ? "Magic Missile" : input.source ?? (fallen ? `A ${input.fall}-foot fall` : "Damage");
+  const source = missile ? "Magic Missile" : fd?.source ?? input.source ?? (fallen ? `A ${input.fall}-foot fall` : "Damage");
   return { scene: s, result: { source, amount: parts.reduce((n, p) => n + p.amount, 0), dice, hits, text: `${source}: ${dice}.${shields} ${lines.join(" ")}${slotted}${freed}` } };
 }
 
@@ -179,6 +182,9 @@ export function resolveCondition(scene: Scene, input: ConditionInput): Outcome<{
   if (limp) return { error: `${by!.name} is ${title(limp)}: it can't hold a grapple.` };
   const unknown = badCondition(input.add);
   if (unknown) return unknown;
+  const fc = featureCondition(s, input, on, by); // (C23b) Hill's Tumble, Dropping Prone, Dehydration (features.ts)
+  if (fc && "error" in fc) return fc;
+  const holder = fc && "self" in fc ? undefined : by;
   const want = [...new Set(input.add.map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = want.includes("exhaustion"), ks = want.filter((k) => k !== "exhaustion").map(title);
   if (!want.length) return { error: "Name the conditions to add." };
   const immune = armored(s, on, by).immune, given = ks.filter((k) => !has(immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase())), lines: string[] = [];
@@ -186,9 +192,10 @@ export function resolveCondition(scene: Scene, input: ConditionInput): Outcome<{
     on.conditions = [...(on.conditions ?? []), ...given];
     const until = input.until && by ? ` until the ${input.until} of ${by.name}'s next turn` : "";
     lines.push(`${on.name} is ${given.join(" and ")}${until || (by ? ` (by ${by.name})` : "")}.`);
+    if (fc?.text) lines.push(fc.text);
   }
   const held = ks.filter((k) => !has(immune, k.toLowerCase())); // it holds them even where another effect gave them first
-  if (by && held.length) s.lasting = [...(s.lasting ?? []), { name: input.source ?? held.join(" and "), by: by.id, on: on.id, conditions: held,
+  if (holder && held.length) s.lasting = [...(s.lasting ?? []), { name: input.source ?? held.join(" and "), by: holder.id, on: on.id, conditions: held,
     ...(input.escape !== undefined ? { escape: input.escape } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}) }];
   for (const k of ks.filter((k) => !given.includes(k))) lines.push(has(immune, k.toLowerCase()) ? `${on.name} can't be ${k} (immune).` : `${on.name} is already ${k}.`);
   if (tired) { on.exhaustion = Math.min(6, exhaustion(on) + 1); lines.push(`${on.name} gains a level of Exhaustion (${on.exhaustion}${on.exhaustion >= 6 ? ": it dies" : ""}).${on.exhaustion >= 6 ? kill(s, on) : ""}`); }

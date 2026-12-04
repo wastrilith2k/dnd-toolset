@@ -109,6 +109,8 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
   // other with its own uses
   const feature = by && !spell ? input.source?.trim().toLowerCase() : undefined, hands = feature === "lay on hands";
   let used = "";
+  const fee = fx && !("error" in fx) ? fx.pay?.(s, by, input) : undefined; // (C23b) a feature's own cost (hazards.ts)
+  if (fee && "error" in fee) return fee;
   // (C20) a level with dice or an amount is a healing spell the table doesn't know, cast: the Magic action and the slot. ponytail: a Bonus
   // Action one (none in the SRD beyond the table's) is cast with the Magic action too
   if (!h && input.level !== undefined) {
@@ -192,7 +194,14 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
     }
     if (h?.full && has(on.conditions, "prone")) lines.push(`${on.name} can use its Reaction to stand up (end its Prone).`);
   }
+  // (C23b) Blessed Healer: "Immediately after you cast a spell with a spell slot that restores Hit Points to one or more creatures other than
+  // yourself, you regain Hit Points equal to 2 plus the spell slot's level"
+  if (by && paid && spelled && has(by.traits, "blessed healer") && healed.some((x) => x.target !== by.name && x.amount > 0) && by.hp > 0 && !bearing(s, by).some((l) => l.noHeal)) {
+    const was = by.hp;
+    by.hp = Math.min(by.maxHp, by.hp + 2 + level);
+    lines.push(`Blessed Healer: ${by.name} regains ${by.hp - was} HP: ${by.hp}/${by.maxHp}.`);
+  }
   const shown = h && h.mod && own.mod === undefined ? " (no mod given: +0)" : own.note ? ` (${own.note.replace(/\.$/, "")})` : "";
   const head = h?.pool ? `up to ${h.pool} HP, shared` : h?.full ? "all its Hit Points" : r.text;
-  return { scene: s, result: { source, rolled: h?.pool ? input.split!.reduce((n, x) => n + x, 0) : rolled, dice: r.text, healed, text: `${source}: ${head}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}${hidden}${h?.minute ? " It takes 1 minute to cast (not in a fight)." : ""}${h?.slow ? " It takes 10 minutes to cast (not in a fight). Each also gains a Short Rest's benefits: call rest (short) for them." : ""}` } };
+  return { scene: s, result: { source, rolled: h?.pool ? input.split!.reduce((n, x) => n + x, 0) : rolled, dice: r.text, healed, text: `${source}: ${head}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}${fee?.text ?? ""}${hidden}${h?.minute ? " It takes 1 minute to cast (not in a fight)." : ""}${h?.slow ? " It takes 10 minutes to cast (not in a fight). Each also gains a Short Rest's benefits: call rest (short) for them." : ""}` } };
 }

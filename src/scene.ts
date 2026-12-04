@@ -13,6 +13,7 @@ import { rally } from "./capstones.ts";
 import { resolvePending } from "./pending.ts";
 import { bonded } from "./wards.ts";
 import { afterHurt } from "./forms.ts";
+import { touchParts } from "./actions.ts";
 import type { Combatant, Scene } from "./types.ts";
 
 const key = (s: string) => s.trim().toLowerCase();
@@ -96,9 +97,15 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
     fort += ` Relentless Rage: ${t.text}${t.saved ? `, ${on.name} stays up at ${Math.min(on.maxHp, 2 * on.level)} HP` : ""}.`;
     if (t.saved) { on.hp = Math.min(on.maxHp, 2 * on.level); dropped = false; }
   }
+  // (C23b) Relentless Endurance: "reduced to 0 Hit Points but not killed outright, you can drop to 1 Hit Point instead. Once you use this
+  // trait, you can't do so again until you finish a Long Rest". ponytail: always taken at the first drop; a decline input if a player wants to save it
+  if (dropped && !outright && has(on.traits, "relentless endurance") && !has(on.spent, "relentless endurance")) {
+    on.hp = 1; dropped = false; on.spent = [...(on.spent ?? []), "Relentless Endurance"];
+    fort += ` Relentless Endurance: ${on.name} drops to 1 HP instead (used until it finishes a Long Rest).`;
+  }
   // Death Ward: the first drop to 0 HP leaves 1 HP instead, and the spell ends
   const ward = dropped ? (s.lasting ?? []).find((l) => l.on === on.id && l.ward) : undefined;
-  if (ward) { on.hp = 1; dropped = false; fort += ` ${ward.name}: ${on.name} drops to 1 HP instead, and it ends.${endLasting(s, (l) => l === ward)}`; }
+  if (ward) { on.hp = 1; dropped = false; fort += ` ${ward.name}: ${on.name} drops to 1 HP instead, and it ends.${endLasting(s, (l) => l === ward || (ward.name === "Gift of the Protectors" && l.name === ward.name && l.by === ward.by))}`; } // (C23b) the gift is triggered once for every name on the page
   // at 0 HP all of it is damage taken, temporary HP's share too
   if (dropped && s.turn) s.turn.felled = [...(s.turn.felled ?? []), on.id];
   const dying = afterDamage(on, before, before > 0 ? lost : h.amount, o.crit) + (dropped ? release(s, on) : "");
@@ -144,6 +151,10 @@ export function retaliate(s: Scene, by: Combatant, on: Combatant, rng: Rng): str
   for (const fs of (s.lasting ?? []).filter((x) => x.on === on.id && x.retaliate)) {
     const back = rollPart(fs.retaliate!.dice, rng), hurt = land(s, by, [{ amount: back.total, type: fs.retaliate!.type }], rng);
     text += ` ${fs.name}: ${back.text} ${fs.retaliate!.type} on ${by.name}. ${hurt.text}`;
+  }
+  for (const p of touchParts(on, rng)) { // (C23b) a stat block's touch action (Heated Body)
+    const hurt = land(s, by, [{ amount: p.r.total, type: p.type }], rng);
+    text += ` ${p.name}: ${p.r.text} ${p.type} on ${by.name}. ${hurt.text}`;
   }
   return text;
 }

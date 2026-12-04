@@ -98,6 +98,9 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
       if (s.lasting && !s.lasting.length) delete s.lasting;
     }
     if (input.kind === "long") delete c.prayed; // Prayer of Healing can reach it again
+    if (input.kind === "long") delete c.spent; // (C23b) the once-a-Long-Rest traits
+    // (C23b) Resourceful: "You gain Heroic Inspiration whenever you finish a Long Rest"
+    if (input.kind === "long" && has(c.traits, "resourceful") && !c.heroic) { c.heroic = true; lines.push(`Resourceful: ${c.name} has Heroic Inspiration.`); }
     for (const r of c.recharge ?? []) delete r.spent; // a Recharge part comes back on either rest
     // Legendary Resistance and Indomitable: their counts back on a Long Rest
     if (input.kind === "long") for (const k of ["legendary", "indomitable"] as const) if (c[`${k}Max`] !== undefined) c[k] = c[`${k}Max`]!;

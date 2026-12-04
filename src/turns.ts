@@ -4,9 +4,9 @@
 // 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { has, inPlay } from "./conditions.ts";
+import { exhaustion, has, inPlay } from "./conditions.ts";
 import { bearing, checkActs, endLasting } from "./lasting.ts";
-import { revive } from "./death.ts";
+import { kill, revive } from "./death.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
 import { beginTurn, countDown, find, land, names } from "./scene.ts";
@@ -47,6 +47,13 @@ export function endTurn(s: Scene, who: Combatant, rng: Rng): string {
     const r = rollPart(l.tick!.dice, rng), hit = land(s, who, [{ amount: r.total, type: l.tick!.type }], rng);
     acid += ` ${l.name}: ${r.text} ${l.tick!.type}. ${hit.text}`;
   }
+  // (C23b) Suffocation: "it gains 1 Exhaustion level at the end of each of its turns"
+  for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.choke !== undefined)) {
+    if (who.dead) continue;
+    l.choke! += 1;
+    who.exhaustion = Math.min(6, exhaustion(who) + 1);
+    acid += ` ${l.name}: ${who.name} gains a level of Exhaustion (${who.exhaustion}${who.exhaustion >= 6 ? ": it dies" : ""}).${who.exhaustion >= 6 ? kill(s, who) : ""}`;
+  }
   let text = spent + acid + over.map((l) => ` ${l.name} ends on ${s.combatants.find((c) => c.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => over.includes(l));
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.repeat && !x.repeat.start)) if (s.lasting?.includes(l) && who.hp > 0) text += repeatSave(s, who, l, rng);
   return text;
@@ -69,7 +76,16 @@ export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
     if (up) revive(who);
     text += ` ${l.name}: ${who.name} regains ${l.mend} HP: ${who.hp}/${who.maxHp}${up ? ", and wakes" : ""}.`;
   }
-  for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && ((x.tick && !x.tick.end) || x.repeat?.start))) {
+  // (C23b) Heroic Warrior: "you can give yourself Heroic Inspiration whenever you start your turn without it"
+  if (has(who.traits, "heroic warrior") && !who.heroic && inPlay(who)) { who.heroic = true; text += ` Heroic Warrior: ${who.name} gives itself Heroic Inspiration.`; }
+  // (C23b) damage a creature takes at the start of each of its holder's turns (a Swallow's acid)
+  for (const l of (s.lasting ?? []).filter((x) => x.by === who.id && x.tick?.by)) {
+    const on = find(s, l.on);
+    if (!on || !inPlay(on) || !inPlay(who) || !s.lasting?.includes(l)) continue;
+    const r = rollPart(l.tick!.dice, rng), hit = land(s, on, [{ amount: r.total, type: l.tick!.type }], rng);
+    text += ` ${l.name}: ${r.text} ${l.tick!.type}. ${hit.text}`;
+  }
+  for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && ((x.tick && !x.tick.end && !x.tick.by) || x.repeat?.start))) {
     if (!s.lasting?.includes(l) || !inPlay(who)) continue; // a dying creature burns too: a death save failure
     if (l.tick) {
       const r = rollPart(l.tick.dice, rng), hit = land(s, who, [{ amount: r.total, type: l.tick.type }], rng);

@@ -175,7 +175,8 @@ const customInput = z.strictObject({
 });
 
 const effectInput = z.strictObject({
-  damageType: z.string().optional().describe("Resistance (the cantrip): the damage type it is against"),
+  damageType: z.string().optional().describe("Resistance (the cantrip): the damage type it is against. Nature's Sanctuary: its Nature's Ward's type"),
+  weapon: z.string().optional().describe("Sacred Weapon: the Melee weapon imbued, one of the caster's attacks"),
   legendaryAction: legendary,
   custom: customInput.optional().describe("For a spell or feature the table doesn't list (Stoneskin, Protection from Energy, Aid, Magic Weapon, Fire Shield, Death Ward, Beacon of Hope): its mods. name is then its own name; the tool records and applies them as for the table's effects, and spends the slot, concentration and Bonus Action as the SRD spell costs (you say which). Not for a name the table knows"),
   caster: who("Who casts the spell or uses the feature"),
