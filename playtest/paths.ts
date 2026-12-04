@@ -175,6 +175,7 @@ export const PATHS: Record<string, Seen> = {
   "Vitriolic Sphere's later acid set": (c) => c.tool === "save" && (c.after.lasting ?? []).some((l) => l.name === "Vitriolic Sphere's acid") && !(c.before.lasting ?? []).some((l) => l.name === "Vitriolic Sphere's acid"),
   "Chromatic Orb's leap offered": (c) => c.tool === "attack" && !c.before.turn?.leap && !!c.after.turn?.leap,
   "Chromatic Orb's leap made": (c) => c.tool === "attack" && !!c.input.leap && /leap: no action, no slot/.test(c.text),
+  "Scorching Ray's rays": (c) => c.tool === "attack" && c.input.attack === "Scorching Ray" && /Beam \d of [3-9]\./.test(c.text),
   "Starry Wisp's light": says(/can't benefit from the Invisible condition until the end of/),
   "a cantrip's dice by its caster's level": (c) => c.tool === "attack" && c.input.attack === "Fire Bolt" && named(c.before, c.input.attacker)?.attacks?.find((a) => a.name === "Fire Bolt")?.damage[0]?.dice === "1d10" && /Fire Bolt (2|4)d10/.test(c.text),
   "Quivering Palm set": (c) => c.tool === "focus" && /sets the vibrations in/.test(c.text) && (c.after.lasting ?? []).some((l) => l.name === "Quivering Palm"),

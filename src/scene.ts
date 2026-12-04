@@ -10,6 +10,7 @@ import type { Thrown } from "./saves.ts";
 import { has } from "./conditions.ts";
 import { pierces } from "./boons.ts";
 import { rally } from "./capstones.ts";
+import { resolvePending } from "./pending.ts";
 import { bonded } from "./wards.ts";
 import { afterHurt } from "./forms.ts";
 import type { Combatant, Scene } from "./types.ts";
@@ -53,7 +54,7 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
   let eased = "";
   // (C21) a creature covered in oil (a thrown Oil flask) takes 5 more Fire damage from the next Fire damage it takes, and the oil is gone
   const oil = (s.lasting ?? []).find((l) => l.on === on.id && l.oil);
-  if (oil && parts.some((p) => p.type.trim().toLowerCase() === "fire" && p.amount > 0)) {
+  if (oil && !has(on.immune, "fire") && parts.some((p) => p.type.trim().toLowerCase() === "fire" && p.amount > 0)) { // (immune: nothing burns, the oil stays)
     parts = [...parts, { amount: o.halve ? 10 : 5, type: "fire" }]; // (the 5 is no part of what a save halves)
     s.lasting = s.lasting!.filter((l) => l !== oil);
     if (!s.lasting.length) delete s.lasting;
@@ -198,9 +199,12 @@ function regenerate(s: Scene, who: Combatant): string {
 /** a fresh turn for actor, tracked: the app calls it from its initiative order, and until its next call an attack by anyone else is off-turn
  * (an opportunity attack), whether or not the model says reaction */
 export const startTurn = (scene: Scene, actor: string, rng: Rng = Math.random): Scene => {
-  const s = structuredClone(scene);
+  let s = structuredClone(scene);
+  // (C21 review) a hit still held (attack holds one by itself now) lands as it is: its target took no reaction. The app that wants the text
+  // answers it with react first; no tool starts a turn over one. A hit whose attacker or target is gone is dropped
+  if (s.pending) { const landed = resolvePending(s, { kind: "none" }, rng); if ("scene" in landed) s = landed.scene; }
+  delete s.pending;
   beginTurn(s, actor, rng);
-  delete s.pending; // a new turn: the app moved on (it lands a held hit first, with react); no tool starts a turn over one
   s.turn!.tracked = true;
   return s;
 };

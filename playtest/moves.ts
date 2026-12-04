@@ -99,7 +99,7 @@ export function mover(random: () => number) {
       const fresh = all.filter((c) => c !== turn && !s.turn!.leap!.hit.includes(c.id));
       if (fresh.length) return { tool: "attack", input: { attacker: turn.name, attack: s.turn.leap.name, target: pick(fresh).name, leap: true } };
     }
-    if (turn?.id === "wizard" && !s.turn!.magic && !s.turn!.attacks && !s.pending && chance(0.12)) return { tool: "attack", input: { attacker: turn.name, attack: pick(["Chromatic Orb", "Chromatic Orb", "Acid Arrow", "Starry Wisp"]), target: other(turn).name, ...maybe(0.3, "level", () => int(2, 4)) } };
+    if (turn?.id === "wizard" && !s.turn!.magic && !s.turn!.attacks && !s.pending && chance(0.12)) return { tool: "attack", input: { attacker: turn.name, attack: pick(["Chromatic Orb", "Chromatic Orb", "Acid Arrow", "Starry Wisp", "Scorching Ray"]), target: other(turn).name, ...maybe(0.3, "level", () => int(2, 4)) } };
     if (turn && s.turn?.fist && turn.traits?.includes("Quivering Palm") && chance(0.4)) return { tool: "focus", input: { who: turn.name, use: "quivering_palm", target: named(s.turn.fist).name } };
     { const palm = (s.lasting ?? []).find((l) => l.name === "Quivering Palm");
       if (palm && turn?.id === palm.by && chance(0.4)) return { tool: "save", input: { source: "Quivering Palm", by: turn.name, targets: [named(palm.on).name], dc: 10 } }; }

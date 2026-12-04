@@ -338,7 +338,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   }
   // (C21) thrown gear and Quivering Palm's end: one of the Attack action's attacks, against the thrower's or the Monk's own DC (gear.ts)
   let focused = "";
-  if (def?.gear || def?.name === PALM) {
+  if ((def?.gear && by) || def?.name === PALM) { // (gear with no thrower is a hazard's or a trap's: the call's DC, no attack counted)
     const g = thrown(s, def.name, by, ons[0]!, asked.extraAction);
     if ("error" in g) return g;
     input.dc = g.dc;
