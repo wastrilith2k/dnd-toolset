@@ -195,6 +195,7 @@ test("reaction on the attacker's own turn is that turn's attack: the beams are s
 
 test("a turn the app started: another's attack is off-turn without reaction, so Brann's Cleave and Sap stay; no beam attack off-turn", () => {
   let s = startTurn(fight(), "brann");
+  c(s, "brann").attacksPerAction = 3; // (C20) the three attacks below are the sheet's to give
   c(s, "goblin").attacks = [{ name: "Scimitar", toHit: 4, damage: [{ dice: "1d6+2", type: "slashing" }] }];
   s = ok(resolveAttack(s, at("Mace"), faces([15, 20], [2, 6]))).scene;
   s = ok(resolveAttack(s, at("Greataxe", "goblin"), faces([15, 20], [1, 12]))).scene;

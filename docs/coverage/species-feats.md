@@ -28,7 +28,7 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 | Goliath: Large Form | 19872 | `generic` | `effect` `custom` `advChecks: ["str"]`, `rounds: 100`, `bonusAction` |
 | Goliath: Powerful Build | 19880 | `generic` | `mode: "advantage"` on the `check` that ends Grappled |
 | Halfling: Brave (Advantage on saves against Frightened) | 19891 | `tool` | as Dwarven Resilience, for Frightened [run] |
-| Halfling: Luck | 19896 | `tool` | trait "Halfling Luck": a natural 1 on a D20 Test is rerolled, a player's own `d20` too [run] |
+| Halfling: Luck | 19896 | `tool` | trait "Halfling Luck" (or the SRD's "Luck": `TRAIT_ALIASES`): a natural 1 on a D20 Test is rerolled, a player's own `d20` too [run] |
 | Halfling: Halfling Nimbleness, Naturally Stealthy | 19893 | `excluded` | positions |
 | Human: Resourceful | 19910 | `generic` | `inspire` with `heroic: true` after a Long Rest |
 | Human: Skillful, Versatile | 19911 | `app` | the sheet |

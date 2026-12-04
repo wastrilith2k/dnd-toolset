@@ -115,14 +115,14 @@ const hero2 = (s: Scene) => structuredClone(s);
 test("rests bring uses back by their kind; Sorcerous Restoration on a Short Rest", () => {
   const s = hero();
   for (const u of c(s, "pc").uses!) u.left = 0;
-  const short = ok(resolveRest(s, { kind: "short", who: ["Tomas"] })).scene;
+  const short = ok(resolveRest(s, { kind: "short", who: ["Tomas"], fightOver: true })).scene; // (C20) no rest on a tracked turn
   assert.deepEqual(["Rage", "Action Surge", "Second Wind", "Lay on Hands", "Bardic Inspiration"].map((n) => uses(short, n)), [1, 1, 1, 0, 0]);
   const long = ok(resolveRest(short, { kind: "long", who: ["Tomas"] })).scene;
   assert.deepEqual(c(long, "pc").uses!.map((u) => u.left), [2, 1, 2, 25, 2, 3]);
   const sorc = hero();
   Object.assign(c(sorc, "pc"), { sorcery: { left: 0, max: 7 } });
   c(sorc, "pc").uses!.push(use("Sorcerous Restoration", 1));
-  const back = ok(resolveRest(sorc, { kind: "short", who: ["Tomas"] }));
+  const back = ok(resolveRest(sorc, { kind: "short", who: ["Tomas"], fightOver: true }));
   assert.equal(c(back.scene, "pc").sorcery!.left, 3);
   assert.match(back.result.text, /Sorcerous Restoration/);
   assert.equal(c(ok(resolveRest(back.scene, { kind: "short", who: ["Tomas"] })).scene, "pc").sorcery!.left, 3);

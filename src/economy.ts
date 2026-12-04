@@ -13,10 +13,20 @@ import type { Combatant, Scene } from "./types.ts";
 export const eitherOnly = (s: Scene, by: Combatant): string | undefined =>
   bearing(s, by).some((l) => l.name === "Slow") ? "Slow" : has(by.conditions, "dazed") ? "Dazed" : undefined;
 
-/** by's Bonus Action taken for what (mutates s), or why it can't be. Counted on a tracked turn that is by's own, as the rest of the economy is.
- * Slowed or Dazed, not with an action that turn too. ponytail: off by's turn nothing is counted or refused (the app's) */
-export function takeBonus(s: Scene, by: Combatant, what: string): { error: string } | undefined {
-  const t = s.turn;
+/** by acts on a tracked turn that isn't its own */
+export const offTurn = (s: Scene, by: Combatant) => !!s.turn?.tracked && s.turn.actor !== by.id;
+
+/** why by can't take kind ("its action", "a Bonus Action") for what off its own tracked turn: "On your turn, you can move ... and take one
+ * action"; "You can take only one Bonus Action on your turn". pass: what the rules do give off a turn went with the call (a legendary action,
+ * a Reaction its caller spends and checks), or nothing of by's pays (free: an item, a spell already cast) */
+const notTurn = (s: Scene, by: Combatant, what: string, kind: string, pass?: boolean): { error: string } | undefined =>
+  !offTurn(s, by) || pass ? undefined : { error: `It's not ${by.name}'s turn (it is ${s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn!.actor}'s): ${what} takes ${kind}, on its own turn. Off its turn a creature has its Reaction (a reaction spell, a readied spell's release, an Opportunity Attack) and a legendary action if it has them; free: true is only for an effect nothing of its pays for now (an item, a spell cast earlier). Call turn when its turn starts.` };
+
+/** by's Bonus Action taken for what (mutates s), or why it can't be: one a turn, on by's own tracked turn (off it: refused, unless pass, and
+ * then nothing is counted). Slowed or Dazed, not with an action that turn too. Untracked play counts nothing */
+export function takeBonus(s: Scene, by: Combatant, what: string, pass?: boolean): { error: string } | undefined {
+  const t = s.turn, off = notTurn(s, by, what, "a Bonus Action", pass);
+  if (off) return off;
   if (!t?.tracked || t.actor !== by.id) return undefined;
   if (t.bonus) return { error: `${by.name} has used its Bonus Action this turn (${t.bonus}): ${what} takes one too.` };
   const one = t.attacks || t.magic || t.acted ? eitherOnly(s, by) : undefined;
@@ -25,13 +35,16 @@ export function takeBonus(s: Scene, by: Combatant, what: string): { error: strin
   return undefined;
 }
 
-/** whether by's actions and spell slot are counted: its own tracked turn, and it has attacksPerAction (a caster with no Extra Attack sets 1) */
-const counted = (s: Scene, by: Combatant) => !!s.turn?.tracked && s.turn.actor === by.id && by.attacksPerAction !== undefined;
+/** whether by's actions and spell slot are counted: its own tracked turn (C20: with or without attacksPerAction, which only sets how many
+ * attacks its Attack action has: one when unset) */
+const counted = (s: Scene, by: Combatant) => !!s.turn?.tracked && s.turn.actor === by.id;
 
 /** the Magic action taken for what (mutates s): one a turn, as Action Surge's action can't be it. After an Attack action it needs extra: Action
- * Surge (once a turn) */
-export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean): { error: string } | undefined {
+ * Surge (once a turn). Off by's own tracked turn: refused unless pass (notTurn) */
+export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean, pass?: boolean): { error: string } | undefined {
   if (holding(s, by, what)) return undefined; // a readied spell's release: its Reaction, no action (ready.ts)
+  const off = notTurn(s, by, what, "the Magic action", pass);
+  if (off) return off;
   if (!counted(s, by)) return undefined;
   const t = s.turn!;
   if (t.magic) return { error: `${by.name} has taken its Magic action this turn (${t.magic}): Action Surge's extra action can't be the Magic action.` };
@@ -70,8 +83,11 @@ export function takeLegendary(s: Scene, by: Combatant): { error: string } | unde
 /** by is under Haste: one more action each turn, for one attack, Dash, Disengage, Hide or Utilize */
 export const hasted = (s: Scene, by: Combatant) => bearing(s, by).some((l) => l.mods?.haste);
 
-/** any other action (Hide, Dodge) taken for what (mutates s): the turn's one action, or after another, Action Surge's (extra) */
-export function takeAction(s: Scene, by: Combatant, what: string, extra?: boolean, hasteOk?: boolean): { error: string } | undefined {
+/** any other action (Hide, Dodge) taken for what (mutates s): the turn's one action, or after another, Action Surge's (extra). Off by's own
+ * tracked turn: refused unless pass (notTurn) */
+export function takeAction(s: Scene, by: Combatant, what: string, extra?: boolean, hasteOk?: boolean, pass?: boolean): { error: string } | undefined {
+  const off = notTurn(s, by, what, "its action", pass);
+  if (off) return off;
   if (!counted(s, by)) return undefined;
   const t = s.turn!, one = t.bonus ? eitherOnly(s, by) : undefined, had = t.magic ?? t.acted ?? (t.attacks ? "an attack" : undefined);
   if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${t.bonus}).` };

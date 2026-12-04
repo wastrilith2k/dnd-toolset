@@ -48,7 +48,7 @@ test("condition: put on directly, until ended or until the start (or end) of a c
   assert.equal(ok(nextTurn(t1.scene, "orc")).result.text, "Orc's turn. Blinded ends on Orc. Orc is no longer Blinded.");
   c(s, "orc").immune = ["prone"];
   assert.equal(ok(resolveCondition(s, { who: "Orc", add: ["prone", "Grappled", "exhaustion"] })).result.text, "Orc is Grappled. Orc can't be Prone (immune). Orc gains a level of Exhaustion (1).");
-  const blessed = ok(resolveEffect(s, { caster: "Orc", name: "Bless", targets: ["Tomas"] }, faces())).scene;
+  const blessed = ok(resolveEffect(ok(nextTurn(s, "orc")).scene, { caster: "Orc", name: "Bless", targets: ["Tomas"] }, faces())).scene; // (C20) on the Orc's own turn
   assert.match(ok(resolveCondition(blessed, { who: "Orc", add: ["Incapacitated"] })).result.text, /Orc's concentration on Bless ends \(Incapacitated\)\.$/);
   assert.deepEqual(resolveCondition(s, { who: "Orc", add: ["Stunned"], until: "start" }), { error: "until needs by: whose next turn the conditions last to." });
 });

@@ -1,15 +1,17 @@
 // The actions with no tool of their own (2024): Dash, Disengage, Help, Ready, Search, Study, Utilize, Influence and Magic, counted as the turn's action;
-// the Bonus Action a feature grants; and a Bonus Action or a Reaction spent on a feature the tools don't resolve. Rules paraphrased from the System
+// the Bonus Action a feature grants; a Bonus Action or a Reaction spent on a feature the tools don't resolve; and a spell no other tool resolves, cast
+// (cast.ts: Misty Step, Dimension Door, Feather Fall, Dispel Magic). Rules paraphrased from the System
 // Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { CASTS, castPlain, dispel, dispelChecks } from "./cast.ts";
 import { cantAct, has, title } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { takeAction, takeBonus, takeMagic } from "./economy.ts";
-import { bearing } from "./lasting.ts";
-import { readySpell } from "./ready.ts";
+import { bearing, entry } from "./lasting.ts";
+import { heldLevel, readySpell } from "./ready.ts";
 import { beginTurn, find, names } from "./scene.ts";
 import { spendUse, usesOf } from "./uses.ts";
-import type { Outcome, Scene } from "./types.ts";
+import type { Ability, Outcome, Scene } from "./types.ts";
 
 export const ACTS = ["Dash", "Disengage", "Help", "Ready", "Search", "Study", "Utilize", "Influence", "Magic", "Bonus Action", "Reaction"];
 /** what Haste's extra action takes besides one attack and Hide */
@@ -23,19 +25,24 @@ const OWN_TOOL = ["rage", "action surge", "second wind", "lay on hands", "channe
 /** who's action (ACTS). bonus: as a Bonus Action, with feature (or Cunning Action for Dash and Disengage); feature: what grants a Bonus Action or a
  * Reaction (a trait, or an entry in uses, which it spends); target: Help's enemy (the next attack roll on it by another creature has Advantage);
  * ally and skill: Help's check. ponytail: a readied action's trigger is the app's (it takes its reaction later); who is the helper's ally too.
- * spell (with level, its slot): Ready's spell, cast now and held (ready.ts): the spell's own tool releases it */
-export interface ActInput { spell?: string; level?: number; who: string; action: string; bonus?: boolean; feature?: string; target?: string; ally?: string; skill?: string; extraAction?: boolean; free?: boolean }
+ * spell (with level, its slot): Ready's spell, cast now and held (ready.ts): the spell's own tool releases it. With Magic, Bonus Action (or
+ * bonus) or Reaction: a spell no other tool resolves, cast (cast.ts); Dispel Magic takes target and, for a spell above its slot, ability */
+export interface ActInput { ability?: Ability; spell?: string; level?: number; who: string; action: string; bonus?: boolean; feature?: string; target?: string; ally?: string; skill?: string; extraAction?: boolean; free?: boolean }
 
 export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random): Outcome<{ who: string; action: string; text: string }> {
   const s = structuredClone(scene), c = find(s, input.who), action = ACTS.find((a) => a.toLowerCase() === input.action.trim().toLowerCase());
   if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
   if (!action) return { error: `"${input.action.slice(0, 30)}" isn't an action this tool counts: ${ACTS.join(", ")}. Attacks, spells, Dodge, Hide, grapples and checks have their own tools.` };
   const spell = input.spell?.trim() || undefined;
-  if ((spell || input.level !== undefined) && (action !== "Ready" || input.bonus)) return { error: 'spell and level ready a spell: they go with the Ready action itself (action: "Ready", not a Bonus Action).' };
-  if (input.level !== undefined && !spell) return { error: "level is the readied spell's slot: name the spell (spell)." };
+  const casts = !!spell && action !== "Ready"; // a plain cast (cast.ts), which keeps the turn itself (a Reaction, a readied release)
+  if (spell && action === "Ready" && input.bonus) return { error: 'A readied spell goes with the Ready action itself (action: "Ready", not a Bonus Action).' };
+  if (casts && !["Magic", "Bonus Action", "Reaction"].includes(action)) return { error: `spell casts a spell no other tool resolves: with action "Magic" (bonus: true for a Bonus Action spell), "Bonus Action" or "Reaction"; or it is the spell the Ready action holds. ${action} takes none.` };
+  if (casts && input.feature?.trim()) return { error: "One of spell or feature: a spell is cast, a feature is used." };
+  if (input.level !== undefined && !spell) return { error: "level is a spell's slot: name the spell (spell)." };
+  if (input.ability !== undefined && !(casts && entry(CASTS, spell!)?.name === "Dispel Magic")) return { error: "ability is Dispel Magic's: its caster's spellcasting ability, for the check on a spell above its slot." };
   const stuck = cantAct(c);
   if (stuck) return { error: `${c.name} is ${title(stuck)}: it can't act.` };
-  if (s.turn?.tracked && s.turn.actor !== c.id && action !== "Reaction") return { error: `It's not ${c.name}'s turn: ${action} is taken on its own turn.` };
+  if (!casts && s.turn?.tracked && s.turn.actor !== c.id && action !== "Reaction") return { error: `It's not ${c.name}'s turn: ${action} is taken on its own turn.` };
   const feature = input.feature?.trim() || undefined;
   if (feature && OWN_TOOL.includes(feature.toLowerCase())) return { error: `${feature} has its own tool, which spends it: use that.` };
   const readied = feature?.toLowerCase() === "ready" && action === "Reaction"; // the readied action, taken
@@ -48,6 +55,17 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
     if (!target === !ally) return { error: "Help is one of two: a target (an enemy: the next attack roll on it by another creature has Advantage) or an ally (its next check with the skill you help with)." };
     if (target === c || ally === c) return { error: "Help is for others: not the helper itself." };
     if (ally && !input.skill?.trim()) return { error: "Helping a check names the skill you help with (skill)." };
+  }
+  if (casts) {
+    const dm = entry(CASTS, spell!)?.name === "Dispel Magic", slot = input.level ?? heldLevel(s, c.id, "Dispel Magic") ?? 3;
+    if (dm && !target) return { error: "Dispel Magic takes target: the creature whose ongoing spells it ends." };
+    if (!dm && (target || ally || input.skill !== undefined)) return { error: "target is Help's or Dispel Magic's, ally and skill are Help's: a spell cast here has nothing the tools resolve on a creature." };
+    if (dm && (ally || input.skill !== undefined)) return { error: "ally and skill are Help's." };
+    if (dm && input.ability === undefined && dispelChecks(s, target!, slot)) return { error: `${target!.name} bears a spell above level ${slot}: Dispel Magic ends it on an ability check with the caster's spellcasting ability. Give ability ("int", "wis", "cha").` };
+    const cast = castPlain(s, c, spell!, { level: input.level, time: action === "Reaction" ? "reaction" : action === "Bonus Action" || input.bonus ? "bonus" : "action", extra: input.extraAction, free: input.free }, rng);
+    if ("error" in cast) return cast;
+    const ended = dm ? dispel(s, c, target!, slot, input.ability, rng) : "";
+    return { scene: s, result: { who: c.name, action: cast.name, text: `${c.name} uses ${cast.how}: ${cast.name}.${cast.text}${ended}` } };
   }
   const granted = feature ? GRANTS[feature.toLowerCase()] : undefined;
   if (granted && action !== "Bonus Action" && action !== "Reaction" && !granted.includes(action)) return { error: `${feature} lets only ${granted.join(" or ")} be taken as a Bonus Action (and Hide, through hide).` };

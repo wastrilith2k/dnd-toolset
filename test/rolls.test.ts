@@ -58,7 +58,7 @@ test("Halfling Luck: a natural 1 on a D20 Test is rerolled, and the new roll sta
 });
 
 test("Savage Attacker: once a turn on a weapon hit the damage dice are rolled twice and the better one used", async () => {
-  const s = () => startTurn(set(fight(), "pc", { traits: ["Savage Attacker"] , attacks: [{ name: "Rapier", toHit: 40, damage: [{ dice: "1d8", type: "piercing" }] }] }), "pc", seeded(1));
+  const s = () => startTurn(set(fight(), "pc", { traits: ["Savage Attacker"], attacksPerAction: 2, attacks: [{ name: "Rapier", toHit: 40, damage: [{ dice: "1d8", type: "piercing" }] }] }), "pc", seeded(1));
   const a = play(s(), faces([15, 20], [2, 8], [7, 8], [15, 20], [3, 8]));
   const first = await a.call("attack", stab);
   assert.equal((first.damage as { parts: { amount: number }[] }).parts[0]!.amount, 7);
@@ -76,7 +76,7 @@ test("Heroic Inspiration rerolls the lowest damage die when asked, and is spent"
 });
 
 test("Colossus Slayer: an extra 1d8 once a turn on a weapon hit when the target is missing HP; doubled on a critical hit", async () => {
-  const ranger = () => startTurn(set(set(fight(), "pc", { onceDice: [{ name: "Colossus Slayer", dice: "1d8", hurtOnly: true }], attacks: [{ name: "Rapier", toHit: 40, damage: [{ dice: "1d8", type: "piercing" }] }] }), "orc", { hp: 100 }), "pc", seeded(1));
+  const ranger = () => startTurn(set(set(fight(), "pc", { onceDice: [{ name: "Colossus Slayer", dice: "1d8", hurtOnly: true }], attacksPerAction: 2, attacks: [{ name: "Rapier", toHit: 40, damage: [{ dice: "1d8", type: "piercing" }] }] }), "orc", { hp: 100 }), "pc", seeded(1));
   const a = play(ranger(), faces([15, 20], [3, 8], [5, 8], [15, 20], [2, 8]));
   const first = await a.call("attack", stab);
   assert.equal((first.damage as { parts: { amount: number }[] }).parts.map((p) => p.amount).join(","), "3,5");

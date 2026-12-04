@@ -29,7 +29,7 @@ export function preserveLife(scene: Scene, input: HealInput): Outcome<HealResult
     if (on.hp > Math.floor(on.maxHp / 2)) return { error: `${on.name} isn't Bloodied (${on.hp}/${on.maxHp}).` };
     ons.push(on);
   }
-  const acted = takeMagic(s, by, "Preserve Life", input.extraAction);
+  const acted = takeMagic(s, by, "Preserve Life", input.extraAction, input.free);
   if (acted) return acted;
   const paid = input.free ? { text: "" } : spendUse(by, "Channel Divinity");
   if ("error" in paid) return paid;

@@ -161,10 +161,10 @@ test("review: Wild Shape keeps its Druid counted", () => {
   assert.equal(c(shaped, "pc").attacksPerAction, 1);
 });
 
-test("without attacksPerAction, or off a tracked turn, nothing is counted", () => {
+test("C20: without attacksPerAction a tracked turn is counted all the same (one attack an action); off a tracked turn, nothing is", () => {
   const free = caster(null);
-  ok(bless(ok(miss(free, "Rapier")).scene));
-  ok(fireball(ok(bless(free)).scene));
+  assert.match(err(bless(ok(miss(free, "Rapier")).scene)), /has attacked this turn: Bless takes the Magic action too/);
+  assert.match(err(fireball(ok(bless(free)).scene)), /has taken its Magic action this turn \(Bless\)/);
   const loose = caster();
   delete loose.turn;
   ok(fireball(ok(bless(loose)).scene));

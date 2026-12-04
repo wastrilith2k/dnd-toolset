@@ -38,6 +38,8 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   if (!Number.isInteger(input.level) || input.level < k.level || input.level > 9) return { error: `${k.name} takes a level ${k.level} or higher slot.` };
   const stuck = cantAct(by);
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
+  // (C20) its burn is the tools' to run, never the model's: no DC, no cast
+  if (k.name === "Searing Smite" && input.dc === undefined) return { error: "Searing Smite needs the caster's spell save DC (dc): its burn and the target's CON save then run by themselves at the start of each of its turns." };
   const t = s.turn?.actor === by.id ? s.turn : undefined;
   if (t?.smite) return { error: "One smite a turn: it is a Bonus Action." };
   const last = t?.lastHit, on = last && find(s, last.on);

@@ -68,7 +68,7 @@ export interface Combatant {
   inspiration?: string;
   /** it has Heroic Inspiration: spent rerolling a failed d20 it asks to reroll (inspiration.ts heroic) */
   heroic?: true;
-  /** weapon attacks per Attack action (Extra Attack, a Multiattack's): when set, the attack tool counts them (turn.attacks) */
+  /** weapon attacks per Attack action (Extra Attack, a Multiattack's), counted on a tracked turn (turn.attacks): one when unset */
   attacksPerAction?: number;
   /** its reaction is spent this round (an opportunity attack, Shield, Uncanny Dodge); back at the start of its turn */
   reacted?: true;
@@ -149,7 +149,7 @@ export interface Combatant {
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */
-export interface Mark { spell: string; by: string; on: string; die: string; type: string; /** Hex: the ability whose checks on makes with Disadvantage */ ability?: Ability }
+export interface Mark { /** the slot it was cast with, when above level 1 (Dispel Magic reads it) */ level?: number; spell: string; by: string; on: string; die: string; type: string; /** Hex: the ability whose checks on makes with Disadvantage */ ability?: Ability }
 
 /** a mastery's lasting effect: by put it on on (ids). left: how many of by's turn starts it outlasts (Vex 1: to the end of by's next turn;
  * Sap and Slow 0: to its start) */
@@ -236,6 +236,9 @@ export interface Lasting {
   sanctuary?: number;
   /** a spell cast with the Ready action and held by its caster's concentration (ready.ts): the slot level it was cast with; keep: the spell is
    * itself a concentration spell of the save or attack tables, so its release goes on under the same concentration */
+  /** a spell's effect: the slot level it was cast with (0: a cantrip), kept when it is above the spell's lowest or the tables don't know the
+   * spell. Dispel Magic reads it (cast.ts), else the table's lowest level for the name */
+  level?: number;
   held?: { level: number; keep?: true; /** a spell made as an attack and a save (Ice Knife): "both" halves still held, else the half released: the other one comes free */ half?: "both" | "attack" | "save" };
 }
 

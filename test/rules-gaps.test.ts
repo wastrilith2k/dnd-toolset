@@ -138,10 +138,10 @@ test("the off-hand attack needs Light weapons when the scene says which are", ()
   const t = startTurn(s, "pc");
   const swing = (x: Scene, attack: string, offhand?: boolean) => resolveAttack(x, { attacker: "pc", attack, target: "orc", ...(offhand ? { offhand } : {}) }, faces([2, 20]));
   assert.match(err(swing(t, "Greatsword", true)), /isn't Light/);
-  assert.match(err(swing(t, "Dagger", true)), /follows an attack with a Light weapon/);
+  assert.match(err(swing(t, "Dagger", true)), /follows an Attack action's attack with a Light weapon/); // (C20) every tracked turn is counted
   assert.match(err(swing(ok(swing(t, "Greatsword")).scene, "Dagger", true)), /follows an attack with a Light weapon/);
   ok(swing(ok(swing(t, "Dagger")).scene, "Dagger", true));
-  ok(swing(t, "Rapier", true)); // unset: not checked
+  ok(swing(ok(swing(t, "Rapier")).scene, "Rapier", true)); // unset: not checked (C20: after the Attack action's attack, as for anyone)
 });
 
 test("a dead creature's counted effects still run out when its place in the order passes", () => {

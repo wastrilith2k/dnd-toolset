@@ -26,6 +26,9 @@ import { resolveGrapple } from "./unarmed.ts";
 import { resolveWildShape } from "./wildshape.ts";
 import { resolveFocus } from "./focus.ts";
 import { resolveFontOfMagic } from "./slots.ts";
+import { CASTS } from "./cast.ts";
+import { CONDITIONS, DAMAGE_TYPES } from "./names.ts";
+import { checkScene } from "./traits.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** where a tool call's Scene comes from and goes back to: the app's storage for this call (its user, its encounter) */
@@ -42,16 +45,19 @@ const mode = (what: string) => z.enum(["normal", "advantage", "disadvantage", "b
   .describe(`Advantage or Disadvantage on the ${what} from circumstances only; both: it has each. Leave out conditions, traits and masteries: the tool adds them`);
 
 /** said by every tool that can spend part of a turn: what it counts, so a refusal isn't worked around */
-const TURN_COSTS = "On a tracked turn the tool counts the turn's Bonus Action, and for a creature with counted attacks its action, Magic action and one spell slot. When it refuses for one of these, the turn has none left: don't work around it (free: true is only for what a feature or item really pays for, never a way past a refusal). ";
+const TURN_COSTS = "On a tracked turn (the turn tool) the tool counts the creature's action (one attack for its Attack action unless its sheet gives more), its Magic action, its Bonus Action and one spell slot, and it refuses an action or a Bonus Action off the creature's own turn: off it a creature has only its Reaction (a reaction spell, a readied spell's release, an Opportunity Attack) and its legendary actions. When it refuses for one of these, there is none left: don't work around it (free: true is only for what a feature or item really pays for, or an effect already paid for, never a way past a refusal). ";
 const slot = z.number().int().min(1).max(9);
 const surge = z.boolean().optional().describe("true: Action Surge pays for this action, after the turn's Attack action or another (once a turn)");
-const free = z.boolean().optional().describe("true: nothing pays here (a wand or other item the scene doesn't track, a ritual, a trait that casts at will like Armor of Shadows): no slot and no listed use is spent. For Paladin's Smite, Favored Enemy or a monster's X/Day listed in uses, leave free out: the tool spends the use");
+const free = z.boolean().optional().describe("true: nothing pays here (a wand or other item the scene doesn't track, a ritual, a trait that casts at will like Armor of Shadows): no slot and no listed use is spent. Off the caster's turn it also says nothing of its turn pays (a spell cast earlier that acts again: Guardian of Faith). For Paladin's Smite, Favored Enemy or a monster's X/Day listed in uses, leave free out: the tool spends the use");
 const meta = (options: string) => z.array(z.string()).optional()
   .describe(`The caster's Sorcerer Metamagic on this spell (by is the caster): ${options}. The tool checks they know it, spends the Sorcery Points, and applies it. One option per spell; Empowered and Seeking can join another. Extended: only a spell lasting 1 minute or longer. Quickened: only a casting time of an action, and no other level 1+ spell that turn`);
 const transmute = z.string().optional().describe("With the transmuted option: the new damage type (acid, cold, fire, lightning, poison or thunder)");
 const known = (t: Record<string, { name: string }>) => Object.values(t).map((x) => x.name).join(", ");
+const dtype = (eg: string) => z.string().describe(`One of ${DAMAGE_TYPES.join(", ")} (e.g. "${eg}"); anything else is refused`);
+const CONDS = `one of ${CONDITIONS.join(", ")}; anything else is refused`;
 
-const attackInput = z.object({
+const ability = z.enum(["str", "dex", "con", "int", "wis", "cha"]);
+const attackInput = z.strictObject({
   brutal: z.array(z.enum(BLOWS)).max(2).optional().describe("Brutal Strike (the trait), after Reckless Attack: the roll gives up its Advantage; a hit adds 1d10 (2d10 at 17) and this effect (two from level 17; staggering and sundering need Improved Brutal Strike)"),
   cuttingWords: z.string().optional().describe("A Bard with Cutting Words uses its Reaction and a Bardic Inspiration die against this attack: off the roll if it would hit, or with cutDamage off the damage"),
   cutDamage: z.boolean().optional().describe("With cuttingWords: the die comes off the damage instead of the roll"),
@@ -93,7 +99,7 @@ const attackInput = z.object({
 });
 
 const legendary = z.boolean().optional().describe("true: one of by's legendary actions, at the end of another creature's turn (one after each, one use)");
-const saveInput = z.object({
+const saveInput = z.strictObject({
   darkLuck: z.array(z.string()).optional().describe("Targets who add Dark One's Own Luck's 1d10 if they fail"),
   survivor: z.array(z.string()).optional().describe("Targets who spend a Focus Point to reroll a failure (Disciplined Survivor)"),
   strokeOfLuck: z.array(z.string()).optional().describe("Targets who turn a failed save's d20 into a 20 (Stroke of Luck, the trait)"),
@@ -109,19 +115,19 @@ const saveInput = z.object({
   ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]).optional().describe("The saving throw's ability (a spell the tool knows by name has its own)"),
   dc: z.number().int().min(1).max(40).describe("The save's DC (a spell's: its caster's spell save DC)"),
   source: z.string().optional().describe(`What forces the save: "Fireball", "the pit trap". A spell the tool knows by name brings its ability, dice, targets and failure (give by and level): ${known(SAVE_SPELLS)}`),
-  level: slot.optional().describe("The spell's slot level. Left out: a spell the tool knows by name is cast at its lowest; any other leveled spell must give it (with spell: true) or no slot is spent. A cantrip takes none: its dice grow with by's level"),
-  spell: z.boolean().optional().describe("true: a spell is being cast (Magic Resistance gives Advantage on its saves). A magical effect that isn't a spell takes magical instead"),
+  level: slot.optional().describe("The spell's slot level. Left out: a spell the tool knows by name is cast at its lowest. For any other leveled spell give it: a level always means a casting by by (the Magic action and the slot). A cantrip takes none: its dice grow with by's level"),
+  spell: z.boolean().optional().describe("true: a spell is being cast (Magic Resistance gives Advantage on its saves); with by it takes the Magic action, and with no level it is a cantrip the tool doesn't know. A magical effect that isn't a spell takes magical instead"),
   magical: z.boolean().optional().describe("true: a magical effect that isn't a spell (a monster's magical glare or burst): Magic Resistance gives Advantage on it, and nothing is cast"),
-  damage: z.array(z.object({ dice: z.string().describe('"8d6", "2d10+4"'), type: z.string().describe('"fire"') })).optional()
+  damage: z.array(z.strictObject({ dice: z.string().describe('"8d6", "2d10+4"'), type: dtype("fire") })).optional()
     .describe("The effect's damage, rolled once for every target"),
   half: z.boolean().optional().describe("With damage: true (the default) halves it on a success; false: a success takes none (most cantrips)"),
-  conditions: z.array(z.string()).optional().describe('Conditions a failure gives, e.g. ["Poisoned"]; "Exhaustion" adds a level'),
+  conditions: z.array(z.string()).optional().describe(`Conditions a failure gives, e.g. ["Poisoned"] (${CONDS}); "Exhaustion" adds a level`),
   mode: mode("save"),
-  cover: z.array(z.object({ target: who("A target"), cover })).optional().describe("A target's cover from the effect's origin: +2 or +5 to its DEX save"),
-  rolls: z.array(z.object({ target: who("The player's character"), d20: z.array(z.number().int().min(1).max(20)).min(1).max(2) })).optional()
+  cover: z.array(z.strictObject({ target: who("A target"), cover })).optional().describe("A target's cover from the effect's origin: +2 or +5 to its DEX save"),
+  rolls: z.array(z.strictObject({ target: who("The player's character"), d20: z.array(z.number().int().min(1).max(20)).min(1).max(2) })).optional()
     .describe("A player's own d20 for their character's save: the face before any bonus, both with Advantage or Disadvantage. The tool rolls the rest"),
   by: who("The spell's caster (a spell the tool knows by name needs it), or who forces a lasting failure or a Recharge ability").optional(),
-  concentration: z.boolean().optional().describe("true (with by and source): by concentrates on it. A failure's conditions last with it; a spell with nothing to hold on anyone (Wall of Fire, Heat Metal) is concentrated on all the same"),
+  concentration: z.boolean().optional().describe("true (with by and source): by concentrates on it. A failure's conditions last with it; a spell with nothing to hold on anyone (Wall of Fire, Heat Metal) is concentrated on all the same. A new one the tool doesn't know by name must say what pays: level (its slot), spell: true alone (a cantrip), or free; a later call of the running spell needs none"),
   repeat: z.boolean().optional().describe("true: the target repeats the save at the end of each of its turns, a success ending the conditions"),
   until: z.enum(["start", "end"]).optional().describe("The failure's conditions last until the start or end of by's next turn (Stunning Strike: start)"),
   rounds: z.number().int().min(1).max(1000).optional().describe("The failure's conditions last this many rounds (1 minute: 10)"),
@@ -139,27 +145,26 @@ const saveInput = z.object({
   transmute,
 });
 
-const ability = z.enum(["str", "dex", "con", "int", "wis", "cha"]);
 const diceMod = z.string().regex(/^[+-]?\d{1,2}(d\d{1,3})?([+-]\d{1,2}(d\d{1,3})?)*$/);
-const customInput = z.object({
+const customInput = z.strictObject({
   spellLevel: z.number().int().min(1).max(9).optional().describe("The spell's lowest slot level: it is a spell (a slot, the Magic action, concentration refused in Rage). Left out: a feature or an item"),
   concentration: z.boolean().optional().describe("true: the spell needs the caster's concentration"),
   rounds: z.number().int().min(1).max(14400).optional().describe("How long it lasts in rounds (10 = 1 minute, 600 = 1 hour, 4800 = 8 hours); left out: until ended"),
   bonusAction: z.boolean().optional().describe("true: its casting time is a Bonus Action"),
   attack: diceMod.optional().describe('A bonus on attack rolls: "+1d4", "+1"'), save: diceMod.optional().describe('A bonus on saving throws: "+1d4"'),
   ac: z.number().int().min(-10).max(10).optional(), acMin: z.number().int().min(1).max(30).optional().describe("AC is at least this (Barkskin)"),
-  resist: z.array(z.string()).max(13).optional().describe('Damage types resisted: ["bludgeoning", "piercing", "slashing"], ["fire"]'),
-  immune: z.array(z.string()).max(15).optional().describe("Conditions it can't have"),
+  resist: z.array(z.string()).max(13).optional().describe(`Damage types resisted: ["bludgeoning", "piercing", "slashing"], ["fire"] (${DAMAGE_TYPES.join(", ")}; or ["all"])`),
+  immune: z.array(z.string()).max(15).optional().describe(`Conditions it can't have (${CONDS})`),
   advSaves: z.array(ability).optional(), advChecks: z.array(ability).optional(),
   saves: z.record(ability, z.number().int().min(-10).max(10)).optional().describe("A number on saves by ability"), saveAll: z.number().int().min(-10).max(10).optional(),
   against: z.enum(["advantage", "disadvantage"]).optional().describe("Attack rolls against it have this"), own: z.enum(["advantage", "disadvantage"]).optional().describe("Its own attack rolls have this"),
-  damage: z.object({ dice: diceMod, type: z.string().optional(), weapon: z.boolean().optional() }).optional().describe('Extra damage on its weapon hits: { dice: "+1" } (Magic Weapon), { dice: "1d4", type: "radiant", weapon: true }'),
+  damage: z.strictObject({ dice: diceMod, type: z.string().optional(), weapon: z.boolean().optional() }).optional().describe('Extra damage on its weapon hits: { dice: "+1" } (Magic Weapon), { dice: "1d4", type: "radiant", weapon: true }'),
   maxHp: z.number().int().min(1).max(100).optional().describe("Its HP maximum and current HP rise by this while it lasts (Aid)"),
   ward: z.boolean().optional().describe("The first drop to 0 HP leaves 1 HP instead, and it ends (Death Ward)"),
-  retaliate: z.object({ dice: diceMod, type: z.string() }).optional().describe("A melee attacker within 5 ft who hits the bearer takes this (Fire Shield)"),
-}).strict();
+  retaliate: z.strictObject({ dice: diceMod, type: z.string() }).optional().describe("A melee attacker within 5 ft who hits the bearer takes this (Fire Shield)"),
+});
 
-const effectInput = z.object({
+const effectInput = z.strictObject({
   damageType: z.string().optional().describe("Resistance (the cantrip): the damage type it is against"),
   legendaryAction: legendary,
   custom: customInput.optional().describe("For a spell or feature the table doesn't list (Stoneskin, Protection from Energy, Aid, Magic Weapon, Fire Shield, Death Ward, Beacon of Hope): its mods. name is then its own name; the tool records and applies them as for the table's effects, and spends the slot, concentration and Bonus Action as the SRD spell costs (you say which). Not for a name the table knows"),
@@ -170,7 +175,7 @@ const effectInput = z.object({
   form: z.union([z.string().min(1).max(60), z.array(z.string().min(1).max(60)).min(1).max(20)]).optional().describe('Polymorph, Animal Shapes, Shapechange, True Polymorph: the form\'s name ("Giant Ape", "Wolf"): an SRD Beast, or a creature the app put in the scene\'s forms. One name for every target, or (Animal Shapes) one for each target in targets\' order. A name only: never a stat block'),
   permanent: z.boolean().optional().describe("True Polymorph only, with caster alone: its concentration has lasted the full hour, so the spell now lasts until dispelled (no more concentration; nothing is spent)"),
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
-  level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level"),
+  level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level. A custom effect is a spell only with custom.spellLevel: level without it is refused"),
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter). Power Word Stun and Sanctuary need it. For Enlarge or Reduce, give it only for an unwilling target, which then makes a CON save; for Polymorph or True Polymorph, only for an unwilling target, which then makes a WIS save (left out: the target is willing)"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn; Aura of Protection: the Paladin's CHA). Mage Armor reads the target's own DEX: leave mod out unless the tool says the target has none, then give the target's DEX modifier"),
   skill: z.string().optional().describe("Guidance's skill"),
@@ -179,7 +184,7 @@ const effectInput = z.object({
   metamagic: meta("Careful and Heightened (a save spell; careful names Careful's creatures), Distant, Extended, Quickened, Subtle, Twinned (only a spell that targets one more creature per slot level, as Hold Person, Bless and Chain Lightning do: it takes one more)"),
 });
 
-const restoreInput = z.object({
+const restoreInput = z.strictObject({
   caster: who("Who casts the spell"),
   target: who("The creature it's on (a dead one, for Revivify, Raise Dead and Resurrection)"),
   spell: z.string().describe(`The spell: ${RESTORE_SPELLS.join(", ")}`),
@@ -190,33 +195,34 @@ const restoreInput = z.object({
   free,
 });
 
-const rollInput = z.object({
+const rollInput = z.strictObject({
   dice: z.string().describe('The dice: "1d10", "1d6", "2d8+3"'),
   reason: z.string().optional().describe('What it is for: "Confusion", "Prismatic Spray, the Orc\'s ray"'),
 });
 
-const regainInput = z.object({
+const regainInput = z.strictObject({
   who: z.string().describe("Who uses the feature"),
   feature: z.enum(REGAINS).describe("The trait: Font of Inspiration (a slot for a Bardic Inspiration use), Wild Resurgence (a slot for a Wild Shape use when none is left, or with toSlot a use for a level 1 slot), Magical Cunning (half the Pact slots back), Uncanny Metabolism (all Focus Points and some HP), Persistent Rage (every Rage use)"),
   level: z.number().int().min(1).max(9).optional().describe("The spell slot spent (Font of Inspiration, Wild Resurgence)"),
   toSlot: z.boolean().optional().describe("Wild Resurgence: spend a Wild Shape use for a level 1 slot"),
 });
 
-const actInput = z.object({
-  spell: z.string().optional().describe('With Ready: the spell readied, cast now and held ("Fireball", "Hold Person", "Fire Bolt"). Its casting time must be an action'),
+const actInput = z.strictObject({
+  spell: z.string().optional().describe(`With Ready: the spell readied, cast now and held ("Fireball", "Hold Person", "Fire Bolt"); its casting time must be an action. With Magic, Bonus Action or Reaction: a spell no other tool resolves, cast now (the tool knows the level and casting time of ${known(CASTS)}; for any other, say level and how it is cast)`),
   level: slot.optional().describe("With spell: the slot it is cast with (left out: its lowest for a spell the tools know by name; none for a cantrip)"),
+  ability: ability.optional().describe("Dispel Magic only: the caster's spellcasting ability, for its check on a spell above the slot's level (the tool says when it is needed)"),
   who: who("Who acts"),
   action: z.string().describe(`The action: ${ACTS.join(", ")}`),
   bonus: z.boolean().optional().describe("true: taken as a Bonus Action (Cunning Action's Dash or Disengage, or the feature named)"),
   feature: z.string().optional().describe('What grants a Bonus Action or a Reaction: a trait or a uses entry ("Nimble Escape", "Redirect Attack"; "Ready" for a readied action taken); its uses are spent. A reaction that casts a spell goes through that tool instead (Counterspell: save; Shield: react), which spends the reaction: list such uses under the spell\'s name'),
-  target: who("Help: the enemy distracted (the next attack roll on it by another creature has Advantage)").optional(),
+  target: who("Help: the enemy distracted (the next attack roll on it by another creature has Advantage). Dispel Magic: the creature whose ongoing spells it ends").optional(),
   ally: who("Help: the ally whose next check has Advantage").optional(),
   skill: z.string().optional().describe("Help: the skill of the ally's check"),
   extraAction: surge,
   free,
 });
 
-const reactInput = z.object({
+const reactInput = z.strictObject({
   reduce: z.string().optional().describe('A trait\'s own reaction: dice or a number off the damage ("6", "1d8+3")'),
   resist: z.boolean().optional().describe("A trait's own reaction: Resistance to this damage"),
   reaction: z.string().describe('"none" (the hit lands as it is), "Shield", "Uncanny Dodge", "Deflect Attacks", "Parry", "Stone\'s Endurance", "Superior Hunter\'s Defense", or a reaction the target has as a trait (say what it does: ac, reduce or resist)'),
@@ -224,24 +230,24 @@ const reactInput = z.object({
   free,
 });
 
-const endInput = z.object({
+const endInput = z.strictObject({
   who: who("Whose concentration, effect or condition ends"),
   what: z.string().optional().describe('Left out: their concentration. Else an effect\'s name ("Rage", "Bless"), a mark ("Hex") or a condition on them ("Prone": they stand up)'),
 });
 
-const smiteInput = z.object({
+const smiteInput = z.strictObject({
   caster: who("Who smites"),
   spell: z.string().describe('"Divine Smite", "Searing Smite", "Shining Smite", or a Warlock\'s "Eldritch Smite" (level: the Pact slot spent)'),
   level: z.number().int().min(1).max(9).describe("The spell slot's level"),
   target: who("The creature just hit (defaults to it)").optional(),
-  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC: Searing Smite's burn then runs by itself each turn"),
+  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC. Searing Smite needs it: its burn and the target's save then run by themselves each turn"),
   free,
 });
 
-const turnInput = z.object({ actor: who("Whose turn starts; left out, the next in the initiative order").optional() });
+const turnInput = z.strictObject({ actor: who("Whose turn starts; left out, the next in the initiative order").optional() });
 const d20 = (what: string) => z.array(z.number().int().min(1).max(20)).min(1).max(2).describe(`The player's own d20 for their character's ${what}: the face before any bonus, both with Advantage or Disadvantage`);
 
-const checkInput = z.object({
+const checkInput = z.strictObject({
   tacticalMind: z.boolean().optional().describe("Tactical Mind (the trait): on a failure, 1d10 more for a Second Wind use, kept if it still fails (give dc)"),
   peerless: z.boolean().optional().describe("Peerless Skill: on a failure, the Bard's own Bardic Inspiration die, spent only if it succeeds (give dc)"),
   darkLuck: z.boolean().optional().describe("Dark One's Own Luck: on a failure, 1d10 more (give dc)"),
@@ -252,7 +258,7 @@ const checkInput = z.object({
   cuttingWords: z.string().optional().describe("A Bard with Cutting Words uses its Reaction to take its Bardic Inspiration die off this check if it succeeds"),
   who: who("Who makes the check"),
   ability: ability.describe("The check's ability"),
-  skill: z.string().optional().describe('The skill, if any: "Athletics", "Stealth", "Perception"'),
+  skill: z.string().optional().describe('The skill, if any: "Athletics", "Stealth", "Perception". With an ability that isn\'t the skill\'s own (a Barbarian\'s Primal Knowledge: str with Stealth), the tool moves the skill\'s proficiency onto that ability'),
   dc: z.number().int().min(1).max(40).optional().describe("The DC it's against (left out: the total is the answer, as for a contest you judge)"),
   ends: z.string().optional().describe('A condition a success ends on them: "Grappled" (escaping: the tool knows the grapple\'s DC and takes only Athletics or Acrobatics), "Restrained" (out of Entangle\'s vines). It is their action, on their turn'),
   kit: z.boolean().optional().describe("With stabilize: they use a Healer's Kit, so the creature becomes Stable with no check"),
@@ -264,19 +270,19 @@ const checkInput = z.object({
   d20: d20("check").optional(),
 });
 
-const initiativeInput = z.object({
+const initiativeInput = z.strictObject({
   who: z.array(who("A creature in the fight")).optional().describe("Who rolls (everyone in the scene still up when left out)"),
-  rolls: z.array(z.object({ who: who("A player's character"), d20: d20("Initiative") })).optional(),
+  rolls: z.array(z.strictObject({ who: who("A player's character"), d20: d20("Initiative") })).optional(),
   surprised: z.array(who("A surprised creature")).optional().describe("Creatures taken by surprise: Disadvantage on their Initiative"),
 });
 
-const damageInput = z.object({
+const damageInput = z.strictObject({
   slowFall: z.array(z.string()).optional().describe("With fall: targets who use Slow Fall (their Reaction): 5 x their level less"),
   targets: z.array(who("A creature hit")).min(1).describe("Each creature the damage hits; name one twice for two hits (two Magic Missile darts)"),
-  damage: z.array(z.object({ dice: z.string().describe('"1d4+1", "3d6", "10"'), type: z.string().describe('"force"') })).optional()
+  damage: z.array(z.strictObject({ dice: z.string().describe('"1d4+1", "3d6", "10"'), type: dtype("force") })).optional()
     .describe("The damage (left out for Magic Missile: the tool knows its darts)"),
   source: z.string().optional().describe('What deals it: "Magic Missile", "a 30-foot fall"'),
-  level: slot.optional().describe("Magic Missile's slot level: 3 darts, one more a level above 1 (name a target for each)"),
+  level: slot.optional().describe("Magic Missile's slot level: 3 darts, one more a level above 1 (name a target for each). With any other source: the slot of a damaging spell the tools don't know, cast by by (the Magic action and the slot are spent)"),
   fall: z.number().int().min(1).max(10000).optional().describe("A fall's height in feet, for falling damage (left out damage): 1d6 a 10 ft, at most 20d6, and Prone"),
   shield: z.array(who("A target casting Shield against the missiles")).optional().describe("Magic Missile only: targets who answer with Shield (their reaction and a slot): they take none"),
   by: who("Who deals it: Magic Missile's caster (give it: the tool spends the slot when the scene has the caster's slots), or any creature, so a Charmed one can't hurt its charmer").optional(),
@@ -284,16 +290,16 @@ const damageInput = z.object({
   extraAction: surge,
 });
 
-const conditionInput = z.object({
+const conditionInput = z.strictObject({
   who: who("Who takes the conditions"),
-  add: z.array(z.string()).min(1).describe('The conditions: ["Grappled"], ["Stunned"]; "Exhaustion" adds a level'),
+  add: z.array(z.string()).min(1).describe(`The conditions: ["Grappled"], ["Stunned"] (${CONDS}); "Exhaustion" adds a level`),
   escape: z.number().int().min(1).max(40).optional().describe("With by and Grappled: the grapple's escape DC (a monster's stat block gives it)"),
   source: z.string().optional().describe('What gives them: "Stunning Strike"'),
   by: who("Who holds them (the grappler, the charmer), or whose next turn they last to").optional(),
   until: z.enum(["start", "end"]).optional().describe("With by: they last until the start or the end of by's next turn. Left out: until ended (by holds them: a grapple ends when by can't act)"),
 });
 
-const deathInput = z.object({
+const deathInput = z.strictObject({
   indomitable: z.boolean().optional().describe("true: a Fighter rerolls a failed death save with their level added (Indomitable, while they have a use)"),
   strokeOfLuck: z.boolean().optional().describe("Stroke of Luck (the trait): a failed death save's d20 becomes a 20 (1 HP back)"),
   fate: z.string().optional().describe("The creature whose Boon of Fate answers this roll (within 60 ft): 2d4 added if it fails, spent only when it can change the result"),
@@ -308,7 +314,7 @@ const deathInput = z.object({
 
 const CURES = ["Poisoned", "Blinded", "Charmed", "Deafened", "Frightened", "Paralyzed", "Stunned"] as const;
 
-const healInput = z.object({
+const healInput = z.strictObject({
   targets: z.array(who("A creature healed")).min(1),
   cure: z.union([z.enum(CURES), z.array(z.enum(CURES))]).optional().describe('With source "Lay on Hands" (by the Paladin): 5 more points from the pool for each condition ended (amount may be 0). Poisoned; with Restoring Touch also Blinded, Charmed, Deafened, Frightened, Paralyzed, Stunned'),
   split: z.array(z.number().int().min(0)).optional().describe('With spell "Preserve Life" (by the Cleric): each target\'s share of 5 x Cleric level HP, in order'),
@@ -316,7 +322,7 @@ const healInput = z.object({
   free,
   by: who("Who casts the healing spell, uses the feature (Second Wind, Lay on Hands, Divine Spark) or gives the potion: give it, or nothing of theirs is spent").optional(),
   spell: z.string().optional().describe('A healing spell or potion: "Cure Wounds", "Healing Word", "Mass Cure Wounds", "Mass Healing Word", "Prayer of Healing", "Heal", "False Life", "Potion of Healing" (Greater, Superior, Supreme)'),
-  level: z.number().int().min(1).max(9).optional().describe("The spell slot's level (its lowest when left out)"),
+  level: z.number().int().min(1).max(9).optional().describe("The spell slot's level (its lowest when left out). With dice or amount it is a healing spell the tool doesn't know (Regenerate, Mass Heal), cast by by with this slot and the Magic action; never give it for a feature"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier, for a spell that adds it"),
   dice: z.string().optional().describe('Dice for any other healing: "1d10+5" (Second Wind)'),
   amount: z.number().int().min(0).optional().describe("A fixed amount: Lay on Hands' points spent"),
@@ -325,7 +331,7 @@ const healInput = z.object({
   source: z.string().optional().describe('What heals: "Lay on Hands", "Second Wind", "Divine Spark" or an ability of its own name. With by, the tool spends its listed uses (Lay on Hands: amount from the pool)'),
 });
 
-const grappleInput = z.object({
+const grappleInput = z.strictObject({
   punch: z.boolean().optional().describe("Grappler's Punch and Grab: grapple with the Unarmed Strike that just hit this target (no further attack, once a turn)"),
   attacker: who("Who grapples"),
   target: who("Who is grabbed (no more than one size larger)"),
@@ -342,23 +348,24 @@ const shoveInput = grappleInput.omit({ punch: true }).extend({
   prone: z.boolean().describe("true: knock it Prone; false: push it 5 ft away"),
 });
 
-const restInput = z.object({
+const restInput = z.strictObject({
+  fightOver: z.boolean().optional().describe("true: the fight is over. A rest is refused while a turn is tracked (rolling Initiative interrupts a rest); this ends the turn order, then the rest starts. Only when no enemy is left to fight"),
   kind: z.enum(["short", "long"]).describe("A Short Rest (1 hour) or a Long Rest (8 hours)"),
   who: z.array(who("A creature that rests")).min(1),
-  spend: z.array(z.object({ who: who("A resting creature"), count: z.number().int().min(1).max(20).describe("How many Hit Point Dice it spends"),
+  spend: z.array(z.strictObject({ who: who("A resting creature"), count: z.number().int().min(1).max(20).describe("How many Hit Point Dice it spends"),
     die: z.string().optional().describe('Which size, "d10" (left out: its biggest first)') })).optional().describe("A Short Rest's Hit Point Dice, spent by each creature that wants HP"),
-  recover: z.array(z.object({ who: who("A resting Wizard"), levels: z.array(z.number().int().min(1).max(9)).min(1).describe("The spent slots it brings back, one level each: [2, 1]") })).optional().describe("Arcane Recovery, on a Short Rest"),
+  recover: z.array(z.strictObject({ who: who("A resting Wizard"), levels: z.array(z.number().int().min(1).max(9)).min(1).describe("The spent slots it brings back, one level each: [2, 1]") })).optional().describe("Arcane Recovery, on a Short Rest"),
 });
-const hideInput = z.object({ who: who("Who hides"), cunning: z.boolean().optional().describe("true: a Rogue's Cunning Action or a goblin's Nimble Escape (a Bonus Action)"), extraAction: surge,d20: d20("Stealth check").optional(), mode: mode("Stealth check"), inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails") });
+const hideInput = z.strictObject({ who: who("Who hides"), cunning: z.boolean().optional().describe("true: a Rogue's Cunning Action or a goblin's Nimble Escape (a Bonus Action)"), extraAction: surge,d20: d20("Stealth check").optional(), mode: mode("Stealth check"), inspired: z.boolean().optional().describe("true: they add their Bardic Inspiration die if the check fails") });
 
-const wildInput = z.object({ who: who("The Druid"), beast: z.string().describe('The Beast form, an SRD Beast of the Druid level\'s CR: "Wolf", "Brown Bear", "Giant Hyena"') });
+const wildInput = z.strictObject({ who: who("The Druid"), beast: z.string().describe('The Beast form, an SRD Beast of the Druid level\'s CR: "Wolf", "Brown Bear", "Giant Hyena"') });
 const WILD =
   "Wild Shape (a Druid's Bonus Action): the Druid takes a Beast form. The tool checks the Beast against the Druid level (CR 1/4 at level 2, 1/2 at 4, " +
   "1 at 8, no Fly Speed before 8) and its uses, gives temporary HP equal to the Druid level, and swaps in the Beast's AC, attacks, STR, DEX and CON: from " +
   "then on attack uses the Beast's attacks (a Multiattack's count included). No spells in the form (Concentration holds) before Druid level 18 (Beast Spells: then any spell but one with a costly or consumed Material component, which you refuse). The form ends by itself when the " +
   "Druid can't act, drops to 0 HP or dies, at a rest, and with end (what: \"Wild Shape\"); the Druid's own HP carry over. It is a Bonus Action. Never swap the statistics yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
-const focusInput = z.object({
+const focusInput = z.strictObject({
   who: who("The Monk"),
   use: z.enum(["flurry", "patient_defense", "step_of_the_wind"]).describe("Flurry of Blows (1 Focus Point), Patient Defense (Disengage) or Step of the Wind (Dash)"),
   spend: z.boolean().optional().describe("true: Patient Defense or Step of the Wind with a Focus Point (Disengage and Dodge; Disengage and Dash)"),
@@ -368,7 +375,7 @@ const FOCUS =
   "Unarmed Strikes. Patient Defense with a point adds the Dodge action's effect itself. Stunning Strike's point is save's, Martial Arts' strike is attack's martialArts. " +
   "Never count Focus Points yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
-const markInput = z.object({
+const markInput = z.strictObject({
   caster: who("Who cast it"),
   ability: ability.optional().describe("Hex: the ability whose checks its creature makes with Disadvantage, chosen as it is cast"),
   spell: z.string().describe('"Hex" or "Hunter\'s Mark"'),
@@ -376,7 +383,7 @@ const markInput = z.object({
   level: slot.optional().describe("The slot level it's cast with (1 when left out); moving it spends none"),
   free,
 });
-const fontInput = z.object({ who: who("The Sorcerer"), to: z.enum(["points", "slot"]).describe("points: a slot becomes Sorcery Points; slot: Sorcery Points become a slot (a Bonus Action)"), level: slot.describe("The slot's level") });
+const fontInput = z.strictObject({ who: who("The Sorcerer"), to: z.enum(["points", "slot"]).describe("points: a slot becomes Sorcery Points; slot: Sorcery Points become a slot (a Bonus Action)"), level: slot.describe("The slot's level") });
 const FONT =
   "A Sorcerer's Font of Magic: a spell slot into Sorcery Points equal to its level, or Sorcery Points into a slot of level 1 to 5 (2, 3, 5, 6 or 7 points, a " +
   "Bonus Action; the slot goes at a Long Rest). The tool checks the points, the slots and the Sorcerer level. Never move them yourself. " + TURN_COSTS + "An {error} changed nothing.";
@@ -391,7 +398,7 @@ const ATTACK =
   "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target; Pack Tactics reads it too). " +
   "Elusive (no Advantage against it), the Boon of Irresistible Offense (Resistance to Bludgeoning, Piercing and Slashing ignored; its ability score added on a 20) and the Boon of Spell Recall's 1d4 for the slot are the tool's by the trait: never apply them. " +
   "What answers the roll after it is seen is asked beforehand and spent only when it changes the result: strokeOfLuck, prowess (Peerless Aim), fate (a Boon of Fate, with fatePenalty against a hit). " +
-  "An attack off the attacker's turn spends its reaction (one a round, back on its turn); a Recharge attack waits for its recharge. " +
+  "An attack off the attacker's turn spends its reaction (one a round, back on its turn); a Recharge attack waits for its recharge. A creature can't attack itself, and one at 0 HP that makes no death saves can't act. " +
   "Mirror Image and Sanctuary on the target are the tool's: on a hit it rolls a d6 for each duplicate, and a hit a duplicate takes reads hit: false with mirror (no damage: never apply any); against Sanctuary it rolls the attacker's WIS save first, and a failure attacks instead (when given) or loses the attack (sanctuary: lost, no roll). Never roll either yourself. " +
   "A readied spell attack (act Ready with spell) is released by this call with the spell's name: the tool finds it held and spends the Reaction, no slot. " +
   "A spell attack spends the caster's slot or its listed uses of the spell, whichever the scene has; for a leveled spell the tool doesn't know by name give level, even its lowest, or no slot is spent. " +
@@ -405,7 +412,7 @@ const SAVE =
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
   "tool's other save spells go through effect). With by and source naming a Recharge ability (Fire Breath), the tool spends it and rolls its " +
-  "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it (Arcane Apotheosis's free option included). Indomitable Might's Strength score as a STR save's least total is the tool's; strokeOfLuck and fate (fateOn with several targets) are asked beforehand and spent only when they change the result. With by, a spell spends the caster's slot or listed uses, and an ability listed in uses (a monster's X/Day, Turn Undead's Channel Divinity) spends one. For a leveled spell the tool doesn't know by name, give spell: true and its level, or no slot is spent. " +
+  "recharge at the start of by's turn. A Sorcerer's Metamagic (metamagic, with by) is the tool's too: it spends the points and applies it (Arcane Apotheosis's free option included). Indomitable Might's Strength score as a STR save's least total is the tool's; strokeOfLuck and fate (fateOn with several targets) are asked beforehand and spent only when they change the result. With by, a spell spends the caster's slot or listed uses, and an ability listed in uses (a monster's X/Day, Turn Undead's Channel Divinity) spends one. For a leveled spell the tool doesn't know by name, give its level: the tool then takes the Magic action and the slot (a level always means a casting); without one no slot is spent (it is cast as a cantrip). " +
   "A damaging spell the tool knows that is aimed at a creature under Sanctuary (Sacred Flame, Inflict Wounds, Disintegrate) rolls its caster's WIS save first, and is lost on that creature on a failure; an area never asks. A spell readied with act (Ready, spell) is released by this call as usual, with by: its Reaction, no slot, no action. " +
   TURN_COSTS + "Never roll a save or its damage yourself, and never halve it: narrate from the result's text. " +
   "An {error} changed nothing.";
@@ -434,12 +441,12 @@ const END =
 const TURN =
   "Start the next creature's turn, in initiative order (left out: the next in the order initiative rolled), every turn, one with no attack too. The tool ends the last turn first: its " +
   "creature's repeat saves (Hold Person, Hideous Laughter). Then the new turn's effects: Dodge and Shield end, Heroism's temporary HP, " +
-  "Searing Smite's burn and save. Never roll these yourself: narrate from the result's text. An {error} changed nothing.";
+  "Searing Smite's burn and save. A creature at 0 HP that makes no death saves is out: it takes no turn and can't act. Naming an actor out of the order is allowed, and the result names the creatures skipped (skipped): they get no turn this round. Never roll these yourself: narrate from the result's text. An {error} changed nothing.";
 
 const CHECK =
   "An ability check, with a skill or not: the tool adds the creature's bonus, its conditions (Poisoned, Frightened), Exhaustion, Rage and " +
   "Guidance, Reliable Talent and Indomitable Might (a Strength check is at least the Strength score); strokeOfLuck and fate (a Boon of Fate) answer a failure against a dc and are spent only when they change it; against a dc it says success or failure, and a success can end a condition (ends: escaping a grapple). " +
-  "Ending a condition, or stabilizing a dying creature (stabilize), is the creature's action. Never roll a check yourself. " + TURN_COSTS + "An {error} changed nothing.";
+  "A skill named with another ability than its own is rolled with that ability and the skill's proficiency (never add either yourself). Ending a condition, or stabilizing a dying creature (stabilize), is the creature's action. Never roll a check yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const REACT =
   "The target's reaction to a hit that is waiting (attack with hold: true): none lands it as it is; Shield adds 5 AC until the start of its turn (a hit " +
@@ -459,6 +466,8 @@ const ACT =
   "creature has Advantage; ally and skill: that ally's next check does), Ready, Search, Study, Utilize, Influence, Magic (a magic item or a magic ability with no tool). " +
   "Ready with spell (and level) casts the spell now: its slot is spent and the caster concentrates on holding it until the start of its next turn (its earlier concentration ends). To release it, call the spell's own tool as usual before then (attack, save, effect, damage, heal, restore, with the caster): it takes the Reaction and nothing else. Not released, it is lost. A release that gives no level is at the level readied. Ice Knife's attack and its burst (save) are both released by the one Reaction, in either order. A spell with two or more beams or rays can't be released off the caster's turn. " +
   "bonus: true takes it as a Bonus Action (Cunning Action, or the feature named). Bonus Action or Reaction with a feature spends one on a trait the tools don't resolve. " +
+  "With spell on Magic (bonus: true for a Bonus Action spell), Bonus Action or Reaction it casts a spell no other tool resolves, one with no attack roll, save, modifier or concentration (Misty Step, Dimension Door, Feather Fall, Knock, Teleport, Identify): the tool spends its slot or listed uses, its action, Bonus Action or Reaction and the turn's one slot, and refuses a spell another tool casts. Never cast such a spell without it. " +
+  "Dispel Magic (spell, target, level for a higher slot) ends every ongoing spell on the target of the slot's level or lower, and for each higher one rolls the caster's ability check (ability) against DC 10 + that spell's level: never decide what it ends yourself. A spell that is on no creature (a wall) you then end with end. " +
   "Call it for every such action, so the turn's economy stays true. " + TURN_COSTS + "An {error} changed nothing.";
 
 const ROLL =
@@ -483,7 +492,7 @@ const CONDITION =
   "count, and an Incapacitating one ends its concentration. A save's conditions go through save. End them with end or a check's ends. " +
   "An {error} changed nothing.";
 
-const inspireInput = z.object({ bard: who("The Bard").optional(), target: who("Who gets the die (another creature), or Heroic Inspiration"),
+const inspireInput = z.strictObject({ bard: who("The Bard").optional(), target: who("Who gets the die (another creature), or Heroic Inspiration"),
   level: z.number().int().min(1).max(20).optional().describe("The Bard's level"), heroic: z.boolean().optional().describe("true: Heroic Inspiration instead (a DM's reward, a Human's Resourceful): no bard") });
 const INSPIRE =
   "Bardic Inspiration: give a creature its die (by the Bard's level). Later, a roll's inspired asks to add it if that roll fails: the tool " +
@@ -513,7 +522,7 @@ const SHOVE =
   "Proficiency Bonus, and a failure knocks it Prone (prone: true) or pushes it 5 ft. Never roll it yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const REST =
-  "A Short or Long Rest for the creatures named (each needs at least 1 HP). A Short Rest spends the Hit Point Dice you list: each die rolled + " +
+  "A Short or Long Rest for the creatures named (each needs at least 1 HP), never in a fight: on a tracked turn it is refused unless fightOver: true, which ends the turn order. A Short Rest spends the Hit Point Dice you list: each die rolled + " +
   "the CON modifier, at least 1 HP a die. A Long Rest brings back all HP and all Hit Point Dice, ends temporary HP and concentration, and takes a " +
   "level of Exhaustion off. Spell slots in the scene come back (all on a Long Rest, Pact Magic's on a Short Rest too; recover is Arcane Recovery); features listed in uses come back by their kind; others stay yours to restore. Never roll Hit Point Dice yourself. An {error} changed nothing.";
 const HIDE =
@@ -526,45 +535,59 @@ const MARK =
   "called while the creature is still up, it is a new casting. Hex takes ability: its creature's checks with that ability have Disadvantage. From then on each of the " +
   "caster's attack hits on that creature adds the mark's die by itself (Hunter's Mark's is a d10 with Foe Slayer): never roll it. Casting or moving it is a Bonus Action. Casting it spends the caster's slot or listed uses of it when the scene has them. " + TURN_COSTS + "An {error} changed nothing.";
 
+/** why input isn't tool's: the keys it doesn't take (with those it does), then anything else the schema refuses */
+function refusal(tool: string, schema: z.ZodType, e: z.ZodError): string {
+  const extra = e.issues.flatMap((i) => (i.code === "unrecognized_keys" ? i.keys.map((k) => [...i.path, k].join(".")) : []));
+  const wrong = e.issues.filter((i) => i.code !== "unrecognized_keys").map((i) => `${i.path.join(".") || "input"}: ${i.message}`);
+  const takes = schema instanceof z.ZodObject ? Object.keys(schema.shape).join(", ") : "";
+  return [extra.length ? `${tool} doesn't take ${extra.map((k) => `"${k}"`).join(", ")}: nothing was done (an unknown input is never ignored). It takes: ${takes}.` : "",
+    wrong.length ? `${tool}'s input is wrong (${wrong.join("; ")}): nothing was done.` : ""].filter(Boolean).join(" ");
+}
+
 /** the tools, each loading its Scene from getSession(ctx), where ctx is execute's second argument (Mastra's context with requestContext,
- * or the AI SDK's call options: v7's context, v6's experimental_context). An {error} result is never saved. */
+ * or the AI SDK's call options: v7's context, v6's experimental_context). An {error} result is never saved. execute parses its input with the
+ * (strict) schema itself, so an unknown key is an {error} whether or not the framework validated; a result carries sceneNotes when the scene
+ * has a trait that looks misspelled (traits.ts checkScene) */
 export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<Session>) {
-  const bind = <S extends z.ZodType, R>(description: string, inputSchema: S, run: (input: z.infer<S>, scene: Scene, rng: Rng) => Outcome<R>) => ({
+  const bind = <S extends z.ZodType, R>(name: string, description: string, inputSchema: S, run: (input: z.infer<S>, scene: Scene, rng: Rng) => Outcome<R>) => ({
     description,
     inputSchema,
-    execute: async (input: z.infer<S>, ctx: C): Promise<R | { error: string }> => {
-      const session = await getSession(ctx), out = run(input, await session.load(), session.rng ?? Math.random);
+    execute: async (input: z.infer<S>, ctx: C): Promise<(R & { sceneNotes?: string[] }) | { error: string }> => {
+      const parsed = inputSchema.safeParse(input);
+      if (!parsed.success) return { error: refusal(name, inputSchema, parsed.error) };
+      const session = await getSession(ctx), out = run(parsed.data as z.infer<S>, await session.load(), session.rng ?? Math.random);
       if ("error" in out) return { error: out.error };
       await session.save(out.scene);
-      return out.result;
+      const notes = checkScene(out.scene);
+      return notes.length ? { ...out.result, sceneNotes: notes } : (out.result as R & { sceneNotes?: string[] });
     },
   });
   return {
-    attack: bind(ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
-    restore: bind(RESTORE, restoreInput, (i, s, rng) => resolveRestore(s, i, rng)),
-    roll: bind(ROLL, rollInput, (i, s, rng) => resolveRoll(s, i, rng)),
-    regain: bind(REGAIN, regainInput, (i, s, rng) => resolveRegain(s, i, rng)),
-    act: bind(ACT, actInput, (i, s, rng) => resolveAct(s, i, rng)),
-    react: bind(REACT, reactInput, (i, s, rng) => resolveReaction(s, i, rng)),
-    mark: bind(MARK, markInput, (i, s, rng) => placeMark(s, { ...i, by: i.caster }, rng)),
-    font_of_magic: bind(FONT, fontInput, (i, s) => resolveFontOfMagic(s, i)),
-    smite: bind(SMITE, smiteInput, (i, s, rng) => resolveSmite(s, i, rng)),
-    save: bind(SAVE, saveInput, (i, s, rng) => resolveSave(s, i, rng)),
-    effect: bind(EFFECT, effectInput, (i, s, rng) => resolveEffect(s, i, rng)),
-    end: bind(END, endInput, (i, s) => resolveEnd(s, i)),
-    turn: bind(TURN, turnInput, (i, s, rng) => nextTurn(s, i.actor, rng)),
-    death_save: bind(DEATH_SAVE, deathInput, (i, s, rng) => resolveDeathSave(s, i, rng)),
-    check: bind(CHECK, checkInput, (i, s, rng) => resolveCheck(s, i, rng)),
-    inspire: bind(INSPIRE, inspireInput, (i, s) => resolveInspire(s, i)),
-    initiative: bind(INITIATIVE, initiativeInput, (i, s, rng) => resolveInitiative(s, i, rng)),
-    damage: bind(DAMAGE, damageInput, (i, s, rng) => resolveDamage(s, i, rng)),
-    condition: bind(CONDITION, conditionInput, (i, s) => resolveCondition(s, i)),
-    heal: bind(HEAL, healInput, (i, s, rng) => resolveHeal(s, i, rng)),
-    grapple: bind(GRAPPLE, grappleInput, (i, s, rng) => resolveGrapple(s, i, rng)),
-    rest: bind(REST, restInput, (i, s, rng) => resolveRest(s, i, rng)),
-    hide: bind(HIDE, hideInput, (i, s, rng) => resolveHide(s, i, rng)),
-    wild_shape: bind(WILD, wildInput, (i, s) => resolveWildShape(s, i)),
-    focus: bind(FOCUS, focusInput, (i, s, rng) => resolveFocus(s, i, rng)),
-    shove: bind(SHOVE, shoveInput, (i, s, rng) => resolveGrapple(s, { ...i, shove: i.prone ? "prone" : "push" }, rng)),
+    attack: bind("attack", ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
+    restore: bind("restore", RESTORE, restoreInput, (i, s, rng) => resolveRestore(s, i, rng)),
+    roll: bind("roll", ROLL, rollInput, (i, s, rng) => resolveRoll(s, i, rng)),
+    regain: bind("regain", REGAIN, regainInput, (i, s, rng) => resolveRegain(s, i, rng)),
+    act: bind("act", ACT, actInput, (i, s, rng) => resolveAct(s, i, rng)),
+    react: bind("react", REACT, reactInput, (i, s, rng) => resolveReaction(s, i, rng)),
+    mark: bind("mark", MARK, markInput, (i, s, rng) => placeMark(s, { ...i, by: i.caster }, rng)),
+    font_of_magic: bind("font_of_magic", FONT, fontInput, (i, s) => resolveFontOfMagic(s, i)),
+    smite: bind("smite", SMITE, smiteInput, (i, s, rng) => resolveSmite(s, i, rng)),
+    save: bind("save", SAVE, saveInput, (i, s, rng) => resolveSave(s, i, rng)),
+    effect: bind("effect", EFFECT, effectInput, (i, s, rng) => resolveEffect(s, i, rng)),
+    end: bind("end", END, endInput, (i, s) => resolveEnd(s, i)),
+    turn: bind("turn", TURN, turnInput, (i, s, rng) => nextTurn(s, i.actor, rng)),
+    death_save: bind("death_save", DEATH_SAVE, deathInput, (i, s, rng) => resolveDeathSave(s, i, rng)),
+    check: bind("check", CHECK, checkInput, (i, s, rng) => resolveCheck(s, i, rng)),
+    inspire: bind("inspire", INSPIRE, inspireInput, (i, s) => resolveInspire(s, i)),
+    initiative: bind("initiative", INITIATIVE, initiativeInput, (i, s, rng) => resolveInitiative(s, i, rng)),
+    damage: bind("damage", DAMAGE, damageInput, (i, s, rng) => resolveDamage(s, i, rng)),
+    condition: bind("condition", CONDITION, conditionInput, (i, s) => resolveCondition(s, i)),
+    heal: bind("heal", HEAL, healInput, (i, s, rng) => resolveHeal(s, i, rng)),
+    grapple: bind("grapple", GRAPPLE, grappleInput, (i, s, rng) => resolveGrapple(s, i, rng)),
+    rest: bind("rest", REST, restInput, (i, s, rng) => resolveRest(s, i, rng)),
+    hide: bind("hide", HIDE, hideInput, (i, s, rng) => resolveHide(s, i, rng)),
+    wild_shape: bind("wild_shape", WILD, wildInput, (i, s) => resolveWildShape(s, i)),
+    focus: bind("focus", FOCUS, focusInput, (i, s, rng) => resolveFocus(s, i, rng)),
+    shove: bind("shove", SHOVE, shoveInput, (i, s, rng) => resolveGrapple(s, { ...i, shove: i.prone ? "prone" : "push" }, rng)),
   };
 }

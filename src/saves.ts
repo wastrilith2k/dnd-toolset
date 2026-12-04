@@ -13,6 +13,7 @@ import { defended, find, land, names, notPlayer, drain } from "./scene.ts";
 import { eitherOnly, hasted, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { countAttack } from "./attack.ts";
 import { castSlot } from "./slots.ts";
+import { badCondition, badDamageType } from "./names.ts";
 import { spendAbility, spendCounter, spendHalf, spendUse, usesOf } from "./uses.ts";
 import { spendFocus } from "./focus.ts";
 import { apotheosis, rollEmpowered, spendMeta, transmuted, incarnate } from "./metamagic.ts";
@@ -180,6 +181,8 @@ function waste(s: Scene, on: Combatant, with_: "action" | "bonus" | "reaction"):
  * source naming a spell the table knows (spells.ts: Fireball, Sacred Flame) fills the rest from it, at level (its slot) */
 export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.random): Outcome<SaveResult> {
   const s = structuredClone(scene), ons: Combatant[] = [], covers = new Map<string, Cover>(), faces = new Map<string, number[]>();
+  const named = badCondition(request.conditions) ?? badDamageType(request.damage?.map((p) => p.type));
+  if (named) return named;
   // a concentration spell already running (by concentrates on it, not cast anew) is called at the level it was cast with
   const holder = request.by ? find(scene, request.by) : undefined;
   const again = !request.cast && !!holder?.concentrating && holder.concentrating.trim().toLowerCase() === request.source?.trim().toLowerCase();
@@ -192,7 +195,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   // Flaming Sphere moved and rammed again: a later call of the spell its caster already concentrates on takes the Bonus Action
   const caster = asked.by ? find(scene, asked.by) : undefined;
   if (def?.later === "bonus" && !asked.cast && caster?.concentrating === def.name) {
-    const taken = takeBonus(s, find(s, asked.by!)!, def.name);
+    const taken = takeBonus(s, find(s, asked.by!)!, def.name, !!asked.free);
     if (taken) return taken;
   }
   const pick = (t: string, what: string): Combatant | { error: string } => {
@@ -222,8 +225,9 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   // burst, a lingering aura). ponytail: so a monster's own ability forced while it can't act is the app's to refuse
   const grabs = lasts && !!input.conditions?.some((k) => k.trim().toLowerCase() === "grappled");
   const ownAbility = !!by && !!input.source && !def && (!!usesOf(by, input.source) || (by.recharge ?? []).some((r) => r.name.trim().toLowerCase() === input.source!.trim().toLowerCase())); // a monster's own action
-  const down = by && (def || input.spell || grabs || ownAbility || input.concentration || input.metamagic?.length || /^(turn undead|divine spark|channel divinity)$/i.test(input.source?.trim() ?? "")) ? cantAct(by) : undefined;
+  const down = by && (def || input.spell || input.level !== undefined || grabs || ownAbility || input.concentration || input.metamagic?.length || /^(turn undead|divine spark|channel divinity)$/i.test(input.source?.trim() ?? "")) ? cantAct(by) : undefined;
   if (down) return { error: `${by!.name} is ${title(down)}: it can't act.` };
+  // (a creature out of play may still be the by of what it left behind: a Death Burst. Its castings and listed abilities are refused above)
   if (input.until && input.rounds) return { error: "Give until or rounds, not both." };
   if (input.rounds !== undefined && (!Number.isInteger(input.rounds) || input.rounds < 1)) return { error: "rounds is a whole number of rounds, 1 or more (1 minute is 10)." };
   const charge = by && input.source && s.turn?.tracked ? by.recharge?.find((r) => r.name.trim().toLowerCase() === input.source!.trim().toLowerCase()) : undefined; // tracked turns only
@@ -246,23 +250,31 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   if (/^divine spark$/i.test(input.source?.trim() ?? "") && by && ons.includes(by)) return { error: "Divine Spark is pointed at another creature, never its user." };
   if (meta?.has("careful") && !input.careful?.length) return { error: "Careful Spell protects the creatures you name in careful: name them (up to its caster's CHA modifier)." };
   if (meta?.has("extended") && input.rounds && input.rounds < 10) return { error: "Extended Spell doubles a duration of 1 minute or longer: rounds is under 10." };
-  const taken = by && meta?.has("quickened") ? takeBonus(s, by, "Quickened Spell") : undefined;
+  const pass = !!asked.free || !!asked.legendaryAction; // off by's turn (economy.ts notTurn)
+  const taken = by && meta?.has("quickened") ? takeBonus(s, by, "Quickened Spell", pass) : undefined;
   if (taken) return taken;
   // a spell's casting: the Magic action (a later call of Call Lightning's or Moonbeam's too) and, cast anew above a cantrip, the turn's slot
   // (a reaction spell on its caster's own turn spends the slot, no action)
   // (a spell the table doesn't know spends a slot when it says spell and its level)
   let slotted = "", turnStart = "", castOwn: number | undefined;
+  // the slot a lasting failure's spell was cast with, kept for Dispel Magic when the table can't tell it (an upcast, a spell it doesn't know)
+  const spellAt = def ? (def.level && (asked.level ?? def.level) > def.level ? asked.level : undefined) : asked.spell || asked.level !== undefined ? asked.level ?? 0 : undefined;
   if (by && !def?.feature) {
-    const level = def ? (def.level ? asked.level ?? def.level : 0) : asked.spell ? asked.level ?? 0 : 0;
+    // (C20) a spell the table doesn't know: spell: true or a level says it is cast (a level alone too: it always means a slot)
+    const casts = !def && (!!asked.spell || asked.level !== undefined);
+    const level = def ? (def.level ? asked.level ?? def.level : 0) : asked.level ?? 0;
     const half = def?.burst ? paired(s, by, def.name, "save", level) : false;
     if (typeof half === "object") return half;
     if (!half) {
       // a spell the table does not know runs too, when the call says it concentrates
       const going = again && (def ? !!def.conc : true);
+      // (C20) a new concentration the table doesn't know costs something: a slot (level), a cantrip's action (spell: true), a listed use, a
+      // legendary action, or nothing of the caster's (free)
+      if (!def && input.concentration && !going && !casts && !ownAbility && !pass) return { error: `${asked.source} is concentrated on, so it is cast: give its slot level (level), spell: true alone for a cantrip, or free: true when nothing of ${by.name}'s pays for it (an item). A feature listed in its uses pays by itself.` };
       const late = going ? ["quickened", "extended", "heightened"].find((k) => meta?.has(k)) : undefined;
       if (late) return { error: `${title(late)} Spell changes a spell as it is cast: ${def?.name ?? asked.source} is already running.` };
-      const acts = !!def && !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic");
-      const refused = acts ? takeMagic(s, by, def!.name, asked.extraAction) : undefined;
+      const acts = def ? !def.reaction && !meta?.has("quickened") && (!going || def.later === "magic") : casts && !going && !meta?.has("quickened");
+      const refused = acts ? takeMagic(s, by, def?.name ?? asked.source?.trim() ?? "a spell", asked.extraAction, pass) : undefined;
       if (refused) return refused;
       const slot = castSlot(s, by, def?.name ?? asked.source ?? "the spell", going ? 0 : level, rng, asked.free, def?.level, !!meta?.has("quickened"));
       if ("error" in slot) return slot;
@@ -272,7 +284,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       const ability = def?.name ?? asked.source?.trim() ?? "";
       if (!def && /^divine spark$/i.test(ability) && asked.targets.length > 1) return { error: "Divine Spark takes one creature." };
       if (divine) {
-        const magic = takeMagic(s, by, ability, asked.extraAction);
+        const magic = takeMagic(s, by, ability, asked.extraAction, pass);
         if (magic) return magic;
       }
       if (!going && !level && !asked.free && ability) {
@@ -285,10 +297,10 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
         const listed = !def && !input.spell && !divine && (!!usesOf(by, ability) || (by.recharge ?? []).some((r) => r.name.trim().toLowerCase() === ability.toLowerCase()));
         if (listed && !(own as { paid?: true }).paid && !input.legendaryAction) {
           const replaces = usesOf(by, ability)?.replaces || (by.recharge ?? []).find((r) => r.name.trim().toLowerCase() === ability.toLowerCase())?.replaces;
-          const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction; // (Slow: one attack an Attack action)
+          const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction ?? 1; // (Slow: one attack an Attack action)
           const turn = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined;
           // an ability that replaces one attack is one attack of the Attack action; any other takes the action
-          const acted = replaces && turn && per ? countAttack(turn, by, per, asked.extraAction, eitherOnly(s, by), hasted(s, by)) : replaces ? undefined : takeAction(s, by, ability, asked.extraAction);
+          const acted = replaces && turn && per ? countAttack(turn, by, per, asked.extraAction, eitherOnly(s, by), hasted(s, by)) : replaces ? undefined : takeAction(s, by, ability, asked.extraAction, false, pass);
           if (acted && "error" in acted) return acted;
         }
         if ((own.text || own.paid) && !def && input.concentration) castOwn ??= 0; // paid and concentrated on, even when every target saves
@@ -406,7 +418,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
       }
       const holds = wants.filter((k) => !has(armored(s, on, by).immune, k.toLowerCase())); // it holds them even where another effect gave them first
       if (lasts && holds.length) {
-        s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by!.id, on: on.id, ...(input.concentration ? { conc: true as const } : {}), conditions: holds,
+        s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by!.id, on: on.id, ...(spellAt !== undefined ? { level: spellAt } : {}), ...(input.concentration ? { conc: true as const } : {}), conditions: holds,
           ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc, ...(magic ? { magic: true as const } : {}), ...(pressed ? { dis: true as const } : {}) } } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}),
           ...(input.rounds ? { left: input.rounds - 1 } : {}), ...(input.hurtEnds ? { hurtEnds: true as const } : {}), ...(input.escape !== undefined ? { escape: input.escape } : {}), ...(def?.then ? { then: def.then } : {}), ...(def?.area ? { area: true as const } : {}) }];
         held = true;

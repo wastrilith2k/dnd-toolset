@@ -197,7 +197,9 @@ test("the same spell twice on one creature counts once", () => {
 });
 
 test("Shield through resolvePending: +5 AC against the held hit and every attack until the start of its next turn", () => {
-  const held = ok(resolveAttack(startTurn(party(), "goblin"), { ...scim, hold: true }, faces([13, 20], [3, 6]))).scene; // 17 vs 15
+  const two = party();
+  c(two, "goblin").attacksPerAction = 2; // (C20) a second attack on its turn is its sheet's to give
+  const held = ok(resolveAttack(startTurn(two, "goblin"), { ...scim, hold: true }, faces([13, 20], [3, 6]))).scene; // 17 vs 15
   const r = ok(resolvePending(held, { kind: "ac", ac: 5, name: "Shield" }, faces()));
   assert.equal(r.result.hit, false);
   const next = ok(resolveAttack(r.scene, scim, faces([15, 20])));
@@ -309,7 +311,9 @@ test("review: casting ends Invisibility; Rage refuses a concentration save spell
     { error: "Brann is in a Rage: it can't cast spells or concentrate." });
   const held = ok(resolveAttack(startTurn(rage, "goblin"), { ...scim, target: "brann", hold: true }, faces([13, 20], [3, 6]))).scene;
   assert.deepEqual(resolvePending(held, { kind: "ac", ac: 5, name: "Shield" }), { error: "Brann is in a Rage: it can't cast Shield." });
-  const first = ok(resolvePending(ok(resolveAttack(startTurn(party(), "goblin"), { ...scim, hold: true }, faces([13, 20], [3, 6]))).scene, { kind: "ac", ac: 5, name: "Shield" }, faces())).scene;
+  const two = party();
+  c(two, "goblin").attacksPerAction = 2; // (C20) a second attack on its turn is its sheet's to give
+  const first = ok(resolvePending(ok(resolveAttack(startTurn(two, "goblin"), { ...scim, hold: true }, faces([13, 20], [3, 6]))).scene, { kind: "ac", ac: 5, name: "Shield" }, faces())).scene;
   const again = ok(resolveAttack(first, { ...scim, hold: true }, faces([17, 20], [3, 6]))).scene; // 21 vs AC 20 (Shield's +5 in it)
   assert.deepEqual(resolvePending(again, { kind: "ac", ac: 5, name: "Shield" }, faces()), { error: "Tomas has used its reaction this round: the hit lands as it is (kind: none)." });
   delete c(again, "pc").reacted; // even with a reaction to spend, Shield already up adds no second +5

@@ -42,12 +42,13 @@ test("the off-hand attack: after an Attack action's attack, once a turn; it's no
   assert.ok(!("error" in resolveAttack(o, stab, miss())), "the action's second attack");
 });
 
-test("not counted: a spell attack, an attack off its turn, and a creature without attacksPerAction", () => {
+test("not counted: a spell attack, an attack off its turn; C20: a creature without attacksPerAction has one attack an Attack action", () => {
   const s = ok(resolveAttack(fighter(), { attacker: "pc", attack: "Eldritch Blast", target: "orc" }, miss())).scene;
   assert.equal(s.turn?.attacks, undefined);
   const theirs = ok(resolveAttack(startTurn(fighter(), "orc"), stab, miss())).scene;
   assert.equal(c(theirs, "pc").reacted, true);
   let free = startTurn(scene(), "pc");
-  for (let i = 0; i < 4; i++) free = ok(resolveAttack(free, stab, miss())).scene;
-  assert.equal(free.turn?.attacks, undefined);
+  free = ok(resolveAttack(free, stab, miss())).scene;
+  assert.equal(free.turn?.attacks, 1);
+  assert.deepEqual(resolveAttack(free, stab, miss()), { error: "Tomas has made its 1 attack for its Attack action this turn. Only Action Surge (once a turn) gives another: extraAction: true." });
 });

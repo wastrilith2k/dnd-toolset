@@ -14,7 +14,7 @@ import { has } from "./conditions.ts";
 
 /** kind: short or long; who: the creatures resting; spend (a Short Rest): Hit Point Dice a rester spends, count of them, of die's size ("d10"; left
  * out: the biggest it has left first) */
-export interface RestInput { kind: "short" | "long"; who: string[]; spend?: { who: string; count: number; die?: string }[]; recover?: { who: string; levels: number[] }[] }
+export interface RestInput { /** the fight is over: its turn tracking ends, and the rest starts */ fightOver?: boolean; kind: "short" | "long"; who: string[]; spend?: { who: string; count: number; die?: string }[]; recover?: { who: string; levels: number[] }[] }
 export interface RestResult { kind: "short" | "long"; rested: { who: string; hp: number; healed: number; hitDice?: string }[]; text: string }
 
 const dice = (c: Combatant) => (c.hitDice ?? []).map((h) => `${h.left}/${h.max} d${h.die}`).join(", ");
@@ -24,6 +24,12 @@ const dice = (c: Combatant) => (c.hitDice ?? []).map((h) => `${h.left}/${h.max} 
 export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.random): Outcome<RestResult> {
   const s = structuredClone(scene), ons: Combatant[] = [];
   if (!input.who.length) return { error: "Name the creatures that rest." };
+  // (C20) "Rolling Initiative" interrupts a rest, Short or Long: none starts while a turn is tracked. fightOver is the caller's word that the
+  // fight has ended (the library has no sides to tell by): the turn, the order and the round go, and everyone's reaction is back
+  const fought = s.turn?.tracked ? s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn.actor : undefined;
+  if (fought && !input.fightOver) return { error: `A fight is being tracked (${s.round ? `round ${s.round}, ` : ""}${fought}'s turn): a rest can't start in one. If the fight is over, say fightOver: true: it ends the turn tracking, then the rest starts.` };
+  if (input.fightOver && s.pending) return { error: "A hit is held, waiting for its reaction: land it first (react), then the fight can be over." };
+  if (input.fightOver) { delete s.turn; delete s.order; delete s.round; for (const c of s.combatants) delete c.reacted; }
   for (const w of input.who) {
     const c = find(s, w);
     if (!c) return { error: `No combatant "${w}". In the scene: ${names(s)}.` };
@@ -37,7 +43,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
   const shed = ons.map((c) => restForms(s, c)).filter(Boolean);
   const wilds = new Map(ons.map((c) => [c, restWild(s, c, input.kind)] as const));
   if (input.kind === "long" && input.spend?.length) return { error: "A Long Rest brings back every Hit Point Die and all HP: spending them is a Short Rest's." };
-  const spent = new Map<Combatant, number[]>(), lines: string[] = [...shed];
+  const spent = new Map<Combatant, number[]>(), lines: string[] = [...(fought ? ["The fight is over: its turn order ends."] : []), ...shed];
   for (const x of input.spend ?? []) {
     const c = find(s, x.who);
     if (!c || !ons.includes(c)) return { error: `${c?.name ?? x.who} isn't resting: name it in who.` };

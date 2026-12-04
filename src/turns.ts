@@ -81,7 +81,7 @@ function upNext(s: Scene): Combatant | { error: string } {
 
 /** the current turn ends (its creature's end-of-turn saves) and actor's starts (unset: the next in the initiative order), tracked (startTurn's: an
  * attack by anyone else until the next call is off-turn): its expiries, then its start-of-turn effects. Call it at every turn */
-export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): Outcome<{ actor: string; round?: number; text: string }> {
+export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): Outcome<{ actor: string; round?: number; /** the creatures in play a named actor jumped over */ skipped?: string[]; text: string }> {
   const wait = scene.pending && find(scene, scene.pending.by) && find(scene, scene.pending.on) ? scene.pending : undefined; // (a hit whose creature is gone blocks nothing)
   if (wait) return { error: `A hit on ${find(scene, wait.on)!.name} is waiting for its reaction: call react (none lands it as it is) before the next turn.` };
   const s = structuredClone(scene), round = s.round, next = actor === undefined ? upNext(s) : find(s, actor);
@@ -89,6 +89,7 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): 
   if ("error" in next) return next;
   const who = next;
   if (who.dead) return { error: `${who.name} is dead: it takes no turns.` };
+  if (!inPlay(who)) return { error: `${who.name} is at 0 HP and makes no death saves: it's out, and takes no turns.` };
   // a named actor at or above the last one in the initiative order is a new round
   const at = (id?: string) => (id ? (s.order ?? []).indexOf(id) : -1), was = at(s.turn?.actor), now = at(who.id);
   if (actor !== undefined && was >= 0 && now === was && (s.order ?? []).length > 1 && s.turn?.tracked) return { error: `It is ${who.name}'s turn already: name the next creature (or leave actor out).` };
@@ -97,9 +98,11 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): 
   let text = prev ? endTurn(s, prev, rng) : "";
   // those out of play (dead, or at 0 HP with no death saves: upNext skips them) take no turn when their places in the order pass, but what lasts
   // to their turns still runs out, what lasts to a turn's end too. The same actor again is a round only on a tracked turn
-  const order = s.order ?? [], from = prev ? order.indexOf(prev.id) : -1, to = order.indexOf(who.id);
+  // (C20) a named actor out of order: the creatures still in play whose places are passed over get no turn, and the result says who
+  const order = s.order ?? [], from = prev ? order.indexOf(prev.id) : -1, to = order.indexOf(who.id), skipped: string[] = [];
   if (from >= 0 && to >= 0 && (from !== to || s.turn?.tracked)) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) {
     const gone = find(s, order[i]!);
+    if (gone && inPlay(gone) && s.turn?.tracked) skipped.push(gone.name);
     if (!gone || inPlay(gone)) continue;
     text += countDown(s, gone.id);
     const over = (s.lasting ?? []).filter((l) => l.by === gone.id && l.endOf && (l.left ?? 0) < 0);
@@ -110,5 +113,6 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): 
   text += startOfTurn(s, who, rng);
   if (who.deathSaves && !who.stable && !who.dead && who.hp <= 0) text += ` ${who.name} is dying: its death save is due (death_save).`;
   const head = s.round !== undefined && s.round !== round ? `Round ${s.round}. ` : "";
-  return { scene: s, result: { actor: who.name, ...(s.round !== undefined ? { round: s.round } : {}), text: `${head}${who.name}'s turn.${text}` } };
+  const passed = skipped.length ? ` Skipped in the initiative order, with no turn this round: ${skipped.join(", ")} (call turn with no actor to follow the order).` : "";
+  return { scene: s, result: { actor: who.name, ...(s.round !== undefined ? { round: s.round } : {}), ...(skipped.length ? { skipped } : {}), text: `${head}${who.name}'s turn.${passed}${text}` } };
 }

@@ -79,9 +79,10 @@ test("custom is for a name the table doesn't know, and what it takes is checked"
 });
 
 test("Haste: one more attack beyond Extra Attack, or Hide; Incapacitated when it ends", async () => {
-  const s = startTurn(set(fight(), "pc", { attacksPerAction: 2 }), "pc", seeded(1));
+  const s = startTurn(set(fight(), "pc", { attacksPerAction: 2 }), "goblin", seeded(1)); // (C20) the Goblin casts on its own turn
   const { m, call } = play(s);
   await call("effect", { caster: "Goblin", name: "Haste", level: 3, targets: ["Tomas"] }).catch(() => undefined);
+  await call("turn", { actor: "Tomas" });
   m.scene.lasting = [...(m.scene.lasting ?? []), { name: "Haste", by: "goblin", on: "pc", conc: true, mods: { ac: 2, advSaves: ["dex"], haste: true } }];
   c(m.scene, "goblin").concentrating = "Haste";
   const attack = () => call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" });

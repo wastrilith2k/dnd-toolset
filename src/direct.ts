@@ -6,6 +6,8 @@ import type { Rng } from "./dice.ts";
 import { cantAct, exhaustion, has, inPlay, title } from "./conditions.ts";
 import { takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
+import { castAs } from "./cast.ts";
+import { badCondition, badDamageType } from "./names.ts";
 import { heldLevel } from "./ready.ts";
 import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, reveal, endLasting } from "./lasting.ts";
@@ -25,6 +27,8 @@ export interface DamageResult { source: string; amount: number; dice: string; hi
 export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.random): Outcome<DamageResult> {
   const s = structuredClone(scene), ons: Combatant[] = [];
   if (!input.targets.length) return { error: "Name at least one creature the damage hits." };
+  const typed = badDamageType(input.damage?.map((p) => p.type));
+  if (typed) return typed;
   const kill_ = /^power word kill$/i.test(input.source?.trim() ?? "");
   if (kill_ && (!input.by || input.targets.length !== 1 || input.damage?.length)) return { error: "Power Word Kill takes its caster (by) and one target, and no damage: the tool goes by the target's HP." };
   const mmLevel = input.level ?? heldLevel(s, input.by, "Magic Missile"); // readied: released at its own level
@@ -73,7 +77,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     if (mute) return { error: `${caster.name} is in a ${mute.name}: it can't cast spells.` };
     if (input.level !== undefined && input.level !== 9) return { error: "Power Word Kill takes a level 9 slot." };
     if (on.dead) return { error: `${on.name} is dead already.` };
-    const acted = takeMagic(s, caster, "Power Word Kill", input.extraAction);
+    const acted = takeMagic(s, caster, "Power Word Kill", input.extraAction, input.free);
     if (acted) return acted;
     const slot = castSlot(s, caster, "Power Word Kill", input.level ?? 9, rng, input.free, 9);
     if ("error" in slot) return slot;
@@ -93,11 +97,20 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     const stuck = cantAct(by), mute = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
     if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
     if (mute) return { error: `${by.name} is in a ${mute.name}: it can't cast spells.` };
-    const acted = takeMagic(s, by, "Magic Missile", input.extraAction);
+    const acted = takeMagic(s, by, "Magic Missile", input.extraAction, input.free);
     if (acted) return acted;
     const slot = castSlot(s, by, "Magic Missile", mmLevel ?? 1, rng, input.free, 1);
     if ("error" in slot) return slot;
     slotted = slot.text + reveal(s, by); // casting it ends the caster's Invisibility
+  }
+  // (C20) a level always means a casting: a damaging spell the tools don't know, cast by by (the Magic action and the slot)
+  if (input.level !== undefined && !missile && !kill_) {
+    if (!dealer) return { error: "level is a spell slot's: give by, the caster who spends it (Magic Missile takes its own level)." };
+    const stuck = cantAct(dealer);
+    if (stuck) return { error: `${dealer.name} is ${title(stuck)}: it can't act.` };
+    const cast = castAs(s, dealer, input.source?.trim() || "a spell", input.level, "action", rng, { extra: input.extraAction, free: input.free });
+    if ("error" in cast) return cast;
+    slotted = cast.text;
   }
   let rolled: { type: string; r: { total: number; text: string } }[];
   try { rolled = damage.map((p) => ({ type: p.type.trim().toLowerCase(), r: rollPart(p.dice, rng) })); }
@@ -152,6 +165,8 @@ export function resolveCondition(scene: Scene, input: ConditionInput): Outcome<{
   if (input.escape !== undefined && !(by && input.add.some((k) => k.trim().toLowerCase() === "grappled"))) return { error: "escape is a grapple's escape DC: give by, and Grappled among the conditions." };
   const limp = by && input.add.some((k) => k.trim().toLowerCase() === "grappled") ? cantAct(by) : undefined;
   if (limp) return { error: `${by!.name} is ${title(limp)}: it can't hold a grapple.` };
+  const unknown = badCondition(input.add);
+  if (unknown) return unknown;
   const want = [...new Set(input.add.map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = want.includes("exhaustion"), ks = want.filter((k) => k !== "exhaustion").map(title);
   if (!want.length) return { error: "Name the conditions to add." };
   const immune = armored(s, on, by).immune, given = ks.filter((k) => !has(immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase())), lines: string[] = [];

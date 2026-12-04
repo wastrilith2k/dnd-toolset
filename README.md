@@ -173,12 +173,16 @@ What the app maps for the masteries:
 - `immune` takes conditions too (`"prone"`), as a 2024 stat block's Immunities line does.
 - When `mod`, `prof` or a CON save is missing, the attack still resolves and the text names the mastery it skipped.
 
+What the tools refuse rather than guess (C20): an input key a tool doesn't take (every schema is strict, and `execute` parses its input itself: the `{error}` names the key and lists the valid ones), a condition or damage type that isn't one of the rules' (`CONDITIONS`, `DAMAGE_TYPES`), an attack on oneself, an action or Bonus Action off the creature's own tracked turn, anything by a creature at 0 HP that makes no death saves, and a rest while a turn is tracked (say `fightOver: true` once the fight has ended). A trait that looks misspelled does nothing, so every result carries `sceneNotes` naming it until the scene is fixed (`checkScene(scene)` returns the same list; `TRAITS` is every trait the rules read, and `TRAIT_ALIASES` the SRD's own names for them: "Luck" for "Halfling Luck").
+
+A spell no other tool resolves (Misty Step, Dimension Door, Feather Fall, Knock, Teleport, Identify) is cast with `act`: `{ who, action: "Magic" | "Bonus Action" | "Reaction", spell, level? }` spends its slot, its action type and the turn's one slot. Dispel Magic is `act` with `spell: "Dispel Magic"`, `target` and, when the target bears a spell above the slot's level, `ability` (the caster's spellcasting ability): it ends each spell of the slot's level or lower and rolls the check (DC 10 + the spell's level) for each higher one. A `level` on `save`, `heal` (with dice) or `damage` always means a casting by `by`: the Magic action and the slot.
+
 What an app switches on. Each is tracked only when the scene has it; without it, that part stays the app's, as before:
 
 | Set on a combatant | The tools then |
 |---|---|
 | `player` (on the player characters) | refuse a `d20` for a creature without it, once any creature has it: the tool rolls a monster's dice |
-| `attacksPerAction` (a caster with no Extra Attack: 1) | on its tracked turn: count its attacks, its one action (Attack, Magic, Hide, Dodge; Action Surge adds one) and one spell slot a turn |
+| `attacksPerAction` (Extra Attack, a Multiattack) | give its Attack action that many attacks. On a tracked turn every creature is counted, with or without it: one attack an Attack action, one action (Attack, Magic, Hide, Dodge; Action Surge adds one), one Bonus Action and one spell slot a turn, and none of them off its own turn (only its Reaction, a legendary action, or `free`) |
 | `slots` (`[{ level, left, max, pact? }]`) | spend a slot for each leveled casting whose level they know (a table spell, or the call's `level`), refuse with none left, restore them at rests; Arcane Recovery with `arcane` |
 | `uses` (`[{ name, left, max, back?, level? }]`) | spend a feature's, pool's or X/Day ability's uses by name, and restore them by `back` |
 | `sorcery`, `metamagic` | apply Metamagic; Font of Magic too, with `slots` |

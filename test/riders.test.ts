@@ -125,9 +125,10 @@ test("a smite is refused, nothing changed, unless the caster's last attack this 
   assert.ok("error" in smite(off), "on the Orc's turn: a Bonus Action is Ada's own turn's");
 });
 
-test("Searing Smite's lasting burn is the DM's to run, said in the text", () => {
-  const r = ok(resolveSmite(hitZombie(), { caster: "ada", spell: "Searing Smite", level: 2 }, faces([1, 6], [1, 6])));
-  assert.match(r.result.text, /^Searing Smite \(level 2\): 2d6 = \[1, 1\] = 2 fire\. 2 dealt\. Zombie 15\/22 HP\. Until the spell ends, at the start of each of its turns Zombie takes 2d6 Fire damage, then makes a Constitution saving throw; a success ends the spell\.$/);
+test("C20: Searing Smite's lasting burn is the tools' to run: without the caster's DC it is refused, never promised", () => {
+  assert.match(String((resolveSmite(hitZombie(), { caster: "ada", spell: "Searing Smite", level: 2 }, faces([1, 6], [1, 6])) as { error: string }).error), /needs the caster's spell save DC \(dc\)/);
+  const r = ok(resolveSmite(hitZombie(), { caster: "ada", spell: "Searing Smite", level: 2, dc: 13 }, faces([1, 6], [1, 6])));
+  assert.match(r.result.text, /^Searing Smite \(level 2\): 2d6 = \[1, 1\] = 2 fire\. 2 dealt\. Zombie 15\/22 HP\. Until the spell ends, at the start of each of its turns Zombie takes 2d6 Fire damage, then makes a Constitution saving throw; a success ends the spell\. \(The tools run it: DC 13\.\)$/);
 });
 
 test("Sneak Attack is not spent on a creature immune to the weapon's type, nor given twice on reactions with no turn in the scene", () => {

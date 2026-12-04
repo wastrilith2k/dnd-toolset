@@ -8,6 +8,7 @@ import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { revive } from "./death.ts";
 import { takeBonus, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
+import { castAs } from "./cast.ts";
 import { heldLevel } from "./ready.ts";
 import { bearing, cureConditions, endLasting, entry, reveal } from "./lasting.ts";
 import { spendAbility, spendUse, usesOf } from "./uses.ts";
@@ -62,9 +63,9 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   const down = by && spell ? cantAct(by) : undefined; // casting, or drinking
   if (down) return { error: `${by!.name} is ${title(down)}: it can't act.` };
   // ponytail: Prayer of Healing's 10 minutes is said, not refused (a tracked turn can outlast its fight, and the library can't tell)
-  const taken = by && h?.bonus ? takeBonus(s, by, h.name) : undefined; // Healing Word, a potion
+  const taken = by && h?.bonus ? takeBonus(s, by, h.name, input.free) : undefined; // Healing Word, a potion
   if (taken) return taken;
-  const acted = by && h?.level && !h.bonus ? takeMagic(s, by, h.name, input.extraAction) : undefined; // a healing spell
+  const acted = by && h?.level && !h.bonus ? takeMagic(s, by, h.name, input.extraAction, input.free) : undefined; // a healing spell
   if (acted) return acted;
   const slot = by && h?.level ? castSlot(s, by, h.name, level, rng, input.free, h.level) : { text: "" };
   if ("error" in slot) return slot;
@@ -87,6 +88,18 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   // other with its own uses
   const feature = by && !spell ? input.source?.trim().toLowerCase() : undefined, hands = feature === "lay on hands";
   let used = "";
+  // (C20) a level with dice or an amount is a healing spell the table doesn't know, cast: the Magic action and the slot. ponytail: a Bonus
+  // Action one (none in the SRD beyond the table's) is cast with the Magic action too
+  if (!h && input.level !== undefined) {
+    if (!by) return { error: "level is a spell slot's: give by, the caster who spends it." };
+    if (feature && (usesOf(by, feature) || ["lay on hands", "second wind", "divine spark", "channel divinity"].includes(feature))) return { error: `level is a spell slot's: ${input.source!.trim()} is a feature, which spends its own uses. Leave level out.` };
+    const stuck = cantAct(by);
+    if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
+    const cast = castAs(s, by, input.source?.trim() || "a healing spell", input.level, "action", rng, { extra: input.extraAction, free: input.free });
+    if ("error" in cast) return cast;
+    used = cast.text;
+  }
+  const spent = !h && input.level !== undefined; // paid as a spell: not as a feature too
   // a listed feature's healing names who uses it, or its pool and uses would go uncounted
   const named = input.source?.trim().toLowerCase();
   if (!by && (named === "lay on hands" || named === "second wind") && s.combatants.some((x) => usesOf(x, named))) return { error: `${input.source!.trim()} spends its user's uses: give by.` };
@@ -105,10 +118,10 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     if (lacks) return { error: `${ons[0]!.name} isn't ${lacks}.` };
     if (cures.some((k) => k !== "Poisoned") && !has(by!.traits, "restoring touch")) return { error: `Only Poisoned, without Restoring Touch (the trait).` };
   }
-  if (feature) {
+  if (feature && !spent) {
     if (hands && input.temp) return { error: "Lay on Hands restores Hit Points: it gives no temporary HP." };
     if (hands && input.amount === undefined) return { error: "Lay on Hands restores a number of points from its pool: give amount." };
-    const turn = hands || feature === "second wind" ? takeBonus(s, by!, input.source!.trim()) : feature === "divine spark" || feature === "channel divinity" ? takeMagic(s, by!, input.source!.trim(), input.extraAction) : undefined;
+    const turn = hands || feature === "second wind" ? takeBonus(s, by!, input.source!.trim(), input.free) : feature === "divine spark" || feature === "channel divinity" ? takeMagic(s, by!, input.source!.trim(), input.extraAction, input.free) : undefined;
     if (turn) return turn;
     const paid = input.free ? { text: "" } : hands || feature === "second wind" ? spendUse(by!, feature, hands ? input.amount! + 5 * cures.length : 1)
       : feature === "divine spark" || feature === "channel divinity" ? spendUse(by!, "Channel Divinity") : spendAbility(by!, feature);

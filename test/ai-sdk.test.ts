@@ -54,16 +54,18 @@ test("a fight through generateText: initiative, turn, effect, attack, save and h
     step(call("a", "initiative", { who: ["Tomas", "Orc"] })),
     step(call("b", "turn", {})),
     step(call("c", "effect", { caster: "Tomas", name: "Bane", targets: ["Orc"], dc: 13 })),
+    step(call("c2", "turn", {})), step(call("c3", "turn", {})), // (C20) a turn has one action: the Rapier is Tomas's next turn's
     step(call("d", "attack", { attacker: "Tomas", attack: "Rapier", target: "Orc", mode: "advantage" })),
+    step(call("d2", "turn", {})), step(call("d3", "turn", {})), // and Burning Hands the one after
     step(call("e", "save", { targets: ["Orc"], ability: "dex", dc: 13, source: "Burning Hands", spell: true, damage: [{ dice: "2d6", type: "fire" }] })),
     step(call("f", "heal", { targets: ["Tomas"], spell: "Healing Word", mod: 3 })),
     { content: [{ type: "text", text: "The orc reels." }], finishReason: { unified: "stop", raw: undefined }, usage, warnings: [] },
   ] });
-  const r = await generateText({ model, prompt: "Fight.", stopWhen: isStepCount(7), tools: dndTools(() => m.session) });
+  const r = await generateText({ model, prompt: "Fight.", stopWhen: isStepCount(11), tools: dndTools(() => m.session) });
   const outs = r.steps.flatMap((x) => x.toolResults.map((t) => t.output as { error?: string; text?: string }));
-  assert.equal(outs.length, 6);
+  assert.equal(outs.length, 10);
   for (const o of outs) assert.equal(o.error, undefined, o.error);
-  assert.equal(m.saves, 6);
+  assert.equal(m.saves, 10);
   assert.deepEqual(m.scene.order, ["pc", "orc"]);
   assert.equal(m.scene.combatants[0]!.reacted, undefined, "Tomas attacked on his own turn");
   assert.equal(m.scene.lasting?.[0]?.name, "Bane");

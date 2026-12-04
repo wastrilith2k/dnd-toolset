@@ -52,8 +52,8 @@ test("Prayer of Healing: 2d8 and no modifier, 10 minutes to cast, once for a cre
   assert.match(o.result.text, /10 minutes/);
   assert.equal(o.result.rolled, 12);
   assert.match(o.result.text, /Short Rest/);
-  assert.match(err(resolveHeal(o.scene, pray, rng())), /Long Rest/);
-  ok(resolveHeal(ok(resolveRest(o.scene, { who: ["orc"], kind: "long" }, rng())).scene, pray, rng()));
+  assert.match(err(resolveHeal(startTurn(o.scene, "pc", rng()), pray, rng())), /Long Rest/); // (C20) a later turn: this one's Magic action is taken
+  ok(resolveHeal(ok(resolveRest(o.scene, { who: ["orc"], kind: "long", fightOver: true }, rng())).scene, pray, rng()));
 });
 
 test("Shield stops Magic Missile, cast in answer or already up", () => {
@@ -192,7 +192,7 @@ test("Hex's wait for a later turn is kept only on tracked turns, and a rest ends
   untracked.turn = { actor: "pc" };
   ok(dropAndMove(untracked));
   assert.match(err(dropAndMove(startTurn(weak(), "pc", rng()))), /later turn/);
-  ok(dropAndMove(startTurn(weak(), "pc", rng()), (x) => ok(resolveRest(x, { who: ["pc"], kind: "short" }, rng())).scene));
+  ok(dropAndMove(startTurn(weak(), "pc", rng()), (x) => ok(resolveRest(x, { who: ["pc"], kind: "short", fightOver: true }, rng())).scene)); // (C20) no rest on a tracked turn
 });
 
 test("the model is told that dc makes an Enlarge target unwilling, and Heightened goes with that save", () => {

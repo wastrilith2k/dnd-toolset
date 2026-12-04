@@ -47,7 +47,7 @@ export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Mat
   const tracked = !!s.turn?.tracked;
   if (tracked && s.turn!.actor !== by.id) return { error: `It's not ${by.name}'s turn: a ${what} is made on its own turn.` };
   const began = !tracked && s.turn?.actor !== by.id ? beginTurn(s, by.id, rng) : ""; // as attack does: an untracked actor's turn starts
-  const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction; // Slow: one attack an Attack action
+  const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction ?? 1; // Slow: one attack an Attack action
   if (input.punch && (input.shove || input.flurry || input.martialArts)) return { error: "Punch and Grab is a grapple with the Attack action's own Unarmed Strike: no shove, flurry or martialArts with punch." };
   // Flurry of Blows' or Martial Arts' strike is outside the Attack action's count
   const struck = bonusStrike(s, by, input);

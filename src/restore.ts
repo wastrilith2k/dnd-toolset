@@ -101,7 +101,7 @@ export function resolveRestore(scene: Scene, input: RestoreInput, rng: Rng = Mat
     }
   }
   // the casting: the Bonus Action or the Magic action, and a slot above a cantrip
-  const turn = by && sp.bonus ? takeBonus(s, by, sp.name) : sp.slow ? undefined : takeMagic(s, by, sp.name, input.extraAction);
+  const turn = by && sp.bonus ? takeBonus(s, by, sp.name, input.free) : sp.slow ? undefined : takeMagic(s, by, sp.name, input.extraAction, input.free);
   if (turn) return turn;
   const slot = castSlot(s, by, sp.name, sp.level ? level : 0, rng, input.free, sp.level);
   if ("error" in slot) return slot;

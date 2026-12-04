@@ -132,7 +132,7 @@ test("Harm: a failed save takes the Necrotic damage and lowers the HP maximum by
   await call("save", { targets: ["Orc"], dc: 40, source: "Harm", level: 6, by: "Tomas" });
   assert.equal(c(m.scene, "orc").maxHp, 100 - 56);
   assert.equal(c(m.scene, "orc").hp, 44);
-  await call("rest", { who: ["Orc"], kind: "long" });
+  await call("rest", { who: ["Orc"], kind: "long", fightOver: true }); // (C20) no rest on a tracked turn
   assert.equal(c(m.scene, "orc").maxHp, 100);
   const tiny = play(set(cleric(), "orc", { hp: 20, maxHp: 20 }), faces(...Array.from({ length: 14 }, () => [6, 6] as [number, number]), [1, 20]));
   await tiny.call("save", { targets: ["Orc"], dc: 40, source: "Harm", level: 6, by: "Tomas" });

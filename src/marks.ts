@@ -30,7 +30,7 @@ export function placeMark(scene: Scene, { by, spell, target, level = 1, free, ab
   const old = s.marks?.find((m) => m.by === caster.id && m.spell === sp.name), still = old && find(s, old.on);
   const rage = (s.lasting ?? []).find((l) => l.on === caster.id && l.noSpells);
   if (rage) return { error: `${caster.name} is in a ${rage.name}: it can't cast spells.` };
-  const taken = takeBonus(s, caster, sp.name); // casting it, or moving it
+  const taken = takeBonus(s, caster, sp.name, free); // casting it, or moving it
   if (taken) return taken;
   const moving = !!old && caster.concentrating === sp.name && !(still && still.hp > 0);
   if (moving && sp.name === "Hex" && s.turn?.tracked && s.turn.felled?.includes(old.on)) return { error: "Hex moves to a new creature on a later turn than the one its creature dropped." };
@@ -40,7 +40,7 @@ export function placeMark(scene: Scene, { by, spell, target, level = 1, free, ab
   if ("error" in slot) return slot;
   const ended = moving ? "" : endConcentration(s, caster, ` (${sp.name} replaces it)`);
   const die = sp.name === "Hunter's Mark" && has(caster.traits, "foe slayer") ? "1d10" : sp.die; // Foe Slayer (Ranger 20); a move re-creates the mark here, so it keeps the d10
-  s.marks = [...(s.marks ?? []).filter((m) => m !== old), { spell: sp.name, by: caster.id, on: on.id, die, type: sp.type, ...(ability ?? (moving ? old.ability : undefined) ? { ability: ability ?? old!.ability! } : {}) }];
+  s.marks = [...(s.marks ?? []).filter((m) => m !== old), { spell: sp.name, by: caster.id, on: on.id, die, type: sp.type, ...((moving ? old.level ?? 1 : level) > 1 ? { level: moving ? old.level! : level } : {}), ...(ability ?? (moving ? old.ability : undefined) ? { ability: ability ?? old!.ability! } : {}) }];
   caster.concentrating = sp.name;
   const shown = reveal(s, caster) + checkActs(s, caster); // (its Haste ended as it cast: Incapacitated)
   return { scene: s, result: { moved: moving, text: `${sp.name} on ${on.name}: each of ${caster.name}'s hits on it adds ${die} ${sp.type}.${slot.text}${ended}${shown}` } };

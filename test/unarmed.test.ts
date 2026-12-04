@@ -96,7 +96,9 @@ test("review: Slow limits a grapple to the one attack; a grapple clears the last
   const slowed = ok(resolveEffect(s, { caster: "Orc", name: "Slow", targets: ["Tomas"], dc: 20 }, faces([1, 20]))).scene;
   const one = ok(resolveAttack(startTurn(slowed, "pc"), { attacker: "Tomas", attack: "Rapier", target: "Orc" }, faces([1, 20])));
   assert.match(err(resolveGrapple(one.scene, { attacker: "Tomas", target: "Goblin" })), /has made its 1 attack/);
-  const hit = ok(resolveAttack(startTurn(grappling(), "pc"), { attacker: "Tomas", attack: "Rapier", target: "Orc" }, faces([15, 20], [1, 8])));
+  const twice = grappling();
+  c(twice, "pc").attacksPerAction = 2; // (C20) the grapple after a hit is a second attack: the sheet's to give
+  const hit = ok(resolveAttack(startTurn(twice, "pc"), { attacker: "Tomas", attack: "Rapier", target: "Orc" }, faces([15, 20], [1, 8])));
   const grab = ok(resolveGrapple(hit.scene, { attacker: "Tomas", target: "Goblin" }, faces([20, 20])));
   assert.match(err(resolveSmite(grab.scene, { caster: "Tomas", spell: "Divine Smite", level: 1 })), /last attack this turn wasn't one/);
   const charmed = ok(resolveCondition(grappling(), { who: "Tomas", add: ["Charmed"], by: "Goblin" })).scene;

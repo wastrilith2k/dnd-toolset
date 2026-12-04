@@ -156,6 +156,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const s = structuredClone(scene), by = find(s, input.attacker), on = find(s, input.target);
   if (!by) return { error: `No combatant "${input.attacker}". In the scene: ${names(s)}.` };
   if (!on) return { error: `No combatant "${input.target}". In the scene: ${names(s)}.` };
+  if (on === by) return { error: `${by.name} can't attack itself: name another target.` };
   const found = by.attacks?.find((a) => a.name.toLowerCase() === input.attack.trim().toLowerCase());
   if (!found) return { error: `${by.name} has no attack "${input.attack}". Its attacks: ${by.attacks?.map((a) => a.name).join(", ") || "none"}.` };
   if (!found.damage.length) return { error: `${found.name} has no damage roll: an ability with a saving throw (a breath weapon) goes through save.` };
@@ -273,9 +274,10 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (off && (atk.beams ?? 1) > 1) return { error: `${atk.name} can't be made off ${by.name}'s turn.` };
   const turn: Turn = off ? { actor: by.id } : s.turn!;
   if (!off) turn.engaged = true; // an attack roll on its own turn extends its Rage
-  // the Attack action's attacks, counted for an attacker with attacksPerAction: weapon attacks on its own turn but Cleave's and the off-hand one
+  // the Attack action's attacks, counted on a tracked turn (attacksPerAction of them, one when it is unset): weapon attacks on its own turn but
+  // Cleave's and the off-hand one
   const slowed = bearing(s, by).some((l) => l.noReact); // Slow: one attack an Attack action
-  const per = tracked ? (slowed ? 1 : by.attacksPerAction) : undefined, counts = !!per && !off && !atk.spell && !input.cleave && !input.offhand && !input.flurry && !input.martialArts && !input.horde;
+  const per = tracked ? (slowed ? 1 : by.attacksPerAction ?? 1) : undefined, counts = !!per && !off && !atk.spell && !input.cleave && !input.offhand && !input.flurry && !input.martialArts && !input.horde;
   if (input.horde) {
     if (!has(by.traits, "horde breaker")) return { error: `${by.name} has no Horde Breaker (the trait).` };
     if (off || atk.spell || /unarmed strike/i.test(atk.name) || input.cleave || input.offhand) return { error: "Horde Breaker is one more weapon attack on the Ranger's own turn, by itself." };
@@ -294,14 +296,15 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const quick = !!meta?.has("quickened"), spirit = cast.def?.name === "Spiritual Weapon";
   if (quick && spirit) return { error: "Spiritual Weapon is already a Bonus Action: Quickened Spell does nothing for it." };
   let nick = "";
+  // the Light property, when the scene says which weapons have it: the extra attack is with a Light weapon
+  if (input.offhand && atk.light === false) return { error: `The off-hand attack is with a Light weapon: ${atk.name} isn't Light.` };
   if (!off && input.offhand && tracked) {
     if (per && !turn.attacks) return { error: `The off-hand attack follows an Attack action's attack with a Light weapon: ${by.name} hasn't attacked this turn.` };
     if (turn.offhand) return { error: `${by.name} has made its off-hand attack this turn (a Bonus Action).` };
     turn.offhand = true;
     if (atk.mastery === "Nick") nick = " Nick: part of the Attack action, no Bonus Action.";
   }
-  // the Light property, when the scene says which weapons have it: the extra attack is with a Light weapon, after an attack with one
-  if (input.offhand && atk.light === false) return { error: `The off-hand attack is with a Light weapon: ${atk.name} isn't Light.` };
+  // ... after an attack with one
   if (input.offhand && atk.light && !off && tracked && !turn.light) return { error: `The off-hand attack follows an attack with a Light weapon: ${by.name} hasn't made one this turn.` };
   if (atk.light && !input.offhand && !off) turn.light = true;
   const bonus = off ? "" : input.offhand && !nick ? "the off-hand attack" : spirit ? "Spiritual Weapon" : quick ? "Quickened Spell" : "";
@@ -311,6 +314,9 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // concentration spell already running
   // (a spell the table doesn't know is cast at the level given; off by's turn it spends its slot too)
   let slotted = "";
+  // (C20, every tracked turn now counted) a casting's beams all made, and no Quickened second casting open: said before another action is asked for
+  const beamsOf = mine?.beamsOf?.[atk.name] ?? atk.beams ?? 1;
+  if (made > 0 && made >= beamsOf && (atk.beams ?? 1) > 1 && (mine!.recast?.includes(atk.name) || !(quick || mine!.quickBeams?.includes(atk.name)))) return { error: `No beams left this turn (${atk.name}: ${made} of ${beamsOf} used).` };
   if (atk.spell && !running) {
     const level = input.level ?? cast.def?.level ?? 0, going = !!cast.def?.conc && by.concentrating === cast.def.name;
     const half = cast.def?.burst ? paired(s, by, cast.def.name, "attack", level) : false;

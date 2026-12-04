@@ -12,6 +12,7 @@ import type { Thrown } from "./saves.ts";
 import { takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { spendCounter, spendUse, usesOf } from "./uses.ts";
 import { castSlot } from "./slots.ts";
+import { badCondition, badDamageType } from "./names.ts";
 import { apotheosis, spendMeta, incarnate } from "./metamagic.ts";
 import { reshapes, shapes, shift, unshift } from "./forms.ts";
 import { beginTurn, find, names } from "./scene.ts";
@@ -321,6 +322,8 @@ function customDef(name: string, given: CustomEffect): Def | { error: string } {
   if (unrolled) return { error: `"${unrolled.slice(0, 20)}" isn't damage dice: a damage mod is positive dice or a number ("1d4", "+1", "2d8").` };
   const many = [c.attack, c.save, c.damage?.dice, c.retaliate?.dice].filter((x) => x !== undefined).find((x) => [...x!.matchAll(/(\d+)d\d+/g)].reduce((n, m) => n + Number(m[1]), 0) > 10);
   if (many) return { error: `"${many.slice(0, 20)}" has more than 10 dice: a mod is a few dice (Fire Shield's 2d8, Bless's 1d4).` };
+  const named = badDamageType([...(c.resist ?? []), c.damage?.type, c.retaliate?.type], true) ?? badCondition(c.immune);
+  if (named) return named;
   const mods: Mods = {
     ...(c.attack ? { attack: c.attack } : {}), ...(c.save ? { save: c.save } : {}), ...(c.ac ? { ac: c.ac } : {}), ...(c.acMin ? { acMin: c.acMin } : {}),
     ...(c.resist?.length ? { resist: c.resist.map((x) => x.trim().toLowerCase()) } : {}), ...(c.immune?.length ? { immune: c.immune.map((x) => x.trim().toLowerCase()) } : {}),
@@ -372,6 +375,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (def.save && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc).` };
   if (def.save && !input.targets?.length) return { error: `Name the creatures ${def.name} targets.` };
   if (def.level && made && !Number.isInteger(def.level)) return { error: "spellLevel is a whole number, 1 to 9." };
+  if (made && !def.level && input.level !== undefined) return { error: `level is a spell slot's: say ${def.name} is a spell with custom.spellLevel (its lowest slot), or leave level out for a feature or an item.` };
   const ons: Combatant[] = [];
   for (const t of input.targets?.length ? input.targets : [by.id]) {
     const on = find(s, t);
@@ -402,11 +406,12 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   const heightened = meta?.has("heightened") ? ons.find((on) => inPlay(on) && !spared.has(on)) : undefined;
   const quick = !!meta?.has("quickened");
   if (quick && def.bonus) return { error: `${def.name} is already a Bonus Action: Quickened Spell does nothing for it.` };
-  const taken = def.bonus || quick ? takeBonus(s, by, def.bonus ? def.name : "Quickened Spell") : undefined;
+  const pass = !!input.free || !!input.legendaryAction; // off by's turn (economy.ts notTurn)
+  const taken = def.bonus || quick ? takeBonus(s, by, def.bonus ? def.name : "Quickened Spell", pass) : undefined;
   if (taken) return taken;
   let slotted = "";
   if (!def.level && !def.cantrip) { // a feature or an action: its own uses (Rage), and Dodge takes the action
-    const acted = def.name === "Dodge" && !input.noAction ? takeAction(s, by, def.name, input.extraAction) : undefined;
+    const acted = def.name === "Dodge" && !input.noAction ? takeAction(s, by, def.name, input.extraAction, false, pass) : undefined;
     if (acted) return acted;
     const running = (s.lasting ?? []).some((l) => l.by === by.id && l.on === by.id && l.name === def.name); // Rage while raging: no second use
     if (def.rage && running) { // the Bonus Action that extends a Rage: it goes on as it was (its 10 minutes keep counting)
@@ -421,7 +426,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     slotted = own.text.trim();
   }
   if (def.level || def.cantrip) { // a spell: the Magic action unless it's a Bonus Action, and a slot unless a cantrip
-    const refused = !def.bonus && !quick ? takeMagic(s, by, def.name, input.extraAction) : undefined;
+    const refused = !def.bonus && !quick ? takeMagic(s, by, def.name, input.extraAction, pass) : undefined;
     if (refused) return refused;
     const slot = castSlot(s, by, def.name, def.level ? level : 0, rng, input.free, def.level, quick);
     if ("error" in slot) return slot;
@@ -462,7 +467,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
     if (lifted) lines.push(lifted.trim());
     const shaped = forms ? shift(s, on, forms.get(on)!, def.name, lines) : {}; // its own statement: it ends an earlier form, which rewrites s.lasting
     s.lasting = [...(s.lasting ?? []), {
-      name: def.name, by: by.id, on: on.id, ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(held.length ? { conditions: held } : {}),
+      name: def.name, by: by.id, on: on.id, ...((def.level || def.cantrip) && (made || level > def.level) ? { level: def.level ? level : 0 } : {}), ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(held.length ? { conditions: held } : {}),
       ...(def.repeat && def.save ? { repeat: { ability: def.save, dc: input.dc!, magic: true as const, ...(on === heightened ? { dis: true as const } : {}), ...(def.damageSave ? { damage: true as const } : {}) } } : {}),
       ...(def.left !== undefined ? { left: meta?.has("extended") ? Math.min(2 * def.left + 1, 14399) : def.left } : {}), ...(def.next ? { next: def.next } : {}), ...(def.thisTurn ? { thisTurn: true as const } : {}), ...(def.rage && has(by.traits, "persistent rage") ? { lapse: "out" as const, left: 99 } : def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
       ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}), ...(def.noReact ? { noReact: true as const } : {}),

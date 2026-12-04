@@ -59,6 +59,8 @@ test("A readied spell is lost when its Concentration breaks, and when the caster
   ok(await p.call("turn", { actor: "Orc" }));
   ok(await p.call("attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas" }));
   assert.deepEqual([held(p.m.scene).length, c(p.m.scene, "pc").concentrating], [0, undefined]);
+  assert.match(String((await p.call("save", ball)).error), /not Tomas's turn/, "(C20) a new casting is its own turn's");
+  ok(await p.call("turn", { actor: "Tomas" }));
   const out = ok(await p.call("save", ball));
   assert.equal(left(p.m.scene, 3), 0, "a new casting: another slot");
   assert.doesNotMatch(String(out.text), /released/);

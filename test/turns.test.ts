@@ -55,7 +55,7 @@ test("Searing Smite with the caster's DC: at the start of the target's turns, th
   const out = ok(nextTurn(burn.scene, "orc", faces([3, 6], [12, 20])));
   assert.match(out.result.text, /: success\. Searing Smite ends on Orc\.$/);
   assert.equal(out.scene.lasting, undefined);
-  assert.equal(ok(resolveSmite(hit, { caster: "Tomas", spell: "Searing Smite", level: 1 }, faces([4, 6]))).scene.lasting, undefined, "no dc: told, not run");
+  assert.match(String((resolveSmite(hit, { caster: "Tomas", spell: "Searing Smite", level: 1 }, faces([4, 6])) as { error: string }).error), /needs the caster's spell save DC/, "(C20) no dc: refused, not promised");
 });
 
 test("the turn's expiries: Dodge ends at the start of its user's next turn", () => {

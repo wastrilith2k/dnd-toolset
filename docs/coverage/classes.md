@@ -15,7 +15,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Weapon Mastery | 5001 | `tool` | `attacks[].mastery`; see equipment.md |
 | Danger Sense | 5012 | `tool` | trait: Advantage on DEX saves unless Incapacitated [run] |
 | Reckless Attack | 5019 | `tool` | `effect` `name: "Reckless Attack"`: Advantage against it and on its attack rolls using Strength (its `ability`; a Finesse weapon uses the higher of STR and DEX; fixed in C13) [run] |
-| Primal Knowledge | 5041 | `generic` | a STR `check` for the listed skills while raging: the model picks `ability: "str"` |
+| Primal Knowledge | 5041 | `tool` | `check` with `ability: "str"` and the skill: the tool moves the skill's proficiency onto Strength (C20); choosing it while raging is the model's [run] |
 | Extra Attack | 5060 | `tool` | `attacksPerAction: 2` [run] |
 | Fast Movement, Instinctive Pounce | 5065 | `excluded` | distances |
 | Feral Instinct | 5070 | `tool` | trait: Advantage on `initiative` |

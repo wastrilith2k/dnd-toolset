@@ -103,7 +103,7 @@ test("Ice Knife: one slot for the attack and its burst, at one level, and the pa
   assert.match(err(burst(a, { level: 3 })), /same slot level/);
   assert.equal(left(ok(burst(a)).scene, 1), 3);
   c(a, "orc").saves = { dex: 0 };
-  const other = ok(resolveSave(a, { targets: ["Tomas"], dc: 14, source: "Ice Knife", by: "orc" }, faces([1, 6], [1, 6], [20, 20]))).scene;
+  const other = ok(resolveSave(a, { targets: ["Tomas"], dc: 14, source: "Ice Knife", by: "orc", free: true }, faces([1, 6], [1, 6], [20, 20]))).scene; // (C20) off the Orc's turn: free
   assert.equal(left(ok(burst(other)).scene, 1), 3);
 });
 
@@ -148,7 +148,7 @@ test("Font of Magic: a slot to points, points to a slot as a Bonus Action; creat
   assert.equal(made.scene.turn!.bonus, "Font of Magic");
   assert.match(err(resolveFontOfMagic(t, { who: "pc", to: "slot", level: 4 })), /Sorcerer level 7/);
   assert.match(err(resolveFontOfMagic(t, { who: "pc", to: "slot", level: 6 })), /levels 1 to 5/);
-  assert.equal(left(ok(resolveRest(made.scene, { kind: "long", who: ["Tomas"] })).scene, 3), 1);
+  assert.equal(left(ok(resolveRest(made.scene, { kind: "long", who: ["Tomas"], fightOver: true })).scene, 3), 1); // (C20) no rest on a tracked turn
 });
 
 test("review: Magic Missile spends its slot when the scene knows who casts it", () => {

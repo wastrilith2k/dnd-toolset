@@ -11,7 +11,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Attack bonus (ability modifier + Proficiency Bonus) | 862 | `app` | the sheet's number in `attacks[].toHit` |
 | Armor Class and its one base formula | 970 | `app` | the sheet's `ac`; only Mage Armor's base (13 + DEX) is compared by the tool |
 | Saving throw against a DC | 860 | `tool` | `save`: `ability`, `dc`, each target's `saves` bonus (a missing one rolls +0 and says so) [run] |
-| Ability check, with a skill or not | 651 | `tool` | `check`: `ability`, `skill`, `dc`; bonus from `skills` or `checks` [run] |
+| Ability check, with a skill or not | 651 | `tool` | `check`: `ability`, `skill`, `dc`; bonus from `skills` or `checks`; a skill named with another ability moves its proficiency onto that ability (C20) [run] |
 | Proficiency, Expertise and the bonus not stacking | 1118 | `app` | the sheet's totals; the tools take them as given |
 | Difficulty Class by task | 827 | `app` | the DM sets `dc` |
 | Advantage and Disadvantage: one extra d20, they don't stack | 996 | `tool` | every roll; circumstances through `mode`, conditions and effects added by the tool [run] |
@@ -26,7 +26,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Attack action: its attacks counted | 1321 | `tool` | `attack`; counted for a creature with `attacksPerAction` on a tracked turn [run] |
+| Attack action: its attacks counted | 1321 | `tool` | `attack`; counted on every tracked turn: one attack unless `attacksPerAction` gives more (C20) [run] |
 | One action a turn | 1392 | `tool` | `attack`, `save`, `effect`, `heal`, `hide`, `check` share the turn's action (creatures with `attacksPerAction`) |
 | Dash | 1324 | `excluded` | distances; see the gap row below for its action |
 | Disengage | 1333 | `excluded` | distances (no Opportunity Attack is the model's not to call) |
@@ -40,9 +40,9 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Ready: a readied spell held with Concentration | 1366 | `tool` | `act` `Ready` with `spell` (and `level`): the slot now, held with Concentration until the caster's next turn; the spell's own tool releases it for the Reaction; the trigger is the model's [run] |
 | Search, Study, Utilize | 1371 | `generic` | `check` with the skill |
 | Dash, Disengage, Help, Ready, Search, Study, Utilize take the turn's action | 1392 | `tool` | `act`: each takes the turn's action (or the Bonus Action a feature grants); Disengage stops Opportunity Attacks, Help gives its Advantage; a readied trigger is the model's [run] |
-| Bonus Action: one a turn | 1407 | `tool` | every tracked turn; taken by `inspire`, `smite`, `mark`, `focus`, `wild_shape`, `font_of_magic`, `heal`, `effect`, `attack` (`offhand`, `martialArts`), `hide` (`cunning`) [run] |
+| Bonus Action: one a turn | 1407 | `tool` | every tracked turn, and refused off the creature's own turn (C20); taken by `act` (`spell`), `inspire`, `smite`, `mark`, `focus`, `wild_shape`, `font_of_magic`, `heal`, `effect`, `attack` (`offhand`, `martialArts`), `hide` (`cunning`) [run] |
 | Reaction: one a round, back at the start of its turn | 1429 | `tool` | `reacted`: an off-turn `attack`, `react`, Hellish Rebuke, Shield against Magic Missile [run] |
-| One spell slot a turn | 1407 | `tool` | across `save`, `attack`, `effect`, `heal`, `mark`, `smite`, `damage`, on a counted turn [run] |
+| One spell slot a turn | 1407 | `tool` | across `save`, `attack`, `effect`, `heal`, `mark`, `smite`, `damage`, `act` (`spell`), on every tracked turn (C20) [run] |
 | Social interaction, exploration, travel, vehicles | 1443 | `excluded` | narration and judgement |
 | Vision, light, obscured areas, special senses | 1527 | `app` | the app knows who sees what: `mode`, or the Blinded condition |
 | Interacting with objects, carrying, breaking objects | 1575 | `excluded` | narration; objects aren't combatants |
@@ -85,7 +85,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Healing | 2278 | `tool` | `heal`: spell, potion, dice or amount [run] |
 | Dropping to 0 HP: Unconscious, dying | 2305 | `tool` | a creature with `deathSaves` set [run] |
 | Instant death from massive damage | 2310 | `tool` | leftover damage equal to the HP maximum kills [run] |
-| Monster death at 0 HP | 2313 | `tool` | a creature without `deathSaves` is out at 0 HP |
+| Monster death at 0 HP | 2313 | `tool` | a creature without `deathSaves` is out at 0 HP: it takes no turn, action, attack or check (C20) [run] |
 | Death saving throws: 10+, three of each, 1 and 20 | 2341 | `tool` | `death_save`, one a turn; `turn` says when one is due [run] |
 | Damage at 0 HP: a failure, two from a Critical Hit | 2360 | `tool` | `attack`, `save`, `damage` add them; a hit within 5 ft on an Unconscious creature is a crit [run] |
 | Stabilizing a character | 2365 | `tool` | `check` with `stabilize`; three successes; `restore` Spare the Dying [run] |
@@ -101,7 +101,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Short Rest: spend Hit Point Dice | 34154 | `tool` | `rest` `kind: "short"` with `spend`: each die + CON, at least 1 [run] |
 | Long Rest: all HP and Hit Point Dice, Exhaustion -1 | 33796 | `tool` | `rest` `kind: "long"`; temporary HP and concentration end; slots, uses, HP maximum loss back [run] |
 | A rest needs 1 HP | 33796 | `tool` | `rest` refuses a creature at 0 HP |
-| Interrupting a rest; one Long Rest in 24 hours | 33796 | `app` | time and interruptions are the app's |
+| Interrupting a rest; one Long Rest in 24 hours | 33796 | `app` | time and interruptions are the app's; `rest` refuses to start on a tracked turn unless `fightOver: true`, which ends the turn order (C20) |
 | Hit Point Dice | 33583 | `tool` | `hitDice` by size; all back on a Long Rest [run] |
 
 ## Conditions

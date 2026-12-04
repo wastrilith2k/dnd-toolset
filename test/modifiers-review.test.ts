@@ -37,7 +37,8 @@ const strike = { attacker: "Tomas", attack: "Unarmed Strike", target: "Orc" };
 test("Punch and Grab grapples only, follows an Attack action's strike, a held one too, and leaves the smite", async () => {
   const shove = play(brawler(), faces([15, 20], [1, 20], [1, 20]));
   await shove.call("attack", strike);
-  await shove.call("shove", { ...punch, prone: true });
+  assert.match(String((await shove.call("shove", { ...punch, prone: true })).error), /punch/, "(C20) shove doesn't take punch: refused, not ignored");
+  await shove.call("shove", { attacker: "Tomas", target: "Orc", prone: true });
   assert.equal(shove.m.scene.turn!.punched, undefined, "a shove isn't Punch and Grab");
   assert.equal(shove.m.scene.turn!.attacks, 2);
   const bonus = play(brawler());

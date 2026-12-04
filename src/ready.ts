@@ -35,6 +35,20 @@ function known(c: Combatant, spell: string): { name: string; level?: number; why
   return own ? { name: own.name, why: own.spell ? undefined : `${NOT} (a readied attack is attack with reaction: true when its trigger comes)` } : { name: spell.trim() };
 }
 
+/** the tool that resolves spell for c, when one does (act's plain cast refuses those), and the lowest slot of a spell the tables know (0: a
+ * cantrip; undefined: not a spell they know) */
+export function toolOf(c: Combatant, spell: string): string | undefined {
+  const tables: [Record<string, unknown>, string][] = [[SAVE_SPELLS, "save"], [ATTACK_SPELLS, "attack"], [EFFECTS, "effect"], [HEALS, "heal"], [RESTORES, "restore"], [MARK_SPELLS, "mark"], [SMITES, "smite"]];
+  const at = tables.find(([t]) => entry(t, spell))?.[1];
+  return at ?? (norm(spell) === "shield" ? "react" : ["magic missile", "power word kill"].includes(norm(spell)) ? "damage" : c.attacks?.some((a) => norm(a.name) === norm(spell)) ? "attack" : undefined);
+}
+export function spellLevel(name: string): number | undefined {
+  const save = entry(SAVE_SPELLS, name), effect = entry(EFFECTS, name);
+  if (save) return save.feature ? undefined : save.level;
+  if (effect) return effect.level || effect.cantrip ? effect.level : undefined;
+  return entry(ATTACK_SPELLS, name)?.level ?? entry(SMITES, name)?.level ?? (entry(MARK_SPELLS, name) || norm(name) === "shield" ? 1 : undefined);
+}
+
 /** the spell by holds, readied, under this name */
 export const holding = (s: Scene, by: Combatant, what: string): Lasting | undefined =>
   (s.lasting ?? []).find((l) => !!l.held && l.by === by.id && l.on === by.id && norm(l.name) === norm(what));

@@ -142,7 +142,7 @@ test("Stunning Strike spends a Focus Point, once a turn", () => {
 });
 
 test("a Short Rest brings the Focus Points back", () => {
-  const o = ok(resolveRest(hero(), { kind: "short", who: ["Tomas"] }));
+  const o = ok(resolveRest(hero(), { kind: "short", who: ["Tomas"], fightOver: true })); // (C20) no rest on a tracked turn
   assert.equal(c(o.scene, "pc").focus!.left, 5);
 });
 

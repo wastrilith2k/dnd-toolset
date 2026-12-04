@@ -37,4 +37,7 @@ export * from "./uses.ts";
 export * from "./beasts.ts";
 export * from "./beasts-high.ts";
 export * from "./forms.ts";
+export * from "./cast.ts";
+export * from "./names.ts";
+export * from "./traits.ts";
 export * from "./tools.ts";

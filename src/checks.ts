@@ -5,6 +5,7 @@
 // Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
+import { SKILL_ABILITY } from "./names.ts";
 import { cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { takeAction } from "./economy.ts";
@@ -28,9 +29,12 @@ export interface CheckInput { who: string; ability: Ability; skill?: string; dc?
 export interface CheckResult { who: string; ability: Ability; skill?: string; d20: number[]; total: number; dc?: number; success?: boolean; text: string }
 
 /** c's d20 for an ability check (mutates nothing): the expression, its note and the proficient skill's name, if any */
-function checkRoll(s: Scene, c: Combatant, ability: Ability, skill: string | undefined, mode: Asked | undefined, extra: { adv: string[]; dis: string[] } = { adv: [], dis: [] }) {
+export function checkRoll(s: Scene, c: Combatant, ability: Ability, skill: string | undefined, mode: Asked | undefined, extra: { adv: string[]; dis: string[] } = { adv: [], dis: [] }) {
   const key = skill && Object.keys(c.skills ?? {}).find((k) => k.trim().toLowerCase() === skill.trim().toLowerCase());
-  const bonus = key ? c.skills![key]! : c.checks?.[ability], adv = [...extra.adv], dis = [...extra.dis];
+  // a proficient skill with another ability than its own (Primal Knowledge's Strength (Stealth), a GM's Intelligence (Athletics)): the skill's
+  // proficiency part (its bonus less its own ability's check bonus: Expertise stays in, Jack of All Trades cancels out) on the ability asked for
+  const own = key ? SKILL_ABILITY[key.trim().toLowerCase()] : undefined, moved = !!own && own !== ability;
+  const bonus = key ? (moved ? c.skills![key]! - (c.checks?.[own!] ?? 0) + (c.checks?.[ability] ?? 0) : c.skills![key]!) : c.checks?.[ability], adv = [...extra.adv], dis = [...extra.dis];
   for (const k of ["poisoned", "frightened"]) if (has(c.conditions, k)) dis.push(`${title(k)}: Disadvantage`);
   if (ability === "str" && skill?.trim().toLowerCase() === "athletics" && has(c.traits, "remarkable athlete")) adv.push("Remarkable Athlete: Advantage");
   dis.push(...d20Dis(s, c));
@@ -57,6 +61,11 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   let skill = input.skill?.trim() || undefined, dc = input.dc;
   if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
   if (c.dead) return { error: `${c.name} is dead.` };
+  if (!inPlay(c)) return { error: `${c.name} is at 0 HP and makes no death saves: it's out, and makes no checks.` };
+  // (C20) a skill moved to another ability needs both check bonuses, to take the proficiency out of one and put it on the other
+  const prof = input.skill && Object.keys(c.skills ?? {}).find((k) => k.trim().toLowerCase() === input.skill!.trim().toLowerCase()), home = prof ? SKILL_ABILITY[prof.trim().toLowerCase()] : undefined;
+  const lacks = home && home !== input.ability ? [home, input.ability].find((a) => c.checks?.[a] === undefined) : undefined;
+  if (lacks) return { error: `${c.name}'s ${prof} bonus is its ${home!.toUpperCase()} check with its proficiency: to roll it with ${input.ability.toUpperCase()} the scene needs its ${lacks.toUpperCase()} check bonus (checks.${lacks}). Roll ${home!.toUpperCase()} (${prof}), or ${input.ability.toUpperCase()} with no skill.` };
   if (ends && !has(c.conditions, ends)) return { error: `${c.name} isn't ${title(ends)}.` };
   if (ends && input.stabilize) return { error: "One of ends or stabilize: each is its own action." };
   // ending what a grapple holds (Grappled, or a Restrained that comes with it) is escaping that grapple

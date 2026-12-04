@@ -143,7 +143,7 @@ export const reshapes = (s: Scene, by: Combatant, spell: string, targets: string
 
 /** the form spell's part of an effect call, before anything is spent (mutates s only when it finishes the call): an {error}; the call finished
  * ({text, on}: permanent, or transforming again); or each target's form, for resolveEffect to cast and shift */
-export function shapes(s: Scene, by: Combatant, ons: Combatant[], def: { name: string; shape?: true; unwilling?: unknown }, input: { form?: string | string[]; permanent?: boolean; extraAction?: boolean; dc?: number }): { error: string } | { text: string; on: string[] } | Map<Combatant, Form> {
+export function shapes(s: Scene, by: Combatant, ons: Combatant[], def: { name: string; shape?: true; unwilling?: unknown }, input: { form?: string | string[]; permanent?: boolean; extraAction?: boolean; dc?: number; free?: boolean; legendaryAction?: boolean }): { error: string } | { text: string; on: string[] } | Map<Combatant, Form> {
   const shape = def.shape ? SHAPES[def.name] : undefined;
   if (!shape) return { error: `${input.form !== undefined ? "form" : "permanent"} is for Polymorph, Animal Shapes, Shapechange and True Polymorph (permanent: True Polymorph only): ${def.name} takes neither.` };
   if (input.permanent) { // "if you maintain Concentration on this spell for the full duration, the spell lasts until dispelled"
@@ -192,7 +192,7 @@ export function shapes(s: Scene, by: Combatant, ons: Combatant[], def: { name: s
   if (!reshapes(s, by, def.name, ons.map((on) => on.id))) return chosen;
   const same = ons.find((on) => key(formOf(s, on)?.form) === key(chosen.get(on)!.name));
   if (same) return { error: `${same.name} is already a ${chosen.get(same)!.name}: transforming again takes a different form.` };
-  const refused = takeMagic(s, by, def.name, input.extraAction);
+  const refused = takeMagic(s, by, def.name, input.extraAction, !!input.free || !!input.legendaryAction);
   if (refused) return refused;
   const began = s.turn?.actor !== by.id && !s.turn?.tracked ? beginTurn(s, by.id).trim() : "", lines: string[] = [];
   for (const on of ons) {

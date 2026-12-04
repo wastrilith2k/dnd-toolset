@@ -1,6 +1,7 @@
 // One seeded fight through the tools, as a model and its app would play it: schema-checked inputs, the scene kept as JSON between calls (as an
 // app's storage would), the invariants after every call. The same seed replays the same fight.
 import { resolveInitiative } from "../src/checks.ts";
+import { inPlay } from "../src/conditions.ts";
 import { seeded } from "../src/dice.ts";
 import { dndTools } from "../src/tools.ts";
 import { nextTurn } from "../src/turns.ts";
@@ -74,9 +75,16 @@ async function play(seed: number, steps: number): Promise<Fight> {
     for (const l of after.lasting ?? []) if (l.name === "Warding Bond" && l.mods?.resist?.includes("all") && hpOf(scene, l.by) > 0 && hpOf(after, l.by) <= 0) problems.push(`Warding Bond on ${l.on} outlived its caster ${l.by}'s drop to 0 HP`);
     for (const l of scene.lasting ?? []) if (l.held && /readied, is released/.test(text) && !(after.lasting ?? []).some((x) => x.held && x.by === l.by) && slotsOf(after, after.combatants.find((c) => c.id === l.by)!) < (had.get(l.by) ?? 0)) problems.push(`${l.by} released ${l.name}, readied, and spent a slot`);
     for (const k of pathsOf(move, text, JSON.parse(before) as Scene, after)) paths[k] = (paths[k] ?? 0) + 1;
-    // one slot a turn for the actor of a counted tracked turn (Font of Magic and rests move slots without casting)
+    // C20: off its own tracked turn a creature spends none of the turn's economy (a legendary action, a Reaction and free change no count)
+    const doer = [move.input.attacker, move.input.caster, move.input.by, move.input.who, move.input.bard].find((x) => typeof x === "string"), eco = (x: Scene) => JSON.stringify([x.turn?.bonus, x.turn?.magic, x.turn?.acted, x.turn?.attacks, x.turn?.slot]);
+    const doing = scene.combatants.find((c) => c.name === doer);
+    if (scene.turn?.tracked && doing && doing.id !== scene.turn.actor && after.turn?.actor === scene.turn.actor && !["turn", "initiative", "rest", "react"].includes(name) && move.input.source !== "Counterspell" && eco(scene) !== eco(after)) problems.push(`${doing.name} isn't the turn's actor, and the turn's economy changed: ${eco(scene)} to ${eco(after)}`);
+    // (Counterspell takes the countered caster.s action: the actor.s, by another.s Reaction)
+    // C20: a creature at 0 HP that makes no death saves does nothing
+    if (doing && !inPlay(doing) && !["turn", "initiative", "rest", "react", "end", "condition", "damage", "heal", "restore", "death_save", "inspire", "save"].includes(name)) problems.push(`${doing.name} is at 0 HP with no death saves, and its ${name} went through`);
+    // one slot a turn for the actor of a tracked turn (C20: every one is counted; Font of Magic and rests move slots without casting)
     const actor = scene.turn?.tracked ? after.combatants.find((c) => c.id === scene.turn!.actor) : undefined;
-    if (actor?.attacksPerAction !== undefined && !["font_of_magic", "regain", "rest", "turn", "initiative"].includes(name) && move.input.spell !== "Eldritch Smite") { // Eldritch Smite's Pact slot is no spell
+    if (actor && !["font_of_magic", "regain", "rest", "turn", "initiative"].includes(name) && move.input.spell !== "Eldritch Smite") { // Eldritch Smite's Pact slot is no spell
       const down = (had.get(actor.id) ?? 0) - slotsOf(after, actor);
       if (down > 0) spent.set(actor.id, (spent.get(actor.id) ?? 0) + down);
       if ((spent.get(actor.id) ?? 0) > 1) problems.push(`${actor.name} spent ${spent.get(actor.id)} slots in one turn`);

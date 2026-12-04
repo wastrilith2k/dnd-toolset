@@ -48,7 +48,7 @@ How to read the statuses here:
 | Entangle | 26543 | `tool` | `save` by name: Restrained on concentration; `check` `ends` frees it [run] |
 | Faerie Fire | 26689 | `tool` | `effect` by name: Advantage against, no Invisible benefit |
 | False Life | 26729 | `tool` | `heal` by name: temporary HP, the caster only [run] |
-| Feather Fall | 26759 | `app` | the model doesn't call `fall`; the reaction isn't spent |
+| Feather Fall | 26759 | `tool` | `act` `Reaction` with `spell`: the slot and the Reaction, off the caster's turn too (C20); the model then doesn't call `fall` [run] |
 | Fog Cloud | 27169 | `app` | Heavily Obscured is `mode` or Blinded; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Goodberry | 27605 | `generic` | `heal` `amount: 1` a berry |
 | Grease | 27636 | `generic` | `save` (DEX, Prone) |
@@ -66,7 +66,7 @@ How to read the statuses here:
 | Protection from Evil and Good | 30008 | `tool` | `effect` by name: Disadvantage for those types, no Charmed or Frightened from them |
 | Ray of Sickness | 30134 | `tool` | `attack` by name: Poisoned until the end of the caster's next turn |
 | Sanctuary | 30375 | `tool` | `effect` `Sanctuary` (`dc`): `attack` rolls the attacker's WIS save first (`instead`: the new target; else the attack is lost), `save` (the table's aimed damage spells) and `damage` (Magic Missile) too; it ends on the bearer's attack roll, spell or damage dealt [run] |
-| Searing Smite | 30479 | `tool` | `smite`: the burn and its CON save run in `turn` [run] |
+| Searing Smite | 30479 | `tool` | `smite` with `dc` (required, C20): the burn and its CON save run in `turn` [run] |
 | Shield | 30657 | `tool` | `react` `reaction: "Shield"` on a held hit; `damage` `shield` against Magic Missile [run] |
 | Shield of Faith | 30674 | `tool` | `effect` by name: +2 AC, the Bonus Action |
 | Sleep | 30821 | `tool` | `save` by name: Incapacitated, then Unconscious on a second failure [run] |
@@ -113,7 +113,7 @@ How to read the statuses here:
 | Suggestion, Enthrall | 31175 | `generic` | `save` (WIS); the rest is narration |
 | Warding Bond | 32152 | `tool` | `effect` `Warding Bond` (another creature): +1 AC and saves, Resistance to all damage, and every damage application deals the same amount to its caster; it ends when the caster drops to 0 HP or it is cast again on either; the 60 feet are the caller's [run] |
 | Web | 32208 | `tool` | `save` by name: Restrained on concentration |
-| Gust of Wind, Levitate, Misty Step, Spider Climb | 27763 | `excluded` | distances and positions |
+| Gust of Wind, Levitate, Misty Step, Spider Climb | 27763 | `excluded` | distances and positions (the casting itself, its slot and action: `act` with `spell`, C20) |
 | Alter Self, Animal Messenger, Arcane Lock, Arcanist's Magic Aura, Augury, Continual Flame, Darkvision, Detect Thoughts, Find Steed, Find Traps, Gentle Repose, Knock, Locate Animals or Plants, Locate Object, Magic Mouth, Pass without Trace, Rope Trick, Zone of Truth | 23928 | `excluded` | narration and utility (a steed is a combatant of the app's) |
 
 ## Level 3
@@ -127,7 +127,7 @@ How to read the statuses here:
 | Call Lightning | 24759 | `tool` | `save` by name; later bolts are the Magic action |
 | Conjure Animals | 25203 | `generic` | `save` (DEX, 3d10 slashing) when a creature is near the pack; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Counterspell | 25599 | `tool` | `save` by name: the caster's CON save; on a failure the spell has no effect and its slot isn't expended; spends the reaction and a slot [run] |
-| Dispel Magic | 26106 | `generic` | `end` on the effect; `check` for a higher-level spell |
+| Dispel Magic | 26106 | `tool` | `act` `Magic` with `spell`, `target` (`ability` for the check): the target's spells of the slot's level or lower end, a higher one on the check against DC 10 + its level (C20); a spell on no creature is `end` [run] |
 | Fear | 26741 | `generic` | `save` (WIS, Frightened, `concentration`); the Dash away is narration |
 | Fireball | 26961 | `tool` | `save` by name: 8d6 and 1d6 a level [run] |
 | Haste | 27882 | `tool` | `effect` by name: +2 AC, DEX Advantage, the extra action, lethargy when it ends [run] |
@@ -169,7 +169,7 @@ How to read the statuses here:
 | Vitriolic Sphere | 31974 | `tool` | `save` by name; the 5d4 at the end of its next turn is `damage` |
 | Wall of Fire | 31992 | `generic` | `save` (DEX, 5d8 fire); concentration: `save` `concentration` or `effect` `custom` `concentration` [run] |
 | Compulsion, Giant Insect, Faithful Hound, Resilient Sphere | 25123 | `app` | narration, or a combatant of the app's |
-| Control Water, Dimension Door, Stone Shape | 25447 | `excluded` | distances and positions |
+| Control Water, Dimension Door, Stone Shape | 25447 | `excluded` | distances and positions (the casting itself, its slot and action: `act` with `spell`, C20) |
 | Arcane Eye, Divination, Fabricate, Hallucinatory Terrain, Locate Creature, Private Sanctum, Secret Chest | 24226 | `excluded` | narration and utility |
 
 ## Level 5
@@ -227,7 +227,7 @@ How to read the statuses here:
 | Regenerate | 30111 | `generic` | `heal` `dice: "4d8+15"`; the 1 HP a turn needs `regenerate` set by the app |
 | Resurrection | 30270 | `tool` | `restore` by name: all HP, the -4 penalty a Long Rest lowers, 1 fewer Exhaustion level; dead 365 days or longer taxes its caster (no spells and Disadvantage on D20 Tests until a Long Rest) [run] |
 | Arcane Sword, Forcecage, Simulacrum | 24314 | `app` | an attack entry, a barrier, a combatant of the app's |
-| Etherealness, Plane Shift, Reverse Gravity, Teleport | 26585 | `excluded` | distances and positions (Plane Shift's CHA save is a `save`) |
+| Etherealness, Plane Shift, Reverse Gravity, Teleport | 26585 | `excluded` | distances and positions (Plane Shift's CHA save is a `save`; the casting itself, its slot and action: `act` with `spell`, C20) |
 | Magnificent Mansion, Mirage Arcane, Project Image, Sequester, Symbol | 28790 | `excluded` | narration and utility (a symbol's effect is a `save`) |
 
 ## Level 8

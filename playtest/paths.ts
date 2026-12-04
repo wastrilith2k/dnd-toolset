@@ -151,6 +151,16 @@ export const PATHS: Record<string, Seen> = {
   "a form ends with its bearer out of play": (c) => (c.before.lasting ?? []).some((l) => !!l.form && !l.tempEnds && !(c.after.lasting ?? []).some((x) => !!x.form && x.on === l.on)
     && c.after.combatants.some((x) => x.id === l.on && x.hp <= 0 && (x.dead || !x.deathSaves))),
   "a form restored": (c) => /leaves its [^.]+ form: its own statistics are back/.test(c.text) && (c.before.lasting ?? []).filter((l) => l.form).length > (c.after.lasting ?? []).filter((l) => l.form).length,
+  // C20: the plain cast, Dispel Magic, a level as a casting, the fight's end, a turn out of order, a skill on another ability
+  "a plain spell cast with its slot": (c) => c.tool === "act" && !!c.input.spell && c.input.action !== "Ready" && /Level \d slot spent/.test(c.text),
+  "a Bonus Action spell cast (act)": (c) => c.tool === "act" && !!c.input.spell && /uses its Bonus Action: /.test(c.text) && !c.before.turn?.bonus && !!c.after.turn?.bonus,
+  "a Reaction spell off its caster's turn": (c) => c.tool === "act" && !!c.input.spell && /uses its Reaction: Feather Fall/.test(c.text) && named(c.before, c.input.who)?.id !== c.before.turn?.actor && named(c.after, c.input.who)?.reacted === true,
+  "Dispel Magic ends a spell": says(/Dispel Magic on [^:]+: .*\(level \d\) ends\./),
+  "Dispel Magic's check": says(/Dispel Magic on [^:]+: .*check .* vs DC 1\d/),
+  "a spell the tools don't know, cast by its level": (c) => (c.tool === "heal" || c.tool === "damage") && c.input.level !== undefined && !c.input.spell && c.input.source !== "Magic Missile" && /Level \d slot spent/.test(c.text) && !c.before.turn?.magic && !!c.after.turn?.magic,
+  "a rest once the fight is over": (c) => c.tool === "rest" && !!c.before.turn?.tracked && !c.after.turn && /The fight is over/.test(c.text),
+  "a turn out of order names the skipped": says(/Skipped in the initiative order/),
+  "a skill on another ability": says(/(STR|WIS|CHA) \(Stealth\)/),
   "one form at a time": (c) => c.tool === "effect" && (c.before.lasting ?? []).some((l) => l.name === "Wild Shape" && !(c.after.lasting ?? []).some((x) => x.name === "Wild Shape" && x.on === l.on) && (c.after.lasting ?? []).some((x) => !!x.form && x.on === l.on)),
 };
 

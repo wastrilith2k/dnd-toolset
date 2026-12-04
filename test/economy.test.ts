@@ -34,7 +34,9 @@ test("reactions: an opportunity attack spends it, a second is refused, it comes 
 });
 
 test("reactions: Shield and Uncanny Dodge on a held hit spend the target's; with it spent the hit lands as it is", () => {
-  const held = ok(resolveAttack(startTurn(lair(), "goblin"), { ...oa, hold: true }, faces([13, 20], [3, 6]))).scene;
+  const two = lair();
+  c(two, "goblin").attacksPerAction = 2; // (C20) a second attack on its turn is its sheet's to give
+  const held = ok(resolveAttack(startTurn(two, "goblin"), { ...oa, hold: true }, faces([13, 20], [3, 6]))).scene;
   const r = ok(resolvePending(held, { kind: "halve" }, faces()));
   assert.equal(c(r.scene, "pc").reacted, true);
   const again = ok(resolveAttack(r.scene, { ...oa, hold: true }, faces([13, 20], [3, 6]))).scene;
