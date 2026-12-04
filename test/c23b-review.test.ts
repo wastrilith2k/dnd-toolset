@@ -83,3 +83,23 @@ test("Animal Messenger is a ritual; an empty gear and a thrower who isn't in the
   no(await p.call("save", { source: "Caltrops", by: "Nobody", targets: ["Orc"] }), /No combatant "Nobody"/);
   no(await p.call("save", { by: "Nobody", targets: ["Orc"], ability: "dex", dc: 12 }), /No combatant "Nobody"/);
 });
+
+// (the review's re-check) a held hit that lands is a Flurry hit too, and two Flurry hits give two effects
+test("Open Hand Technique after a held Flurry hit lands, and one effect for each of two hits not yet used", async () => {
+  const monk = () => set(set(fight(), "pc", { traits: ["Open Hand Technique", "Martial Arts"], focus: { left: 5, max: 5 } }), "orc", { saves: LOW });
+  const p = play(mine(monk()), seeded(3)), strike = (more = {}) => p.call("attack", { attacker: "Tomas", attack: "Unarmed Strike", target: "Orc", d20: [15], flurry: true, ...more });
+  const topple = () => p.call("save", { source: "Open Hand Technique: Topple", by: "Tomas", targets: ["Orc"] });
+  ok(await p.call("focus", { who: "Tomas", use: "flurry" }));
+  ok(await strike({ hold: true }));
+  no(await topple(), /Flurry of Blows|waits/);
+  ok(await p.call("react", { reaction: "none" }));
+  ok(await topple());
+  no(await topple(), /Flurry of Blows/);
+  const q = play(mine(monk()), seeded(3)), hit = () => q.call("attack", { attacker: "Tomas", attack: "Unarmed Strike", target: "Orc", d20: [15], flurry: true });
+  ok(await q.call("focus", { who: "Tomas", use: "flurry" }));
+  ok(await hit());
+  ok(await hit());
+  ok(await q.call("save", { source: "Open Hand Technique: Push", by: "Tomas", targets: ["Orc"] }));
+  ok(await q.call("effect", { caster: "Tomas", name: "Addle", targets: ["Orc"] }));
+  no(await q.call("effect", { caster: "Tomas", name: "Addle", targets: ["Orc"] }), /Flurry of Blows/);
+});

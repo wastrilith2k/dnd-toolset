@@ -140,6 +140,7 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   if (guard) { s.lasting = (s.lasting ?? []).filter((x) => x !== guard); if (!s.lasting.length) delete s.lasting; }
   // the attacker's own turn's hit, landed: a smite or Punch and Grab follows it as it would an unheld one
   if (s.turn?.actor === by.id) {
+    if (p.flurry) s.turn.flurried = [...(s.turn.flurried ?? []), on.id]; // (C23b) Open Hand Technique follows a held Flurry hit too
     if (/unarmed strike/i.test(p.attack)) s.turn.fist = on.id; // Quivering Palm can follow it (focus.ts)
     if (p.smitable) s.turn.lastHit = { ...(p.great ? { great: true as const } : {}), by: by.id, on: on.id, crit: p.crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}), ...(p.knockOut ? { knockOut: true } : {}) };
     if (!p.outside && /unarmed strike/i.test(p.attack)) s.turn.unarmed = on.id;

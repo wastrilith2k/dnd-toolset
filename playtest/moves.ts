@@ -263,7 +263,7 @@ export function mover(random: () => number) {
     { const tied = all.find((c) => c !== turn && c.conditions?.some((k) => ["Grappled", "Restrained", "Incapacitated"].includes(k)));
       if (turn && tied && !s.turn!.attacks && !s.turn!.magic && !s.turn!.acted && chance(0.08)) return { tool: "check", input: { who: turn.name, gear: pick(["Rope: bind", "Chain: bind", "Manacles: bind"]), bound: tied.name } }; }
     if (turn?.slots && !s.turn!.attacks && !s.turn!.magic && !s.turn!.acted && !s.turn!.slot && chance(0.04)) return { tool: "save", input: { source: pick(["Fireball", "Burning Hands"]), by: turn.name, targets: [other(turn).name], free: "Spell Scroll" } };
-    if (turn && has(turn, "Open Hand Technique") && s.turn!.flurried && chance(0.5)) { const hit = all.find((c) => c.id === s.turn!.flurried)!.name;
+    if (turn && has(turn, "Open Hand Technique") && s.turn!.flurried?.length && chance(0.5)) { const hit = all.find((c) => c.id === s.turn!.flurried![0])!.name;
       return chance(0.5) ? { tool: "save", input: { source: `Open Hand Technique: ${pick(["Topple", "Push"])}`, by: turn.name, targets: [hit] } } : { tool: "effect", input: { caster: turn.name, name: "Addle", targets: [hit] } }; }
     if (chance(0.1)) {
       const by = actor(), on = other(by).name, n = int(1, 12);
@@ -278,7 +278,7 @@ export function mover(random: () => number) {
       if (n === 9) return { tool: "effect", input: { caster: by.name, name: pick(["Basic Poison", "Burning", "Suffocating", "Antitoxin"]), ...maybe(0.5, "targets", () => [by.name]) } };
       if (n === 10) return { tool: "condition", input: { who: by.name, add: ["Prone"], source: "Dropping Prone" } };
       if (n === 11) return { tool: "save", input: { source: pick(["Fireball", "Burning Hands"]), by: (turn?.slots ? turn : holding((c) => c.slots)).name, targets: [on], free: pick(["Spell Scroll", "Spell Scroll", "Ritual", "Divine Intervention"]) } };
-      if (n === 12) { const monk = bearer("Open Hand Technique"), hit = all.find((c) => c.id === s.turn?.flurried) ?? other(monk);
+      if (n === 12) { const monk = bearer("Open Hand Technique"), hit = all.find((c) => c.id === s.turn?.flurried?.[0]) ?? other(monk);
         return chance(0.5) ? { tool: "save", input: { source: `Open Hand Technique: ${pick(["Topple", "Push"])}`, by: monk.name, targets: [hit.name] } } : { tool: "effect", input: { caster: monk.name, name: "Addle", targets: [hit.name] } }; }
     }
     if (turn && has(turn, "Primal Strike") && turn.attacks?.length && chance(0.15)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks[0]!.name, target: other(turn).name, strikeType: pick(["cold", "fire", "lightning", "thunder", "radiant"]) } };

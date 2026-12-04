@@ -46,8 +46,9 @@ const lifedrinker: Pay = (s, by) => {
  * effects on that target": the hit is marked on the Turn (flurried) and this consumes it, one effect a hit */
 export const openHand: Pay = (s, by, o) => {
   const on = o.targets?.length === 1 ? find(s, o.targets[0]!) : undefined;
-  if (s.turn?.actor !== by!.id || !on || s.turn.flurried !== on.id) return { error: `Open Hand Technique follows a hit with a Flurry of Blows strike on ${by!.name}'s turn (attack, flurry: true), one effect for each hit: no such hit on ${on?.name ?? "that one creature"} is waiting.` };
-  delete s.turn.flurried;
+  const at = on && s.turn?.actor === by!.id ? (s.turn.flurried ?? []).indexOf(on.id) : -1;
+  if (at < 0) return { error: `Open Hand Technique follows a hit with a Flurry of Blows strike on ${by!.name}'s turn (attack, flurry: true), one effect for each hit: no such hit on ${on?.name ?? "that one creature"} is waiting.` };
+  s.turn!.flurried = s.turn!.flurried!.filter((_, i) => i !== at);
   return undefined;
 };
 const poison = (name: string, dc: number, more: Partial<FeatureSave>): FeatureSave => ({ name, ability: "con", dc, types: ["poison"], ...more });
