@@ -9,7 +9,7 @@ import { has } from "./conditions.ts";
 import { entry } from "./lasting.ts";
 import { find } from "./scene.ts";
 import { abilityDc, sheetDc, sheetMod } from "./sheet.ts";
-import { SAVE_SPELLS, tier } from "./spells.ts";
+import { saveSpell, tier } from "./spells.ts";
 import type { SaveInput } from "./saves.ts";
 import type { HealInput } from "./heal.ts";
 import type { Ability, Combatant, Damage, Scene } from "./types.ts";
@@ -98,7 +98,7 @@ const ANCESTRY = ["acid", "cold", "fire", "lightning", "poison"];
 
 export function fixSave(s: Scene, req: SaveInput): FixedSave | { error: string } {
   const by = req.by ? find(s, req.by) : undefined, notes: string[] = [];
-  const def = req.source ? entry(SAVE_SPELLS, req.source) : undefined;
+  const def = saveSpell(req.source, req.choice);
   // a creature's own listed ability of the same name (a monster's Recharge "Breath Weapon") is its stat block's, typed as before
   const mine = ownAction(by, req.source);
   const f = req.source && !mine ? entry(FEATURE_SAVES, req.source) : undefined;

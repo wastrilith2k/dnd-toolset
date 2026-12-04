@@ -4,13 +4,13 @@
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import type { Rng } from "./dice.ts";
 import { HEALS } from "./heal.ts";
-import { EFFECTS, bearing, checkActs, endConcentration, entry, reveal } from "./lasting.ts";
+import { EFFECTS, bearing, checkActs, effectDef, endConcentration, entry, reveal } from "./lasting.ts";
 import { MARK_SPELLS } from "./marks.ts";
 import { RESTORES } from "./restore.ts";
 import { beginTurn, find } from "./scene.ts";
 import { castSlot } from "./slots.ts";
 import { SMITES } from "./smite.ts";
-import { ATTACK_SPELLS, SAVE_SPELLS } from "./spells.ts";
+import { ATTACK_SPELLS, SAVE_SPELLS, saveSpell } from "./spells.ts";
 import type { Combatant, Lasting, Scene } from "./types.ts";
 
 const norm = (n: string) => n.trim().toLowerCase().replace(/’/g, "'");
@@ -20,7 +20,7 @@ const BONUS = "is cast as a Bonus Action", REACTION = "is cast as a Reaction", N
  * spell of the save or attack tables. ponytail: the casting time is checked only for the spells the tables know (a casting-time column would do
  * the rest); one they don't know is readied as named, at the level given */
 function known(c: Combatant, spell: string): { name: string; level?: number; why?: string; keep?: boolean; burst?: boolean } {
-  const save = entry(SAVE_SPELLS, spell), attack = entry(ATTACK_SPELLS, spell), effect = entry(EFFECTS, spell), heal = entry(HEALS, spell), restore = entry(RESTORES, spell);
+  const save = saveSpell(spell), attack = entry(ATTACK_SPELLS, spell), effect = effectDef(spell), heal = entry(HEALS, spell), restore = entry(RESTORES, spell);
   if (save) return { name: save.name, level: save.level, why: save.feature ? NOT : save.reaction ? REACTION : undefined, keep: !!save.conc, burst: !!save.burst };
   if (attack) return { name: attack.name, level: attack.level, why: attack.name === "Spiritual Weapon" ? BONUS : undefined, keep: !!attack.conc };
   if (effect) return { name: effect.name, level: effect.level, why: !effect.level && !effect.cantrip ? NOT : effect.bonus ? BONUS : undefined };
@@ -39,11 +39,11 @@ function known(c: Combatant, spell: string): { name: string; level?: number; why
  * cantrip; undefined: not a spell they know) */
 export function toolOf(c: Combatant, spell: string): string | undefined {
   const tables: [Record<string, unknown>, string][] = [[SAVE_SPELLS, "save"], [ATTACK_SPELLS, "attack"], [EFFECTS, "effect"], [HEALS, "heal"], [RESTORES, "restore"], [MARK_SPELLS, "mark"], [SMITES, "smite"]];
-  const at = tables.find(([t]) => entry(t, spell))?.[1];
+  const at = tables.find(([t]) => entry(t, spell))?.[1] ?? (saveSpell(spell) ? "save" : effectDef(spell) ? "effect" : undefined);
   return at ?? (norm(spell) === "shield" ? "react" : ["magic missile", "power word kill"].includes(norm(spell)) ? "damage" : c.attacks?.some((a) => norm(a.name) === norm(spell)) ? "attack" : undefined);
 }
 export function spellLevel(name: string): number | undefined {
-  const save = entry(SAVE_SPELLS, name), effect = entry(EFFECTS, name);
+  const save = saveSpell(name), effect = effectDef(name);
   if (save) return save.feature ? undefined : save.level;
   if (effect) return effect.level || effect.cantrip ? effect.level : undefined;
   return entry(ATTACK_SPELLS, name)?.level ?? entry(SMITES, name)?.level ?? (entry(MARK_SPELLS, name) || norm(name) === "shield" ? 1 : undefined);

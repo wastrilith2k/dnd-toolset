@@ -118,12 +118,12 @@ test("Counterspell: the caster makes a CON save; on a failure the spell has no e
 
 test("a concentration spell with no condition or modifier is recorded", async () => {
   const wall = play(mine(), seeded(2));
-  const out = await wall.call("save", { targets: ["Orc"], ability: "dex", dc: 15, by: "Tomas", source: "Wall of Fire", spell: true, level: 4, concentration: true, damage: [{ dice: "5d8", type: "fire" }] });
+  const out = await wall.call("save", { targets: ["Orc"], ability: "dex", dc: 15, by: "Tomas", source: "Wall of Embers", spell: true, level: 4, concentration: true, damage: [{ dice: "5d8", type: "fire" }] });
   assert.equal(out.error, undefined);
-  assert.equal(c(wall.m.scene, "pc").concentrating, "Wall of Fire");
+  assert.equal(c(wall.m.scene, "pc").concentrating, "Wall of Embers");
   const won = play(mine(), seeded(2));
-  await won.call("save", { targets: ["Orc"], ability: "dex", dc: 1, by: "Tomas", source: "Heat Metal", spell: true, level: 3, concentration: true });
-  assert.equal(c(won.m.scene, "pc").concentrating, "Heat Metal", "even when every target saves");
+  await won.call("save", { targets: ["Orc"], ability: "dex", dc: 1, by: "Tomas", source: "Scald Iron", spell: true, level: 3, concentration: true });
+  assert.equal(c(won.m.scene, "pc").concentrating, "Scald Iron", "even when every target saves");
   const fly = play(mine(), seeded(2));
   const flew = await fly.call("effect", { caster: "Tomas", name: "Fly", level: 3, targets: ["Tomas"], custom: { spellLevel: 3, concentration: true, rounds: 100 } });
   assert.equal(flew.error, undefined);
@@ -193,5 +193,5 @@ test("a reduce that isn't dice is refused; a trait written with the SRD's apostr
   const told = (k: "react" | "attack" | "save") => `${tools[k].description} ${JSON.stringify(tools[k].inputSchema.toJSONSchema())}`;
   assert.match(told("react"), /Stone's Endurance/);
   assert.match(told("attack"), /Stone's Endurance|any reaction/);
-  assert.match(told("save"), /nothing to hold|Wall of Fire/);
+  assert.match(told("save"), /nothing to hold|Wall of Embers/);
 });

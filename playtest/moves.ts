@@ -9,6 +9,8 @@ import { BLOWS } from "../src/brutal.ts";
 import { METAMAGIC, TRANSMUTE } from "../src/metamagic.ts";
 import { REGAINS } from "../src/regain.ts";
 import { SAVE_SPELLS } from "../src/spells.ts";
+import { MORE_SAVES, RUNS } from "../src/spells-more.ts";
+import { MORE_EFFECTS } from "../src/effects-more.ts";
 import type { Combatant, Lasting, Scene } from "../src/types.ts";
 import { table } from "./party.ts";
 
@@ -18,7 +20,7 @@ const HOME = table();
 export type Move = { tool: string; input: Record<string, unknown> };
 
 /** the widths of the slices below, added up: a slice past it would never be played (fight.ts checks every tool succeeded somewhere) */
-const TOTAL = 106;
+const TOTAL = 113;
 /** the spells the player readies (C18): any caster's, then the Wizard's own spell attacks */
 const READY = ["Dispel Magic", "Dimension Door", "Fireball", "Hold Person", "Web", "Cure Wounds", "Mirror Image", "Magic Missile", "Fire Bolt", "Guiding Bolt", "Vampiric Touch"];
 
@@ -69,7 +71,8 @@ export function mover(random: () => number) {
     { const beamer = all.find((c) => c.concentrating === "Moonbeam" || c.concentrating === "Flaming Sphere");
       if (beamer && chance(0.25)) return { tool: "save", input: { targets: [other(beamer).name], dc: 14, source: beamer.concentrating, by: beamer.name } }; }
     if (turn?.slots && !s.turn!.bonus && chance(0.04)) return chance(0.5) ? { tool: "save", input: { targets: [other(turn).name], dc: 14, source: pick(["Moonbeam", "Flaming Sphere"]), by: turn.name } }
-      : { tool: "save", input: { targets: [other(turn).name], dc: 14, ability: "str", source: "Ensnaring Strike", by: turn.name, level: 1, bonus: true, concentration: true, conditions: ["Restrained"] } };
+      : chance(0.5) ? { tool: "save", input: { targets: [other(turn).name], source: "Ensnaring Strike", by: turn.name, dc: 14 } } // (C23a) by name: its Bonus Action, its Restrained and its 1d6 each turn are the tool's
+      : { tool: "save", input: { targets: [other(turn).name], dc: 14, ability: "str", source: "Snaring Blow", by: turn.name, level: 1, bonus: true, concentration: true, conditions: ["Restrained"] } };
     // C20: a damaging spell the tools don't know, cast by its level
     if (turn?.slots && !s.turn!.attacks && !s.turn!.magic && !s.turn!.acted && chance(0.03)) return { tool: "damage", input: { targets: targets(), damage: [{ dice: "4d6", type: "radiant" }], by: turn.name, source: "Acid Rain", level: int(1, 3) } };
     // C20: on a counted turn the rarer castings need their caster's own turn: Metamagic on an effect or a save, a Wild Shape to spend
@@ -273,6 +276,22 @@ export function mover(random: () => number) {
       };
       return { tool: "attack", input: chance(0.08) ? { ...input, hold: true } : chance(0.05) ? { ...input, hold: false } : input }; // (C21) left out: the tool holds a hit by itself
     }
+    if (slice(7)) { // (C23a) the rest of the SRD's spells by name: a save (with its choice), an effect, a quiet casting, a running spell's damage
+      const by = turn && chance(0.8) ? turn : actor(), kind = random(), cheap = { ...maybe(0.25, "level", () => int(1, 5)), ...flag(0.45, "free") };
+      if (kind < 0.5) {
+        const def = pick(Object.values(MORE_SAVES)), keys = Object.keys(def.options ?? {});
+        return { tool: "save", input: { targets: def.targets === 1 ? [other(by).name] : targets(), source: def.name, by: by.name, dc: 14, ...(keys.length && chance(0.9) ? { choice: pick(keys) } : {}),
+          ...maybe(def.types ? 0.5 : 0, "damageType", () => pick(def.types!)), ...maybe(0.06, "damage", () => [{ dice: "9d9", type: "fire" }]), ...maybe(0.06, "ability", ability), ...cheap } };
+      }
+      if (kind < 0.75) {
+        const def = pick(Object.values(MORE_EFFECTS)), dmg = def.picks?.includes("fire");
+        return { tool: "effect", input: { caster: by.name, name: def.name, ...maybe(def.targets === "self" ? 0 : 0.8, "targets", () => (def.targets === 1 ? [any().name] : targets())), dc: 14,
+          ...(def.picks && chance(0.9) ? { [dmg ? "damageType" : "choice"]: pick(def.picks) } : {}), ...cheap } };
+      }
+      if (kind < 0.88) return { tool: "act", input: { who: by.name, action: "Magic", spell: pick(["Stinking Cloud", "Sleet Storm", "Guardian of Faith", "Spike Growth", "Conjure Animals", "Delayed Blast Fireball", "Heat Metal"]), ...cheap } };
+      const run = pick(Object.values(RUNS));
+      return { tool: "damage", input: { targets: [other(by).name], source: run.name, by: by.name, ...maybe(run.parts.length > 1 ? 0.9 : 0.05, "damage", () => { const p = pick(run.parts); return [{ dice: p.dice, type: p.type }]; }), ...maybe(run.level ? 0.4 : 0, "level", () => int(2, 4)), ...flag(0.3, "free") } };
+    }
     if (slice(12)) {
       if (chance(0.12)) { // (C22) a feature the tool knows: source and by, the rest from the sheet (a typed dc is replaced or used as the rule allows)
         const source = pick(["Turn Undead", "Divine Spark", "Breath Weapon", "Breath Weapon", "Intimidating Presence", "Hurl Through Hell"]);
@@ -281,7 +300,7 @@ export function mover(random: () => number) {
           ...maybe(0.1, "damage", () => [{ dice: "20d6", type: "fire" }]), ...flag(0.07, "free") } };
       }
       const by = actor(), table = chance(0.65), source = table ? pick(Object.values(SAVE_SPELLS)).name
-        : pick(["Fear", "Gore", "Wing Buffet", "Fire Breath", "Pit Trap", "Channel Divinity", "Dread Aura"]);
+        : pick(["Wailing Dirge", "Gore", "Wing Buffet", "Fire Breath", "Pit Trap", "Channel Divinity", "Dread Aura"]);
       return { tool: "save", input: {
         targets: targets(), dc: int(8, 19), source, ...maybe(0.9, "by", () => by.name), ...(table ? {} : { ability: ability(), ...maybe(0.5, "damage", () => [{ dice: "2d6", type: pick(["fire", "necrotic", "cold"]) }]),
           ...maybe(0.5, "conditions", () => [pick(conditions)]), ...flag(0.3, "spell"), ...maybe(0.3, "lowersMax", () => pick<boolean | string>([true, "necrotic", "fire"])), ...flag(0.2, "concentration"), ...flag(0.15, "repeat"),
@@ -298,7 +317,7 @@ export function mover(random: () => number) {
           { spellLevel: 4, concentration: true, rounds: 600, resist: ["bludgeoning", "piercing", "slashing"] }, { spellLevel: 2, rounds: 4800, maxHp: 5 }, { spellLevel: 4, rounds: 4800, ward: true }, { rounds: 4800, ward: true }, { rounds: 4800, ward: true },
           { spellLevel: 2, bonusAction: true, rounds: 600, attack: "+1", damage: { dice: "+1" } }, { spellLevel: 4, rounds: 100, resist: ["cold"], retaliate: { dice: "2d8", type: "fire" } },
           { rounds: 10, acMin: 15 }]);
-        return { tool: "effect", input: { caster: by.name, name: pick(["Stoneskin", "Aid", "Death Ward", "Magic Weapon", "Fire Shield", "Warding Light"]), ...maybe(0.8, "targets", targets), ...maybe(0.3, "level", () => int(2, 6)), custom, ...flag(0.07, "free") } };
+        return { tool: "effect", input: { caster: by.name, name: pick(["Ironhide", "Bolster", "Last Breath", "Keen Edge", "Thorn Mantle", "Warding Light"]), ...maybe(0.8, "targets", targets), ...maybe(0.3, "level", () => int(2, 6)), custom, ...flag(0.07, "free") } };
       }
       return { tool: "effect", input: {
         caster: by.name, name: def.name, ...maybe(0.7, "targets", targets), ...maybe(0.25, "level", () => int(1, 6)), ...maybe(0.85, "dc", () => int(10, 18)),

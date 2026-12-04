@@ -20,6 +20,7 @@ import { holding } from "./ready.ts";
 import { BOND, rebond } from "./wards.ts";
 import { sheetDc, sheetLevel, sheetMod } from "./sheet.ts";
 import type { NotSheet } from "./sheet.ts";
+import { MORE_EFFECTS } from "./effects-more.ts";
 import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.ts";
 
 /** a curated effect. level: its lowest slot (0: a feature or an action, whose level input is its class level); save: the ability a target saves
@@ -27,10 +28,12 @@ import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.
  * (damageSave: and with Advantage each time it takes damage); targets: how many ("self": the user only; "area": any number); more: one more per
  * slot level above its lowest; left, lapse, attackEnds, noSpells: as Lasting's; cantrip: a spell with no slot; only: the creature type it can
  * target (a combatant whose type is set and isn't it is refused) */
-interface Def {
-  name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string, mod?: number) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
+export interface Def {
+  /** (C23a: effects-more.ts) picks: what its caster chooses among (choice, or damageType), handed to mods; says: what the rules leave to the model; maxHpPer: more HP maximum a slot level above its lowest; maxHpDice: rolled (Heroes' Feast); cures: conditions it ends; each: a die its bearer rolls every turn (Blink); revive: 1 HP at the start of a turn begun at 0 HP (Aura of Life) */
+  picks?: string[]; says?: string; maxHpPer?: number; maxHpDice?: string; cures?: string[]; each?: "blink"; revive?: true;
+  name: string; level: number; cantrip?: true; conc?: true; save?: Ability; mods?: Mods | ((level: number, skill?: string, mod?: number, pick?: string) => Mods); conditions?: string[]; repeat?: true; damageSave?: true;
   /** a feature's effect needs the trait (or lists its uses); next: it is spent by the next attack roll; thisTurn: on its user's own turn, gone when the next one starts */ trait?: string; next?: "attack"; thisTurn?: true;
-  unarmored?: true; /** its casting time, or its use, is a Bonus Action */ bonus?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; /** an unwilling creature's save, rolled when dc is given */ unwilling?: Ability; /** a Rage's clock */ rage?: true; /** the die damage of a chosen type falls by (Resistance); it takes hold only at this many HP or fewer, else Speed 0 (Power Word Stun); a save at the end of each of its turns ends it, with no first save */ reducing?: string; hpAtMost?: number; repeatSave?: Ability; /** a custom effect's: HP maximum, Death Ward, retaliation */ maxHp?: number; ward?: true; retaliate?: { dice: string; type: string }; noReact?: true;
+  unarmored?: true; /** its casting time, or its use, is a Bonus Action */ bonus?: true; targets: number | "self" | "area"; more?: true; left?: number; lapse?: "acts" | "moves"; attackEnds?: true; noSpells?: true; temp?: true; only?: string; /** an unwilling creature's save, rolled when dc is given */ unwilling?: Ability; /** a Rage's clock */ rage?: true; /** the die damage of a chosen type falls by (Resistance); it takes hold only at this many HP or fewer, else Speed 0 (Power Word Stun); a save at the end of each of its turns ends it, with no first save */ reducing?: string; hpAtMost?: number; repeatSave?: Ability; /** a custom effect's: HP maximum, Death Ward, retaliation */ maxHp?: number; ward?: true; retaliate?: { dice: string; type: string } | ((pick?: string) => { dice: string; type: string }); noReact?: true;
   /** Mirror Image's duplicates; wards: Sanctuary, which needs dc (wards.ts) */ images?: number; wards?: true;
   /** a spell that replaces its target's stat block with a form's (forms.ts SHAPES) */ shape?: true;
 }
@@ -89,6 +92,8 @@ export const EFFECTS: Record<string, Def> = {
 const norm = (n: string) => n.trim().toLowerCase().replace(/’/g, "'");
 /** a table's entry by a model's name: its own keys only ("constructor" and "__proto__" are no effects) */
 export const entry = <T>(t: Record<string, T>, name: string): T | undefined => { const k = norm(name); return Object.hasOwn(t, k) ? t[k] : undefined; };
+/** an effect by a model's name: the core table's or effects-more.ts's */
+export const effectDef = (name: string): Def | undefined => entry(EFFECTS, name) ?? entry(MORE_EFFECTS, name);
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 const lapsed = (c: Combatant, l: Lasting) => l.lapse === "out" ? c.hp <= 0 || has(c.conditions, "unconscious") : !!l.lapse && (!!cantAct(c) || (l.lapse === "moves" && (has(c.conditions, "grappled") || has(c.conditions, "restrained"))));
 
@@ -279,7 +284,7 @@ export function concentrationSave(s: Scene, c: Combatant, dealt: number, rng: Rn
 export function damageSaves(s: Scene, on: Combatant, rng: Rng): string {
   let text = "";
   for (const l of (s.lasting ?? []).filter((x) => x.on === on.id && x.repeat?.damage)) {
-    const t = saveThrow(s, on, l.repeat!.ability, l.repeat!.dc, rng, { against: l.conditions, spell: !!l.repeat!.magic, adv: ["taking damage: Advantage"], dis: l.repeat!.dis ? ["Heightened Spell: Disadvantage"] : [] }) as Thrown;
+    const t = saveThrow(s, on, l.repeat!.ability, l.repeat!.dc, rng, { against: l.conditions, spell: !!l.repeat!.magic, adv: l.repeat!.plain ? [] : ["taking damage: Advantage"], dis: l.repeat!.dis ? ["Heightened Spell: Disadvantage"] : [] }) as Thrown;
     text += ` ${l.name}: ${t.text}.${t.saved ? ` ${l.name} ends on ${on.name}.${endLasting(s, (x) => x === l)}` : ""}`;
   }
   return text;
@@ -341,14 +346,14 @@ function customDef(name: string, given: CustomEffect): Def | { error: string } {
 /** caster's curated effect (EFFECTS, by name) on targets (the caster when none). level: the slot level (its lowest by default), or Rage's
  * Barbarian level; dc: a save spell's DC; mod: the caster's spellcasting ability modifier (Heroism's temp HP each turn); skill: Guidance's */
 /** metamagic: the caster's Metamagic on a spell (metamagic.ts: Distant and Subtle are spent and said, with no distances here) */
-export interface EffectInput { /** the typed dc or mod is an item's own or a second spellcasting ability's, used instead of the sheet's (sheet.ts) */ notSheet?: NotSheet; caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; /** Resistance: the damage type chosen */ damageType?: string; /** a legendary action of the caster's */ legendaryAction?: boolean; /** a name the table doesn't know: its mods */ custom?: CustomEffect; /** Careful Spell's creatures */ careful?: string[]; extraAction?: boolean; free?: boolean; /** Polymorph, Animal Shapes, Shapechange, True Polymorph: the form's name (Scene.forms, or an SRD Beast), one for all targets or one each; permanent: True Polymorph kept for its full duration lasts until dispelled (forms.ts) */ form?: string | string[]; permanent?: boolean; /** Patient Defense's Dodge: its Bonus Action paid, no action (not a tool input) */ noAction?: boolean }
+export interface EffectInput { /** the typed dc or mod is an item's own or a second spellcasting ability's, used instead of the sheet's (sheet.ts) */ notSheet?: NotSheet; caster: string; name: string; targets?: string[]; level?: number; dc?: number; mod?: number; skill?: string; metamagic?: string[]; /** Resistance: the damage type chosen */ damageType?: string; /** a legendary action of the caster's */ legendaryAction?: boolean; /** a name the table doesn't know: its mods */ custom?: CustomEffect; /** Careful Spell's creatures */ careful?: string[]; /** what the caster picks for a spell with a choice (Enhance Ability's ability, Fire Shield's warm or chill) */ choice?: string; extraAction?: boolean; free?: boolean; /** Polymorph, Animal Shapes, Shapechange, True Polymorph: the form's name (Scene.forms, or an SRD Beast), one for all targets or one each; permanent: True Polymorph kept for its full duration lasts until dispelled (forms.ts) */ form?: string | string[]; permanent?: boolean; /** Patient Defense's Dodge: its Bonus Action paid, no action (not a tool input) */ noAction?: boolean }
 export interface EffectResult { name: string; caster: string; on: string[]; text: string }
 
 /** caster's effect, applied: a save spell's targets save (saveThrow) and a failure takes it; a concentration spell (or Rage) ends the caster's
  * earlier concentration, and the caster concentrates on it once it takes hold; the same caster's same effect again replaces its earlier one.
  * With no tracked turn (startTurn), it starts the caster's turn, as an attack does (so its "until the start of your next turn" counts from it) */
 export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.random): Outcome<EffectResult> {
-  const s = structuredClone(scene), by = find(s, typed.caster), known = entry(EFFECTS, typed.name);
+  const s = structuredClone(scene), by = find(s, typed.caster), known = effectDef(typed.name);
   if (!by) return { error: `No combatant "${typed.caster}". In the scene: ${names(s)}.` };
   // (C22) the caster's sheet's numbers win (sheet.ts): its spell save DC where the effect needs one (or one was typed: an unwilling target's
   // save), its spellcasting modifier (Heroism; Aura of Protection: its CHA), its level (Rage)
@@ -382,6 +387,9 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
   if (def.conc && !def.noSpells && rage) return { error: `${by.name} is in a ${rage.name}: it can't concentrate.` };
   if (def.thisTurn && s.turn?.tracked && s.turn.actor !== by.id) return { error: `${def.name} is taken on ${by.name}'s own turn.` };
   if (def.trait && !has(by.traits, def.trait.toLowerCase()) && !usesOf(by, def.trait)) return { error: `${by.name} has no ${def.trait} (the trait).` };
+  const pick = (input.choice ?? input.damageType)?.trim().toLowerCase();
+  if (def.picks && !def.picks.includes(pick ?? "")) return { error: `${def.name} needs ${def.picks.includes("fire") ? "damageType" : "choice"}: ${def.picks.join(", ")}.` };
+  if (!def.picks && input.choice !== undefined) return { error: `choice is for a spell whose caster picks (Enhance Ability, Fire Shield): ${def.name} has none.` };
   if (def.name === "Guidance" && !input.skill?.trim()) return { error: "Guidance needs the skill it helps (skill)." };
   if (def.reducing && !WARDABLE.includes(input.damageType?.trim().toLowerCase() ?? "")) return { error: `${def.name} is against one damage type: give damageType (${WARDABLE.join(", ")}).` };
   if (def.repeatSave && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc) when its sheet has no spellDc: the creature saves against it at the end of its turns.` };
@@ -451,7 +459,8 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
   if (ons.length > max) return { error: `${def.name}${def.more ? ` at level ${level}` : ""} takes up to ${max} creature${max === 1 ? "" : "s"}.` };
   if (meta?.has("extended") && def.left !== undefined && def.left < 9) return { error: `Extended Spell doubles a duration of 1 minute or longer: ${def.name} lasts less.` };
   const began = s.turn?.actor !== by.id && !s.turn?.tracked ? beginTurn(s, by.id).trim() : "";
-  const mods = typeof def.mods === "function" ? def.mods(level, input.skill?.trim(), input.mod) : def.mods, lines: string[] = [], took: Combatant[] = [];
+  const mods = typeof def.mods === "function" ? def.mods(level, input.skill?.trim(), input.mod, pick) : def.mods, lines: string[] = [], took: Combatant[] = [];
+  const hpUp = (def.maxHp ?? 0) + (def.maxHpPer ?? 0) * Math.max(0, level - def.level) + (def.maxHpDice ? roll(def.maxHpDice, rng).total : 0), back = typeof def.retaliate === "function" ? def.retaliate(pick) : def.retaliate;
   let text = (def.conc || def.noSpells) && by.concentrating ? endConcentration(s, by, ` (${def.name} replaces it)`).trim() : "";
   const old = (def.name === BOND ? rebond(s, ons) : "") // cast again on either creature of a bond: that bond ends
     + endLasting(s, (l) => l.by === by.id && l.name === def.name && ons.some((o) => o.id === l.on)); // Barkskin twice: one each
@@ -479,6 +488,7 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
     if (none) continue;
     const lifted = cureConditions(s, on, (mods?.immune ?? []).map(title)); // an immunity ends the condition it's immune to (Heroism's Frightened)
     if (lifted) lines.push(lifted.trim());
+    if (def.cures) { const c = cureConditions(s, on, def.cures); if (c) lines.push(c.trim()); }
     const shaped = forms ? shift(s, on, forms.get(on)!, def.name, lines) : {}; // its own statement: it ends an earlier form, which rewrites s.lasting
     s.lasting = [...(s.lasting ?? []), {
       name: def.name, by: by.id, on: on.id, ...((def.level || def.cantrip) && (made || level > def.level) ? { level: def.level ? level : 0 } : {}), ...(def.conc ? { conc: true as const } : {}), ...(mods ? { mods: structuredClone(mods) } : {}), ...(held.length ? { conditions: held } : {}),
@@ -486,12 +496,13 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
       ...(def.left !== undefined ? { left: meta?.has("extended") ? Math.min(2 * def.left + 1, 14399) : def.left } : {}), ...(def.next ? { next: def.next } : {}), ...(def.thisTurn ? { thisTurn: true as const } : {}), ...(def.rage && has(by.traits, "persistent rage") ? { lapse: "out" as const, left: 99 } : def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
       ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}), ...(def.noReact ? { noReact: true as const } : {}),
       ...(def.images ? { images: def.images } : {}), ...(def.wards ? { sanctuary: input.dc! } : {}),
-      ...(def.maxHp ? { maxHp: def.maxHp } : {}), ...(def.ward ? { ward: true as const } : {}), ...(def.retaliate ? { retaliate: def.retaliate } : {}), ...(mods?.haste ? { lethargy: true as const } : {}),
+      ...(hpUp ? { maxHp: hpUp } : {}), ...(def.ward ? { ward: true as const } : {}), ...(back ? { retaliate: back } : {}), ...(mods?.haste ? { lethargy: true as const } : {}),
       ...(def.rage && !has(by.traits, "persistent rage") ? { rage: { fresh: true as const, left: 100 } } : {}), // Persistent Rage needs no extending
       ...(def.reducing ? { reduce: { dice: def.reducing, type: input.damageType!.trim().toLowerCase() } } : {}), ...(def.repeatSave ? { repeat: { ability: def.repeatSave, dc: input.dc!, magic: true as const } } : {}),
+      ...(def.each ? { each: def.each } : {}), ...(def.revive ? { mend: 1, at0: true as const } : {}),
       ...shaped,
     }];
-    if (def.maxHp) { const was = on.hp; on.maxHp += def.maxHp; if (!has(on.traits, "swarm")) on.hp += def.maxHp; if (was <= 0) revive(on); endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out"); } // Aid: the maximum and the current HP rise together, a dying creature wakes
+    if (hpUp) { const was = on.hp; on.maxHp += hpUp; if (!has(on.traits, "swarm")) on.hp += hpUp; if (was <= 0) revive(on); endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out"); } // Aid: the maximum and the current HP rise together, a dying creature wakes
     if (given.length) on.conditions = [...(on.conditions ?? []), ...given];
     took.push(on);
   }
@@ -504,9 +515,10 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
     ...(def.images ? [`${def.images} duplicates: attack rolls a d6 for each on every hit against it, and on a 3 or higher a duplicate is hit instead`] : []),
     ...(def.wards ? [`a creature that targets it with an attack roll or a damaging spell first makes a DC ${input.dc} WIS save (attack, save and damage roll it; for a damaging spell they don't know, roll save for its caster first) or loses the attack or spell; it ends once the bearer makes an attack roll, casts a spell or deals damage`] : []),
     ...(def.name === BOND ? [`+1 on saves; each time it takes damage ${by.name} takes the same amount (the tools apply it); it ends if ${by.name} drops to 0 HP, and end it yourself when they are more than 60 feet apart`] : []),
-    ...(def.attackEnds && !def.wards ? ["it ends once the bearer makes an attack roll"] : []), ...(def.maxHp ? [`HP maximum and current HP +${def.maxHp} while it lasts`] : []), ...(def.ward ? ["the first drop to 0 HP leaves 1 HP, and it ends"] : []), ...(def.reducing ? [`${input.damageType!.trim()} damage it takes falls by ${def.reducing}, once a turn`] : []), ...(def.repeatSave ? [`a ${def.repeatSave.toUpperCase()} save at the end of each of its turns ends it`] : []), ...(def.retaliate ? [`a melee attacker within 5 ft who hits it takes ${def.retaliate.dice} ${def.retaliate.type}`] : []),
+    ...(def.attackEnds && !def.wards ? ["it ends once the bearer makes an attack roll"] : []), ...(hpUp ? [`HP maximum and current HP +${hpUp} while it lasts`] : []), ...(def.ward ? ["the first drop to 0 HP leaves 1 HP, and it ends"] : []), ...(def.reducing ? [`${input.damageType!.trim()} damage it takes falls by ${def.reducing}, once a turn`] : []), ...(def.repeatSave ? [`a ${def.repeatSave.toUpperCase()} save at the end of each of its turns ends it`] : []), ...(back ? [`a melee attacker within 5 ft who hits it takes ${back.dice} ${back.type}`] : []),
     ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed; a spell it casts with a Somatic component fails 25% of the time (roll that yourself: the tools don't know components)"] : []), ...(def.thisTurn ? ["this turn only"] : def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
   lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}${what.length ? `: ${what.join("; ")}` : " (recorded)"}.` : `${def.name} takes hold on no one.`);
+  if (def.says && took.length) lines.push(def.says);
   for (const on of took) { const t = checkActs(s, on); if (t) lines.push(t.trim()); }
   if (!took.includes(by)) { const t = checkActs(s, by).trim(); if (t) lines.push(t); } // the caster's Haste ended as it cast: Incapacitated
   text = [began, ...sheet, slotted, meta?.text, text, old.trim(), shown.trim(), ...lines].filter(Boolean).join(" ");

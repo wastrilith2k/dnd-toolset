@@ -9,6 +9,7 @@ import { metaName } from "./metamagic.ts";
 import { armored, bearing, endConcentration, endLasting, entry, reveal } from "./lasting.ts";
 import { find, lowerMax } from "./scene.ts";
 import { acidLater } from "./later.ts";
+import { MORE_SAVES, grown, moreFail } from "./spells-more.ts";
 import type { SaveInput } from "./saves.ts";
 import type { Ability, Attack, Combatant, Damage, Lasting, Scene } from "./types.ts";
 
@@ -22,7 +23,7 @@ interface Part { dice: string; type: string; per?: string }
  * dust: 0 HP kills it); win: a success's (stun: Stunning Strike's Advantage); then: a failed repeat save's conditions instead (Sleep); sleeps: a
  * creature that doesn't sleep (Trance, immune to Exhaustion) succeeds; feature: a class feature's save, not a spell's (no slot, no Magic
  * Resistance, Rage doesn't stop it) */
-interface SaveSpell {
+export interface SaveSpell {
   name: string; level: number; ability: Ability; damage?: Part[]; half?: false; targets?: number; more?: true; conditions?: string[]; holds?: "conc";
   // later: what a later call of its concentration costs its caster on its own turn
   later?: "bonus" | "magic";
@@ -31,14 +32,33 @@ interface SaveSpell {
   enters?: true;
   // burst: the save half of a spell that also makes an attack (Ice Knife): one casting
   burst?: true;
-  until?: "start"; rounds?: number; repeat?: true; hurtEnds?: true; conc?: true; noCover?: true; dis?: string; fails?: string; reaction?: true;
-  fail?: "mock" | "flee" | "push" | "dust" | "revert" | "drain" | "counter" | "acid" | "burn" | "oil" | "net"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
+  until?: "start" | "end"; rounds?: number; repeat?: true; hurtEnds?: true; conc?: true; noCover?: true; dis?: string; fails?: string; reaction?: true;
+  fail?: "mock" | "flee" | "push" | "dust" | "revert" | "drain" | "counter" | "acid" | "burn" | "oil" | "net" | "unfocus" | "stink" | "dazzle" | "word"; win?: "stun"; then?: string[]; sleeps?: true; feature?: true;
   // gear: thrown adventuring gear, one of the Attack action's attacks against its thrower's DC (gear.ts); only: the creature types it harms
   // (Holy Water); big: a Huge or larger creature succeeds (a Net)
   gear?: true; only?: string[]; big?: true;
   // area: the spell stays with no one held in it; types: the damage types its caster chooses between (the first by default)
   area?: true; types?: string[];
+  // (C23a: the rows of spells-more.ts) bonus: its casting time is a Bonus Action; kinds: the creature types it works on (any other succeeds
+  // unrolled; one with no type in the scene passes); immune: a creature immune to this condition succeeds unrolled; options: the caster's
+  // choice (save's choice), each a change to the row; stands: an area that stays this many rounds with no concentration (its later calls cost
+  // nothing); says: what the rules leave to the model, said in the result; bare: its failure lasts with no condition (Confusion); extra: what
+  // else the failure's lasting effect carries (mods, a tick at the start of its turns, a roll each turn); tickPer: the tick's dice a slot level
+  // above its lowest; again: its repeat save's own rules (turns.ts); budget: the damage it can deal before it ends (Guardian of Faith)
+  bonus?: true; kinds?: string[]; immune?: string; options?: Record<string, Partial<SaveSpell>>; stands?: number; says?: string; bare?: true;
+  extra?: Partial<Lasting>; tickPer?: string; again?: Partial<NonNullable<Lasting["repeat"]>>; budget?: number;
+  // lone: a spell on single creatures that ends once it holds no one; quiet: no save as it is cast, so act (Magic, spell) can cast it with
+  // no target; grows: dice its damage gains at the end of each of its caster's turns (Delayed Blast Fireball); ends: its save ends the spell;
+  // runOnly: only a call of the running spell (Holy Aura, cast with effect); spares: creature types that succeed unrolled; advBig: a Large
+  // or larger creature saves with Advantage
+  lone?: true; quiet?: true; grows?: true; ends?: true; runOnly?: true; spares?: string[]; advBig?: true;
 }
+
+/** a save spell by a model's name, the core table's or spells-more.ts's, with the caster's choice (options) folded in */
+export const saveSpell = (name: string | undefined, choice?: string): SaveSpell | undefined => {
+  const def = name ? entry(SAVE_SPELLS, name) ?? entry(MORE_SAVES, name) : undefined, opt = def?.options ? def.options[choice?.trim().toLowerCase() ?? "cast"] : undefined; // ("cast": the option a call with no choice gets, when the row has one)
+  return def && opt ? { ...def, ...opt } : def;
+};
 
 const d = (dice: string, type: string, per?: string): Part => ({ dice, type, ...(per ? { per } : {}) });
 
@@ -156,10 +176,14 @@ export function concentrate(s: Scene, by: Combatant, name: string, recast?: bool
  * reaction) isn't tracked, and the text says so (an app that keeps those itself, as solo-adventuring's tracker does, needn't name one). Mutates s.
  * def: the spell; text: what casting it did. A source not in the table changes nothing, but then the ability is needed */
 export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { ability: Ability }; def?: SaveSpell; text: string } | { error: string } {
-  const def = input.source ? entry(SAVE_SPELLS, input.source) : undefined;
+  const def = saveSpell(input.source, input.choice);
+  if (input.choice !== undefined && !def?.options) return { error: `choice is for a spell whose caster picks one of its effects (Command, Blindness/Deafness, Eyebite): ${def?.name ?? input.source ?? "this save"} has none.` };
+  if (def?.options && !Object.hasOwn(def.options, input.choice?.trim().toLowerCase() ?? "cast")) return { error: `${def.name} needs choice: ${Object.keys(def.options).join(", ")}.` };
+  if (def?.options && input.choice?.trim().toLowerCase() === "repeat" && (input.by ? find(s, input.by) : undefined)?.concentrating !== def.name) return { error: `choice: "repeat" is a creature's later save against a running ${def.name}: by isn't concentrating on it.` };
   if (input.damageType && !def?.types) return { error: "damageType is for a spell whose caster chooses it (Spirit Guardians: radiant or necrotic); for any other, damage says its type." };
   if (!def) return input.ability ? { input: input as SaveInput & { ability: Ability }, text: "" } : { error: "Give the save's ability (ability), or a spell this tool knows by name as source: " + Object.values(SAVE_SPELLS).map((x) => x.name).join(", ") + "." };
   const by = input.by ? find(s, input.by) : undefined, given = !!input.damage?.length;
+  if (def.runOnly && by?.concentrating !== def.name) return { error: `${def.name} is cast with the effect tool: this save is for a creature its running aura answers (by: the caster concentrating on it).` };
   const needs = !def.level && !def.feature && !given && def.damage ? "level, which sets its dice" : "";
   if (!by && (input.by || needs)) return { error: input.by ? `No combatant "${input.by}".` : `${def.name} needs by: who casts it (its ${needs}).` };
   const lasts = !!(def.holds || def.until || def.rounds || def.repeat || def.hurtEnds);
@@ -182,7 +206,7 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
   let damage = input.damage;
   if (!given && def.damage) {
     if (!def.level && !def.feature && by!.level === undefined) return { error: `${def.name}'s dice grow with its caster's level, and ${by!.name} has no level in the scene: give damage (at level 5, 2 of its dice).` };
-    const n = def.feature ? 0 : def.level ? level - def.level : tier(by!.level!) - 1; // (a feature's dice, a flask's, are its own)
+    const n = (def.feature ? 0 : def.level ? level - def.level : tier(by!.level!) - 1) + grown(s, by, def); // (a feature's dice, a flask's, are its own)
     const chosen = input.damageType?.trim().toLowerCase() ?? (running && by!.concentratingAt?.spell === def.name ? by!.concentratingAt.type : undefined);
     if (chosen && !def.types?.includes(chosen)) return { error: `${def.name}'s damageType is ${def.types!.join(" or ")}.` };
     damage = def.damage.map((p): Damage => ({ dice: scale(p.dice, def.level ? p.per : p.dice, n), type: chosen ?? p.type }));
@@ -202,11 +226,15 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
 
 /** a table spell's change to on's save: Disadvantage for a creature of its dis type, an automatic failure for its fails type, an automatic
  * success for one that doesn't sleep (Sleep) */
-export const spellThrow = (def: SaveSpell | undefined, on: Combatant): { dis?: string[]; fails?: string; succeeds?: string } => ({
+export const spellThrow = (def: SaveSpell | undefined, on: Combatant): { adv?: string[]; dis?: string[]; fails?: string; succeeds?: string } => ({
+  ...(def?.advBig && ["Large", "Huge", "Gargantuan"].includes(on.size ?? "") ? { adv: [`${def.name}: a Large or larger creature has Advantage`] } : {}),
+  ...(def?.spares && on.type && def.spares.includes(on.type.trim().toLowerCase()) ? { succeeds: `${def.name}: a ${on.type} succeeds` } : {}),
   ...(def?.sleeps && (has(on.traits, "trance") || has(on.immune, "exhaustion")) ? { succeeds: `${def.name}: it doesn't sleep` } : {}),
   ...(def?.big && (on.size === "Huge" || on.size === "Gargantuan") ? { succeeds: `${def.name}: a Huge or larger creature` } : {}),
   ...(def?.dis && on.type?.trim().toLowerCase() === def.dis ? { dis: [`${def.name}: a ${def.dis} has Disadvantage`] } : {}),
   ...(def?.fails && on.type?.trim().toLowerCase() === def.fails ? { fails: `${def.name}: a ${def.fails} fails` } : {}),
+  ...(def?.kinds && on.type && !def.kinds.includes(on.type.trim().toLowerCase()) ? { succeeds: `${def.name} works only on a ${def.kinds.join(" or ")}` } : {}),
+  ...(def?.immune && has(on.immune, def.immune) ? { succeeds: `${def.name}: immune to ${def.immune}` } : {}),
 });
 
 /** l in place of the same caster's same effect on the same creature, unless that one holds a condition (Stunning Strike's Stunned, Ray of
@@ -252,7 +280,7 @@ export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | 
     case "net":
       return has(on.conditions, "restrained") ? ` It stays Restrained until it or a creature within 5 ft takes an action and makes a DC 10 Strength (Athletics) check (check with ends: "restrained", dc 10; end when another frees it or the net is destroyed: AC 10, 5 HP).` : "";
     default:
-      return "";
+      return moreFail(s, def, by, on);
   }
 }
 

@@ -154,7 +154,8 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
   const expr = h ? `${scale(h.dice, h.per, level - h.level)}${mod ? (mod < 0 ? mod : `+${mod}`) : ""}` : dice ?? `${input.amount}`;
   // Supreme Healing: a spell's or Channel Divinity's healing dice at their maximum
   const spelled = !!h && h.level > 0 && !h.temp, divine = feature === "divine spark" || feature === "channel divinity";
-  const best = by && has(by.traits, "supreme healing") && (spelled || divine) ? expr.replace(/(\d*)d(\d+)/gi, "$1d$2min$2") : expr;
+  const hoped = ons.length > 0 && ons.every((o) => bearing(s, o).some((l) => l.mods?.maxHeal)); // (C23a) Beacon of Hope. ponytail: when every target bears it (one roll serves them all): split the call otherwise
+  const best = hoped || (by && has(by.traits, "supreme healing") && (spelled || divine)) ? expr.replace(/(\d*)d(\d+)/gi, "$1d$2min$2") : expr;
   const paid = !!by && !input.free && (/slot spent/.test(slot.text) || (!by.slots && !usesOf(by, h?.name ?? ""))); // not paid by the spell's own uses
   const life = by && paid && spelled && has(by.traits, "disciple of life") ? 2 + level : 0; // Disciple of Life: a spell cast with a slot
   let r: { total: number; text: string };

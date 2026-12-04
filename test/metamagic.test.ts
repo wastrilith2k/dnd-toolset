@@ -65,7 +65,7 @@ test("Transmuted Spell: the damage type changes; it needs the new type", () => {
 });
 
 test("Extended Spell doubles the rounds a failure lasts", () => {
-  const o = ok(resolveSave(sorcerer(), { targets: ["Orc"], ability: "wis", dc: 15, source: "Charm Person", by: "pc", conditions: ["Charmed"], rounds: 10, metamagic: ["extended"] }, faces([2, 20])));
+  const o = ok(resolveSave(sorcerer(), { targets: ["Orc"], ability: "wis", dc: 15, source: "Beguile", by: "pc", conditions: ["Charmed"], rounds: 10, metamagic: ["extended"] }, faces([2, 20])));
   assert.equal(o.scene.lasting![0]!.left, 19);
 });
 

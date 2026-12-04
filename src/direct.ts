@@ -13,7 +13,8 @@ import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, reveal, endLasting } from "./lasting.ts";
 import { usesOf } from "./uses.ts";
 import { find, land, names } from "./scene.ts";
-import { ATTACK_SPELLS, SAVE_SPELLS, darts } from "./spells.ts";
+import { ATTACK_SPELLS, darts, saveSpell } from "./spells.ts";
+import { RUNS, runDamage } from "./spells-more.ts";
 import { FEATURE_SAVES, ownAction } from "./fixed.ts";
 import { entry } from "./lasting.ts";
 import { sanctuary, unward } from "./wards.ts";
@@ -34,7 +35,8 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   const kill_ = /^power word kill$/i.test(input.source?.trim() ?? "");
   if (kill_ && (!input.by || input.targets.length !== 1 || input.damage?.length)) return { error: "Power Word Kill takes its caster (by) and one target, and no damage: the tool goes by the target's HP." };
   // (C22) a spell the tools know by name never comes through here with typed dice
-  const sv = input.source ? entry(SAVE_SPELLS, input.source) : undefined;
+  const run = input.source ? entry(RUNS, input.source) : undefined; // (C23a) a spell's damage with no save (Heat Metal, Spike Growth, Wall of Fire's side)
+  const sv = run ? undefined : saveSpell(input.source);
   const user = input.by ? find(s, input.by) : undefined, fs = input.source && !ownAction(user, input.source) ? entry(FEATURE_SAVES, input.source) : undefined;
   if (fs) return { error: `${fs.name} is a feature the save tool computes: call save (source: "${fs.name}", by its user), which rolls its dice from the sheet. (A stat block's own action of that name, on a creature with it in recharge or a monster's uses, and a trap under its own name still take typed dice here.)` };
   const as = input.source ? entry(ATTACK_SPELLS, input.source) ?? user?.attacks?.find((a) => a.spell && a.name.trim().toLowerCase() === input.source!.trim().toLowerCase()) : undefined; // a spell the table knows, or one on its caster's sheet (a cantrip)
@@ -48,7 +50,9 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   if (input.fall !== undefined && input.damage?.length) return { error: "Give fall or damage, not both." };
   const fallen = input.fall === undefined ? 0 : Math.min(20, Math.floor(input.fall / 10));
   if (input.fall !== undefined && !fallen) return { error: `A fall of ${input.fall} ft deals no damage (1d6 a 10 ft).` };
-  const damage = missile ?? (kill_ ? [{ dice: "12d12", type: "psychic" }] : undefined) ?? (fallen ? [{ dice: `${fallen}d6`, type: "bludgeoning" }] : input.damage ?? []);
+  const ran = run ? runDamage(s, run, input, rng) : undefined;
+  if (ran && "error" in ran) return ran;
+  const damage = ran?.damage ?? missile ?? (kill_ ? [{ dice: "12d12", type: "psychic" }] : undefined) ?? (fallen ? [{ dice: `${fallen}d6`, type: "bludgeoning" }] : input.damage ?? []);
   if (!damage.length) return { error: "Give the damage: its dice and type." };
   for (const t of input.targets) {
     const on = find(s, t);
@@ -116,7 +120,8 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     slotted = slot.text + reveal(s, by); // casting it ends the caster's Invisibility
   }
   // (C20) a level always means a casting: a damaging spell the tools don't know, cast by by (the Magic action and the slot)
-  if (input.level !== undefined && !missile && !kill_) {
+  if (ran) slotted = ran.text;
+  if (input.level !== undefined && !missile && !kill_ && !ran) {
     if (!dealer) return { error: "level is a spell slot's: give by, the caster who spends it (Magic Missile takes its own level)." };
     const stuck = cantAct(dealer);
     if (stuck) return { error: `${dealer.name} is ${title(stuck)}: it can't act.` };
