@@ -19,12 +19,14 @@ const list = (c: Combatant) => (c.slots ?? []).map((x) => `${x.left}/${x.max} le
  * rng: the Boon of Spell Recall's 1d4, rolled where a slot of level 1 to 4 is about to be spent (required, so no caster path misses it): a roll
  * equal to the slot's level keeps the slot. ponytail: a kept slot still counts as the turn's one slot; Eldritch Smite and Font of Magic expend a
  * slot without casting a spell, never come here, and roll nothing */
-export function castSlot(s: Scene, by: Combatant, what: string, level: number, rng: Rng, free?: boolean, lowest?: number, quick?: boolean): { error: string } | { text: string } {
+export function castSlot(s: Scene, by: Combatant, what: string, level: number, rng: Rng, free?: boolean, lowest?: number, quick?: boolean, running?: boolean): { error: string } | { text: string } {
   if (by.untrained && (level > 0 || lowest !== undefined)) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   const out = releaseHeld(s, by, what, level); // a readied spell's release: its Reaction, no slot, and no new casting for the turn's rules
   if (out) return out;
   const rule = spellRule(s, by, what, level, quick); // a free casting is still a casting
   if (rule) return rule;
+  // (C24) running: a later call of a spell already going casts nothing, so nothing named can pay for it (no scroll crumbles a second time)
+  if (s.freeCast && running) return { error: `free: "${s.freeCast}" pays for a casting: ${what} is already running, and a later call of it casts nothing. Leave free out (a spell cast from a scroll or item keeps its own DC on later calls with dc and notSheet: "item"; a new casting says cast: true).` };
   if (s.freeCast) return freeCast(s, by, what, level, lowest); // (C23b) free names what pays: a feature, a ritual, a scroll, a uses entry
   if (free || level < 1) return { text: "" };
   // (C23b) Spell Mastery's spells and a stat block's At Will list: "cast ... at its lowest level without expending a spell slot"

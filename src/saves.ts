@@ -320,7 +320,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
       if (quick) return quick;
       const refused = acts ? takeMagic(s, by, def?.name ?? asked.source?.trim() ?? "a spell", asked.extraAction, pass) : undefined;
       if (refused) return refused;
-      const slot = castSlot(s, by, def?.name ?? asked.source ?? "the spell", going ? 0 : level, rng, asked.free, def?.level, !!meta?.has("quickened"));
+      const slot = castSlot(s, by, def?.name ?? asked.source ?? "the spell", going ? 0 : level, rng, asked.free, def?.level, !!meta?.has("quickened"), going);
       if ("error" in slot) return slot;
       slotted = slot.text.trim();
       if (def?.burst) turnStart = pair(s, by, def.name, "save", level, rng);

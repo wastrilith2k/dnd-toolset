@@ -383,7 +383,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
     if (!half) {
       const refused = !off && !spirit && !quick ? takeMagic(s, by, atk.name, input.extraAction) : undefined;
       if (refused) return refused;
-      const slot = castSlot(s, by, atk.name, going ? 0 : level, rng, input.free, cast.def?.level, quick);
+      const slot = castSlot(s, by, atk.name, going ? 0 : level, rng, input.free, cast.def?.level, quick, going);
       if ("error" in slot) return slot;
       slotted = slot.text;
       if ((!off || readied) && cast.def?.burst) pair(s, by, cast.def.name, "attack", level);
