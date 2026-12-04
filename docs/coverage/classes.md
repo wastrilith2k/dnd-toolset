@@ -26,8 +26,8 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Persistent Rage: lasts 10 minutes with no extending | 5124 | `tool` | trait: the Rage needs no extending, lasts 10 minutes, ends when Unconscious [run] |
 | Indomitable Might (a STR check's or STR save's total at least the STR score) | 5142 | `tool` | the trait and `scores.str`: `check` and `save` raise the total to the score, and spend no die on a roll it already passes [run] |
 | Primal Champion | 5158 | `app` | the sheet's numbers |
-| Berserker: Frenzy | 5171 | `generic` | `onceDice` (`{ name: "Frenzy", dice: "2d6" }`): once a turn, doubled on a crit; that it needs Rage and Reckless Attack is the model's [run] |
-| Berserker: Mindless Rage | 5180 | `generic` | `effect` `custom` `immune: ["charmed", "frightened"]`, ended by hand when the Rage ends |
+| Berserker: Frenzy | 5171 | `tool` | (C23b) trait "Frenzy": the first Strength-based hit of its turn while Rage and Reckless Attack are both on it adds Rage Damage bonus d6s (2, 3 at level 9, 4 at 16) of the attack's type, by itself [run] |
+| Berserker: Mindless Rage | 5180 | `tool` | (C23b) trait "Mindless Rage": `effect` `name: "Rage"` gives immunity to Charmed and Frightened for the Rage and ends those on it (Q150) [run] |
 | Berserker: Retaliation | 5186 | `tool` | `attack` off its turn: the reaction is spent |
 | Berserker: Intimidating Presence | 5193 | `tool` | `save` `source: "Intimidating Presence"`, `by`: WIS against 8 + STR modifier + Proficiency Bonus (`checks.str`, `prof`), Frightened for 10 rounds with a save at each turn's end; a `uses` entry of that name is spent; typed conditions or a duration that differ are refused (C22) [run] |
 
@@ -55,14 +55,14 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Channel Divinity: Turn Undead | 7533 | `tool` | `save` `source: "Turn Undead"`, `by`: the tool fills WIS, the Cleric's `spellDc`, Frightened and Incapacitated for 10 rounds until damage, and refuses a target whose `type` isn't Undead and typed conditions or a duration that differ (C22); ends when the Cleric can't act [run] |
 | Channel Divinity: Divine Spark | 7522 | `tool` | `heal` or `save` with `source: "Divine Spark"`, `by`: 1d8 (2d8 at Cleric level 7, 3d8 at 13, 4d8 at 18) plus the WIS modifier from the sheet, the save CON against `spellDc` for half, Radiant or Necrotic (`damageType`); typed dice that differ are refused (C22). The Magic action, one creature, not the Cleric [run] |
 | Sear Undead | 7557 | `tool` | trait "Sear Undead": a failed Turn Undead save also takes WIS modifier d8s of Radiant damage, rolled once, and the turning stays (C22) [run] |
-| Blessed Strikes: Divine Strike | 7573 | `generic` | `onceDice` (`{ name: "Divine Strike", dice: "1d8", type: "radiant" }`): once a turn |
+| Blessed Strikes: Divine Strike | 7573 | `tool` | (C23b) trait "Divine Strike": once on each of its turns a weapon hit adds 1d8 Radiant, or Necrotic with `attack` `strikeType`; another type is refused [run] |
 | Blessed Strikes: Potent Spellcasting | 7577 | `tool` | trait "Potent Spellcasting": `save` adds the caster's `spellMod` to a table cantrip's damage (C22) [run]; an attack cantrip's damage is the sheet's `Attack` |
-| Divine Intervention | 7628 | `generic` | the spell's own tool with `free: true`; once a Long Rest is a `uses` entry of the app's |
-| Improved Blessed Strikes | 7737 | `generic` | `onceDice` 2d8; the cantrip's temporary HP through `heal` `temp` |
+| Divine Intervention | 7628 | `tool` | (C23b) the spell's own tool with `free: "Divine Intervention"`: a spell of level 5 or lower, the action still taken, once a Long Rest (a `uses` entry, or the trait and `spent`); that it is a Cleric spell is the model's. Level 20's Wish is narration [run] |
+| Improved Blessed Strikes | 7737 | `tool` | (C23b) Divine Strike's 2d8 at Cleric level 14 (`levels.cleric` or `level`) or with the trait; Potent Spellcasting's temporary HP is `heal` `source: "Improved Blessed Strikes"` (twice its WIS modifier) [run] |
 | Greater Divine Intervention | 7752 | `app` | Wish is the DM's |
 | Life: Disciple of Life (2 + slot level more HP) | 8377 | `tool` | trait: `heal` with a table spell and its slot (not `free`) adds 2 + level [run] |
 | Life: Preserve Life (5 x level HP shared, no one above half) | 8417 | `tool` | `heal` `spell: "Preserve Life"` with `split` [run] |
-| Life: Blessed Healer | 8427 | `generic` | a second `heal` `amount` on the Cleric |
+| Life: Blessed Healer | 8427 | `tool` | (C23b) trait "Blessed Healer": a slot's healing spell cast on another heals the caster 2 + the slot's level, in the same `heal` call [run] |
 | Life: Supreme Healing (dice at their maximum) | 8434 | `tool` | trait: `heal` takes a spell's or Channel Divinity's dice at their maximum [run] |
 
 ## Druid
@@ -71,17 +71,17 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 |---|---|---|---|
 | Druidic, Primal Order, Wild Companion | 9081 | `app` | narration and the sheet |
 | Wild Shape | 9110 | `tool` | `wild_shape`: SRD Beasts to CR 1 by level, uses, temporary HP, the Beast's AC and attacks, no spells; `end` or 0 HP ends it [run] |
-| Wild Shape: a Beast attack's rider (a Wolf's Prone, a Constrictor Snake's grapple) | 9110 | `generic` | `condition` after the hit: the Beast table carries no riders |
+| Wild Shape: a Beast attack's rider (a Wolf's Prone, a Constrictor Snake's grapple) | 9110 | `tool` | (C23b) the Beast tables carry each attack's rider and `attack` applies it on a hit (built in C22; the row was stale). (C23b) a grapple the form made ends with the form [run] |
 | Wild Shape: uses back (one on a Short Rest, all on a Long Rest) | 9110 | `tool` | `rest` |
 | Wild Resurgence (a slot for a use; a use for a level 1 slot) | 9235 | `tool` | `regain` `Wild Resurgence` (`level`, or `toSlot`) [run] |
-| Elemental Fury: Primal Strike | 9249 | `generic` | `onceDice` 1d8 (2d8 at 15) |
+| Elemental Fury: Primal Strike | 9249 | `tool` | (C23b) trait "Primal Strike": once on each of its turns a weapon hit, or a Beast form's in Wild Shape, adds 1d8 (2d8 at Druid level 15) Cold, or Fire, Lightning or Thunder with `strikeType` [run] |
 | Elemental Fury: Potent Spellcasting | 9247 | `tool` | trait "Potent Spellcasting", as the Cleric's (C22) |
 | Beast Spells (casting in Wild Shape, level 18) | 9265 | `tool` | `wild.level` 18: the form doesn't bar spells; a costly or consumed Material component is the app's to refuse [run] |
 | Archdruid | 9276 | `tool` | trait "Evergreen Wild Shape": `initiative` gives one `wild` use back when none is left [run]; Nature Magician as Wild Resurgence |
-| Land: Land's Aid | 10235 | `generic` | `save` (CON, 2d6 necrotic) and `heal`; the Wild Shape use isn't spent |
-| Land: Natural Recovery | 10248 | `generic` | `rest` `recover` with `arcane` set to the Druid level (the same arithmetic as Arcane Recovery); its free casting is `free: true` |
+| Land: Land's Aid | 10235 | `tool` | (C23b) `save` `source: "Land's Aid"`, `by`: a Wild Shape use and the Magic action, CON save at its spell save DC, 2d6 Necrotic (3d6 at Druid level 10, 4d6 at 14), half on a success; `heal` `source: "Land's Aid"` heals one creature the same dice [run] |
+| Land: Natural Recovery | 10248 | `tool` | (C23b) `rest` (short) `recover`: the trait, slot levels adding to half the Druid level rounded up, none of level 6 or higher, once a Long Rest; `free: "Natural Recovery"` casts a spell with no slot once a Long Rest (that it is a Circle Spell is the model's) [run] |
 | Land: Nature's Ward | 10265 | `app` | `immune` and `resist` on the sheet |
-| Land: Nature's Sanctuary | 10297 | `generic` | `cover: "half"` on attacks and saves; `effect` `custom` `resist` |
+| Land: Nature's Sanctuary | 10297 | `tool` | (C23b) `effect` `name: "Nature's Sanctuary"` with `targets` (those in the cube: positions) and `damageType`: the trait, a Wild Shape use, Half Cover and Resistance to its land's type (arid Fire, polar Cold, temperate Lightning, tropical Poison; another refused) for 1 minute [run] |
 
 ## Fighter
 
@@ -100,7 +100,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Champion: Improved Critical | 10711 | `tool` | trait: a 19 is a Critical Hit [run] |
 | Champion: Remarkable Athlete | 10717 | `tool` | trait: Advantage on `initiative` and Strength (Athletics) `check`s [run]; the movement after a crit is the app's |
 | Champion: Additional Fighting Style | 10725 | `app` | the sheet |
-| Champion: Heroic Warrior | 10729 | `generic` | `inspire` with `heroic: true` at the start of its turn |
+| Champion: Heroic Warrior | 10729 | `tool` | (C23b) trait "Heroic Warrior": `turn` gives Heroic Inspiration at the start of its turn when it has none [run] |
 | Champion: Superior Critical | 10734 | `tool` | trait: an 18 is a Critical Hit |
 | Champion: Survivor, Defy Death (Advantage; 18-20 counts as a 20) | 10740 | `tool` | the trait "Survivor": `death_save` rolls with Advantage and an 18 or 19 on the d20 is a 20 [run] |
 | Champion: Survivor, Heroic Rally | 10740 | `tool` | the trait "Survivor": `turn` heals 5 + `checks.con` at the start of a Bloodied turn with at least 1 HP [run] |
@@ -125,13 +125,13 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Empowered Strikes | 11212 | `app` | the sheet's damage type |
 | Evasion | 11218 | `tool` | trait: none on a success, half on a failure (DEX save for half) [run] |
 | Heightened Focus | 11234 | `tool` | in `focus` by the Monk's `level` |
-| Self-Restoration | 11252 | `generic` | `end` with the condition at the end of its turn |
+| Self-Restoration | 11252 | `tool` | (C23b) `end` with `what` Charmed, Frightened or Poisoned on a creature with the trait: no action, at its turn's end, once a turn [run] |
 | Deflect Energy | 11261 | `tool` | `react`: any damage type at level 13 |
 | Disciplined Survivor (reroll a failed save for 1 Focus Point) | 11267 | `tool` | `save` `survivor`: 1 Focus Point, a failure rerolled [run]; a death save's reroll is the app's |
 | Perfect Focus | 11274 | `tool` | trait: `initiative` brings `focus.left` up to 4 when it is 3 or lower [run] |
-| Superior Defense | 11279 | `generic` | `effect` `custom` `resist` (every type but force), `rounds: 10`; the 3 Focus Points aren't spent |
+| Superior Defense | 11279 | `tool` | (C23b) `effect` `name: "Superior Defense"`: the trait, 3 Focus Points, Resistance to all damage but Force for 1 minute or until Incapacitated [run] |
 | Body and Mind | 11292 | `app` | the sheet |
-| Open Hand: Open Hand Technique | 11310 | `generic` | Topple and Push through `save` (`conditions: ["Prone"]`); Addle's "no Opportunity Attacks" has no input |
+| Open Hand: Open Hand Technique | 11310 | `tool` | (C23b) after an Unarmed Strike hits on its turn: `save` `source: "Open Hand Technique: Topple"` (DEX, Prone) or `": Push"` (STR; the 15 feet is positions) at 8 + WIS + Proficiency Bonus, or `effect` `name: "Addle"` (no Opportunity Attacks). ponytail: any Unarmed Strike hit of the turn, not only Flurry's (Q157) [run] |
 | Open Hand: Wholeness of Body | 11321 | `tool` | `heal` `source: "Wholeness of Body"`, `by`: the Martial Arts die by `level` plus the WIS modifier, at least 1 (C22); a `uses` entry is spent [run]; the Bonus Action isn't taken |
 | Open Hand: Fleet Step | 11332 | `excluded` | distances |
 | Open Hand: Quivering Palm | 11337 | `tool` | trait: `focus` `use: "quivering_palm"` with `target` after an Unarmed Strike's hit spends 4 Focus Points; `save` `source: "Quivering Palm"` with `by` ends it (one attack, the Monk's DC, 10d12 Force, half on a success); `end` for a harmless end. Its days aren't counted [run] |
@@ -147,15 +147,15 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Extra Attack | 11980 | `tool` | `attacksPerAction: 2` [run] |
 | Faithful Steed | 11985 | `app` | the steed is a combatant of the app's |
 | Aura of Protection | 11992 | `tool` | `effect` `name: "Aura of Protection"`, `mod`, `targets` (who is within 10 ft is the app's); off while the Paladin can't act [run] |
-| Abjure Foes | 12060 | `generic` | `save` `source: "Channel Divinity"` (WIS, Frightened, `rounds: 10`, `hurtEnds`); "one of move, action or Bonus Action" is narration |
-| Aura of Courage | 12012 | `generic` | `effect` `custom` `immune: ["frightened"]` on those in the aura |
-| Radiant Strikes | 12018 | `generic` | `effect` `custom` `damage: { dice: "1d8", type: "radiant" }`: on every weapon hit, doubled on a crit [run] |
+| Abjure Foes | 12060 | `tool` | (C23b) `save` `source: "Abjure Foes"`, `by`: the trait, a Channel Divinity use, the Magic action, up to its CHA modifier of creatures, WIS save at its spell save DC, Frightened for 1 minute or until it takes damage; "one of move, action or Bonus Action" is in the text for the model [run] |
+| Aura of Courage | 12012 | `tool` | (C23b) trait "Aura of Courage": `effect` `name: "Aura of Protection"` gives its bearers immunity to Frightened too (who is in the aura is the model's `targets`; Q150) [run] |
+| Radiant Strikes | 12018 | `tool` | (C23b) trait "Radiant Strikes": every hit with a Melee weapon or Unarmed Strike adds 1d8 Radiant, by itself [run] |
 | Restoring Touch (Lay On Hands removes Blinded, Charmed, Deafened, Frightened, Paralyzed, Stunned) | 12025 | `tool` | trait: `heal` Lay on Hands `cure` takes them, 5 points each [run] |
 | Aura Expansion | 12035 | `excluded` | distances |
-| Devotion: Sacred Weapon | 12394 | `generic` | `effect` `custom` `attack: "+3"` (its CHA modifier), `rounds: 100` |
-| Devotion: Aura of Devotion | 12409 | `generic` | `effect` `custom` `immune: ["charmed"]` |
-| Devotion: Smite of Protection | 12416 | `generic` | `cover: "half"` on attacks at those in the aura |
-| Devotion: Holy Nimbus | 12423 | `generic` | `damage` at the start of each enemy's turn; Advantage on its saves through `mode` |
+| Devotion: Sacred Weapon | 12394 | `tool` | (C23b) `effect` `name: "Sacred Weapon"` with `weapon`: the trait, a Channel Divinity use, its CHA modifier (at least +1) on that Melee weapon's attack rolls for 10 minutes. Not applied: dealing Radiant instead of the weapon's type (the weapon's type stays: Q156) [run] |
+| Devotion: Aura of Devotion | 12409 | `tool` | (C23b) trait "Aura of Devotion": `effect` `name: "Aura of Protection"` gives its bearers immunity to Charmed too (Q150) [run] |
+| Devotion: Smite of Protection | 12416 | `tool` | (C23b) trait "Smite of Protection": `smite` with Divine Smite gives the bearers of its Aura of Protection Half Cover (+2 AC and DEX saves) until the start of its next turn [run] |
+| Devotion: Holy Nimbus | 12423 | `tool` | (C23b) `effect` `name: "Holy Nimbus"`: the trait, a Bonus Action, 10 minutes (once a Long Rest is a `uses` entry of its name; a level 5 slot to restore it is the table's), Advantage on saves forced by Fiends and Undead; `damage` `source: "Holy Nimbus"`, `by` deals CHA modifier + Proficiency Bonus Radiant to an enemy that starts its turn in the aura (who does is positions) [run] |
 
 ## Ranger
 
@@ -168,14 +168,14 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Tireless: temporary HP | 13048 | `tool` | `heal` `source: "Tireless"`, `by`: 1d8 + the WIS modifier (`checks.wis`) of temporary HP, at least 1 (C22); a `uses` entry is spent [run] |
 | Tireless: Exhaustion -1 on a Short Rest | 13048 | `tool` | trait: a Short Rest (`rest`) lowers Exhaustion by 1 [run] |
 | Relentless Hunter (damage can't break Hunter's Mark's concentration) | 13063 | `tool` | trait: damage asks no concentration save for Hunter's Mark [run] |
-| Nature's Veil | 13068 | `generic` | `condition` `add: ["Invisible"]`, `by` itself, `until: "end"` |
+| Nature's Veil | 13068 | `tool` | (C23b) `effect` `name: "Nature's Veil"`: the trait, a Bonus Action, a use of the `uses` entry, Invisible until the end of its next turn [run] |
 | Precise Hunter (Advantage against the marked creature) | 13077 | `tool` | trait: Advantage on `attack` against its own Hunter's Mark [run] |
 | Foe Slayer (Hunter's Mark's die is a d10) | 13091 | `tool` | the trait: `mark` places Hunter's Mark with a d10 [run] |
 | Hunter: Colossus Slayer | 13456 | `tool` | `onceDice` with `hurtOnly`: once a turn, only on a creature missing HP [run] |
 | Hunter: Horde Breaker | 13461 | `tool` | `attack` `horde` (a weapon attack, on a creature no attack roll of its targeted this turn); the 5 feet between the targets is the app's [run] |
 | Hunter: Hunter's Lore | 13442 | `app` | narration |
-| Hunter: Defensive Tactics | 13467 | `generic` | `mode: "disadvantage"` on the attacks it names |
-| Hunter: Superior Hunter's Prey | 13478 | `generic` | `damage` on the second creature with the mark's die |
+| Hunter: Defensive Tactics | 13467 | `tool` | (C23b) traits "Escape the Horde" (an Opportunity Attack against it has Disadvantage; a readied attack doesn't) and "Multiattack Defense" (after a creature hits it, that creature's other attack rolls against it this turn have Disadvantage), by themselves [run] |
+| Hunter: Superior Hunter's Prey | 13478 | `tool` | (C23b) `damage` `source: "Superior Hunter's Prey"`, `by`: its Hunter's Mark's die and type on a creature other than the marked one, once a turn ("within 30 feet" is positions) [run] |
 | Hunter: Superior Hunter's Defense (reaction: Resistance to that damage) | 13485 | `tool` | `react` `Superior Hunter's Defense` (the trait): half the held hit; later damage of the type that turn is the model's [run] |
 
 ## Rogue
@@ -196,7 +196,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Devious Strikes: Daze, Knock Out, Obscure | 13867 | `tool` | `cunning` `daze`, `knockout`, `obscure` |
 | Elusive (no attack roll has Advantage against it) | 13884 | `tool` | the trait on the target: `attack` drops every Advantage unless it is Incapacitated; a Disadvantage stands [run] |
 | Stroke of Luck (a failed D20 Test becomes a 20) | 13896 | `tool` | `strokeOfLuck` on `attack`, `check`, `save` and `death_save`: a failure's d20 becomes a 20; the listed use is spent only then [run] |
-| Thief: Fast Hands | 13911 | `generic` | `check` (Sleight of Hand); Utilize is narration |
+| Thief: Fast Hands | 13911 | `tool` | (C23b) `act` `action: "Utilize"` or `"Magic"`, `feature: "Fast Hands"`: a Bonus Action; with `skill: "Sleight of Hand"` it rolls the Dexterity check [run] |
 | Thief: Second-Story Work | 13921 | `excluded` | distances |
 | Thief 9: Supreme Sneak (Stealth Attack keeps Hidden) | 13930 | `tool` | `attack` `cunning: "stealth"` (1d6): the attack leaves "Hidden" when its Sneak Attack pays; ending the turn behind cover is the app's [run] |
 | Thief: Use Magic Device | 13938 | `excluded` | magic items |
@@ -232,12 +232,12 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Invocation: Devouring Blade, Thirsting Blade | 16429 | `tool` | `attacksPerAction` |
 | Invocation: Eldritch Mind | 16437 | `tool` | the "War Caster" trait gives the same Advantage on concentration saves |
 | Invocation: Eldritch Smite (a Pact slot: 1d8 + 1d8 a level force, Prone) | 16442 | `tool` | `smite` `Eldritch Smite` after a melee hit; that it was the pact weapon is the caller's [run] |
-| Invocation: Fiendish Vigor | 16468 | `generic` | `heal` `amount: 12`, `temp`, `free` |
-| Invocation: Lifedrinker | 16554 | `generic` | `onceDice` 1d6; the Hit Point Die healing is `heal` |
+| Invocation: Fiendish Vigor | 16468 | `tool` | (C23b) `heal` `source: "Fiendish Vigor"`, `by`: the trait, itself only, the Magic action, 12 temporary HP (False Life's maximum; typed dice refused), no slot [run] |
+| Invocation: Lifedrinker | 16554 | `tool` | (C23b) trait "Lifedrinker" and `attacks[].pact`: once a turn a pact weapon hit adds 1d6 Necrotic, or Psychic or Radiant with `strikeType`; `heal` `source: "Lifedrinker"` then spends a Hit Point Die and heals its roll + CON modifier [run] |
 | Invocation: Repelling Blast, Eldritch Spear | 16659 | `excluded` | distances |
 | Invocation: Pact of the Blade | 16600 | `app` | the sheet's attack entry (CHA, the damage type) |
 | Invocation: Pact of the Chain, Investment of the Chain Master | 16622 | `app` | the familiar is a combatant of the app's |
-| Invocation: Gift of the Protectors | 16502 | `generic` | `effect` `custom` `ward: true` on the named creature |
+| Invocation: Gift of the Protectors | 16502 | `tool` | (C23b) `effect` `name: "Gift of the Protectors"` with `targets` (the names in the Book): the first of them that drops to 0 HP and isn't killed has 1 HP instead, and the gift ends for all of them; at most its CHA modifier of names [run] |
 | Other invocations (Ascendant Step, Devil's Sight, Gaze of Two Minds, Gift of the Depths, Lessons of the First Ones, Mask of Many Faces, Master of Myriad Forms, One with Shadows, Otherworldly Leap, Pact of the Tome, Visions of Distant Realms, Whispers of the Grave, Witch Sight) | 16393 | `app` | senses, movement, spells at will (`free: true`), narration |
 | Fiend: Dark One's Blessing | 17257 | `tool` | `heal` `source: "Dark One's Blessing"`, `by`: CHA modifier + `level` temporary HP, at least 1 (C22) [run]; when it drops a foe is the model's |
 | Fiend: Dark One's Own Luck (1d10 on a check or save) | 17196 | `tool` | `check` `darkLuck`, `save` `darkLuck` [run] |
@@ -248,13 +248,13 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Ritual Adept | 17899 | `generic` | `free: true` |
+| Ritual Adept | 17899 | `tool` | (C23b) the spell's own tool with `free: "Ritual"`: a spell with the Ritual tag (the SRD's list), at its own level, not on a turn in a fight (10 minutes longer); that it is in the spellbook is the model's [run] |
 | Arcane Recovery | 17911 | `tool` | `rest` Short with `recover`; `arcane: { level }` [run] |
 | Scholar, Memorize Spell | 17923 | `app` | the sheet |
-| Spell Mastery | 17975 | `generic` | `free: true` on the two spells |
+| Spell Mastery | 17975 | `tool` | (C23b) `Combatant.atWill` (the two spells): cast at their lowest level they spend no slot, by themselves; a higher level spends its slot [run] |
 | Signature Spells | 18116 | `tool` | `uses` entries with the spells' names |
 | Evoker: Evocation Savant | 19260 | `app` | the spellbook |
 | Evoker: Potent Cantrip (half damage on a miss or a successful save) | 19341 | `tool` | trait: a missed damage cantrip (`attack`) and a saved one (`save`) deal half [run] |
-| Evoker: Sculpt Spells | 19350 | `generic` | leave the protected creatures out of `targets` |
+| Evoker: Sculpt Spells | 19350 | `tool` | (C23b) `save` `sculpt` (the creatures protected): the trait, an Evocation spell (the SRD's list), at most 1 + the spell's level of them; each succeeds automatically and takes no damage [run] |
 | Evoker: Empowered Evocation | 19458 | `tool` | `save` `boost: "Empowered Evocation"` (the trait): `spellMod` added to one damage roll of a table spell (C22: that the spell is an evocation is the model's) [run] |
 | Evoker: Overchannel | 19463 | `tool` | `save` `boost: "Overchannel"` (the trait): a table spell of a level 1 to 5 slot deals its maximum (C22) [run]; its Necrotic backlash on a later use is told, and goes through `damage` |

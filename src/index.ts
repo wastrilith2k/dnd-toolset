@@ -22,6 +22,7 @@ export * from "./turns.ts";
 export * from "./death.ts";
 export * from "./heal.ts";
 export * from "./checks.ts";
+export * from "./gearcheck.ts"; // (C23b) checkTool: check with gear or influence
 export * from "./direct.ts";
 export * from "./inspiration.ts";
 export * from "./spells.ts";

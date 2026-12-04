@@ -19,13 +19,13 @@ Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coa
 
 | File | tool | generic | app | excluded | deferred | gap | rows | run |
 |---|---|---|---|---|---|---|---|---|
-| [rules.md](rules.md) | 72 | 9 | 19 | 13 | 0 | 0 | 113 | 66 |
-| [classes.md](classes.md) | 118 | 32 | 35 | 10 | 0 | 0 | 195 | 98 |
-| [species-feats.md](species-feats.md) | 19 | 9 | 15 | 7 | 0 | 0 | 50 | 19 |
+| [rules.md](rules.md) | 80 | 2 | 19 | 13 | 0 | 0 | 114 | 73 |
+| [classes.md](classes.md) | 150 | 0 | 35 | 10 | 0 | 0 | 195 | 128 |
+| [species-feats.md](species-feats.md) | 28 | 0 | 15 | 7 | 0 | 0 | 50 | 25 |
 | [spells.md](spells.md) | 106 | 72 | 14 | 16 | 0 | 0 | 208 | 68 |
-| [monsters.md](monsters.md) | 32 | 11 | 10 | 2 | 0 | 0 | 55 | 29 |
-| [equipment.md](equipment.md) | 18 | 5 | 15 | 7 | 0 | 0 | 45 | 18 |
-| **all** | 365 | 138 | 108 | 55 | 0 | 0 | 666 | 298 |
+| [monsters.md](monsters.md) | 43 | 1 | 10 | 2 | 0 | 0 | 56 | 35 |
+| [equipment.md](equipment.md) | 23 | 0 | 15 | 7 | 0 | 0 | 45 | 22 |
+| **all** | 430 | 75 | 108 | 55 | 0 | 0 | 668 | 351 |
 
 "run" counts the rows confirmed by running the handler through `dndTools` with the input schema parsed first, as a model's call is (`[run]` in the row). Every other `tool` row was confirmed in `src/` (its tables, input schemas and the handler's code), not run. `generic` rows were mostly reasoned from the generic tool's inputs: only those marked `[run]` were tried. A row is a rule, or a group of rules that share one answer, so the counts measure the table, not the size of the rules.
 
@@ -44,6 +44,8 @@ Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coa
 ## Gaps
 
 None open: C14 to C16 built the recommended scope (completion.md Q26), C17 the features of level 17 and higher and the epic boons (Q27 to Q38), C18 the wards and a readied spell (Q39 to Q47), C19 the shape-changing spells (Q50 to Q59), and C20 the first batch of the 2026-12-04 evaluation's findings (1, 2, 3, 5, 6, 8: Q60 to Q74; C21 findings 7 and 10: Q75 to Q89; findings 4 and 9 are later batches). What the owner chose not to build is `deferred` ([deferred.md](deferred.md)). A new gap gets a row, then a fix.
+
+C23b (finding 4, the `generic` rows that aren't spells; completion.md Q150 to Q159) moved 65 of those 66 rows to `tool`. Three stay `generic`: a condition put on directly (the route itself, for a rule from outside the SRD's tables), the eight sample traps (split from the poisons: their level tables aren't built) and a swallowed creature cut free (split from Swallow: it needs a tally of damage by dealer and turn). The spell rows are C23a's.
 
 Not counted as gaps, but the model's to remember: an area that deals damage every turn (Moonbeam and Spirit Guardians are by name; Cloudkill or a Swallow's acid is a new `save` or `damage` call each turn; with `by` on a tracked turn the tool keeps "only once per turn"), and a monster attack's rider (`condition` after the hit).
 

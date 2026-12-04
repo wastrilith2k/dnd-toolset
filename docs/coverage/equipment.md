@@ -54,14 +54,14 @@ Part of the [coverage table](index.md): the status key is there. Magic items are
 | Acid, Alchemist's Fire, Holy Water (thrown in place of an attack) | 21407 | `tool` | `save` by name with `by` (the thrower) and one target: one of the Attack action's attacks, DC 8 + DEX + Proficiency Bonus computed (`checks.dex`, `prof`), the damage and Holy Water's Fiend or Undead only [run] |
 | Alchemist's Fire: burning | 21417 | `tool` | a failed save leaves "Burning": 1d4 Fire at the start of each of its turns (`turn`), until `end` `what: "Burning"` (its action, or doused) [run] |
 | Oil | 21548 | `tool` | `save` `source: "Oil"` with `by`: a failure covers it for 1 minute, and the next Fire damage it takes from any tool deals 5 more [run] |
-| Poison, Basic | 21596 | `generic` | `save` (CON, DC 13) for 1d4 poison after the hit |
-| Antitoxin | 21933 | `generic` | `mode: "advantage"` on saves against Poisoned for an hour |
+| Poison, Basic | 21596 | `tool` | (C23b) `effect` `name: "Basic Poison"`: a Bonus Action coats a weapon for 1 minute; its next hit that deals Piercing or Slashing damage adds 1d4 Poison, once. (SRD 5.2.1 gives it no save: the old row was wrong.) [run] |
+| Antitoxin | 21933 | `tool` | (C23b) `effect` `name: "Antitoxin"`: a Bonus Action, Advantage on saves to avoid or end Poisoned for 1 hour [run] |
 | Net | 21536 | `tool` | `save` `source: "Net"` with `by`: one attack, the computed DC, Restrained on a failure, a Huge or larger creature succeeds; `check` `ends: "Restrained"` (DC 10 Athletics) frees it [run] |
-| Caltrops, Ball Bearings, Hunting Trap | 21614 | `generic` | `save` with `damage` and `conditions` |
-| Manacles, Chain, Rope, Lock | 21502 | `generic` | `check` against the item's DC |
+| Caltrops, Ball Bearings, Hunting Trap | 21614 | `tool` | (C23b) `save` `source`: Caltrops (DC 15 DEX, 1 Piercing, Speed 0: positions), Ball Bearings (DC 10 DEX, Prone), Hunting Trap (DC 13 DEX, 1d4 Piercing, Speed 0 until freed); a typed DC that differs is refused; `check` `gear: "Hunting Trap: free"` (DC 13 Strength (Athletics), 1 Piercing on a failure) [run] |
+| Manacles, Chain, Rope, Lock | 21502 | `tool` | (C23b) `check` `gear` ("Manacles: bind", "Chain: escape", "Rope: burst", "Lock: pick"): the item's ability, skill and DC (typed ones that differ refused), an action; a bind needs `bound` Grappled, Incapacitated or Restrained (Manacles: Small or Medium) and is recorded (Manacles: Disadvantage on its attack rolls), an escape or burst ends it [run] |
 | Healer's Kit: Stable without a check | 21842 | `tool` | `check` `stabilize` with `kit`: Stable with no check, a listed use spent [run] |
 | Torch as a weapon | 21860 | `app` | an `attacks` entry (1 fire) |
-| Spell Scroll | 21776 | `generic` | the spell's own tool with `free: true`, and the scroll's own save DC as `dc` with `notSheet: "item"` (used instead of the reader's `spellDc`; the same for a staff's or wand's "save DC 15") [run]; a `check` when the level is too high |
+| Spell Scroll | 21776 | `tool` | (C23b) the spell's own tool with `free: "Spell Scroll"`: no slot, the scroll's own save DC and attack bonus by the spell's level (13 and +5 to 19 and +11); a typed DC is refused. The reader's check for a spell above its level is `check` (DC 10 + the level), told in the text [run] |
 | Spellcasting focus, component pouch | 21722 | `app` | components aren't modelled |
 | Mounts, barding, vehicles | 22743 | `excluded` | positions; a mount is a combatant of the app's |
 | Magic items other than healing potions | 23206 | `excluded` | by decision: weapons +1 to +3 through the sheet's numbers or `effect` `custom` |

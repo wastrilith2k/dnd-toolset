@@ -5,6 +5,7 @@ import { resolveAttack } from "./attack.ts";
 import type { Rng } from "./dice.ts";
 import { resolveInitiative } from "./checks.ts";
 import { ATTITUDES, GEAR_CHECKS, checkTool } from "./gearcheck.ts";
+import { FEATURE_EFFECTS } from "./feature-effects.ts";
 import { resolveDeathSave } from "./death.ts";
 import { resolveCondition, resolveDamage } from "./direct.ts";
 import { resolveHeal } from "./heal.ts";
@@ -124,7 +125,7 @@ const saveInput = z.strictObject({
   notSheet: z.enum(NOT_SHEET).optional().describe("The one way a typed dc is used instead of the caster's sheet's: \"item\" for a spell cast from a magic item or Spell Scroll that has its own save DC (a staff's \"save DC 15\"), \"second ability\" for a spell cast with another spellcasting ability than the sheet's (a multiclass character's other class, a species' or a feat's spell). Give that dc with it; the text says which was used. Never to change a number the sheet has right"),
   sculpt: z.array(z.string()).max(10).optional().describe("Sculpt Spells (the trait, an Evocation spell the tool knows): the targets its caster protects, up to 1 + the spell's level. They succeed and take no damage"),
   boost: z.enum(BOOSTS).optional().describe("A feature of the caster's (the trait) that adds to the damage of a spell the tool knows by name: Empowered Evocation or Elemental Affinity (its spellcasting modifier, from its sheet), Overchannel (a level 1 to 5 slot: maximum damage). Potent Spellcasting needs nothing here: the tool adds it to a cantrip by the trait"),
-  source: z.string().optional().describe(`What forces the save: "Fireball", "the pit trap". A spell the tool knows by name brings its ability, dice, targets and failure (give by and level): ${known(SAVE_SPELLS)}. So does a feature it knows (give by): ${known(FEATURE_SAVES)}`),
+  source: z.string().optional().describe(`What forces the save: "Fireball", "the pit trap". A spell the tool knows by name brings its ability, dice, targets and failure (give by and level): ${known(SAVE_SPELLS)}. So does a feature, item or hazard it knows (give by for a feature): ${known(FEATURE_SAVES)}. So does an action on by's stat block (its actions, by name: "Constrict")`),
   level: slot.optional().describe("The spell's slot level. Left out: a spell the tool knows by name is cast at its lowest. For any other leveled spell give it: a level always means a casting by by (the Magic action and the slot). A cantrip takes none: its dice grow with by's level"),
   bonus: z.boolean().optional().describe("true: a spell this tool doesn't know by name is cast with a Bonus Action, not the Magic action (Ensnaring Strike right after its weapon hit, Divine Word). With by and level (or spell: true for a cantrip)"),
   spell: z.boolean().optional().describe("true: a spell is being cast (Magic Resistance gives Advantage on its saves); with by it takes the Magic action, and with no level it is a cantrip the tool doesn't know. A magical effect that isn't a spell takes magical instead"),
@@ -184,7 +185,7 @@ const effectInput = z.strictObject({
   caster: who("Who casts the spell or uses the feature"),
   careful: z.array(who("A creature Careful Spell protects")).optional().describe("With careful: the targets that automatically succeed (up to the caster's CHA modifier, at least 1)"),
   name: z.string().describe('The effect: "Bless", "Bane", "Shield of Faith", "Faerie Fire", "Haste", "Heroism", "Blur", "Mage Armor", "Barkskin", "Hold Person", "Hold Monster", ' +
-    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection", "See Invisibility", "Resistance" (the cantrip), "Reduce", "Power Word Stun", "Steady Aim", "Innate Sorcery", "Mirror Image", "Sanctuary" (dc), "Warding Bond" (another creature), "Polymorph", "Animal Shapes", "Shapechange", "True Polymorph"'),
+    '"Hideous Laughter", "Invisibility", "Greater Invisibility", "Enlarge", "Guidance", "Divine Favor", "Protection from Evil and Good", "Slow", "Dodge", "Rage", "Reckless Attack", "Aura of Protection", "See Invisibility", "Resistance" (the cantrip), "Reduce", "Power Word Stun", "Steady Aim", "Innate Sorcery", "Mirror Image", "Sanctuary" (dc), "Warding Bond" (another creature), "Polymorph", "Animal Shapes", "Shapechange", "True Polymorph". A feature or item the tool knows (its cost and numbers are the tool\'s): ' + Object.values(FEATURE_EFFECTS).map((d) => d.name).join(", ")),
   form: z.union([z.string().min(1).max(60), z.array(z.string().min(1).max(60)).min(1).max(20)]).optional().describe('Polymorph, Animal Shapes, Shapechange, True Polymorph: the form\'s name ("Giant Ape", "Wolf"): an SRD Beast, or a creature the app put in the scene\'s forms. One name for every target, or (Animal Shapes) one for each target in targets\' order. A name only: never a stat block'),
   permanent: z.boolean().optional().describe("True Polymorph only, with caster alone: its concentration has lasted the full hour, so the spell now lasts until dispelled (no more concentration; nothing is spent)"),
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
@@ -231,7 +232,7 @@ const actInput = z.strictObject({
   feature: z.string().optional().describe('What grants a Bonus Action or a Reaction: a trait or a uses entry ("Nimble Escape", "Redirect Attack"; "Ready" for a readied action taken); its uses are spent. A reaction that casts a spell goes through that tool instead (Counterspell: save; Shield: react), which spends the reaction: list such uses under the spell\'s name'),
   target: who("Help: the enemy distracted (the next attack roll on it by another creature has Advantage). Dispel Magic: the creature whose ongoing spells it ends").optional(),
   ally: who("Help: the ally whose next check has Advantage").optional(),
-  skill: z.string().optional().describe("Help: the skill of the ally's check"),
+  skill: z.string().optional().describe("Help: the skill of the ally's check. Search, Study (or Utilize with Fast Hands): the skill of the check the tool then rolls"),
   extraAction: surge,
   legendaryAction: legendary,
   free,
@@ -302,7 +303,7 @@ const damageInput = z.strictObject({
   targets: z.array(who("A creature hit")).min(1).describe("Each creature the damage hits; name one twice for two hits (two Magic Missile darts)"),
   damage: z.array(z.strictObject({ dice: z.string().describe('"1d4+1", "3d6", "10"'), type: dtype("force") })).optional()
     .describe("The damage (left out for Magic Missile: the tool knows its darts)"),
-  source: z.string().optional().describe('What deals it: "Magic Missile", "a 30-foot fall"'),
+  source: z.string().optional().describe('What deals it: "Magic Missile", "a 30-foot fall". With by, the tool rolls these itself (leave damage out): an unsaved action on by\'s stat block ("Fire Aura"), "Fire\'s Burn", "Frost\'s Chill", "Storm\'s Thunder", "Superior Hunter\'s Prey", "Holy Nimbus"'),
   level: slot.optional().describe("Magic Missile's slot level: 3 darts, one more a level above 1 (name a target for each). With any other source: the slot of a damaging spell the tools don't know, cast by by (the Magic action and the slot are spent)"),
   fall: z.number().int().min(1).max(10000).optional().describe("A fall's height in feet, for falling damage (left out damage): 1d6 a 10 ft, at most 20d6, and Prone"),
   shield: z.array(who("A target casting Shield against the missiles")).optional().describe("Magic Missile only: targets who answer with Shield (their reaction and a slot): they take none"),
@@ -316,7 +317,7 @@ const conditionInput = z.strictObject({
   who: who("Who takes the conditions"),
   add: z.array(z.string()).min(1).describe(`The conditions: ["Grappled"], ["Stunned"] (${CONDS}); "Exhaustion" adds a level`),
   escape: z.number().int().min(1).max(40).optional().describe("With by and Grappled: the grapple's escape DC (a monster's stat block gives it)"),
-  source: z.string().optional().describe('What gives them: "Stunning Strike"'),
+  source: z.string().optional().describe('What gives them: "Stunning Strike". The tool checks "Hill\'s Tumble" (by; a use spent), "Dropping Prone" (who drops itself) and "Dehydration" (Exhaustion)'),
   by: who("Who holds them (the grappler, the charmer), or whose next turn they last to").optional(),
   until: z.enum(["start", "end"]).optional().describe("With by: they last until the start or the end of by's next turn. Left out: until ended (by holds them: a grapple ends when by can't act)"),
 });
@@ -429,6 +430,7 @@ const ATTACK =
   "Mirror Image and Sanctuary on the target are the tool's: on a hit it rolls a d6 for each duplicate, and a hit a duplicate takes reads hit: false with mirror (no damage: never apply any); against Sanctuary it rolls the attacker's WIS save first, and a failure attacks instead (when given) or loses the attack (sanctuary: lost, no roll). Never roll either yourself. " +
   "A readied spell attack (act Ready with spell) is released by this call with the spell's name: the tool finds it held and spends the Reaction, no slot. " +
   "A spell attack spends the caster's slot or its listed uses of the spell, whichever the scene has; for a leveled spell the tool doesn't know by name give level, even its lowest, or no slot is spent. " +
+  "A hit's extra dice by a trait are the tool's too (Frenzy, Divine Strike, Primal Strike, Radiant Strikes, Lifedrinker, a coat of Basic Poison): never add them. " +
   TURN_COSTS + "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
 
 const SAVE =
@@ -477,7 +479,7 @@ const TURN =
 const CHECK =
   "An ability check, with a skill or not: the tool adds the creature's bonus, its conditions (Poisoned, Frightened), Exhaustion, Rage and " +
   "Guidance, Reliable Talent and Indomitable Might (a Strength check is at least the Strength score); strokeOfLuck and fate (a Boon of Fate) answer a failure against a dc and are spent only when they change it; against a dc it says success or failure, and a success can end a condition (ends: escaping a grapple). " +
-  "A skill named with another ability than its own is rolled with that ability and the skill's proficiency (never add either yourself). Ending a condition, or stabilizing a dying creature (stabilize), is the creature's action. Never roll a check yourself. " + TURN_COSTS + "An {error} changed nothing.";
+  "A skill named with another ability than its own is rolled with that ability and the skill's proficiency (never add either yourself). Ending a condition, or stabilizing a dying creature (stabilize), is the creature's action. With gear (Manacles, Chain, Rope, a Lock, a Hunting Trap) or influence (the Influence action) the ability, skill and DC are the tool's: leave them out. Never roll a check yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const REACT =
   "The target's reaction to a hit that is waiting (attack holds a hit by itself when the target has a reaction it knows, or with hold: true): none lands it as it is; Shield adds 5 AC until the start of its turn (a hit " +
@@ -499,6 +501,7 @@ const ACT =
   "bonus: true takes it as a Bonus Action (Cunning Action, or the feature named). Bonus Action or Reaction with a feature spends one on a trait the tools don't resolve. " +
   "With spell on Magic (bonus: true for a Bonus Action spell), Bonus Action or Reaction it casts a spell no other tool resolves, one with no attack roll, save, modifier or concentration (Misty Step, Dimension Door, Feather Fall, Knock, Teleport, Identify): the tool spends its slot or listed uses, its action, Bonus Action or Reaction and the turn's one slot, and refuses a spell another tool casts. Never cast such a spell without it. " +
   "Dispel Magic (spell, target, level for a higher slot) ends every ongoing spell on the target of the slot's level or lower, and for each higher one rolls the caster's ability check (ability) against DC 10 + that spell's level: never decide what it ends yourself. A spell that is on no creature (a wall) you then end with end. " +
+  "Search or Study with skill rolls the action's check too, as does Utilize with feature: \"Fast Hands\" and Sleight of Hand: never roll it yourself. Influence's check is the check tool's (influence). " +
   "Call it for every such action, so the turn's economy stays true. " + TURN_COSTS + "An {error} changed nothing.";
 
 const ROLL =

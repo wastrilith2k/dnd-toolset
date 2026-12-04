@@ -63,3 +63,15 @@ Each is marked where it lives; the plan's "Done differently" lists what changed 
 ## 8. Verification
 
 `npx tsc --noEmit`, `npm test`, `npm run build`, `npm run playtest -- 1500 400 391000`.
+
+## 9. Done differently
+
+- No `schools.ts`: the Evocation and Ritual lists live in `freecast.ts` with the payers that read them.
+- Open Hand Technique goes through `save` (`source: "Open Hand Technique: Topple"` or `": Push"`) and `effect` (`name: "Addle"`), not the `focus` tool: it costs no Focus Point of its own.
+- A Chain or Rope bind records the bind and tells the model to add Restrained when the legs are bound (Q158), instead of adding it: the rule's "if".
+- A Spell Scroll can hold a cantrip (the SRD's table has a cantrip row): `free: "Spell Scroll"` is the one payer a cantrip takes.
+- Natural Recovery's slots go through `rest` `recover` (Arcane Recovery's input), tracked in `spent`.
+- `sheetLevel` takes a class, so Rage reads `levels.barbarian`.
+- Help's row was stale (built in C14), and so was the Beast attack rider's (built in C22): both are `tool` with no new code beyond a form's grapple ending with the form.
+- Existing tests changed: none. New test files: `test/c23b-actions.test.ts`, `c23b-effects.test.ts`, `c23b-traits.test.ts`, `c23b-checks.test.ts`, `c23b-more.test.ts`.
+- The playtest plays the new routes (`playtest/moves.ts`) and insists on 15 new rule paths (`playtest/paths.ts`).

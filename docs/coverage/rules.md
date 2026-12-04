@@ -31,14 +31,14 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Dash | 1324 | `excluded` | distances; see the gap row below for its action |
 | Disengage | 1333 | `excluded` | distances (no Opportunity Attack is the model's not to call) |
 | Dodge | 1337 | `tool` | `effect` `name: "Dodge"`: Disadvantage against it, Advantage on DEX saves, lapses while it can't act or has Speed 0 [run] |
-| Help: Advantage on an ally's check or attack | 1346 | `generic` | `mode: "advantage"` on the ally's roll; the tool doesn't remember it |
+| Help: Advantage on an ally's check or attack | 1346 | `tool` | (C23b) `act` `action: "Help"` with `target` (the next attack roll on it) or `ally` and `skill` (that ally's next check): the tool remembers it and gives the Advantage (built in C14; the row was stale) |
 | Help: stabilize a dying creature | 2365 | `tool` | `check` with `stabilize`: DC 10 WIS (Medicine), the helper's action [run] |
 | Hide | 1351 | `tool` | `hide`: DC 15 DEX (Stealth), Invisible until an attack roll or a spell; found with `end` after a Perception `check` [run] |
-| Influence | 1355 | `generic` | `check` with the skill; the attitude is narration |
+| Influence | 1355 | `tool` | (C23b) `check` with `influence` (the creature), `skill` and `attitude`: Charisma (Deception, Intimidation, Performance, Persuasion) or Wisdom (Animal Handling), DC 15 or its Intelligence score (`scores.int`), Advantage against a Friendly one, Disadvantage against a Hostile one; a typed ability or DC that differs is refused. Whether the request needs a check at all is the GM's [run] |
 | Magic action: one a turn | 1361 | `tool` | counted in `save`, `attack`, `effect`, `heal`, `damage` (Magic Missile), `restore` [run] |
-| Ready: a readied attack | 1366 | `generic` | `attack` with `reaction: true` (it spends the reaction) |
+| Ready: a readied attack | 1366 | `tool` | (C23b) `act` `action: "Ready"` is remembered until its next turn; the `attack` with `reaction: true` it then makes is the readied one (no Opportunity Attack rules: Escape the Horde, Addle), and spends the Reaction [run] |
 | Ready: a readied spell held with Concentration | 1366 | `tool` | `act` `Ready` with `spell` (and `level`): the slot now, held with Concentration until the caster's next turn; the spell's own tool releases it for the Reaction; the trigger is the model's [run]; a spell `act` itself casts (Dispel Magic, Dimension Door) is held at its own level and released by `act` (C21) |
-| Search, Study, Utilize | 1371 | `generic` | `check` with the skill |
+| Search, Study, Utilize | 1371 | `tool` | (C23b) `act` with `skill`: Search rolls Wisdom (Insight, Medicine, Perception, Survival), Study Intelligence (Arcana, History, Investigation, Nature, Religion), another skill is refused; Utilize takes the action (`check` `gear` for an item's own check). What the total finds is the GM's [run] |
 | Dash, Disengage, Help, Ready, Search, Study, Utilize take the turn's action | 1392 | `tool` | `act`: each takes the turn's action (or the Bonus Action a feature grants); Disengage stops Opportunity Attacks, Help gives its Advantage; a readied trigger is the model's [run] |
 | Bonus Action: one a turn | 1407 | `tool` | every tracked turn, and refused off the creature's own turn (C20); taken by `act` (`spell`), `inspire`, `smite`, `mark`, `focus`, `wild_shape`, `font_of_magic`, `heal`, `effect`, `attack` (`offhand`, `martialArts`), `hide` (`cunning`) [run] |
 | Reaction: one a round, back at the start of its turn | 1429 | `tool` | `reacted`: an off-turn `attack`, `react`, Hellish Rebuke, Shield against Magic Missile [run] |
@@ -46,7 +46,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Social interaction, exploration, travel, vehicles | 1443 | `excluded` | narration and judgement |
 | Vision, light, obscured areas, special senses | 1527 | `app` | the app knows who sees what: `mode`, or the Blinded condition |
 | Interacting with objects, carrying, breaking objects | 1575 | `excluded` | narration; objects aren't combatants |
-| Burning, Dehydration, Malnutrition, Suffocation | 1639 | `generic` | `damage` each turn; `condition` with "Exhaustion"; Alchemist's Fire's Burning is the tool's (equipment.md) |
+| Burning, Dehydration, Malnutrition, Suffocation | 1639 | `tool` | (C23b) `effect` `name: "Burning"` (1d4 Fire at the start of each turn) and `"Suffocating"` (1 Exhaustion level at the end of each turn, all gone when it ends); `save` `source: "Malnutrition"` (DC 10 CON or 1 Exhaustion level); `condition` `source: "Dehydration"` (1 level). Counting the days and the breath held (1 + CON modifier minutes) is the app's: the Scene has no clock [run] |
 | Falling | 1646 | `tool` | `damage` with `fall` (feet): 1d6 a 10 ft, at most 20d6, Prone [run] |
 
 ## Combat
@@ -58,7 +58,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Initiative ties | 1754 | `app` | the tool's order stands; the DM or players may reorder `Scene.order` |
 | Turns in order, rounds counted | 1784 | `tool` | `turn`: next in `order`, skipping the dead and those out at 0 HP [run] |
 | Movement, position, difficult terrain, creature size and space | 1851 | `excluded` | distances and positions |
-| Dropping Prone and standing up | 1885 | `generic` | `condition` adds Prone; `end` with `what: "Prone"` when it stands (movement cost excluded) |
+| Dropping Prone and standing up | 1885 | `tool` | (C23b) `condition` `source: "Dropping Prone"` on itself: refused when its Speed is 0 (Grappled, Restrained and the like); `end` `what: "Prone"` to stand is refused the same way (the movement cost is positions) [run] |
 | Unseen attackers and targets | 1968 | `tool` | the Invisible condition (Hidden, Invisibility) gives it; a guess at a location is `mode` [run] |
 | An attacker that sees an Invisible target (Truesight, Blindsight, See Invisibility) | 1968 | `tool` | traits `Truesight`, `Blindsight`, `See Invisibility`, or the See Invisibility effect. A sense's range is the app's [run] |
 | Cover: half +2, three-quarters +5 to AC and DEX saves | 1995 | `tool` | `cover` on `attack` and `save` [run] |
@@ -110,7 +110,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 |---|---|---|---|
 | Blinded: attack rolls | 32740 | `tool` | `attack`: Disadvantage on its own, Advantage against it; failing sight checks is the DM's [run] |
 | Charmed: can't attack or target the charmer with harm | 32959 | `tool` | with `by`: `attack` refused, `save` and `damage` with `by` too [run] |
-| Charmed: the charmer's Advantage on social checks | 32959 | `generic` | `mode: "advantage"` on `check` |
+| Charmed: the charmer's Advantage on social checks | 32959 | `tool` | (C23b) `check` with `influence`: a target Charmed by the one who checks (an effect of its own in the scene) gives Advantage by itself [run] |
 | Deafened | 33273 | `app` | failing hearing checks is the DM's; nothing in a roll |
 | Exhaustion: -2 per level on D20 Tests, death at 6 | 33402 | `tool` | `exhaustion`; `condition` or `save` with "Exhaustion" adds a level [run] |
 | Exhaustion: Speed -5 ft per level | 33402 | `excluded` | distances |
@@ -145,7 +145,8 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Shape-shifting | 34144 | `tool` | `wild_shape`, and the form spells through `effect` `form` (spells.md): conditions, concentration and effects carry over, one form at a time, and a creature reverts when it dies |
 | Improvised weapons | 33632 | `app` | an entry in `attacks` |
 | Teleportation, flying, jumping, climbing, swimming, speed | 34454 | `excluded` | distances and positions |
-| Poison (the Gameplay Toolbox's list), traps | 33207 | `generic` | `save` with damage and conditions; `damage` |
+| Poison (the Gameplay Toolbox's list), traps | 33207 | `tool` | (C23b) `save` `source`: the 14 sample poisons by name (Assassin's Blood to Wyvern Poison: the DC, dice, Poisoned and its duration, Unconscious where the poison gives it; typed numbers refused). Buying and applying them is the app's inventory [run] |
+| Traps (the Gameplay Toolbox's eight samples) | 35449 | `generic` | `save` or `attack` with the trap's DC, bonus and dice from its text and its "At Higher Levels" table. Left for a later batch: eight tables of DC and dice by level band, bounded but not built in C23b |
 | Character creation: ability scores and modifiers, Proficiency Bonus by level, Hit Points by level, proficiencies | 61 | `app` | the sheet's job by the SRD's own terms ("record ... on your character sheet"): the library reads the results as `checks`, `saves`, `prof`, `level`, `maxHp`, `attacks`; it builds no character |
 | Level advancement and the class tables: features by level, spell slots by class level, cantrips and prepared spells | 3288 | `app` | the sheet's: the app sets `slots`, `uses`, `traits`, `attacksPerAction`. A cantrip's dice and beams by level are the tools' (spells.md) |
 | Multiclassing: the Multiclass Spellcaster table, Pact Magic alongside it | 3762 | `app` | the sheet's: the app sets the combined `slots` (Pact slots with `pact: true`) |

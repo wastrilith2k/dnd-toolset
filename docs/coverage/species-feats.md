@@ -18,22 +18,22 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 | Elf: Trance | 19788 | `tool` | trait: Sleep never puts it to sleep; the 4-hour Long Rest is the app's |
 | Elf: Elven Lineage spells (Drow, High Elf, Wood Elf) | 19732 | `tool` | `uses` entries with the spells' names pay before a slot |
 | Elf: Keen Senses | 19786 | `app` | the sheet's `skills` |
-| Gnome: Gnomish Cunning | 19801 | `generic` | `effect` `custom` `advSaves: ["int", "wis", "cha"]`, no `rounds` [run] |
+| Gnome: Gnomish Cunning | 19801 | `tool` | (C23b) trait "Gnomish Cunning": Advantage on INT, WIS and CHA saves, by itself [run] |
 | Gnome: Gnomish Lineage (Forest, Rock) | 19802 | `app` | cantrips and narration |
-| Goliath: Giant Ancestry, Fire's Burn, Frost's Chill | 19842 | `generic` | `damage` after the hit (not doubled on a crit); the uses are the app's |
-| Goliath: Giant Ancestry, Hill's Tumble | 19842 | `generic` | `condition` `add: ["Prone"]` after the hit |
+| Goliath: Giant Ancestry, Fire's Burn, Frost's Chill | 19842 | `tool` | (C23b) `damage` `source: "Fire's Burn"` (1d10 Fire) or `"Frost's Chill"` (1d6 Cold; the Speed reduction is positions), `by`: the trait, the tool's dice (typed ones refused), a use of the `uses` entry "Giant Ancestry" spent [run] |
+| Goliath: Giant Ancestry, Hill's Tumble | 19842 | `tool` | (C23b) `condition` `source: "Hill's Tumble"`, `by`, `add: ["Prone"]`: the trait, a Large or smaller target, a "Giant Ancestry" use spent [run] |
 | Goliath: Giant Ancestry, Stone's Endurance (reaction: 1d12 + CON off the damage) | 19842 | `tool` | `react` `Stone's Endurance` (the trait, `checks.con`, its listed uses): 1d12 + CON off the held hit [run]; `attack` holds the hit for it by itself (C21) |
-| Goliath: Giant Ancestry, Storm's Thunder | 19842 | `generic` | `damage` on the attacker; its reaction isn't spent |
+| Goliath: Giant Ancestry, Storm's Thunder | 19842 | `tool` | (C23b) `damage` `source: "Storm's Thunder"`, `by`: 1d8 Thunder, its Reaction and a "Giant Ancestry" use spent |
 | Goliath: Giant Ancestry, Cloud's Jaunt | 19842 | `excluded` | distances |
-| Goliath: Large Form | 19872 | `generic` | `effect` `custom` `advChecks: ["str"]`, `rounds: 100`, `bonusAction` |
-| Goliath: Powerful Build | 19880 | `generic` | `mode: "advantage"` on the `check` that ends Grappled |
+| Goliath: Large Form | 19872 | `tool` | (C23b) `effect` `name: "Large Form"`: the trait and character level 5, a Bonus Action, Advantage on Strength checks for 10 minutes (the size and the +10 feet of Speed are positions; once a Long Rest is a `uses` entry of its name) [run] |
+| Goliath: Powerful Build | 19880 | `tool` | (C23b) trait "Powerful Build": Advantage on the `check` that ends Grappled, by itself [run] |
 | Halfling: Brave (Advantage on saves against Frightened) | 19891 | `tool` | as Dwarven Resilience, for Frightened [run] |
 | Halfling: Luck | 19896 | `tool` | trait "Halfling Luck" (or the SRD's "Luck": `TRAIT_ALIASES`): a natural 1 on a D20 Test is rerolled, a player's own `d20` too [run] |
 | Halfling: Halfling Nimbleness, Naturally Stealthy | 19893 | `excluded` | positions |
-| Human: Resourceful | 19910 | `generic` | `inspire` with `heroic: true` after a Long Rest |
+| Human: Resourceful | 19910 | `tool` | (C23b) trait "Resourceful": `rest` (long) gives Heroic Inspiration [run] |
 | Human: Skillful, Versatile | 19911 | `app` | the sheet |
 | Orc: Adrenaline Rush | 19921 | `tool` | `heal` `source: "Adrenaline Rush"`, `by`: temporary HP equal to the sheet's `prof` (C22); a `uses` entry is spent [run]; the Dash and its Bonus Action aren't |
-| Orc: Relentless Endurance | 19929 | `generic` | `effect` `custom` `ward: true`: the first drop to 0 HP leaves 1; put back by hand after a Long Rest [run] |
+| Orc: Relentless Endurance | 19929 | `tool` | (C23b) trait "Relentless Endurance": the first drop to 0 HP that doesn't kill leaves 1 HP, once a Long Rest (`rest` brings it back) [run] |
 | Tiefling: Fiendish Legacy (Resistance, spells) | 19943 | `app` | `resist` on the sheet; `uses` entries for its spells |
 | Tiefling: Otherworldly Presence | 19955 | `app` | a cantrip, narration |
 
@@ -69,5 +69,5 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 | Boon of Fate (2d4 on a D20 Test near it) | 20166 | `tool` | `fate` (and `fatePenalty`, `save`'s `fateOn`) on `attack`, `check`, `save` and `death_save`; `initiative` brings the use back; the 60 feet are the app's [run] |
 | Boon of Irresistible Offense | 20185 | `tool` | the trait: its Bludgeoning, Piercing and Slashing damage ignores Resistance (`attack`, `save` and `damage` with `by`, a held hit); a 20 on the d20 adds `scores.str` or `scores.dex` [run] |
 | Boon of Spell Recall | 20200 | `tool` | the trait: every tool that spends a slot of level 1 to 4 rolls the 1d4 and keeps the slot on a match [run] |
-| Boon of the Night Spirit | 20213 | `generic` | `effect` `custom` `resist` while it applies; `condition` Invisible |
+| Boon of the Night Spirit | 20213 | `tool` | (C23b) `effect` `name: "Merge with Shadows"` (a Bonus Action: Invisible until it acts or reacts; Dim Light or Darkness is the model's to say) and `"Shadowy Form"` (Resistance to all damage but Psychic and Radiant), each needing the trait [run] |
 | Boon of Truesight | 20225 | `app` | senses |
