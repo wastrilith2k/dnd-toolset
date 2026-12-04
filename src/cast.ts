@@ -63,10 +63,10 @@ export function castPlain(s: Scene, by: Combatant, spell: string, o: { level?: n
   const cast = castAs(s, by, name, level, time, rng, { extra: o.extra, free: o.free, lowest: def?.level ?? own, pass: o.pass });
   if ("error" in cast) return cast;
   // "Some spells and other effects require Concentration to remain active": the earlier one ends as this one is cast. ponytail: the
-  // concentration is recorded and no effect on any creature (what Fly or Darkness does is narrated); a readied one's hold already is its
-  // concentration
+  // concentration is recorded and no effect on any creature (what Fly or Darkness does is narrated). (C25 review) A readied one's hold is
+  // concentration on the held spell, and that ends at its release: the spell's own begins then, here
   let conc = "";
-  if (!readied && concentrationOf(name, level) !== undefined) { conc = concentrate(s, by, name, true).text; by.concentratingAt = { spell: name, level }; }
+  if (concentrationOf(name, level) !== undefined) { conc = concentrate(s, by, name, true).text; by.concentratingAt = { spell: name, level }; }
   return { name, how: readied ? HOW.reaction : HOW[time], text: `${cast.text}${conc}${!def && !level && own === undefined ? " (No level given: cast as a cantrip, no slot.)" : ""}${time === "minute" ? " It takes 1 minute to cast (not in a fight)." : ""}` };
 }
 

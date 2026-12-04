@@ -189,8 +189,9 @@ export interface Combatant {
    * name in lower case: the level of a call that gives none, and the level an At Will spell costs no slot at */
   versions?: Record<string, number>;
   /** (C25) what its Multiattack lets it use in place of one attack, by name: a spell ("It can replace one attack with a use of Spellcasting to
-   * cast Scorching Ray"), a stat action, or "Spellcasting" for any spell. One a turn, counted as one of the Attack action's attacks (economy.ts) */
-  swaps?: string[];
+   * cast Scorching Ray"), a stat action, or "Spellcasting" for any spell. One swap a turn, counted as one of the Attack action's attacks; an
+   * entry as { name, attacks: 2 } takes two, and { name, any: true } may replace every attack (economy.ts) */
+  swaps?: (string | { name: string; /** the attacks it takes the place of ("replace two attacks with a use of Sleep Breath": 2) */ attacks?: number; /** "replace any attack": no one-a-turn limit (a Guardian Naga's Poisonous Spittle) */ any?: true })[];
   /** (C23b) Elemental Affinity's damage type, lower case (a Draconic Sorcerer's) */
   affinity?: string;
   /** (C23b) the once-a-Long-Rest traits it has used, by name (Relentless Endurance, Divine Intervention with no uses entry): a Long Rest clears it */

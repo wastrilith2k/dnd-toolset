@@ -49,3 +49,12 @@ Kept as a list in the commits and the report: each is a fixture that used a feat
 - Step 8 as planned.
 - Playtest: the Dragon's `swaps`, moves and six paths for the new rules; a targeted move for an item's own DC and likelier odds for "Animal Shapes again", which the shifted seeds no longer reached within the gate's 400 fights.
 - Tool definitions: 44,988 characters.
+
+## Review fixes (2026-12-04, `test/c25-review.test.ts`)
+
+- One swap a turn is one rule in one place (`economy.ts` `takeSwap`), used by a spell (`takeMagic`), a stat action (`actionPay`) and a uses or recharge entry's `replaces` (`saves.ts`). Before, only the spell path held it.
+- `swaps` entries may be objects: `{ name, attacks: 2 }` (the Young Brass Dragon's Sleep Breath, the only "replace two attacks" in the SRD) needs two attacks left and takes both; `{ name, any: true }` (the Guardian Naga's Poisonous Spittle, the only "replace any attack") has no one-a-turn limit.
+- A readied concentration spell cast through `act` records its concentration at release (`cast.ts` `castPlain`).
+- Stunning Strike and Quivering Palm need `by` (`fixed.ts`); Stunning Strike needs a `focus` pool, spends 1 and is once a turn; `auditScene` asks for `focus` on a sheet with the trait.
+- Existing tests changed: `features.test.ts` (Tomas has `focus`; the no-`by` Stunning Strike is now the refusal; the two-strikes test clears the once-a-turn mark), `economy.test.ts` (`focus`), `c24-audit.test.ts` (Stunning Strike with no pool is refused, not free), `c25-dragon.test.ts` (a second Tail Sweep is refused as the second swap).
+- Not taken: the optional points (a stat block caster with `uses` and no `slots`, `levels` key case, Magical Cunning by level, Enlarge/Reduce through `act`, Grovel's wording on a Prone-immune creature).

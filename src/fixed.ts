@@ -128,6 +128,8 @@ export function fixSave(s: Scene, given: SaveInput): FixedSave | { error: string
   // (C23b) a creature's own action of that name (actions, a Recharge part) is never the spell: a Giant Spider's Web
   const act = statAction(by, req.source), def = req.source && !notSpell(by, req.source) ? saveSpell(req.source, req.choice) : undefined;
   if (/^channel divinity$/i.test(req.source?.trim() ?? "") && req.notSheet) return { error: "Channel Divinity's DC is its user's spell save DC: notSheet is for a spell from an item or a second spellcasting ability." };
+  // (C25 review) a class feature's save (Stunning Strike, Quivering Palm) has a user: with none, nothing is owned, paid or held to once a turn
+  if (!by && def?.feature && !def.gear) return { error: `${def.name} needs by: who uses it.` };
   let pay: Pay | undefined, also: Partial<Lasting> | undefined, own = false;
   // a creature's own listed ability of the same name (a monster's Recharge "Breath Weapon") is its stat block's, typed as before
   const mine = ownAction(by, req.source);

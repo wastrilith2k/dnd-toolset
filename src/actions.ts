@@ -6,7 +6,7 @@
 import { cantAct, has, title } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { rollPart } from "./dice.ts";
-import { countAttack, swapOf, takeAction } from "./economy.ts";
+import { swapOf, takeAction, takeSwap } from "./economy.ts";
 import { usesOf } from "./uses.ts";
 import type { Combatant, Damage, Lasting, Scene, Size, StatAction } from "./types.ts";
 
@@ -46,9 +46,11 @@ export const actionPay = (a: StatAction): Pay => (s, by, o) => {
   if (listed || o.legendaryAction) return undefined;
   // (C25) "It can replace one attack with a use of Vortex": named in the sheet's swaps, it is one of the Attack action's attacks
   const turn = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined;
-  if (turn && swapOf(by, a.name)) {
-    const one = countAttack(turn, by, by.attacksPerAction ?? 1, o.extraAction);
-    return "error" in one ? one : { text: ` ${a.name} in place of one attack (${one.text.trim().replace(/\.$/, "").toLowerCase()}).` };
+  const sw = swapOf(by, a.name);
+  if (turn && sw) {
+    const one = takeSwap(s, turn, by, a.name, sw, o.extraAction);
+    if (!("error" in one)) turn.swapped!.said = true;
+    return one;
   }
   return takeAction(s, by, a.name, o.extraAction, false, !!o.free);
 };

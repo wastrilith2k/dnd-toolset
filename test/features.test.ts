@@ -17,7 +17,7 @@ const err = <R>(o: Outcome<R>) => { if (!("error" in o)) throw new Error("expect
 const c = (s: Scene, id: string) => s.combatants.find((x) => x.id === id)!;
 const fight = (): Scene => {
   const s = scene();
-  Object.assign(c(s, "pc"), { level: 9, traits: ["Stunning Strike", "Rage"], saves: { str: 2, dex: 3, con: 3, wis: 1 } }); // (C25) a feature needs its owner
+  Object.assign(c(s, "pc"), { level: 9, traits: ["Stunning Strike", "Rage"], focus: { left: 9, max: 9 } /* (C25 review) Stunning Strike expends a Focus Point */, saves: { str: 2, dex: 3, con: 3, wis: 1 } }); // (C25) a feature needs its owner
   c(s, "goblin").saves = { dex: 2, con: 0, wis: -1 };
   c(s, "orc").saves = { str: 3, dex: 1, con: 3, wis: 0 };
   for (const id of ["goblin", "orc"]) c(s, id).attacks = [{ name: "Scimitar", toHit: 4, damage: [{ dice: "1d6+2", type: "slashing" }] }];
@@ -36,9 +36,8 @@ test("Stunning Strike: a failure is Stunned to the start of the Monk's next turn
   assert.deepEqual(ok(resolveAttack(win.scene, { attacker: "Goblin", attack: "Scimitar", target: "Orc" }, faces([2, 20], [3, 20]))).result.d20, [2, 3]); // an ally's
   assert.equal(ok(nextTurn(win.scene, "pc", faces())).scene.lasting, undefined);
   assert.equal(err(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Stunning Strike", by: "Tomas", level: 1 })), "Stunning Strike is a feature: it takes no slot.");
-  const bare = ok(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Stunning Strike" }, faces([2, 20]))); // no caster: Stunned, untimed
-  assert.match(bare.result.text, /^Stunning Strike: No caster given \(by\): how long its failure lasts isn't tracked\./);
-  assert.deepEqual([c(bare.scene, "orc").conditions, bare.scene.lasting], [["Stunned"], undefined]);
+  // (C25 review) with no user it was free (no owner, no hit, no Focus Point): refused
+  assert.equal(err(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Stunning Strike" }, faces([2, 20]))), "Stunning Strike needs by: who uses it.");
 });
 
 test("Sleep: Incapacitated, then a failed save at the end of its turn is Unconscious with no more saves; a success wakes it; an elf never sleeps", () => {
@@ -107,6 +106,7 @@ test("review: a successful Stunning Strike keeps an earlier failure's Stunned to
   const s = startTurn(fight(), "pc");
   s.turn!.hitters = ["pc:orc"]; // (C25) Stunning Strike follows a hit
   const fail = ok(resolveSave(s, { targets: ["Orc"], dc: 14, source: "Stunning Strike", by: "Tomas" }, faces([2, 20])));
+  delete fail.scene.turn!.stunned; // (C25 review: once a turn, now that Tomas has the Focus pool it needs; this test is about the two effects meeting)
   const win = ok(resolveSave(fail.scene, { targets: ["Orc"], dc: 14, source: "Stunning Strike", by: "Tomas" }, faces([18, 20])));
   const later = ok(nextTurn(ok(nextTurn(win.scene, "orc", faces())).scene, "pc", faces()));
   assert.equal(c(later.scene, "orc").conditions, undefined);

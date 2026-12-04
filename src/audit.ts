@@ -31,7 +31,7 @@ const CLASS: Record<string, Need[]> = {
   cleric: [uses("Channel Divinity", 2), SLOTS],
   druid: [{ field: "wild", from: 2, has: (c) => !!c.wild, note: "no wild: Wild Shape is refused" }, SLOTS],
   fighter: [uses("Second Wind"), uses("Action Surge", 2), { field: "indomitable", from: 9, has: (c) => c.indomitable !== undefined, note: "no indomitable: Indomitable is refused" }],
-  monk: [{ field: "focus", from: 2, has: (c) => !!c.focus, note: "no focus: Stunning Strike costs nothing, and Flurry of Blows, Patient Defense and Step of the Wind are refused" }, uses("Wholeness of Body", 6)],
+  monk: [{ field: "focus", from: 2, has: (c) => !!c.focus, note: "no focus: Stunning Strike, Flurry of Blows, Patient Defense and Step of the Wind are refused" }, uses("Wholeness of Body", 6)],
   paladin: [uses("Lay on Hands"), uses("Channel Divinity", 3), SLOTS],
   ranger: [SLOTS, uses("Tireless", 10)],
   rogue: [{ field: "sneak", has: (c) => !!c.sneak, note: "no sneak: Sneak Attack is never added" }],
@@ -44,6 +44,7 @@ const TRAIT_NEEDS: Record<string, Need> = {
   // (C25) a feature held by its trait (owns.ts) is counted only by its uses entry
   ...Object.fromEntries(["Action Surge", "Second Wind", "Rage", "Lay on Hands", "Channel Divinity", "Bardic Inspiration", "Adrenaline Rush", "Wholeness of Body", "Tireless", "Breath Weapon"].map((n) => [n.toLowerCase(), uses(n)])),
   "turn undead": uses("Channel Divinity"), "divine spark": uses("Channel Divinity"),
+  "stunning strike": { field: "focus", has: (c) => !!c.focus, note: "no focus: Stunning Strike expends a Focus Point and is refused" },
   "stroke of luck": uses("Stroke of Luck"), "boon of fate": uses("Boon of Fate"), "tactical mind": uses("Second Wind"), "uncanny metabolism": uses("Uncanny Metabolism"),
   "innate sorcery": uses("Innate Sorcery"), "cutting words": uses("Bardic Inspiration"), "peerless skill": uses("Bardic Inspiration"),
   "indomitable might": { field: "scores", has: (c) => c.scores?.str !== undefined, note: "no scores.str: Indomitable Might is not applied" },

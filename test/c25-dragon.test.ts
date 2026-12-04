@@ -87,7 +87,7 @@ test("a stat action in place of one attack: named in swaps, it counts as one of 
   ok(await p.call("attack", rend));
   assert.match(String(ok(await p.call("save", { source: "Tail Sweep", by: "Dragon", targets: ["Aria"] })).text), /in place of one attack \(attack 2 of 3\)/);
   ok(await p.call("attack", rend));
-  no(await p.call("save", { source: "Tail Sweep", by: "Dragon", targets: ["Aria"] }), /has made its 3 attacks/);
+  no(await p.call("save", { source: "Tail Sweep", by: "Dragon", targets: ["Aria"] }), /replaces one attack a turn/); // (review: one swap a turn, c25-review.test.ts)
 });
 
 test("Fiery Rays: one legendary action casts Scorching Ray, and its three rays are that one action's", async () => {

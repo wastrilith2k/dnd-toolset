@@ -43,10 +43,28 @@ const counted = (s: Scene, by: Combatant) => !!s.turn?.tracked && s.turn.actor =
 /** (C25) by's Multiattack lets it use what in place of one attack: named in its swaps (spell: "Spellcasting" there covers any spell), or a
  * uses or recharge entry with replaces. "It can replace one attack with a use of Spellcasting to cast Scorching Ray" (the SRD 5.2.1's Adult
  * Red Dragon, CC-BY-4.0) */
-export const swapOf = (by: Combatant, what: string, spell = false): boolean => {
+export const swapOf = (by: Combatant, what: string, spell = false): { attacks: number; any: boolean } | undefined => {
   const k = what.trim().toLowerCase(), same = (x: string) => x.trim().toLowerCase() === k;
-  return !!by.swaps?.some((x) => same(x) || (spell && x.trim().toLowerCase() === "spellcasting")) || !!usesOf(by, what)?.replaces || !!by.recharge?.some((r) => same(r.name) && r.replaces);
+  for (const x of by.swaps ?? []) {
+    const name = typeof x === "string" ? x : x.name;
+    if (same(name) || (spell && name.trim().toLowerCase() === "spellcasting")) return { attacks: typeof x === "string" ? 1 : Math.max(1, x.attacks ?? 1), any: typeof x !== "string" && !!x.any };
+  }
+  return usesOf(by, what)?.replaces || by.recharge?.some((r) => same(r.name) && r.replaces) ? { attacks: 1, any: false } : undefined;
 };
+
+/** (C25) the swap sw taken on by's own tracked turn t (mutates): "It can replace one attack": one swap a turn unless the sheet says any;
+ * "replace two attacks": both must be left. text: its sentence, also kept on the turn (swapped) */
+export function takeSwap(s: Scene, t: Turn, by: Combatant, what: string, sw: { attacks: number; any: boolean }, extra?: boolean): { error: string } | { text: string } {
+  if (t.swapped && !sw.any) return { error: `${by.name}'s Multiattack replaces one attack a turn, and ${t.swapped.name} was it: ${what} now would take its action.` };
+  const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction ?? 1, left = per * (t.actions ?? 1) - (t.attacks ?? 0);
+  if (sw.attacks > 1 && left < sw.attacks) return { error: `${what} replaces ${sw.attacks === 2 ? "two" : sw.attacks} attacks of ${by.name}'s Multiattack: it has ${left === 1 ? "one left" : `${Math.max(0, left)} left`} this turn.` };
+  let one: { text: string } | { error: string } = { text: "" };
+  for (let i = 0; i < sw.attacks; i++) { one = countAttack(t, by, per, extra, eitherOnly(s, by), hasted(s, by)); if ("error" in one) return one; }
+  const n = t.attacks ?? 0, of = per * (t.actions ?? 1);
+  const text = sw.attacks > 1 ? ` ${what} in place of ${sw.attacks === 2 ? "two" : sw.attacks} attacks (attacks ${n - sw.attacks + 1} ${sw.attacks === 2 ? "and" : "to"} ${n} of ${of}).` : ` ${what} in place of one attack (${one.text.trim().replace(/\.$/, "").toLowerCase()}).`;
+  t.swapped = { name: what, text };
+  return { text };
+}
 
 /** the Magic action taken for what (mutates s): one a turn, as Action Surge's action can't be it. After an Attack action it needs extra: Action
  * Surge (once a turn). Off by's own tracked turn: refused unless pass (notTurn) */
@@ -57,12 +75,10 @@ export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean
   if (!counted(s, by)) return undefined;
   const t = s.turn!;
   // (C25) a spell its Multiattack takes in place of one attack: one of the Attack action's attacks, not the Magic action. One a turn
-  if (swapOf(by, what, true) && !t.acted && (!t.magic || t.attacks)) {
-    if (t.swapped) return { error: `${by.name}'s Multiattack replaces one attack a turn, and ${t.swapped.name} was it: ${what} now would take the Magic action.` };
-    const one = countAttack(t, by, bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction ?? 1, extra, eitherOnly(s, by), hasted(s, by));
-    if ("error" in one) return one;
-    t.swapped = { name: what, text: ` ${what} in place of one attack (${one.text.trim().replace(/\.$/, "").toLowerCase()}).` };
-    return undefined;
+  const sw = swapOf(by, what, true);
+  if (sw && !t.acted && (!t.magic || t.attacks)) {
+    const one = takeSwap(s, t, by, what, sw, extra); // (the casting says it: slots.ts castSlot)
+    return "error" in one ? one : undefined;
   }
   if (t.magic) return { error: `${by.name} has taken its Magic action this turn (${t.magic}): Action Surge's extra action can't be the Magic action.` };
   const one = t.bonus ? eitherOnly(s, by) : undefined;

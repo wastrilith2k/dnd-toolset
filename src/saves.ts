@@ -12,7 +12,7 @@ import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollD
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { defended, find, land, names, notPlayer, drain } from "./scene.ts";
 import { eitherOnly, hasted, offTurn, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
-import { countAttack, swapOf } from "./economy.ts";
+import { swapOf, takeSwap } from "./economy.ts";
 import { lacks } from "./owns.ts";
 import { castSlot, versionOf } from "./slots.ts";
 import { badCondition, badDamageType } from "./names.ts";
@@ -350,8 +350,9 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
           const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction ?? 1; // (Slow: one attack an Attack action)
           const turn = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined;
           // an ability that replaces one attack is one attack of the Attack action; any other takes the action
-          const acted = replaces && turn && per ? countAttack(turn, by, per, asked.extraAction, eitherOnly(s, by), hasted(s, by)) : replaces ? undefined : takeAction(s, by, ability, asked.extraAction, false, pass);
+          const acted = replaces && turn && per ? takeSwap(s, turn, by, ability, replaces, asked.extraAction) : replaces ? undefined : takeAction(s, by, ability, asked.extraAction, false, pass);
           if (acted && "error" in acted) return acted;
+          if (acted && replaces) { turn!.swapped!.said = true; slotted = [slotted, acted.text.trim()].filter(Boolean).join(" "); }
         }
         if ((own.text || own.paid) && !def && input.concentration) castOwn ??= 0; // paid and concentrated on, even when every target saves
       }
@@ -375,6 +376,8 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   if (by && def?.name === "Stunning Strike") {
     const stranger = lacks(by, "Stunning Strike", !!by.focus);
     if (stranger) return stranger;
+    // "you can expend 1 Focus Point": with no pool on the sheet there is nothing to expend
+    if (!by.focus) return { error: `${by.name} has no Focus Points on its sheet (focus: { left, max }): Stunning Strike expends 1. The scene must say how many it has.` };
     const miss = s.turn?.tracked ? ons.find((on) => !s.turn!.hitters?.includes(`${by.id}:${on.id}`)) : undefined;
     if (miss) return { error: `Stunning Strike follows a hit: ${by.name} hasn't hit ${miss.name} with an attack this turn (attack first; a hit held for a reaction lands with react).` };
   }
