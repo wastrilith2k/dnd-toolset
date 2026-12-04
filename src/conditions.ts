@@ -9,6 +9,8 @@ const CANT_ACT = ["incapacitated", "paralyzed", "petrified", "stunned", "unconsc
 const OWN_ADV = ["invisible"], OWN_DIS = ["blinded", "frightened", "poisoned", "prone", "restrained"];
 const ON_ADV = ["blinded", "paralyzed", "petrified", "restrained", "stunned", "unconscious"], ON_DIS = ["invisible"];
 const CRIT = ["paralyzed", "unconscious"];
+/** (C25) a table's own row for a name a model or a sheet gave: never a function off Object.prototype ("constructor", "toString") */
+export const ownRow = <T>(t: Record<string, T>, k: string): T | undefined => (Object.hasOwn(t, k) ? t[k] : undefined);
 export const title = (k: string) => (k === "at 0 HP" ? k : `${k[0]!.toUpperCase()}${k.slice(1)}`);
 /** c's conditions, lower case, with the ones they include (Unconscious: Prone too; the Incapacitated ones are cantAct's) */
 const set = (c: Combatant) => { const k = new Set((c.conditions ?? []).map((x) => x.trim().toLowerCase())); if (k.has("unconscious")) k.add("prone"); return k; };

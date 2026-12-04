@@ -44,7 +44,7 @@ function creature(s: Scene, c: Combatant, gaps: ReturnType<typeof auditScene>): 
     c.inspiration && `Bardic Inspiration die ${c.inspiration}`, c.heroic && "Heroic Inspiration", c.arcane && `Arcane Recovery ${c.arcane.used ? "used" : "ready"}`,
   ].filter((x): x is string => !!x);
   const effects = [
-    ...(s.lasting ?? []).filter((l) => l.on === c.id && !l.held).map((l) => `${l.name}${l.form ? ` (form: ${l.form})` : ""} (by ${name(l.by)}${l.conc ? ", concentration" : ""})`),
+    ...(s.lasting ?? []).filter((l) => l.on === c.id && !l.held).map((l) => `${l.name}${l.form ? ` (form: ${l.form})` : ""}${l.by === l.on && !l.conc ? "" : ` (by ${name(l.by)}${l.conc ? ", concentration" : ""})`}`), // (C25) an effect timed by its own bearer's turns (a rider's, Command's) has no other "by"
     ...(s.marks ?? []).filter((m) => m.on === c.id).map((m) => `${m.spell} (by ${name(m.by)})`),
     ...(s.effects ?? []).filter((e) => e.on === c.id).map((e) => `${e.mastery} (by ${name(e.by)})`),
   ];

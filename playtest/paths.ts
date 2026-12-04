@@ -23,6 +23,13 @@ export const PATHS: Record<string, Seen> = {
   "Flurry strike": turned((t) => t?.flurry, (was, now) => Number(now) < Number(was)),
   "Martial Arts strike": turned((t) => t?.bonus, (was, now) => !was && now === "Martial Arts"),
   "legendary action": says(/Legendary action: \d/),
+  // (C25)
+  "a spell in place of one attack": says(/in place of one attack/),
+  "a legendary action's later ray": says(/: the same legendary action/),
+  "Command told at its victim's turn": (c) => c.tool === "turn" && /Command \(\w+\): /.test(c.text),
+  "a free casting says nothing paid": says(/Nothing paid \(free: true\)/),
+  "an attack spell built from the sheet": (c) => c.tool === "attack" && !named(c.before, c.input.attacker)?.attacks?.some((a) => a.name.toLowerCase() === String(c.input.attack).toLowerCase()) && !/unarmed/i.test(String(c.input.attack)),
+  "act records a concentration": (c) => c.tool === "act" && !!c.input.spell && named(c.after, c.input.who)?.concentrating?.toLowerCase() === String(c.input.spell).toLowerCase(),
   "Action Surge": set((t) => t?.surged),
   "beam": says(/Beam [2-9] of/),
   "Sneak Attack": says(/Sneak Attack \d/),

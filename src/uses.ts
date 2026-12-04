@@ -1,6 +1,7 @@
 // Limited-use features (2024): a class feature's uses, a pool (Lay on Hands), a monster's X/Day. Tracked for the entries a combatant lists in
 // `uses`; any other feature is the app's. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { ownRow } from "./conditions.ts";
 import type { Combatant } from "./types.ts";
 
 const key = (x: string) => x.trim().toLowerCase().replace(/’/g, "'");
@@ -52,7 +53,7 @@ export function restUses(c: Combatant, kind: "short" | "long"): string {
   const back: string[] = [];
   for (const u of c.uses ?? []) {
     // (C21) an entry with no back, named for a feature whose own text says what a Short Rest returns, gets that
-    const by = u.back ?? BACK[key(u.name)] ?? (key(u.name) === "bardic inspiration" && c.traits?.some((t) => key(t) === "font of inspiration") ? "short" : undefined);
+    const by = u.back ?? ownRow(BACK, key(u.name)) ?? (key(u.name) === "bardic inspiration" && c.traits?.some((t) => key(t) === "font of inspiration") ? "short" : undefined);
     const now = kind === "long" || by === "short" ? u.max : by === "short-one" ? Math.min(u.max, u.left + 1) : u.left;
     if (now > u.left) { u.left = now; back.push(`${u.name} ${u.left}/${u.max}`); }
   }

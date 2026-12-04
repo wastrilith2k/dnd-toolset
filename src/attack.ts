@@ -10,12 +10,12 @@ import { graze, onHit, rollMode, study } from "./masteries.ts";
 import { FREE, metaName, payMeta, rerollLowest, rollEmpowered, spendMeta, transmuted, incarnate, apotheosis } from "./metamagic.ts";
 import { bonusStrike, countAttack, eitherOnly, hasted, pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { owns } from "./owns.ts";
-import { castSlot } from "./slots.ts";
+import { castSlot, versionOf } from "./slots.ts";
 import { spendHalf, spendUse } from "./uses.ts";
 import { beginTurn, defended, find, land, names, notPlayer, retaliate, drain } from "./scene.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
-import { ATTACK_SPELLS, castAt, castAttack, concentrate, hitRider } from "./spells.ts";
+import { ATTACK_SPELLS, builtAttack, castAt, castAttack, concentrate, hitRider } from "./spells.ts";
 import { bloodied, hitRiders, riderDice } from "./riders.ts";
 import type { Thrown } from "./saves.ts";
 import type { Asked, Combatant, Cover, Outcome, Scene, Turn, Attack } from "./types.ts";
@@ -171,9 +171,14 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   if (!by) return { error: `No combatant "${input.attacker}". In the scene: ${names(s)}.` };
   if (!on) return { error: `No combatant "${input.target}". In the scene: ${names(s)}.` };
   if (on === by) return { error: `${by.name} can't attack itself: name another target.` };
-  const found = by.attacks?.find((a) => a.name.toLowerCase() === input.attack.trim().toLowerCase()) ?? (/^unarmed strike$/i.test(input.attack.trim()) ? bareFist(by) : undefined);
+  const found = by.attacks?.find((a) => a.name.toLowerCase() === input.attack.trim().toLowerCase()) ?? (/^unarmed strike$/i.test(input.attack.trim()) ? bareFist(by) : undefined)
+    ?? builtAttack(by, input.attack); // (C25) an attack spell the table knows, from the caster's prof and spellMod
   if (!found) return { error: `${by.name} has no attack "${input.attack}". Its attacks: ${by.attacks?.map((a) => a.name).join(", ") || "none"}.` };
   if ("error" in found) return found;
+  // (C25) a legendary action's beam spell (Fiery Rays): its later rays are the same action's, at the first one's level
+  const rays = input.legendaryAction && s.turn?.tracked && s.turn.rays?.by === by.id && s.turn.rays.name.toLowerCase() === found.name.toLowerCase() && s.turn.rays.left > 0 ? s.turn.rays : undefined;
+  // (C25) with no level given, a spell its stat block casts at a version's level is cast at that one (Combatant.versions)
+  if (found.spell && input.level === undefined && (rays?.level ?? versionOf(by, found.name)) !== undefined) input = { ...input, level: rays?.level ?? versionOf(by, found.name) };
   // (C21) Chromatic Orb's leap: the same casting's next attack, on a creature it hasn't targeted. Taken off the turn here; a hit with a pair
   // and a leap left puts it back (below)
   const lp = input.leap ? s.turn?.leap : undefined;
@@ -281,7 +286,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   const off = legendary || (tracked ? s.turn!.actor !== by.id : !!input.reaction);
   const outside = !!(input.martialArts || input.flurry || input.offhand); // not one of the Attack action's own attacks
   if (legendary && !by.legendaryActions) return { error: `${by.name} has no legendary actions.` };
-  if (legendary && tracked) {
+  if (legendary && tracked && !rays) {
     const left = by.legendaryActions! - (by.legendarySpent ?? 0);
     if (s.turn!.actor === by.id) return { error: `A legendary action comes at the end of another creature's turn, not ${by.name}'s own.` };
     if (by.legendaryTurn === s.turn!.actor) return { error: `${by.name} has taken a legendary action after this turn already: one after each other creature's turn.` };
@@ -301,7 +306,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   if (charge?.spent) return { error: `${atk.name} hasn't recharged: it comes back on a ${charge.min}+ on the d6 at the start of ${by.name}'s turn.` };
   const began = !off && s.turn?.actor !== by.id ? beginTurn(s, by.id, rng) : "";
   // ponytail: off-turn there's no Cleave and no beam attack (War Caster's spell would be one); its scratch turn keeps the actor's turn untouched
-  if (off && (atk.beams ?? 1) > 1) return { error: `${atk.name} can't be made off ${by.name}'s turn.` };
+  if (off && !legendary && (atk.beams ?? 1) > 1) return { error: `${atk.name} can't be made off ${by.name}'s turn.` };
   const turn: Turn = off ? { actor: by.id } : s.turn!;
   if (!off) turn.engaged = true; // an attack roll on its own turn extends its Rage
   if (!off) delete turn.leap; // an orb's leap not taken before the next attack is given up
@@ -348,7 +353,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   // (C20, every tracked turn now counted) a casting's beams all made, and no Quickened second casting open: said before another action is asked for
   const beamsOf = mine?.beamsOf?.[atk.name] ?? atk.beams ?? 1;
   if (made > 0 && made >= beamsOf && (atk.beams ?? 1) > 1 && (mine!.recast?.includes(atk.name) || !(quick || mine!.quickBeams?.includes(atk.name)))) return { error: `No beams left this turn (${atk.name}: ${made} of ${beamsOf} used).` };
-  if (atk.spell && !running && !lp) {
+  if (atk.spell && !running && !lp && !rays) {
     const level = input.level ?? cast.def?.level ?? 0, going = !!cast.def?.conc && by.concentrating === cast.def.name;
     const half = cast.def?.burst ? paired(s, by, cast.def.name, "attack", level) : false;
     if (typeof half === "object") return half;
@@ -363,7 +368,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   }
   // an ability with its own uses (a monster's X/Day attack, a cantrip so listed): a spell of level 1 or higher paid above (castSlot)
   let theSaveActed = false; // its save already took the action: this attack is the same action
-  if (!running && !input.free && !(atk.spell && (input.level ?? cast.def?.level ?? 0) > 0)) {
+  if (!running && !rays && !input.free && !(atk.spell && (input.level ?? cast.def?.level ?? 0) > 0)) {
     // (an ability whose save paid already, the other half, spends nothing)
     const own = spendHalf(by, atk.name, "attack");
     if ("error" in own) return own;
@@ -373,10 +378,14 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   const counted = counts && !theSaveActed ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by), hasted(s, by)) : { text: "" };
   if ("error" in counted) return counted;
   const count = counted.text + nick + slotted + (lp ? ` ${atk.name}'s leap: no action, no slot.` : "");
-  if (legendary && tracked) { by.legendarySpent = (by.legendarySpent ?? 0) + 1; by.legendaryTurn = s.turn!.actor; }
+  if (rays) rays.left -= 1;
+  else if (legendary && tracked) {
+    by.legendarySpent = (by.legendarySpent ?? 0) + 1; by.legendaryTurn = s.turn!.actor;
+    if ((atk.beams ?? 1) > 1) s.turn!.rays = { by: by.id, name: atk.name, left: atk.beams! - 1, of: atk.beams!, ...(input.level !== undefined ? { level: input.level } : {}) };
+  }
   else if (off && !legendary && tracked) by.reacted = true;
   if (charge) charge.spent = true;
-  const spent = legendary && tracked ? ` Legendary action: ${by.legendarySpent} of ${by.legendaryActions} spent this round.` : off && !legendary && tracked ? ` ${by.name}'s reaction is spent.` : "";
+  const spent = rays ? ` ${atk.name}'s ray ${rays.of - rays.left} of ${rays.of}: the same legendary action.` : legendary && tracked ? ` Legendary action: ${by.legendarySpent} of ${by.legendaryActions} spent this round.` : off && !legendary && tracked ? ` ${by.name}'s reaction is spent.` : "";
   if (!off) delete turn.lastHit; // a smite follows only the attack just made
   if (input.cleave) {
     const c = turn.cleave;
@@ -403,6 +412,8 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
     beam = { n: used + 1, of };
     // what this casting has chosen (Empowered and Seeking join it once paid, below)
     turn.beamMeta = { ...turn.beamMeta, [atk.name]: { names: [...(carried?.names ?? []), ...(meta?.names.filter((k) => !FREE.includes(k)) ?? [])], ...(transmuteTo ? { transmute: transmuteTo } : {}), level: carried?.level ?? input.level ?? cast.def?.level ?? 0 } };
+    const going = legendary && tracked ? s.turn!.rays : undefined; // (C25) a legendary action's rays are counted on the turn it follows
+    if (going) beam = { n: going.of - going.left, of: going.of };
   }
   if (lost) { // Sanctuary: the attack or spell is lost with what it cost, and no attack roll is made
     const cast_ = atk.spell ? reveal(s, by) : ""; // a spell was cast; a weapon attack made no attack roll, so its Hidden or Invisibility stays (board D16)

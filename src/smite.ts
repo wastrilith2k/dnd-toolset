@@ -15,6 +15,7 @@ import type { Outcome, Scene } from "./types.ts";
 import { eldritchSmite } from "./eldritch.ts";
 import { sheetDc } from "./sheet.ts";
 import type { NotSheet } from "./sheet.ts";
+import { usesOf } from "./uses.ts";
 
 /** each smite: its dice at its own level (n of die), its type and slot level, and what lasts (on: the target, dice: the burn's) */
 export const SMITES: Record<string, { name: string; n: number; die: number; type: string; level: number; after?: (on: string, dice: string) => string }> = {
@@ -26,7 +27,7 @@ export const SMITES: Record<string, { name: string; n: number; die: number; type
 };
 
 /** caster's smite at a slot level; target: the creature just hit (it defaults to it); dc: the caster's spell save DC (Searing Smite's burn) */
-export interface SmiteInput { /** (C23b) the typed dc is an item's own or a second spellcasting ability's (sheet.ts) */ notSheet?: NotSheet; caster: string; spell: string; level: number; target?: string; dc?: number; free?: boolean }
+export interface SmiteInput { /** (C23b) the typed dc is an item's own or a second spellcasting ability's (sheet.ts) */ notSheet?: NotSheet; caster: string; spell: string; /** (C25) left out: its own uses' level, else its lowest */ level?: number; target?: string; dc?: number; free?: boolean }
 export interface SmiteResult { caster: string; spell: string; level: number; target: string; dice: string; damage: { amount: number; dealt: number }; hp: number; dropped: boolean; text: string }
 
 /** caster's smite on the creature their last attack this turn hit with a melee weapon: one a turn (a Bonus Action). Paladin's Smite's free
@@ -35,9 +36,12 @@ export function resolveSmite(scene: Scene, typed: SmiteInput, rng: Rng = Math.ra
   const s = structuredClone(scene), by = find(s, typed.caster);
   if (!by) return { error: `No combatant "${typed.caster}". In the scene: ${names(s)}.` };
   if (typed.notSheet && typed.dc === undefined) return { error: `notSheet: "${typed.notSheet}" says the DC isn't ${by.name}'s sheet's: give dc.` };
-  const dcx = sheetDc(s, by, typed.dc, typed.notSheet), input: SmiteInput = { ...typed, dc: dcx.dc }; // (C22) the caster's sheet's spell save DC wins
-  if (/^eldritch smite$/i.test(input.spell.trim())) return eldritchSmite(scene, input, rng); // an invocation, not a spell
-  const k = entry(SMITES, input.spell);
+  const dcx = sheetDc(s, by, typed.dc, typed.notSheet); // (C22) the caster's sheet's spell save DC wins
+  const k = entry(SMITES, typed.spell);
+  // (C25) with no level given: Eldritch Smite's Pact slot, the level its own uses cast it at (Paladin's Smite), else the smite's lowest
+  const elds = /^eldritch smite$/i.test(typed.spell.trim());
+  const input = { ...typed, dc: dcx.dc, level: typed.level ?? (elds ? by.slots?.find((x) => x.pact && x.left > 0)?.level : usesOf(by, k?.name ?? "")?.level) ?? k?.level ?? 1 };
+  if (elds) return eldritchSmite(scene, input, rng); // an invocation, not a spell
   if (!k) return { error: `${input.spell} isn't a smite this tool knows: ${Object.values(SMITES).map((x) => x.name).join(", ")}.` };
   if (!Number.isInteger(input.level) || input.level < k.level || input.level > 9) return { error: `${k.name} takes a level ${k.level} or higher slot.` };
   const stuck = cantAct(by);

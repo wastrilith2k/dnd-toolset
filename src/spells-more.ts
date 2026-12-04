@@ -20,6 +20,7 @@ const d = (dice: string, type: string, per?: string) => ({ dice, type, ...(per ?
 const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"] as const;
 const FIGHT = "If the caster or its allies are fighting the target it saves with Advantage: say so with mode.";
 const HURT = "It ends when the caster or its allies damage the target (the tool ends it on any damage).";
+const NEXT = "It is recorded on each creature that failed: its turn will say so."; // (C25)
 const ORDERS = "The caster orders it on its own turns with no action (a Reaction it orders costs the caster's own Reaction); what it does is yours to narrate. It saves again each time it takes damage: the tool rolls that.";
 /** a prismatic ray or layer by colour (Prismatic Spray, Prismatic Wall) */
 const ray = (type: string): Partial<SaveSpell> => ({ damage: [d("12d6", type)] });
@@ -37,11 +38,11 @@ export const MORE_SAVES: Record<string, SaveSpell> = {
   "charm person": { name: "Charm Person", level: 1, ability: "wis", targets: 1, more: true, kinds: ["humanoid"], conditions: ["Charmed"], rounds: 600, hurtEnds: true, says: `${FIGHT} ${HURT} The Charmed creature is Friendly to the caster.` },
   "color spray": { name: "Color Spray", level: 1, ability: "con", conditions: ["Blinded"], until: "end" },
   "command": { name: "Command", level: 1, ability: "wis", targets: 1, more: true, options: {
-    approach: { says: "Approach: on its next turn a creature that failed moves toward the caster by the shortest and most direct route, and its turn ends if it comes within 5 feet." },
-    drop: { says: "Drop: on its next turn a creature that failed drops whatever it is holding, and then its turn ends." },
-    flee: { says: "Flee: a creature that failed spends its next turn moving away from the caster by the fastest available means." },
-    grovel: { says: "Grovel: on its next turn a creature that failed has the Prone condition (call condition then) and its turn ends." },
-    halt: { says: "Halt: on its next turn a creature that failed doesn't move and takes no action or Bonus Action." } } },
+    approach: { says: `Approach: on its next turn a creature that failed moves toward the caster by the shortest and most direct route, and its turn ends if it comes within 5 feet. ${NEXT}`, nextTurn: { told: "{who} moves toward the caster by the shortest and most direct route, and its turn ends if it comes within 5 feet of the caster." } },
+    drop: { says: `Drop: on its next turn a creature that failed drops whatever it is holding, and then its turn ends. ${NEXT}`, nextTurn: { told: "{who} drops whatever it is holding and then its turn ends." } },
+    flee: { says: `Flee: a creature that failed spends its next turn moving away from the caster by the fastest available means. ${NEXT}`, nextTurn: { told: "{who} spends this turn moving away from the caster by the fastest available means." } },
+    grovel: { says: `Grovel: on its next turn a creature that failed has the Prone condition and its turn ends. ${NEXT}`, nextTurn: { told: "{who} has the Prone condition and then its turn ends.", gives: ["Prone"] } },
+    halt: { says: `Halt: on its next turn a creature that failed doesn't move and takes no action or Bonus Action. ${NEXT}`, nextTurn: { told: "{who} doesn't move and takes no action or Bonus Action this turn." } } } },
   "ensnaring strike": { name: "Ensnaring Strike", level: 1, ability: "str", bonus: true, targets: 1, conditions: ["Restrained"], holds: "conc", conc: true, lone: true, advBig: true,
     extra: { tick: { dice: "1d6", type: "piercing" } }, tickPer: "1d6", says: "Cast right after its caster hit with a weapon. The Restrained creature, or one within its reach, can take an action for a Strength (Athletics) check against the caster's spell save DC: a success ends the spell (end)." },
   "grease": { name: "Grease", level: 1, ability: "dex", conditions: ["Prone"], stands: 10, says: "For 1 minute a creature that enters the grease or ends its turn there saves too: call save again (by, source), at no cost. The area is Difficult Terrain." },
@@ -243,6 +244,13 @@ export function afterSave(s: Scene, def: SaveSpell | undefined, by: Combatant | 
     if (on && (s.lasting ?? []).some(mine)) text += ` ${def.name} ends on ${on.name}.${endLasting(s, mine)}`;
   }
   if (def.once && by) s.lasting = [...(s.lasting ?? []), { name: onceName(def, choice), by: by.id, on: by.id, conc: true }];
+  // (C25) Command: what a creature that failed does on its next turn is recorded on it until that turn ends, and that turn says it (turns.ts)
+  if (def.nextTurn) for (const x of saves.filter((y) => !y.saved)) {
+    const on = s.combatants.find((c) => c.name === x.target);
+    if (!on || !inPlay(on)) continue;
+    s.lasting = [...(s.lasting ?? []).filter((l) => !(l.on === on.id && l.told && l.name.startsWith(def.name))),
+      { name: `${def.name}${choice ? ` (${choice.trim()[0]!.toUpperCase()}${choice.trim().slice(1).toLowerCase()})` : ""}`, by: on.id, on: on.id, left: 0, endOf: true, told: def.nextTurn.told, ...(def.nextTurn.gives ? { gives: def.nextTurn.gives } : {}) }];
+  }
   const m = marker(s, by, def.name);
   if (m?.budget !== undefined) {
     m.budget -= saves.reduce((n, x) => n + (x.damage?.dealt ?? 0), 0);

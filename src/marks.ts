@@ -5,7 +5,7 @@
 import { cantAct, has, title } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { takeBonus } from "./economy.ts";
-import { castSlot } from "./slots.ts";
+import { castSlot, pactLevel } from "./slots.ts";
 import { checkActs, endConcentration, entry, reveal } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import type { Ability, Outcome, Scene } from "./types.ts";
@@ -19,10 +19,11 @@ export const MARK_SPELLS: Record<string, { name: string; die: string; type: stri
 /** by's mark spell on target, replacing by's earlier one of that spell. With that one's creature at 0 HP it moves (keeping the concentration and
  * the slot; Hex only on a turn after the drop); else it's a new casting, ending by's earlier concentration (lasting.ts). ability: Hex's, whose
  * checks its creature makes with Disadvantage (a move keeps it) */
-export function placeMark(scene: Scene, { by, spell, target, level = 1, free, ability }: { by: string; spell: string; target: string; level?: number; free?: boolean; ability?: Ability }, rng: Rng = Math.random): Outcome<{ text: string; moved: boolean }> {
+export function placeMark(scene: Scene, { by, spell, target, level: asked, free, ability }: { by: string; spell: string; target: string; level?: number; free?: boolean; ability?: Ability }, rng: Rng = Math.random): Outcome<{ text: string; moved: boolean }> {
   const s = structuredClone(scene), sp = entry(MARK_SPELLS, spell), caster = find(s, by), on = find(s, target);
   if (!sp) return { error: `${spell} is not a mark spell. Mark spells: ${Object.values(MARK_SPELLS).map((m) => m.name).join(", ")}.` };
   if (!caster) return { error: `No combatant "${by}". In the scene: ${names(s)}.` };
+  const level = asked ?? pactLevel(caster, 1) ?? 1; // (C25) a Warlock's one slot level
   if (!on) return { error: `No combatant "${target}". In the scene: ${names(s)}.` };
   if (on.hp <= 0) return { error: `${on.name} is at 0 HP: choose another target.` };
   const stuck = cantAct(caster);

@@ -78,7 +78,7 @@ export const BRIEF: Record<string, { description: string; inputs: Record<string,
     },
   },
   restore: {
-    description: `A restoring spell, cast by the tool (slot and action): Spare the Dying, Revivify, Raise Dead, Resurrection, Lesser Restoration, Greater Restoration. Never restore a creature by hand. ${END} ${more("restore")}`,
+    description: `A restoring spell, cast by the tool (slot, action): Spare the Dying, Revivify, Raise Dead, Resurrection, True Resurrection, Lesser or Greater Restoration. Never restore a creature by hand. ${END} ${more("restore")}`,
     inputs: { caster: "Who casts", target: "The creature (a dead one for the raising spells)", spell: "The spell's name", level: SLOT, deadMinutes: "A dead target: minutes since it died", remove: "What a Restoration ends (a condition, Exhaustion, HP maximum)", extraAction: SURGE, free: FREE },
   },
   roll: {

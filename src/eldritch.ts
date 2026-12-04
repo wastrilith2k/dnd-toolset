@@ -10,7 +10,7 @@ import type { SmiteInput, SmiteResult } from "./smite.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** ponytail: that the hit was with the pact weapon is the caller's; a ranged pact weapon's hit isn't remembered */
-export function eldritchSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.random): Outcome<SmiteResult> {
+export function eldritchSmite(scene: Scene, input: SmiteInput & { level: number }, rng: Rng = Math.random): Outcome<SmiteResult> {
   const s = structuredClone(scene), by = find(s, input.caster);
   if (!by) return { error: `No combatant "${input.caster}". In the scene: ${names(s)}.` };
   if (!has(by.traits, "eldritch smite")) return { error: `${by.name} has no Eldritch Smite (the trait).` };

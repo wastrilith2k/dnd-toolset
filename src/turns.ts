@@ -66,6 +66,12 @@ export function endTurn(s: Scene, who: Combatant, rng: Rng): string {
  * has more), then each tick's damage and its repeat save made at the start */
 export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
   let text = "";
+  // (C25) what a spell told it to do on this turn (Command): said, and its condition given (Grovel's Prone)
+  for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.told)) {
+    if (who.hp <= 0 || who.dead) continue;
+    for (const k of l.gives ?? []) if (!has(who.immune, k.toLowerCase()) && !has(who.conditions, k.toLowerCase())) who.conditions = [...(who.conditions ?? []), k];
+    text += ` ${l.name}: ${l.told!.replaceAll("{who}", who.name)}`;
+  }
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.temp)) {
     if ((who.tempHp ?? 0) >= l.temp! || has(who.traits, "swarm")) continue; // a swarm gains none
     who.tempHp = l.temp!;

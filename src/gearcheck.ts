@@ -4,7 +4,7 @@
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { resolveCheck } from "./checks.ts";
 import type { CheckInput, CheckResult } from "./checks.ts";
-import { cantAct, has, title } from "./conditions.ts";
+import { cantAct, has, ownRow, title } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { takeAction } from "./economy.ts";
 import { endLasting } from "./lasting.ts";
@@ -47,7 +47,7 @@ export function checkTool(scene: Scene, ask: CheckAsk, rng: Rng = Math.random): 
   const c = find(scene, ask.who);
   if (!c) return { error: `No combatant "${ask.who}". In the scene: ${names(scene)}.` };
   if (gear !== undefined) {
-    const g = GEAR[gear.trim().toLowerCase()];
+    const g = ownRow(GEAR, gear.trim().toLowerCase());
     if (!g) return { error: `"${gear.slice(0, 30)}" isn't a gear check this tool knows: ${GEAR_CHECKS.join(", ")}.` };
     const item = title(gear.trim().toLowerCase().split(":")[0]!).replace(/ (\w)/g, (x) => x.toUpperCase());
     if (influence !== undefined || ask.ends !== undefined || ask.stabilize !== undefined) return { error: "A gear check is its own: no influence, ends or stabilize with it." };
@@ -89,7 +89,7 @@ export function checkTool(scene: Scene, ask: CheckAsk, rng: Rng = Math.random): 
   if (influence !== undefined) {
     // "a default DC equal to 15 or the monster's Intelligence score, whichever is higher"; Friendly: Advantage, Hostile: Disadvantage;
     // Charmed: "The charmer has Advantage on any ability check to interact with you socially"
-    const on = find(scene, influence), skill = ask.skill?.trim().toLowerCase() ?? "", ability = INFLUENCE[skill];
+    const on = find(scene, influence), skill = ask.skill?.trim().toLowerCase() ?? "", ability = ownRow(INFLUENCE, skill);
     if (!on) return { error: `No combatant "${influence}". In the scene: ${names(scene)}.` };
     if (!ability) return { error: "The Influence action is a Charisma (Deception, Intimidation, Performance, Persuasion) or Wisdom (Animal Handling) check: give that skill." };
     if (!attitude) return { error: `Influence goes by ${on.name}'s attitude toward ${c.name}: give attitude (friendly, indifferent or hostile).` };
@@ -101,6 +101,8 @@ export function checkTool(scene: Scene, ask: CheckAsk, rng: Rng = Math.random): 
     const out = resolveCheck(scene, { ...rest, ability, dc, adv: [...(attitude === "friendly" ? ["Friendly: Advantage"] : []), ...(charmed ? [`Charmed by ${c.name}: Advantage`] : [])], dis: attitude === "hostile" ? ["Hostile: Disadvantage"] : [] }, rng);
     return "error" in out ? out : { scene: out.scene, result: { ...out.result, text: `${out.result.text} (DC ${dc}: 15 or ${on.name}'s Intelligence score${int === undefined ? ", which the scene doesn't have (scores.int)" : ` ${int}`}, whichever is higher. A request it is willing to do needs no check, one it won't do fails without one: yours to judge.)` } };
   }
+  // (C25) "make a DC 10 Wisdom (Medicine) check" to stabilize: the rule's ability and skill when the call gives none
+  if (ask.ability === undefined && rest.stabilize !== undefined) return resolveCheck(scene, { ...rest, ability: "wis", skill: rest.skill ?? "Medicine" }, rng);
   if (ask.ability === undefined) return { error: "Give the check's ability (ability), or gear or influence, whose ability the tool knows." };
   return resolveCheck(scene, { ...rest, ability: ask.ability }, rng);
 }

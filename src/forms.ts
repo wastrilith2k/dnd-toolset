@@ -26,7 +26,7 @@
 import { BEASTS } from "./beasts.ts";
 import type { Beast } from "./beasts.ts";
 import { HIGH_BEASTS } from "./beasts-high.ts";
-import { has, inPlay, title } from "./conditions.ts";
+import { has, inPlay, ownRow, title } from "./conditions.ts";
 import { takeMagic } from "./economy.ts";
 import { endLasting } from "./lasting.ts";
 import { usesOf } from "./uses.ts";
@@ -121,7 +121,7 @@ export function shift(s: Scene, on: Combatant, form: Form, spell: string, lines:
 
 /** the bearer of l (a spell's form) into another form (mutates on and l): its temporary HP as they are (they came with the first form) */
 function reshift(on: Combatant, l: Lasting, form: Form): void {
-  const shape = SHAPES[l.name]!, slots = shape.keep.includes("casting") ? on.slots : undefined;
+  const shape = ownRow(SHAPES, l.name)!, slots = shape.keep.includes("casting") ? on.slots : undefined;
   strip(on);
   wear(on, form, shape, l.was!, slots);
   l.form = form.name;
@@ -130,7 +130,7 @@ function reshift(on: Combatant, l: Lasting, form: Form): void {
 /** on back out of the spell's form l (mutates on): its own stat block, and no temporary HP ("These Temporary Hit Points vanish if any remain
  * when the spell ends"). endLasting calls it */
 export function unshift(on: Combatant, l: Lasting): void {
-  const slots = SHAPES[l.name]?.keep.includes("casting") ? on.slots : undefined;
+  const slots = ownRow(SHAPES, l.name)?.keep.includes("casting") ? on.slots : undefined;
   strip(on);
   Object.assign(on, structuredClone(l.was));
   if (slots) on.slots = slots;
@@ -139,7 +139,7 @@ export function unshift(on: Combatant, l: Lasting): void {
 
 /** by's call of spell on these targets transforms again (a Magic action, no casting): the spell allows it and every one bears by's */
 export const reshapes = (s: Scene, by: Combatant, spell: string, targets: string[]): boolean =>
-  !!SHAPES[spell]?.again && targets.length > 0 && targets.every((t) => { const on = find(s, t); return !!on && (s.lasting ?? []).some((l) => l.on === on.id && l.by === by.id && l.name === spell && !!l.form); });
+  !!ownRow(SHAPES, spell)?.again && targets.length > 0 && targets.every((t) => { const on = find(s, t); return !!on && (s.lasting ?? []).some((l) => l.on === on.id && l.by === by.id && l.name === spell && !!l.form); });
 
 /** the form spell's part of an effect call, before anything is spent (mutates s only when it finishes the call): an {error}; the call finished
  * ({text, on}: permanent, or transforming again); or each target's form, for resolveEffect to cast and shift */

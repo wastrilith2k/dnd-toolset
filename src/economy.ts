@@ -7,7 +7,7 @@ import { bearing } from "./lasting.ts";
 import { dropHeld, holding } from "./ready.ts";
 import { beginTurn } from "./scene.ts";
 import { lacks, owns } from "./owns.ts";
-import { spendUse } from "./uses.ts";
+import { spendUse, usesOf } from "./uses.ts";
 import type { Combatant, Scene, Turn } from "./types.ts";
 
 /** what lets by take an action or a Bonus Action on a turn, not both ("Slow", "Dazed"), if anything does */
@@ -21,7 +21,7 @@ export const offTurn = (s: Scene, by: Combatant) => !!s.turn?.tracked && s.turn.
  * action"; "You can take only one Bonus Action on your turn". pass: what the rules do give off a turn went with the call (a legendary action,
  * a Reaction its caller spends and checks), or nothing of by's pays (free: an item, a spell already cast) */
 const notTurn = (s: Scene, by: Combatant, what: string, kind: string, pass?: boolean): { error: string } | undefined =>
-  !offTurn(s, by) || pass ? undefined : { error: `It's not ${by.name}'s turn (it is ${s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn!.actor}'s): ${what} takes ${kind}, on its own turn. Off its turn a creature has its Reaction (a reaction spell, a readied spell's release, an Opportunity Attack) and a legendary action if it has them; free: true is only for an effect nothing of its pays for now (an item, a spell cast earlier). Call turn when its turn starts.` };
+  !offTurn(s, by) || pass ? undefined : { error: `It's not ${by.name}'s turn (it is ${s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn!.actor}'s): ${what} takes ${kind}, on its own turn. Off its turn a creature has its Reaction (a reaction spell, a readied spell's release, an Opportunity Attack) and a legendary action if it has them. Call turn when its turn starts.` };
 
 /** by's Bonus Action taken for what (mutates s), or why it can't be: one a turn, on by's own tracked turn (off it: refused, unless pass, and
  * then nothing is counted). Slowed or Dazed, not with an action that turn too. Untracked play counts nothing */
@@ -40,6 +40,14 @@ export function takeBonus(s: Scene, by: Combatant, what: string, pass?: boolean)
  * attacks its Attack action has: one when unset) */
 const counted = (s: Scene, by: Combatant) => !!s.turn?.tracked && s.turn.actor === by.id;
 
+/** (C25) by's Multiattack lets it use what in place of one attack: named in its swaps (spell: "Spellcasting" there covers any spell), or a
+ * uses or recharge entry with replaces. "It can replace one attack with a use of Spellcasting to cast Scorching Ray" (the SRD 5.2.1's Adult
+ * Red Dragon, CC-BY-4.0) */
+export const swapOf = (by: Combatant, what: string, spell = false): boolean => {
+  const k = what.trim().toLowerCase(), same = (x: string) => x.trim().toLowerCase() === k;
+  return !!by.swaps?.some((x) => same(x) || (spell && x.trim().toLowerCase() === "spellcasting")) || !!usesOf(by, what)?.replaces || !!by.recharge?.some((r) => same(r.name) && r.replaces);
+};
+
 /** the Magic action taken for what (mutates s): one a turn, as Action Surge's action can't be it. After an Attack action it needs extra: Action
  * Surge (once a turn). Off by's own tracked turn: refused unless pass (notTurn) */
 export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean, pass?: boolean): { error: string } | undefined {
@@ -48,6 +56,14 @@ export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean
   if (off) return off;
   if (!counted(s, by)) return undefined;
   const t = s.turn!;
+  // (C25) a spell its Multiattack takes in place of one attack: one of the Attack action's attacks, not the Magic action. One a turn
+  if (swapOf(by, what, true) && !t.acted && (!t.magic || t.attacks)) {
+    if (t.swapped) return { error: `${by.name}'s Multiattack replaces one attack a turn, and ${t.swapped.name} was it: ${what} now would take the Magic action.` };
+    const one = countAttack(t, by, bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction ?? 1, extra, eitherOnly(s, by), hasted(s, by));
+    if ("error" in one) return one;
+    t.swapped = { name: what, text: ` ${what} in place of one attack (${one.text.trim().replace(/\.$/, "").toLowerCase()}).` };
+    return undefined;
+  }
   if (t.magic) return { error: `${by.name} has taken its Magic action this turn (${t.magic}): Action Surge's extra action can't be the Magic action.` };
   const one = t.bonus ? eitherOnly(s, by) : undefined;
   if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${t.bonus}).` };

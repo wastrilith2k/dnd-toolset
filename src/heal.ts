@@ -145,19 +145,26 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
     if (lacks) return { error: `${ons[0]!.name} isn't ${lacks}.` };
     if (cures.some((k) => k !== "Poisoned") && !has(by!.traits, "restoring touch")) return { error: `Only Poisoned, without Restoring Touch (the trait).` };
   }
+  // (C25) Lay on Hands spends what it restores ("restore a number of Hit Points ... up to the maximum amount remaining in the pool"): never
+  // points for a creature at full Hit Points
+  const room = hands && ons[0] ? Math.max(0, ons[0].maxHp - ons[0].hp) : 0, amount = hands && input.amount !== undefined ? Math.min(input.amount, room) : input.amount;
   if (feature && !spent) {
     if (hands && input.temp) return { error: "Lay on Hands restores Hit Points: it gives no temporary HP." };
     if (hands && input.amount === undefined) return { error: "Lay on Hands restores a number of points from its pool: give amount." };
     const turn = hands || feature === "second wind" ? takeBonus(s, by!, input.source!.trim(), input.free) : feature === "divine spark" || feature === "channel divinity" ? takeMagic(s, by!, input.source!.trim(), input.extraAction, input.free) : undefined;
     if (turn) return turn;
-    const paid = input.free ? { text: "" } : hands || feature === "second wind" ? spendUse(by!, feature, hands ? input.amount! + 5 * cures.length : 1)
+    // (what was asked must be in the pool, as before; then nothing is spent on a creature that lacks nothing)
+    const asked = hands && !input.free ? spendUse(structuredClone(by!), feature, input.amount! + 5 * cures.length) : undefined;
+    if (asked && "error" in asked) return asked;
+    if (hands && input.amount! > 0 && !amount && !cures.length) return { error: `${ons[0]!.name} is at full Hit Points: Lay on Hands would restore nothing (nothing spent).` };
+    const paid = input.free ? { text: "" } : hands || feature === "second wind" ? spendUse(by!, feature, hands ? amount! + 5 * cures.length : 1)
       : feature === "divine spark" || feature === "channel divinity" ? spendUse(by!, "Channel Divinity") : spendAbility(by!, feature);
     if ("error" in paid) return paid;
-    used = paid.text;
+    used = paid.text + (hands && amount! < input.amount! ? ` (${amount} of the ${input.amount} asked: ${ons[0]!.name} lacks no more.)` : "");
   }
   const cured = cures.length ? cureConditions(s, ons[0]!, cures) : "";
   const own = h?.mod ? sheetMod(by, input.mod, input.notSheet) : { mod: 0, note: "" }, mod = own.mod ?? 0; // (C22) the caster's sheet's modifier wins
-  const expr = h ? `${scale(h.dice, h.per, level - h.level)}${mod ? (mod < 0 ? mod : `+${mod}`) : ""}` : dice ?? `${input.amount}`;
+  const expr = h ? `${scale(h.dice, h.per, level - h.level)}${mod ? (mod < 0 ? mod : `+${mod}`) : ""}` : dice ?? `${amount}`;
   // Supreme Healing: a spell's or Channel Divinity's healing dice at their maximum
   const spelled = !!h && h.level > 0 && !h.temp, divine = feature === "divine spark" || feature === "channel divinity";
   const hoped = ons.length > 0 && ons.every((o) => bearing(s, o).some((l) => l.mods?.maxHeal)); // (C23a) Beacon of Hope. ponytail: when every target bears it (one roll serves them all): split the call otherwise

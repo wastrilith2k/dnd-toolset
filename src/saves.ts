@@ -12,9 +12,9 @@ import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollD
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { defended, find, land, names, notPlayer, drain } from "./scene.ts";
 import { eitherOnly, hasted, offTurn, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
-import { countAttack } from "./economy.ts";
+import { countAttack, swapOf } from "./economy.ts";
 import { lacks } from "./owns.ts";
-import { castSlot } from "./slots.ts";
+import { castSlot, versionOf } from "./slots.ts";
 import { badCondition, badDamageType } from "./names.ts";
 import { spendAbility, spendCounter, spendHalf, spendUse, usesOf } from "./uses.ts";
 import { spendFocus } from "./focus.ts";
@@ -206,7 +206,9 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   const again = !request.cast && ((!!holder?.concentrating && holder.concentrating.trim().toLowerCase() === request.source?.trim().toLowerCase()) || standing(scene, holder, request.source));
   const at = again ? castAt(holder, request.source) : undefined;
   if (at !== undefined && request.level !== undefined && request.level !== at) return { error: `${holder!.concentrating} was cast at level ${at}: its later calls can't be at level ${request.level} (leave level out; a new casting says cast: true).` };
-  const asked: SaveInput = at === undefined ? request : { ...request, level: at };
+  // (C25) with no level given, a spell its stat block casts at a version's level is cast at that one (Combatant.versions)
+  const version = at === undefined && request.level === undefined && !again ? versionOf(holder, request.source) : undefined;
+  const asked: SaveInput = at !== undefined ? { ...request, level: at } : version !== undefined ? { ...request, level: version } : request;
   // (C23b) the tool's own numbers (a stat block's action, a feature, gear, a poison) are never looked up as a spell of that name
   const cast: ReturnType<typeof castSave> = !fixed.own ? castSave(s, asked) : asked.ability ? { input: asked as SaveInput & { ability: Ability }, text: "" }
     : { error: `${asked.source} is ${asked.by}'s own action (its Recharge part), not the spell: give its save's ability, DC and what a failure does as its stat block has them, or put it in the creature's actions.` };
@@ -344,7 +346,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
         // attack-and-save ability is the first's action
         const listed = !def && !input.spell && !divine && (!!usesOf(by, ability) || (by.recharge ?? []).some((r) => r.name.trim().toLowerCase() === ability.toLowerCase()));
         if (listed && !(own as { paid?: true }).paid && !input.legendaryAction) {
-          const replaces = usesOf(by, ability)?.replaces || (by.recharge ?? []).find((r) => r.name.trim().toLowerCase() === ability.toLowerCase())?.replaces;
+          const replaces = swapOf(by, ability); // its uses or recharge entry's replaces, or (C25) the sheet's swaps
           const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction ?? 1; // (Slow: one attack an Attack action)
           const turn = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined;
           // an ability that replaces one attack is one attack of the Attack action; any other takes the action

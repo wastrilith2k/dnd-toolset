@@ -20,6 +20,24 @@ const list = (c: Combatant) => (c.slots ?? []).map((x) => `${x.left}/${x.max} le
  * equal to the slot's level keeps the slot. ponytail: a kept slot still counts as the turn's one slot; Eldritch Smite and Font of Magic expend a
  * slot without casting a spell, never come here, and roll nothing */
 export function castSlot(s: Scene, by: Combatant, what: string, level: number, rng: Rng, free?: boolean, lowest?: number, quick?: boolean, running?: boolean): { error: string } | { text: string } {
+  const out = spend(s, by, what, level, rng, free, lowest, quick, running), swap = s.turn?.swapped;
+  if ("error" in out || !swap || swap.said || swap.name.trim().toLowerCase() !== what.trim().toLowerCase()) return out;
+  swap.said = true; // (C25) the casting that took one attack's place says so (economy.ts takeMagic)
+  return { text: `${swap.text}${out.text}` };
+}
+
+/** (C25) "All of your Pact Magic spell slots are the same level": a caster whose slots are all Pact Magic's casts a spell given no level with
+ * the slot it has (lowest: the spell's own level). ponytail: the mark tool's Hex asks; the other tools still take level for an upcast's dice */
+export const pactLevel = (by: Combatant, lowest: number): number | undefined =>
+  (by.slots?.length && by.slots.every((x) => x.pact) ? by.slots.find((x) => x.left > 0 && x.level >= lowest)?.level : undefined);
+
+/** (C25) the level by's stat block casts spell at, when its sheet says (Combatant.versions) */
+export const versionOf = (by: Combatant | undefined, spell: string | undefined): number | undefined => {
+  const k = spell?.trim().toLowerCase();
+  return k !== undefined && by?.versions && Object.hasOwn(by.versions, k) ? by.versions[k] : undefined;
+};
+
+function spend(s: Scene, by: Combatant, what: string, level: number, rng: Rng, free?: boolean, lowest?: number, quick?: boolean, running?: boolean): { error: string } | { text: string } {
   if (by.untrained && (level > 0 || lowest !== undefined)) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   const out = releaseHeld(s, by, what, level); // a readied spell's release: its Reaction, no slot, and no new casting for the turn's rules
   if (out) return out;
@@ -28,9 +46,12 @@ export function castSlot(s: Scene, by: Combatant, what: string, level: number, r
   // (C24) running: a later call of a spell already going casts nothing, so nothing named can pay for it (no scroll crumbles a second time)
   if (s.freeCast && running) return { error: `free: "${s.freeCast}" pays for a casting: ${what} is already running, and a later call of it casts nothing. Leave free out (a spell cast from a scroll or item keeps its own DC on later calls with dc and notSheet: "item"; a new casting says cast: true).` };
   if (s.freeCast) return freeCast(s, by, what, level, lowest); // (C23b) free names what pays: a feature, a ritual, a scroll, a uses entry
-  if (free || level < 1) return { text: "" };
+  if (level < 1) return { text: "" };
+  // (C25) the escape for what the scene doesn't track (an item, an effect paid earlier) says what it skipped
+  if (free) return { text: " Nothing paid (free: true): no slot, no use." };
   // (C23b) Spell Mastery's spells and a stat block's At Will list: "cast ... at its lowest level without expending a spell slot"
-  if (has(by.atWill, what.trim().toLowerCase()) && (lowest === undefined || level === lowest)) return { text: ` ${by.name} casts ${what} at will: no slot spent.` };
+  // (C25) "Scorching Ray (level 3 version)": at its version's level when the sheet gives one
+  if (has(by.atWill, what.trim().toLowerCase()) && (lowest === undefined || level === (versionOf(by, what) ?? lowest))) return { text: ` ${by.name} casts ${what} at will: no slot spent.` };
   // the spell's own uses (a monster's X/Day, Paladin's Smite listed as "Divine Smite") pay before a slot, at their level only (the entry's, else
   // the spell's lowest: no upcast comes free); otherwise, or with none left, a slot if it has them. ponytail: a spell the table doesn't know
   // has no lowest, so only an entry's level holds it

@@ -214,7 +214,7 @@ const restoreInput = z.strictObject({
   target: who("The creature it's on (a dead one, for Revivify, Raise Dead and Resurrection)"),
   spell: z.string().describe(`The spell: ${RESTORE_SPELLS.join(", ")}`),
   level: z.number().int().min(1).max(9).optional().describe("The slot's level (its lowest when left out)"),
-  deadMinutes: z.number().int().min(0).optional().describe("A dead target: how long it has been dead, in minutes (Revivify: 1 at most; Raise Dead: 10 days; Resurrection: a century)"),
+  deadMinutes: z.number().int().min(0).optional().describe("A dead target: how long it has been dead, in minutes (Revivify: 1 at most; Raise Dead: 10 days; Resurrection: a century; True Resurrection: 200 years)"),
   remove: z.string().optional().describe("Lesser Restoration: Blinded, Deafened, Paralyzed or Poisoned. Greater Restoration: Exhaustion (one level), Charmed, Petrified or HP maximum"),
   extraAction: surge,
   free,
@@ -266,7 +266,7 @@ const smiteInput = z.strictObject({
   notSheet: z.enum(NOT_SHEET).optional().describe("With dc: \"item\" for a smite cast from a Spell Scroll or item with its own save DC, \"second ability\" for another spellcasting ability than the sheet's"),
   caster: who("Who smites"),
   spell: z.string().describe('"Divine Smite", "Searing Smite", "Shining Smite", or a Warlock\'s "Eldritch Smite" (level: the Pact slot spent)'),
-  level: z.number().int().min(1).max(9).describe("The spell slot's level"),
+  level: z.number().int().min(1).max(9).optional().describe("The spell slot's level (left out: the level its own uses cast it at, a Warlock's Pact slot for Eldritch Smite, else the smite's lowest)"),
   target: who("The creature just hit (defaults to it)").optional(),
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for Searing Smite (its burn and the target's save then run by themselves each turn): the tool reads it from the caster's sheet when it is there (then a typed one is not used)"),
   free,
@@ -285,7 +285,7 @@ const checkInput = z.strictObject({
 
   cuttingWords: z.string().optional().describe("A Bard with Cutting Words uses its Reaction to take its Bardic Inspiration die off this check if it succeeds"),
   who: who("Who makes the check"),
-  ability: ability.optional().describe("The check's ability (left out with gear or influence: the tool knows it)"),
+  ability: ability.optional().describe("The check's ability (left out with gear or influence: the tool knows it; left out with stabilize: Wisdom, with Medicine)"),
   gear: z.string().optional().describe(`A check an item fixes (ability, skill and DC are the tool's; an action): ${GEAR_CHECKS.join(", ")}. A bind needs bound, Grappled, Incapacitated or Restrained; a success records it, and an escape or burst ends it`),
   bound: who("With a gear bind: the creature tied up. With Hunting Trap: free, the trapped creature when another frees it").optional(),
   influence: who("The Influence action: the creature urged, with skill (Deception, Intimidation, Performance, Persuasion, Animal Handling) and attitude. The tool sets the DC (15 or its Intelligence score) and the Advantage or Disadvantage").optional(),
@@ -417,7 +417,7 @@ const markInput = z.strictObject({
   ability: ability.optional().describe("Hex: the ability whose checks its creature makes with Disadvantage, chosen as it is cast"),
   spell: z.string().describe('"Hex" or "Hunter\'s Mark"'),
   target: who("The creature it marks"),
-  level: slot.optional().describe("The slot level it's cast with (1 when left out); moving it spends none"),
+  level: slot.optional().describe("The slot level it's cast with (1 when left out, or the level of a Warlock's Pact slots when those are all it has); moving it spends none"),
   free,
 });
 const fontInput = z.strictObject({ who: who("The Sorcerer"), to: z.enum(["points", "slot"]).describe("points: a slot becomes Sorcery Points; slot: Sorcery Points become a slot (a Bonus Action)"), level: slot.describe("The slot's level") });
@@ -441,6 +441,7 @@ const ATTACK =
   "A readied spell attack (act Ready with spell) is released by this call with the spell's name: the tool finds it held and spends the Reaction, no slot. " +
   "A spell attack spends the caster's slot or its listed uses of the spell, whichever the scene has; for a leveled spell the tool doesn't know by name give level, even its lowest, or no slot is spent. " +
   "A hit's extra dice by a trait are the tool's too (Frenzy, Divine Strike, Primal Strike, Radiant Strikes, Lifedrinker, a coat of Basic Poison): never add them. " +
+  "A spell attack the tool knows by name needs no entry in the attacker's attacks when its sheet has prof and spellMod: the tool builds it (to hit: their sum; Chromatic Orb and Sorcerous Burst need the entry, with the damage type chosen). " +
   TURN_COSTS + "Never roll or apply this attack's damage yourself: narrate from the result's text. An {error} changed nothing.";
 
 const SAVE =
@@ -449,6 +450,7 @@ const SAVE =
   "Hypnotic Pattern's Charmed, Spirit Guardians' concentration, Vitriolic Sphere's acid at the end of the target's next turn, which the turn tool deals): never give its damage, ability, conditions or duration (typed ones that aren't the tool's are refused). " +
   "A class or species feature it knows by name (Turn Undead: Undead only; Divine Spark; a Dragonborn's Breath Weapon; Intimidating Presence; Hurl Through Hell) is the same: source and by, and the tool computes the rest from by's sheet. " +
   "The DC of a spell by casts, and of Channel Divinity, is its sheet's spell save DC: leave dc out. A spell from a magic item or scroll with its own save DC, or cast with a second spellcasting ability, is the exception: give that dc with notSheet. " +
+  "Command's failed outcome is recorded on its creature and said when its turn starts (Grovel's Prone is the tool's then): never track it yourself. " +
   "Spirit Guardians, Moonbeam, Cloudkill and the other spells whose text says a creature makes the save only once per turn are counted with by on a tracked turn: a second save for the same creature that turn is refused. " +
   "Nearly every other SRD save spell is known by name too (Command, Banishment, Cloudkill and the like): give source, by, targets, level and, where the tool asks, choice, nothing else; the result says what is left for you. One with no save as it appears (Stinking Cloud) is cast with act (Magic, spell); its saves come here afterward, at no cost. " +
   "Thrown gear is here too, by name with by (the thrower) and one target: Acid, Alchemist's Fire, Holy Water, Net, Oil. It is one of the Attack action's attacks, the tool sets the DC (8 + DEX + Proficiency Bonus, whatever dc says) and applies what a failure does; Quivering Palm (by the Monk) ends its vibrations the same way. keepLegendary names a target that chooses not to spend Legendary Resistance. The tool rolls each " +
@@ -510,7 +512,7 @@ const ACT =
   "creature has Advantage; ally and skill: that ally's next check does), Ready, Search, Study, Utilize, Influence, Magic (a magic item or a magic ability with no tool). " +
   "Ready with spell (and level) casts the spell now: its slot is spent and the caster concentrates on holding it until the start of its next turn (its earlier concentration ends). To release it, call the spell's own tool as usual before then (attack, save, effect, damage, heal, restore, with the caster): it takes the Reaction and nothing else. Not released, it is lost. A release that gives no level is at the level readied. Ice Knife's attack and its burst (save) are both released by the one Reaction, in either order. A spell with two or more beams or rays can't be released off the caster's turn. " +
   "bonus: true takes it as a Bonus Action (Cunning Action, or the feature named). Bonus Action or Reaction with a feature spends one on a trait the tools don't resolve. " +
-  "With spell on Magic (bonus: true for a Bonus Action spell), Bonus Action or Reaction it casts a spell no other tool resolves, one with no attack roll, save, modifier or concentration (Misty Step, Dimension Door, Feather Fall, Knock, Teleport, Identify): the tool spends its slot or listed uses, its action, Bonus Action or Reaction and the turn's one slot, and refuses a spell another tool casts. Never cast such a spell without it. " +
+  "With spell on Magic (bonus: true for a Bonus Action spell), Bonus Action or Reaction it casts a spell no other tool resolves, one with no attack roll, save or modifier (Misty Step, Dimension Door, Feather Fall, Knock, Teleport, Identify, Fly, Darkness, Wall of Force): the tool spends its slot or listed uses, its action, Bonus Action or Reaction and the turn's one slot, and refuses a spell another tool casts. An SRD spell that needs Concentration is cast at its own level when none is given (a lower slot is refused) and the caster's concentration on it is recorded, ending an earlier one (Bestow Curse at level 5 and Major Image at level 4 need none); what the spell does is yours to narrate. Never cast such a spell without it. " +
   "Dispel Magic (spell, target, level for a higher slot) ends every ongoing spell on the target of the slot's level or lower, and for each higher one rolls the caster's ability check (ability) against DC 10 + that spell's level: never decide what it ends yourself. A spell that is on no creature (a wall) you then end with end. " +
   "Search or Study with skill rolls the action's check too, as does Utilize with feature: \"Fast Hands\" and Sleight of Hand: never roll it yourself. Influence's check is the check tool's (influence). " +
   "Call it for every such action, so the turn's economy stays true. " + TURN_COSTS + "An {error} changed nothing.";
@@ -553,6 +555,7 @@ const DEATH_SAVE =
 const HEAL =
   "Healing or temporary HP: a healing spell or potion by name (the tool knows its dice), a feature it knows by name in source (Second Wind, Divine Spark, Adrenaline Rush, Wholeness of Body, Tireless, Dark One's Blessing: by and no dice, the tool computes them from the sheet), Lay on Hands' amount, or dice for anything else. " +
   "Rolled once for every target; HP never pass the maximum; a dying creature wakes; temporary HP don't stack. With by, Healing Word and a potion take its Bonus Action. " + TURN_COSTS + "Never roll healing yourself. " +
+  "Lay on Hands spends what it restores: no more than the target lacks, and nothing for a creature at full Hit Points (refused; a cure alone costs its 5). " +
   "With by, the tool spends the slot, and a listed feature's uses or Lay on Hands' pool (source names the feature); spend the potion, and anything it doesn't track, yourself. For a healing spell the tool doesn't know (dice or amount), give its level with by, or no slot and no action is spent. An {error} changed nothing.";
 
 const SMITE =
@@ -594,7 +597,10 @@ const HELP =
   "The reference for the tools: what each computes and applies, every input in full, and every name it knows. The tool descriptions you are sent are short on purpose; the rules detail is here. " +
   "Call it with a tool's name before you use a tool or an input you are unsure of, and when a refusal isn't clear (input narrows it to one input). Topics besides the tools: economy, free, names. It reads nothing and changes nothing. An {error} changed nothing.";
 const ECONOMY = TURN_COSTS + "A creature's Attack action has one attack unless its sheet's attacksPerAction gives more (Extra Attack, Multiattack). extraAction: true is Action Surge (once a turn; its action can't be the Magic action). " +
-  "legendaryAction: true spends one of a creature's legendary actions at the end of another creature's turn. A turn is tracked once the turn tool starts it: before that nothing of a turn is counted. The status tool says whose turn it is and what of it is spent.";
+  "legendaryAction: true spends one of a creature's legendary actions at the end of another creature's turn (a beam spell's rays, a dragon's Fiery Rays, are one legendary action: a call each with legendaryAction: true). " +
+  "A stat block whose Multiattack can replace one attack with a spell or an action names it in its sheet's swaps: the tool counts it as one of the Attack action's attacks, once a turn, and says so. " +
+  "A class feature a tool runs by name (Action Surge, Rage, Reckless Attack, Second Wind, Lay on Hands, Bardic Inspiration, Channel Divinity, Stunning Strike) is refused for a creature whose sheet doesn't have it: its uses entry, the trait, or the class level in levels. Stunning Strike follows a hit. " +
+  "free: true pays nothing, and the result says so: only for what the scene doesn't track (an item, an effect paid earlier). A turn is tracked once the turn tool starts it: before that nothing of a turn is counted. The status tool says whose turn it is and what of it is spent.";
 
 /** the reference for each tool: [its full description, its input schema with every input's full line] (help's text; brief.ts holds what is sent) */
 const FULL = {

@@ -21,6 +21,16 @@ export interface RestResult { kind: "short" | "long"; rested: { who: string; hp:
 
 const dice = (c: Combatant) => (c.hitDice ?? []).map((h) => `${h.left}/${h.max} d${h.die}`).join(", ");
 
+/** (C25) fightOver is the caller's word (the library has no sides): the creatures still up that don't rest are named, so a fight ended with
+ * an enemy standing shows in the result. ponytail: a note, not a refusal, until the scene has sides */
+const standing = (s: Scene, resting: Combatant[]): string => {
+  const up = s.combatants.filter((c) => c.hp > 0 && !c.dead && !resting.includes(c)).map((c) => c.name);
+  return up.length ? ` ${up.join(", ")} ${up.length > 1 ? "are" : "is"} still up and not resting: if ${up.length > 1 ? "one is" : "it is"} an enemy, the fight isn't over (call turn to go on).` : "";
+};
+
+/** (C25) Indomitable's uses by Fighter level (one at 9, two at 13, three at 17), when the sheet has the level */
+export const indomitableUses = (c: Combatant): number | undefined => { const lv = classLevel(c, "fighter"); return lv === undefined || lv < 9 ? undefined : lv >= 17 ? 3 : lv >= 13 ? 2 : 1; };
+
 /** the rest, for each creature in who. ponytail: features not listed in uses are the app's, as are a reduced HP maximum and effects with a
  * duration; a Long Rest ends concentration (8 hours outlast nearly every concentration spell), a Short Rest leaves it */
 export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.random): Outcome<RestResult> {
@@ -45,7 +55,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
   const shed = ons.map((c) => restForms(s, c)).filter(Boolean);
   const wilds = new Map(ons.map((c) => [c, restWild(s, c, input.kind)] as const));
   if (input.kind === "long" && input.spend?.length) return { error: "A Long Rest brings back every Hit Point Die and all HP: spending them is a Short Rest's." };
-  const spent = new Map<Combatant, number[]>(), lines: string[] = [...(fought ? ["The fight is over: its turn order ends."] : []), ...shed];
+  const spent = new Map<Combatant, number[]>(), lines: string[] = [...(fought ? [`The fight is over: its turn order ends.${standing(s, ons)}`] : []), ...shed];
   for (const x of input.spend ?? []) {
     const c = find(s, x.who);
     if (!c || !ons.includes(c)) return { error: `${c?.name ?? x.who} isn't resting: name it in who.` };
@@ -111,6 +121,8 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     for (const r of c.recharge ?? []) delete r.spent; // a Recharge part comes back on either rest
     // Legendary Resistance and Indomitable: their counts back on a Long Rest
     if (input.kind === "long") for (const k of ["legendary", "indomitable"] as const) if (c[`${k}Max`] !== undefined) c[k] = c[`${k}Max`]!;
+    // (C25) a sheet with its Indomitable count and no maximum: the Fighter's level says how many come back
+    if (input.kind === "long" && c.indomitable !== undefined && c.indomitableMax === undefined && indomitableUses(c)) c.indomitable = indomitableUses(c)!;
     const wild = wilds.get(c);
     // spell slots: every one on a Long Rest (a created one goes), Pact Magic's on a Short Rest too
     const back = (c.slots ?? []).filter((x) => (input.kind === "long" || x.pact) && x.left !== x.max);

@@ -6,7 +6,7 @@
 import { d20s, playerFaces, roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { SKILL_ABILITY } from "./names.ts";
-import { cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
+import { cantAct, exhaustion, fold, has, inPlay, ownRow, title } from "./conditions.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { takeAction } from "./economy.ts";
 import { spendUse, usesOf } from "./uses.ts";
@@ -33,7 +33,7 @@ export function checkRoll(s: Scene, c: Combatant, ability: Ability, skill: strin
   const key = skill && Object.keys(c.skills ?? {}).find((k) => k.trim().toLowerCase() === skill.trim().toLowerCase());
   // a proficient skill with another ability than its own (Primal Knowledge's Strength (Stealth), a GM's Intelligence (Athletics)): the skill's
   // proficiency part (its bonus less its own ability's check bonus: Expertise stays in, Jack of All Trades cancels out) on the ability asked for
-  const own = key ? SKILL_ABILITY[key.trim().toLowerCase()] : undefined, moved = !!own && own !== ability;
+  const own = key ? ownRow(SKILL_ABILITY, key.trim().toLowerCase()) : undefined, moved = !!own && own !== ability;
   const bonus = key ? (moved ? c.skills![key]! - (c.checks?.[own!] ?? 0) + (c.checks?.[ability] ?? 0) : c.skills![key]!) : c.checks?.[ability], adv = [...extra.adv], dis = [...extra.dis];
   for (const k of ["poisoned", "frightened"]) if (has(c.conditions, k)) dis.push(`${title(k)}: Disadvantage`);
   if (ability === "str" && skill?.trim().toLowerCase() === "athletics" && has(c.traits, "remarkable athlete")) adv.push("Remarkable Athlete: Advantage");
@@ -63,7 +63,7 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
   if (c.dead) return { error: `${c.name} is dead.` };
   if (!inPlay(c)) return { error: `${c.name} is at 0 HP and makes no death saves: it's out, and makes no checks.` };
   // (C20) a skill moved to another ability needs both check bonuses, to take the proficiency out of one and put it on the other
-  const prof = input.skill && Object.keys(c.skills ?? {}).find((k) => k.trim().toLowerCase() === input.skill!.trim().toLowerCase()), home = prof ? SKILL_ABILITY[prof.trim().toLowerCase()] : undefined;
+  const prof = input.skill && Object.keys(c.skills ?? {}).find((k) => k.trim().toLowerCase() === input.skill!.trim().toLowerCase()), home = prof ? ownRow(SKILL_ABILITY, prof.trim().toLowerCase()) : undefined;
   const lacks = home && home !== input.ability ? [home, input.ability].find((a) => c.checks?.[a] === undefined) : undefined;
   if (lacks) return { error: `${c.name}'s ${prof} bonus is its ${home!.toUpperCase()} check with its proficiency: to roll it with ${input.ability.toUpperCase()} the scene needs its ${lacks.toUpperCase()} check bonus (checks.${lacks}). Roll ${home!.toUpperCase()} (${prof}), or ${input.ability.toUpperCase()} with no skill.` };
   if (ends && !has(c.conditions, ends)) return { error: `${c.name} isn't ${title(ends)}.` };

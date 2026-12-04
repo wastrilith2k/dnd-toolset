@@ -4,7 +4,9 @@
 // lines to the model. Nothing is listed for src/example.ts. The class features and the levels they come at are from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { ownRow } from "./conditions.ts";
 import { distance } from "./names.ts";
+import { indomitableUses } from "./rest.ts";
 import { TRAITS, TRAIT_ALIASES } from "./traits.ts";
 import { usesOf } from "./uses.ts";
 import type { Ability, Combatant, Scene } from "./types.ts";
@@ -66,6 +68,9 @@ export function auditScene(scene: Scene): SceneNote[] {
     if (c.type === undefined) add("type", "no creature type: a rule for one type (Hold Person's Humanoid, Turn Undead's Undead, Divine Smite's Fiend or Undead) is not checked against it");
     if (c.player && !c.deathSaves) add("deathSaves", "a player character with no deathSaves: at 0 HP it is out of the fight and makes no death saves");
     if (c.player && !c.hitDice) add("hitDice", "no hitDice: a Short Rest can't spend Hit Point Dice for it");
+    // (C25) a count with no maximum never comes back on a Long Rest (Indomitable's is the Fighter's level's when the sheet has it)
+    if (c.legendary !== undefined && c.legendaryMax === undefined) add("legendaryMax", "legendary (Legendary Resistance) with no legendaryMax: a Long Rest doesn't bring its uses back");
+    if (c.indomitable !== undefined && c.indomitableMax === undefined && !indomitableUses(c)) add("indomitableMax", "indomitable with no indomitableMax and no Fighter level: a Long Rest doesn't bring its uses back");
     // a caster: its sheet has a spell number, or a class that casts
     const caster = c.spellDc !== undefined || c.spellMod !== undefined || c.spellAbility !== undefined || c.slots !== undefined;
     const statBlock = c.cr !== undefined && !!c.uses?.length; // a stat block's spells are its X/Day uses
@@ -79,10 +84,10 @@ export function auditScene(scene: Scene): SceneNote[] {
     if (c.level !== undefined && !classes.length) add("levels", "no levels (its classes by name: { fighter: 5 }): this check can't tell which class resources are missing, and a class feature (Rage, Second Wind, Lay on Hands, Channel Divinity, Bardic Inspiration, Action Surge) is refused unless its uses entry or trait is mapped");
     const told = new Set<string>();
     const need = (n: Need) => { if (!n.has(c) && !told.has(n.note)) { told.add(n.note); if (!(n === SLOTS && out.some((x) => x.who === c.name && x.field === "slots"))) add(n.field, n.note); } };
-    for (const [cls, lv] of classes) for (const n of CLASS[key(cls)] ?? []) if (lv >= (n.from ?? 1)) need(n);
+    for (const [cls, lv] of classes) for (const n of ownRow(CLASS, key(cls)) ?? []) if (lv >= (n.from ?? 1)) need(n);
     for (const t of (c.traits ?? []).filter((x) => typeof x === "string")) {
-      const k = TRAIT_ALIASES[key(t)] ?? key(t);
-      if (TRAIT_NEEDS[k]) need({ ...TRAIT_NEEDS[k]!, note: `${t}: ${TRAIT_NEEDS[k]!.note}` });
+      const k = ownRow(TRAIT_ALIASES, key(t)) ?? key(t), wants = ownRow(TRAIT_NEEDS, k);
+      if (wants) need({ ...wants, note: `${t}: ${wants.note}` });
       if (known.includes(key(t))) continue;
       const near = TRAITS.find((x) => distance(key(x), key(t)) <= (x.length >= 12 ? 2 : 1));
       add("traits", `"${t}" is not a trait the rules read${near ? ` ("${near}" is)` : ""}: as a trait it switches nothing on. If the tools run the feature from another field (Lay on Hands and the like: uses; Extra Attack: attacksPerAction; Legendary Resistance: legendary; Stunning Strike: focus), map that field, and never rule it by hand (act's feature and react can still name it; TRAITS lists the names read)`);

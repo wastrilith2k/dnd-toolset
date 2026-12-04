@@ -3,7 +3,7 @@
 // Dehydration. The dice and the cost are the tool's; typed dice are refused. Rules paraphrased from the System Reference Document 5.2.1 by
 // Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { actionPay, actionRefused, statAction, tooBig } from "./actions.ts";
-import { cantAct, has, title } from "./conditions.ts";
+import { cantAct, has, ownRow, title } from "./conditions.ts";
 import { spendUse } from "./uses.ts";
 import type { Combatant, Damage, Scene } from "./types.ts";
 
@@ -21,7 +21,7 @@ const GIANT: Record<string, { name: string; dice: string; type: string; note: st
 /** a damage call the rules fix (mutates s: the cost): its dice, or why not. undefined: not one of these */
 export function featureDamage(s: Scene, input: Asked, find: (s: Scene, x: string) => Combatant | undefined): Dealt {
   const k = key(input.source), by = input.by ? find(s, input.by) : undefined, ons = input.targets.map((t) => find(s, t));
-  const act = statAction(by, input.source), g = GIANT[k], prey = k === "superior hunter's prey", nimbus = k === "holy nimbus";
+  const act = statAction(by, input.source), g = ownRow(GIANT, k), prey = k === "superior hunter's prey", nimbus = k === "holy nimbus";
   if (!act && !g && !prey && !nimbus) return undefined;
   const name = act?.name ?? g?.name ?? (prey ? "Superior Hunter's Prey" : "Holy Nimbus");
   if (!by) return { error: `${name} needs by: who uses it.` };

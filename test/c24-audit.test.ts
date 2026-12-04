@@ -94,7 +94,7 @@ test("what the check lists is real: a Fireball with no slots, Rage with no uses 
   // (C25) a feature needs its owner: the trait says Aria has it, and with no uses entry or pool it is still uncounted
   assert.match(String((await call(bare(), "effect", { caster: "Aria", name: "Rage" })).out.error), /Aria has no Rage/);
   assert.equal((await call(bare({ traits: ["Rage"] }), "effect", { caster: "Aria", name: "Rage" })).out.error, undefined);
-  assert.equal((await call(bare({ traits: ["Lay on Hands"] }), "heal", { by: "Aria", targets: ["Aria"], source: "Lay on Hands", amount: 500 })).out.error, undefined);
+  assert.equal((await call(bare({ traits: ["Lay on Hands"], hp: 1 }), "heal", { by: "Aria", targets: ["Aria"], source: "Lay on Hands", amount: 500 })).out.error, undefined); // (hurt: at full Hit Points it is refused)
   const struck = bare({ levels: { monk: 5 } }); struck.turn!.hitters = ["aria:wolf"];
   assert.equal((await call(struck, "save", { source: "Stunning Strike", by: "Aria", targets: ["Dire Wolf"] })).out.error, undefined);
   // switched on, the same calls are counted

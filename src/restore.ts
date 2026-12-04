@@ -19,6 +19,9 @@ export const RESTORES: Record<string, { name: string; level: number; kind: Kind;
   "revivify": { name: "Revivify", level: 3, kind: "revive", minutes: 1, hp: 1 },
   "raise dead": { name: "Raise Dead", level: 5, kind: "revive", minutes: 10 * 24 * 60, hp: 1, penalty: 4, undead: true, slow: true },
   "resurrection": { name: "Resurrection", level: 7, kind: "revive", minutes: 100 * 365 * 24 * 60, hp: "all", penalty: 4, undead: true, slow: true },
+  // (C25) "dead for no longer than 200 years ... revived with all its Hit Points ... If the creature was Undead, it is restored to its
+  // non-Undead form": no penalty, and no bar on an Undead
+  "true resurrection": { name: "True Resurrection", level: 9, kind: "revive", minutes: 200 * 365 * 24 * 60, hp: "all", slow: true },
   "lesser restoration": { name: "Lesser Restoration", level: 2, kind: "lesser", bonus: true },
   "greater restoration": { name: "Greater Restoration", level: 5, kind: "greater" },
 };
@@ -54,7 +57,7 @@ export function resolveRestore(scene: Scene, input: RestoreInput, rng: Rng = Mat
     case "revive": {
       if (!on.dead) return { error: `${on.name} isn't dead: ${sp.name} is for a creature that has died.` };
       if (input.deadMinutes === undefined) return { error: `${sp.name} needs deadMinutes: how long ${on.name} has been dead (it can be up to ${sp.minutes} minutes).` };
-      if (input.deadMinutes > sp.minutes!) return { error: `${sp.name} reaches a creature dead ${sp.name === "Revivify" ? "a minute" : sp.name === "Raise Dead" ? "10 days" : "a century"} at most: ${on.name} has been dead ${input.deadMinutes} minutes.` };
+      if (input.deadMinutes > sp.minutes!) return { error: `${sp.name} reaches a creature dead ${sp.name === "Revivify" ? "a minute" : sp.name === "Raise Dead" ? "10 days" : sp.name === "True Resurrection" ? "200 years" : "a century"} at most: ${on.name} has been dead ${input.deadMinutes} minutes.` };
       if (sp.undead && /^undead$/i.test(on.type ?? "")) return { error: `${sp.name} can't revive a creature that was Undead when it died.` };
       endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out"); // (it died while knocked out)
       endLasting(s, (l) => l.on === on.id && !!l.penalty); // a new revival's penalty replaces the old

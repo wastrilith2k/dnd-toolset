@@ -47,6 +47,8 @@ export interface SaveSpell {
   // above its lowest; again: its repeat save's own rules (turns.ts); budget: the damage it can deal before it ends (Guardian of Faith)
   bonus?: true; kinds?: string[]; immune?: string; options?: Record<string, Partial<SaveSpell>>; stands?: number; says?: string; bare?: true;
   extra?: Partial<Lasting>; tickPer?: string; again?: Partial<NonNullable<Lasting["repeat"]>>; budget?: number;
+  /** (C25) what a creature that failed does on its next turn (Command): recorded on it, said at the start of that turn (turns.ts) */
+  nextTurn?: { told: string; gives?: string[] };
   // lone: a spell on single creatures that ends once it holds no one; quiet: no save as it is cast, so act (Magic, spell) can cast it with
   // no target; grows: dice its damage gains at the end of each of its caster's turns (Delayed Blast Fireball); ends: its save ends the spell;
   // runOnly: only a call of the running spell (Holy Aura, cast with effect); spares: creature types that succeed unrolled; advBig: a Large
@@ -122,29 +124,41 @@ export const ONCE_A_TURN = ["black tentacles", "blade barrier", "cloudkill", "co
  * lowest level, one more a slot level above (each its own attack call, counted as beams); beams: its beams grow with its caster's level
  * (Eldritch Blast); hit: its rider on a hit; miss: half its damage on a miss (Acid Arrow); leaps: a pair on its damage dice sends it on to
  * another creature (Chromatic Orb: attack.ts) */
-interface AttackSpell { /** a melee spell attack (touch): within 5 ft unless the call says not */ melee?: true; name: string; level: number; per?: string; rays?: number; beams?: true; conc?: true; hit?: "guiding" | "chill" | "sickness" | "shock" | "frost" | "vampiric" | "acid" | "wisp"; burst?: true; miss?: "half"; leaps?: true }
+interface AttackSpell { /** (C25) its damage at its lowest level, for a caster whose attacks list leaves the spell out (builtAttack) */ dice?: [dice: string, type: string]; /** a melee spell attack (touch): within 5 ft unless the call says not */ melee?: true; name: string; level: number; per?: string; rays?: number; beams?: true; conc?: true; hit?: "guiding" | "chill" | "sickness" | "shock" | "frost" | "vampiric" | "acid" | "wisp"; burst?: true; miss?: "half"; leaps?: true }
 
 // A cantrip's first damage part has its caster's level's number of dice (Cantrip Upgrade: castAttack), when the scene has the level.
 // ponytail: True Strike (a weapon's attack with the spell's extra dice) is its sheet's entry
 export const ATTACK_SPELLS: Record<string, AttackSpell> = {
-  "chill touch": { name: "Chill Touch", melee: true, level: 0, hit: "chill" },
-  "eldritch blast": { name: "Eldritch Blast", level: 0, beams: true },
-  "fire bolt": { name: "Fire Bolt", level: 0 },
-  "poison spray": { name: "Poison Spray", level: 0 },
-  "produce flame": { name: "Produce Flame", level: 0 },
-  "ray of frost": { name: "Ray of Frost", level: 0, hit: "frost" },
-  "shocking grasp": { name: "Shocking Grasp", melee: true, level: 0, hit: "shock" },
+  "chill touch": { name: "Chill Touch", melee: true, level: 0, hit: "chill", dice: ["1d10", "necrotic"] },
+  "eldritch blast": { name: "Eldritch Blast", level: 0, beams: true, dice: ["1d10", "force"] },
+  "fire bolt": { name: "Fire Bolt", level: 0, dice: ["1d10", "fire"] },
+  "poison spray": { name: "Poison Spray", level: 0, dice: ["1d12", "poison"] },
+  "produce flame": { name: "Produce Flame", level: 0, dice: ["1d8", "fire"] },
+  "ray of frost": { name: "Ray of Frost", level: 0, hit: "frost", dice: ["1d8", "cold"] },
+  "shocking grasp": { name: "Shocking Grasp", melee: true, level: 0, hit: "shock", dice: ["1d8", "lightning"] },
   "sorcerous burst": { name: "Sorcerous Burst", level: 0 },
-  "starry wisp": { name: "Starry Wisp", level: 0, hit: "wisp" },
+  "starry wisp": { name: "Starry Wisp", level: 0, hit: "wisp", dice: ["1d8", "radiant"] },
   "chromatic orb": { name: "Chromatic Orb", level: 1, per: "1d8", leaps: true },
-  "ice knife": { name: "Ice Knife", level: 1, burst: true },
-  "guiding bolt": { name: "Guiding Bolt", level: 1, per: "1d6", hit: "guiding" },
-  "ray of sickness": { name: "Ray of Sickness", level: 1, per: "1d8", hit: "sickness" },
-  "acid arrow": { name: "Acid Arrow", level: 2, per: "1d4", hit: "acid", miss: "half" },
-  "scorching ray": { name: "Scorching Ray", level: 2, rays: 3 },
-  "spiritual weapon": { name: "Spiritual Weapon", level: 2, per: "1d8", conc: true },
-  "vampiric touch": { name: "Vampiric Touch", melee: true, level: 3, per: "1d6", conc: true, hit: "vampiric" },
+  "ice knife": { name: "Ice Knife", level: 1, burst: true, dice: ["1d10", "piercing"] },
+  "guiding bolt": { name: "Guiding Bolt", level: 1, per: "1d6", hit: "guiding", dice: ["4d6", "radiant"] },
+  "ray of sickness": { name: "Ray of Sickness", level: 1, per: "1d8", hit: "sickness", dice: ["2d8", "poison"] },
+  "acid arrow": { name: "Acid Arrow", level: 2, per: "1d4", hit: "acid", miss: "half", dice: ["4d4", "acid"] },
+  "scorching ray": { name: "Scorching Ray", level: 2, rays: 3, dice: ["2d6", "fire"] },
+  "spiritual weapon": { name: "Spiritual Weapon", level: 2, per: "1d8", conc: true, melee: true, dice: ["1d8", "force"] },
+  "vampiric touch": { name: "Vampiric Touch", melee: true, level: 3, per: "1d6", conc: true, hit: "vampiric", dice: ["3d6", "necrotic"] },
 };
+
+/** (C25) an attack spell of the table for a caster whose attacks list leaves it out: "Spell attack modifier = your spellcasting ability
+ * modifier + your Proficiency Bonus", and the spell's dice at its lowest level (castAttack scales them). undefined: not a spell of the table.
+ * ponytail: Chromatic Orb and Sorcerous Burst deal a type their caster picks, so they stay the sheet's; a damageType on the call if apps ask */
+export function builtAttack(by: Combatant, name: string): Attack | { error: string } | undefined {
+  const def = entry(ATTACK_SPELLS, name);
+  if (!def) return undefined;
+  if (!def.dice) return { error: `${by.name} has no attack "${def.name}". ${def.name}'s damage type is its caster's choice: list it in ${by.name}'s attacks with the type chosen ({ name, toHit, damage, spell: true }).` };
+  if (by.spellMod === undefined || by.prof === undefined) return { error: `${by.name} has no attack "${def.name}". ${def.name} is a spell this tool knows: with spellMod and prof on the sheet it builds the attack (to hit: prof + spellMod), or list it in attacks.` };
+  const dice = def.name === "Spiritual Weapon" ? `${def.dice[0]}${by.spellMod < 0 ? "" : "+"}${by.spellMod}` : def.dice[0]; // "1d8 plus your spellcasting ability modifier"
+  return { name: def.name, toHit: by.prof + by.spellMod, spell: true, ...(def.melee ? {} : { ranged: true as const }), damage: [{ dice, type: def.dice[1] }] };
+}
 
 /** the level by's running concentration spell name was cast with, when attack or save cast it */
 export const castAt = (by: Combatant | undefined, name: string | undefined): number | undefined => {

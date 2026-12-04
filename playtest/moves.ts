@@ -161,6 +161,20 @@ export function mover(random: () => number) {
       return { tool: "act", input: { who: by.name, action, ...(action === "Help" ? (chance(0.7) ? { target: other(by).name } : { ally: any().name, skill: "Stealth" }) : {}),
         ...(action === "Bonus Action" || action === "Reaction" ? { feature: trait ?? "Made Up" } : {}), ...flag(0.2, "bonus"), ...flag(0.1, "extraAction") } };
     }
+    { // (C25) the Dragon's Scorching Ray in place of one attack and as a legendary action (its rays one after another); Command, whose outcome
+      // the victim's turn reports; an attack spell built from the sheet; a concentration spell cast by act
+      const dragon = all.find((c) => c.id === "dragon")!, wizard = all.find((c) => c.id === "wizard")!, ray = { attacker: "Dragon", attack: "Scorching Ray" };
+      if (dragon.hp > 0 && s.turn?.rays?.by === "dragon" && s.turn.rays.left > 0 && chance(0.9)) return { tool: "attack", input: { ...ray, target: other(dragon).name, legendaryAction: true } };
+      if (turn === dragon && (s.turn?.beams?.["Scorching Ray"] ?? 0) % 3 && chance(0.9)) return { tool: "attack", input: { ...ray, target: other(dragon).name } };
+      if (turn === dragon && s.turn?.attacks === 1 && !s.turn.swapped && chance(0.3)) return { tool: "attack", input: { ...ray, target: other(dragon).name } };
+      if (turn && turn !== dragon && dragon.hp > 0 && chance(0.02)) return { tool: "attack", input: { ...ray, target: turn.name, legendaryAction: true } };
+      if (turn === wizard && chance(0.06)) return { tool: "save", input: { source: "Command", by: wizard.name, targets: [other(wizard).name], choice: pick(["approach", "drop", "flee", "grovel", "halt"]) } };
+      if (turn === wizard && chance(0.04)) return pick<Move>([
+        { tool: "save", input: { source: "Command", by: wizard.name, targets: [other(wizard).name], choice: pick(["approach", "drop", "flee", "grovel", "halt"]) } },
+        { tool: "attack", input: { attacker: wizard.name, attack: pick(["Ray of Frost", "Shocking Grasp", "Ray of Sickness", "Produce Flame"]), target: other(wizard).name } },
+        { tool: "act", input: { who: wizard.name, action: "Magic", spell: pick(["Fly", "Darkness", "Fog Cloud", "Major Image"]) } },
+        { tool: "save", input: { targets: [other(wizard).name], source: "Burning Hands", by: wizard.name, dc: 13, notSheet: "item", free: true } }]); // (a wand's own DC: the plain pick stopped reaching it within the gate's fights)
+    }
     // the Dragon's Fire Breath on its own turn is its action
     if (turn?.id === "dragon" && chance(0.12)) return { tool: "save", input: { targets: targets(), ability: "dex", dc: int(8, 19), by: "Dragon", source: "Fire Breath", damage: [{ dice: "6d6", type: "fire" }] } };
     // the Dragon's legendary action at the end of another creature's turn, as a save (a Tail Sweep)
@@ -266,7 +280,7 @@ export function mover(random: () => number) {
       const wildheart = bearer("Persistent Rage"); if (turn === wildheart && chance(0.08)) return { tool: "effect", input: { caster: wildheart.name, name: "Rage" } }; }
     // a form spell's follow-ups (C19): transforming again, True Polymorph kept its full hour, the damage that takes Polymorph's temporary HP
     { const formed = (s.lasting ?? []).filter((l) => l.form), mine = formed.find((l) => (l.name === "Animal Shapes" || l.name === "Shapechange") && (!turn || l.by === turn.id || chance(0.2)));
-      if (mine && chance(0.2)) return { tool: "effect", input: { caster: all.find((c) => c.id === mine.by)!.name, name: mine.name, ...(mine.name === "Shapechange" ? {} : { targets: [all.find((c) => c.id === mine.on)!.name] }), form: pick(shapes), ...flag(0.1, "extraAction") } };
+      if (mine && chance(0.4)) return { tool: "effect", input: { caster: all.find((c) => c.id === mine.by)!.name, name: mine.name, ...(mine.name === "Shapechange" ? {} : { targets: [all.find((c) => c.id === mine.on)!.name] }), form: pick(shapes), ...flag(0.1, "extraAction") } };
       const holder = all.find((c) => c.concentrating === "True Polymorph");
       if (holder && chance(0.2)) return { tool: "effect", input: { caster: holder.name, name: "True Polymorph", permanent: true } };
       const poly = formed.find((l) => l.tempEnds);

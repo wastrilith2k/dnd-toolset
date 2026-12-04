@@ -185,6 +185,12 @@ export interface Combatant {
   levels?: Record<string, number>;
   /** (C23b) the spells it casts at their lowest level with no slot, by name (Spell Mastery's, a stat block's At Will list): slots.ts */
   atWill?: string[];
+  /** (C25) the level its stat block casts a spell at when that isn't the spell's lowest ("Scorching Ray (level 3 version)"), by the spell's
+   * name in lower case: the level of a call that gives none, and the level an At Will spell costs no slot at */
+  versions?: Record<string, number>;
+  /** (C25) what its Multiattack lets it use in place of one attack, by name: a spell ("It can replace one attack with a use of Spellcasting to
+   * cast Scorching Ray"), a stat action, or "Spellcasting" for any spell. One a turn, counted as one of the Attack action's attacks (economy.ts) */
+  swaps?: string[];
   /** (C23b) Elemental Affinity's damage type, lower case (a Draconic Sorcerer's) */
   affinity?: string;
   /** (C23b) the once-a-Long-Rest traits it has used, by name (Relentless Endurance, Divine Intervention with no uses entry): a Long Rest clears it */
@@ -239,6 +245,8 @@ export interface Lasting {
   left?: number; lapse?: "acts" | "moves" | "out"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string; /** (C23b) dealt at the start of each of by's turns, not its bearer's (a Swallow's acid) */ by?: true; /** dealt once, when the effect ends at the end of its bearer's turn (Acid Arrow's later acid: later.ts), not at each turn's start */ end?: true }; endOf?: true;
   /** a grapple's escape DC (checks.ts) */
   escape?: number;
+  /** (C25) what its bearer's turn says at its start ({who}: the bearer), and the conditions that turn gives it (Command's Grovel: Prone) */
+  told?: string; gives?: string[];
   /** (C23b) Suffocating: the bearer gains 1 Exhaustion level at the end of each of its turns; the count so far, taken off when it ends */
   choke?: number;
   /** it lasts until its bearer finishes a Long Rest (Resurrection's toll) */
@@ -309,6 +317,10 @@ export interface Turn {
   sneak?: string[]; smite?: true; lastHit?: { great?: true; by: string; on: string; crit: boolean; dealt: number; conc?: { total?: number }; /** the hit knocked its target out: a smite after it does too */ knockOut?: boolean };
   /** the actor's Attack-action attacks this turn, the Attack actions it has taken (Action Surge: 2), its off-hand attack (attacksPerAction set) */
   attacks?: number; actions?: number; offhand?: true;
+  /** (C25) what the actor used in place of one attack this turn (Combatant.swaps); text: its sentence for the result, said once */
+  swapped?: { name: string; text: string; said?: true };
+  /** (C25) a legendary action's beam spell after this turn (a dragon's Fiery Rays): the rays the one action has left */
+  rays?: { by: string; name: string; left: number; of: number; level?: number };
   /** a beam attack's beams this turn, set by its first (Scorching Ray at its slot: later rays needn't repeat level) */
   beamsOf?: Record<string, number>;
   /** the actor's death save is made this turn */

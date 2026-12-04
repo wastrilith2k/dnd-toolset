@@ -5,6 +5,7 @@
 // Names from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { ACTS } from "./act.ts";
+import { ownRow } from "./conditions.ts";
 import { BEASTS } from "./beasts.ts";
 import { CASTS } from "./cast.ts";
 import { MORE_EFFECTS } from "./effects-more.ts";
@@ -54,19 +55,20 @@ const WORDS = new Set([...REAL].flatMap((n) => n.split(/[ /-]/)));
 
 /** why given can't be taken as free text by tool: it is one or two letters from a longer name the tools know (one letter, for a name of 6 or 7),
  * so it reads as that name misspelled. Never for a known name of 5 letters or fewer (Harm, Rage, Heal: too many real names sit one letter
- * away, a Vampire's Charm, a Rake), a known name itself, another SRD spell's or stat block trait's or action's name, a name whose every
- * word is a word of those names, or anything named on by's own sheet (a trait, an action, an
+ * away, a Vampire's Charm, a Rake), a known name itself, another SRD spell's or stat block trait's or action's name, a name two letters away
+ * whose every word is a word of those names, or anything named on by's own sheet (a trait, an action, an
  * attack, a use, a Recharge ability, an at-will spell). The message names the tool that knows the near name, which may not be the one called.
  * ponytail: edit distance, as traits.ts checkScene; a homebrew name that close to a long SRD one must be told apart ("the Firebale trap");
  * test/c24-near.test.ts holds every SRD stat block name clear of it */
 export function nearName(tool: "save" | "damage" | "act", given: string | undefined, by?: Combatant): { error: string } | undefined {
   if (!given?.trim()) return undefined;
   const g = key(given);
-  if (REAL.has(g) || g.split(/[ /-]/).every((w) => WORDS.has(w))) return undefined; // a real name the tables don't resolve is itself; so is one made of real words
+  if (REAL.has(g)) return undefined; // a real name the tables don't resolve is itself
   const sheet = [...(by?.actions ?? []), ...(by?.attacks ?? []), ...(by?.uses ?? []), ...(by?.recharge ?? [])].map((x) => x?.name).concat(by?.traits ?? [], by?.atWill ?? []);
   if (sheet.some((n) => typeof n === "string" && key(n) === g)) return undefined;
   const near = SPELLS.filter((n) => n.length > 5).map((n) => ({ n, d: distance(key(n), g) })).filter((x) => x.d <= (x.n.length >= 8 ? 2 : 1)).sort((a, b) => a.d - b.d)[0];
-  if (!near) return undefined;
+  // one made only of real words is another name ("Poison Ray"), unless it is a single letter from a known one ((C25) "Fire Ball", "Spirit Guardian")
+  if (!near || (near.d > 1 && g.split(/[ /-]/).every((w) => WORDS.has(w)))) return undefined;
   const owner = KNOWN[tool]!.includes(near.n) ? tool : Object.keys(KNOWN).find((k) => KNOWN[k]!.includes(near.n)) ?? "react";
   return { error: `"${given.trim()}" is one or two letters from "${near.n}", which the ${owner} tool knows by name, so it can't be taken as written: nothing was done. If it is ${near.n}, spell it so${owner === tool ? "" : ` and call ${owner}`}. If it is something else, call again with a name that can't be mistaken for it (or put it on the creature's sheet: a name there is always taken).` };
 }
@@ -86,7 +88,7 @@ function lines(j: Js, prefix = ""): string[] {
 /** help for topic: a tool's reference (input: only that input's line), or one of topics; "names" is every tool's known names */
 export function helpText(docs: Record<string, ToolDoc>, topics: Record<string, string>, topic: string, input?: string): { text: string } | { error: string } {
   const t = key(topic).replace(/ /g, "_"), all = { ...topics, names: `The names each tool knows (a name here brings its own numbers: give nothing the tool fixes).\n${Object.entries(KNOWN).map(([k, v]) => `${k}: ${v.join(", ")}.`).join("\n")}` };
-  const doc = docs[t], text = all[t as keyof typeof all];
+  const doc = ownRow(docs, t), text = ownRow(all as Record<string, string>, t); // (C25) "constructor" is no topic
   if (!doc && text === undefined) return { error: `No help topic "${topic}". Topics: ${Object.keys(docs).join(", ")} (each tool), ${Object.keys(all).join(", ")}.` };
   if (!doc) return input ? { error: `input narrows a tool's help: "${topic}" is a topic, so leave input out.` } : { text: text! };
   const js = doc.schema as Js, every = lines(js);

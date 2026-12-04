@@ -4,7 +4,7 @@
 // Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { CASTS, castPlain, dispel, dispelChecks } from "./cast.ts";
-import { cantAct, has, title } from "./conditions.ts";
+import { cantAct, has, ownRow, title } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { bearing, entry } from "./lasting.ts";
@@ -77,7 +77,7 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
     const ended = dm ? dispel(s, c, target!, slot, c.spellAbility ?? input.ability, rng) : "";
     return { scene: s, result: { who: c.name, action: cast.name, text: `${c.name} uses ${cast.how}: ${cast.name}.${cast.text}${ended}` } };
   }
-  const granted = feature ? GRANTS[feature.toLowerCase()] : undefined;
+  const granted = feature ? ownRow(GRANTS, feature.toLowerCase()) : undefined;
   if (granted && action !== "Bonus Action" && action !== "Reaction" && !granted.includes(action)) return { error: `${feature} lets only ${granted.join(" or ")} be taken as a Bonus Action (and Hide, through hide).` };
   const fast = feature?.toLowerCase() === "fast hands" && action === "Utilize", rolls = !casts && input.skill?.trim() && action !== "Help" ? (fast ? (["dex", ["Sleight of Hand"]] as [Ability, string[]]) : ROLLS[action]) : undefined;
   const skill = rolls?.[1].find((k) => k.toLowerCase() === input.skill!.trim().toLowerCase());

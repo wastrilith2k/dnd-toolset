@@ -65,6 +65,7 @@ test("Second Wind, Wholeness of Body, Lay on Hands and the like heal only their 
   no(await p.call("heal", { by: "Aria", source: "Tireless", targets: ["Aria"] }), /no Tireless/);
   const w = play(startTurn(exampleScene(), "wolf", seeded(1)));
   no(await w.call("heal", { by: "Dire Wolf", source: "Lay on Hands", targets: ["Dire Wolf"], amount: 5 }), /no Lay on Hands/);
+  p.m.scene.combatants[1]!.hp = 10;
   ok(await p.call("heal", { by: "Aria", source: "Lay on Hands", targets: ["Dire Wolf"], amount: 5 })); // the Paladin's own
   const f = play(startTurn(pc({ levels: { fighter: 5 }, hp: 10 }), "aria", seeded(1)));
   ok(await f.call("heal", { by: "Aria", source: "Second Wind", targets: ["Aria"] }));
