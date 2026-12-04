@@ -126,7 +126,8 @@ test("a Healer's Kit is a Utilize action Haste's extra one takes; roll takes d6;
   assert.equal((await play(s).call("check", { who: "Tomas", ability: "wis", stabilize: "Orc", kit: true })).error, undefined);
   assert.equal((await play(fight()).call("roll", { dice: "d6" })).error, undefined);
   const tools = dndTools(() => memory(fight()).session);
-  const told = JSON.stringify(tools.effect.inputSchema.toJSONSchema());
+  // (C24) the effect names moved from the schema that is sent to the tool's help
+  const told = JSON.stringify(tools.effect.inputSchema.toJSONSchema()) + ((await tools.help.execute({ topic: "effect" }, undefined as never)) as { text: string }).text;
   for (const name of ["See Invisibility", "Resistance", "Reduce", "Power Word Stun"]) assert.match(told, new RegExp(name));
 });
 

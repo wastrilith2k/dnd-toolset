@@ -25,6 +25,16 @@ const TOTAL = 110;
 /** the spells the player readies (C18): any caster's, then the Wizard's own spell attacks */
 const READY = ["Dispel Magic", "Dimension Door", "Fireball", "Hold Person", "Web", "Cure Wounds", "Mirror Image", "Magic Missile", "Fire Bolt", "Guiding Bolt", "Vampiric Touch"];
 
+/** (C24) the two tools that only read, played on fixed steps so the player's random stream (and so every fight's other moves) stays as it
+ * was: status (everyone, or two creatures in detail) and help (each tool and topic in turn, one input now and then) */
+const HELP_TOPICS = ["attack", "save", "effect", "heal", "act", "check", "damage", "react", "smite", "mark", "turn", "status", "help", "economy", "free", "names", "rest", "focus", "wild_shape", "grapple"];
+export function reader(step: number, scene: Scene): Move | undefined {
+  const n = Math.floor(step / 53);
+  if (step % 53 === 20) return { tool: "status", input: n % 2 ? { who: scene.combatants.slice(n % 3, (n % 3) + 2).map((c) => c.name) } : {} };
+  if (step % 53 === 40) return { tool: "help", input: { topic: HELP_TOPICS[n % HELP_TOPICS.length]!, ...(HELP_TOPICS[n % HELP_TOPICS.length] === "attack" ? { input: "hold" } : {}) } };
+  return undefined;
+}
+
 export function mover(random: () => number) {
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!;
   const chance = (p: number) => random() < p;

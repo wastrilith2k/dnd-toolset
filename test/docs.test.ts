@@ -7,13 +7,16 @@ import { HEALS } from "../src/heal.ts";
 import { EFFECTS } from "../src/lasting.ts";
 import { SMITES } from "../src/smite.ts";
 import { SAVE_SPELLS } from "../src/spells.ts";
-import { dndTools } from "../src/tools.ts";
+import { TOOL_REFERENCE, dndTools } from "../src/tools.ts";
+import { helpText } from "../src/help.ts";
 import { memory, scene } from "./helpers.ts";
 
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
 const tools = dndTools(() => memory(scene()).session);
-/** all a model reads about a tool: its description and its inputs' */
-const told = (name: keyof typeof tools) => `${tools[name].description} ${JSON.stringify(tools[name].inputSchema.toJSONSchema())}`;
+/** what a model is sent about a tool on every request: its description and its inputs' */
+const sent = (name: keyof typeof tools) => `${tools[name].description} ${JSON.stringify(tools[name].inputSchema.toJSONSchema())}`;
+/** (C24) all a model can read about a tool: what it is sent, and the tool's help (the names a tool knows moved there; test/c24-help.test.ts) */
+const told = (name: keyof typeof tools) => { const h = helpText(TOOL_REFERENCE, {}, name); return `${sent(name)} ${"text" in h ? h.text : ""}`; };
 
 test("README's index names every tool", () => {
   const index = readme.split("In detail:")[0]!;
@@ -40,7 +43,7 @@ test("every tool says an error changed nothing, and exactly those that spend par
 });
 
 test("the model is told to give a level for a leveled spell the tools don't know", () => {
-  for (const k of ["attack", "save"] as const) assert.match(told(k), /no slot is spent/, k);
+  for (const k of ["attack", "save"] as const) assert.match(sent(k), /no slot is spent/, k); // (C24) in what is always sent, not only in help
 });
 
 test("README holds none of the claims that stopped being true", () => {

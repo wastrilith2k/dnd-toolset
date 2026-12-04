@@ -1,5 +1,7 @@
 // The rules as LLM tools, in the AI SDK's shape ({ description, inputSchema, execute }): the AI SDK takes them as they are, a Mastra Agent
 // takes them too, and Mastra's createTool takes the same fields (wrap them there when execute needs Mastra's requestContext).
+// (C24) The schemas and descriptions written in this file are the reference: the help tool's text (TOOL_REFERENCE). What a model is sent is
+// the same schema with brief.ts's short lines (same inputs, same checks), so a rule detail goes here and a "when to use it" line goes there.
 import { z } from "zod";
 import { resolveAttack } from "./attack.ts";
 import type { Rng } from "./dice.ts";
@@ -34,6 +36,10 @@ import { NOT_SHEET } from "./sheet.ts";
 import { CONDITIONS, DAMAGE_TYPES } from "./names.ts";
 import { checkScene } from "./traits.ts";
 import { statusText, summarize } from "./status.ts";
+import { BRIEF, slim } from "./brief.ts";
+import { helpText, nearName } from "./help.ts";
+import type { ToolDoc } from "./help.ts";
+import { find } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** where a tool call's Scene comes from and goes back to: the app's storage for this call (its user, its encounter) */
@@ -54,7 +60,8 @@ const TURN_COSTS = "On a tracked turn (the turn tool) the tool counts the creatu
 const slot = z.number().int().min(1).max(9);
 const surge = z.boolean().optional().describe("true: Action Surge pays for this action, after the turn's Attack action or another (once a turn)");
 // (C23b) a string names what pays (freecast.ts); bind turns it into scene.freeCast before the handler runs, so a handler sees a boolean or nothing
-const free = (z.union([z.boolean(), z.string().min(1).max(40)]).optional() as unknown as z.ZodOptional<z.ZodBoolean>).describe("A name: what pays for this casting instead of a slot, checked and spent by the tool, the casting's action still taken: \"Ritual\" (a spell with the Ritual tag, out of a fight), \"Spell Scroll\" (the tool sets the scroll's own DC), \"Divine Intervention\", \"Natural Recovery\", or an entry in the caster's uses (a stat block's \"Divine Aid\" 2/Day). Never a way past a refusal for an action, a Bonus Action or a slot. true: nothing pays here (a wand or other item the scene doesn't track, a ritual, a trait that casts at will like Armor of Shadows): no slot and no listed use is spent. Off the caster's turn it also says nothing of its turn pays (a spell cast earlier that acts again). For Paladin's Smite, Favored Enemy or a monster's X/Day listed in uses, leave free out: the tool spends the use");
+const FREE_TEXT = "A name: what pays for this casting instead of a slot, checked and spent by the tool, the casting's action still taken: \"Ritual\" (a spell with the Ritual tag, out of a fight), \"Spell Scroll\" (the tool sets the scroll's own DC), \"Divine Intervention\", \"Natural Recovery\", or an entry in the caster's uses (a stat block's \"Divine Aid\" 2/Day). Never a way past a refusal for an action, a Bonus Action or a slot. true: nothing pays here (a wand or other item the scene doesn't track, a ritual, a trait that casts at will like Armor of Shadows): no slot and no listed use is spent. Off the caster's turn it also says nothing of its turn pays (a spell cast earlier that acts again). For Paladin's Smite, Favored Enemy or a monster's X/Day listed in uses, leave free out: the tool spends the use";
+const free = (z.union([z.boolean(), z.string().min(1).max(40)]).optional() as unknown as z.ZodOptional<z.ZodBoolean>).describe(FREE_TEXT);
 const meta = (options: string) => z.array(z.string()).optional()
   .describe(`The caster's Sorcerer Metamagic on this spell (by is the caster): ${options}. The tool checks they know it, spends the Sorcery Points, and applies it. One option per spell; Empowered and Seeking can join another. Extended: only a spell lasting 1 minute or longer. Quickened: only a casting time of an action, and no other level 1+ spell that turn`);
 const transmute = z.string().optional().describe("With the transmuted option: the new damage type (acid, cold, fire, lightning, poison or thunder)");
@@ -579,21 +586,46 @@ const STATUS =
   "Read the scene's state, changing nothing: the round and order, whose turn it is, whether the turn is tracked and what of it is spent (action, attacks, Bonus Action, the one spell slot), a held hit waiting for react, readied spells, and for each creature its HP, temporary HP, AC, conditions, Exhaustion, death saves, concentration, spell slots, uses and pools, the effects on it and its Reaction. " +
   "It also lists what the tools do not count or check for a creature because its sheet lacks the field (no slots: a casting spends nothing): keep those yourself. Call it when you are unsure of the state instead of guessing or recounting from memory. An {error} changed nothing.";
 
+const helpInput = z.strictObject({
+  topic: z.string().min(1).max(40).describe('A tool\'s name ("attack", "save"): its full reference, every rule it applies and every input. Or a topic: "economy" (what a turn has and what each tool counts), "free" (what can pay for a casting instead of a slot), "names" (every spell, feature and item each tool knows by name)'),
+  input: z.string().min(1).max(40).optional().describe('With a tool\'s name: only this input\'s reference ("hold")'),
+});
+const HELP =
+  "The reference for the tools: what each computes and applies, every input in full, and every name it knows. The tool descriptions you are sent are short on purpose; the rules detail is here. " +
+  "Call it with a tool's name before you use a tool or an input you are unsure of, and when a refusal isn't clear (input narrows it to one input). Topics besides the tools: economy, free, names. It reads nothing and changes nothing. An {error} changed nothing.";
+const ECONOMY = TURN_COSTS + "A creature's Attack action has one attack unless its sheet's attacksPerAction gives more (Extra Attack, Multiattack). extraAction: true is Action Surge (once a turn; its action can't be the Magic action). " +
+  "legendaryAction: true spends one of a creature's legendary actions at the end of another creature's turn. A turn is tracked once the turn tool starts it: before that nothing of a turn is counted. The status tool says whose turn it is and what of it is spent.";
+
+/** the reference for each tool: [its full description, its input schema with every input's full line] (help's text; brief.ts holds what is sent) */
+const FULL = {
+  status: [STATUS, statusInput], help: [HELP, helpInput], attack: [ATTACK, attackInput], restore: [RESTORE, restoreInput], roll: [ROLL, rollInput], regain: [REGAIN, regainInput], act: [ACT, actInput],
+  react: [REACT, reactInput], mark: [MARK, markInput], font_of_magic: [FONT, fontInput], smite: [SMITE, smiteInput], save: [SAVE, saveInput], effect: [EFFECT, effectInput], end: [END, endInput],
+  turn: [TURN, turnInput], death_save: [DEATH_SAVE, deathInput], check: [CHECK, checkInput], inspire: [INSPIRE, inspireInput], initiative: [INITIATIVE, initiativeInput], damage: [DAMAGE, damageInput],
+  condition: [CONDITION, conditionInput], heal: [HEAL, healInput], grapple: [GRAPPLE, grappleInput], rest: [REST, restInput], hide: [HIDE, hideInput], wild_shape: [WILD, wildInput], focus: [FOCUS, focusInput],
+  shove: [SHOVE, shoveInput],
+} as const;
+/** each tool's reference text, as the help tool gives it: the full description and the JSON Schema with every input's full line */
+export const TOOL_REFERENCE: Record<string, ToolDoc> = Object.fromEntries(Object.entries(FULL).map(([k, [description, schema]]) => [k, { description, schema: z.toJSONSchema(schema) }]));
+const TOPICS = { economy: ECONOMY, free: `free, on a call that casts a spell. ${FREE_TEXT}.` };
+/** what is sent for name: the reference schema's shape with brief.ts's lines */
+const sent = <S extends z.ZodType>(name: keyof typeof FULL, schema: S): { description: string; inputSchema: S } => ({ description: BRIEF[name]!.description, inputSchema: slim(schema, BRIEF[name]!.inputs) });
+
 /** why input isn't tool's: the keys it doesn't take (with those it does), then anything else the schema refuses */
 function refusal(tool: string, schema: z.ZodType, e: z.ZodError): string {
   const extra = e.issues.flatMap((i) => (i.code === "unrecognized_keys" ? i.keys.map((k) => [...i.path, k].join(".")) : []));
   const wrong = e.issues.filter((i) => i.code !== "unrecognized_keys").map((i) => `${i.path.join(".") || "input"}: ${i.message}`);
   const takes = schema instanceof z.ZodObject ? Object.keys(schema.shape).join(", ") : "";
   return [extra.length ? `${tool} doesn't take ${extra.map((k) => `"${k}"`).join(", ")}: nothing was done (an unknown input is never ignored). It takes: ${takes}.` : "",
-    wrong.length ? `${tool}'s input is wrong (${wrong.join("; ")}): nothing was done.` : ""].filter(Boolean).join(" ");
+    wrong.length ? `${tool}'s input is wrong (${wrong.join("; ")}): nothing was done.` : "", `help with topic "${tool}" explains each input.`].filter(Boolean).join(" ");
 }
 
 /** the tools, each loading its Scene from getSession(ctx), where ctx is execute's second argument (Mastra's context with requestContext,
  * or the AI SDK's call options: v7's context, v6's experimental_context). An {error} result is never saved. execute parses its input with the
  * (strict) schema itself, so an unknown key is an {error} whether or not the framework validated; a result carries sceneNotes when the scene
- * has a trait that looks misspelled (traits.ts checkScene) */
+ * has a trait that looks misspelled (traits.ts checkScene). (C24) description and inputSchema are the short ones (brief.ts); status and
+ * help only read */
 export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<Session>) {
-  const bind = <S extends z.ZodType, R>(name: string, description: string, inputSchema: S, run: (input: z.infer<S>, scene: Scene, rng: Rng) => Outcome<R>) => ({
+  const bind = <S extends z.ZodType, R>(name: keyof typeof FULL, _reference: string, full: S, run: (input: z.infer<S>, scene: Scene, rng: Rng) => Outcome<R>) => { const { description, inputSchema } = sent(name, full); return {
     description,
     inputSchema,
     execute: async (input: z.infer<S>, ctx: C): Promise<(R & { sceneNotes?: string[] }) | { error: string }> => {
@@ -610,28 +642,29 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
       const notes = checkScene(out.scene);
       return notes.length ? { ...out.result, sceneNotes: notes } : (out.result as R & { sceneNotes?: string[] });
     },
-  });
+  }; };
   /** (C24) a tool that only reads: the scene is loaded and never saved */
-  const read = <S extends z.ZodType>(name: string, description: string, inputSchema: S, run: (input: z.infer<S>, scene: Scene) => { text: string } | { error: string }) => ({
+  const read = <S extends z.ZodType>(name: keyof typeof FULL, full: S, run: (input: z.infer<S>, ctx: C) => { text: string } | { error: string } | Promise<{ text: string } | { error: string }>) => { const { description, inputSchema } = sent(name, full); return {
     description, inputSchema,
     execute: async (input: z.infer<S>, ctx: C): Promise<{ text: string } | { error: string }> => {
       const parsed = inputSchema.safeParse(input);
-      if (!parsed.success) return { error: refusal(name, inputSchema, parsed.error) };
-      return run(parsed.data, await (await getSession(ctx)).load());
+      return parsed.success ? run(parsed.data, ctx) : { error: refusal(name, inputSchema, parsed.error) };
     },
-  });
+  }; };
   return {
-    status: read("status", STATUS, statusInput, (i, s) => { const st = summarize(s, i.who); return "error" in st ? st : { text: statusText(st, !!i.who?.length) }; }),
+    status: read("status", statusInput, async (i, ctx) => { const st = summarize(await (await getSession(ctx)).load(), i.who); return "error" in st ? st : { text: statusText(st, !!i.who?.length) }; }),
+    // (C24) the reference, on demand: it loads no scene
+    help: read("help", helpInput, (i) => helpText(TOOL_REFERENCE, TOPICS, i.topic, i.input)),
     attack: bind("attack", ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
     restore: bind("restore", RESTORE, restoreInput, (i, s, rng) => resolveRestore(s, i, rng)),
     roll: bind("roll", ROLL, rollInput, (i, s, rng) => resolveRoll(s, i, rng)),
     regain: bind("regain", REGAIN, regainInput, (i, s, rng) => resolveRegain(s, i, rng)),
-    act: bind("act", ACT, actInput, (i, s, rng) => resolveAct(s, i, rng)),
+    act: bind("act", ACT, actInput, (i, s, rng) => nearName("act", i.spell, find(s, i.who)) ?? resolveAct(s, i, rng)),
     react: bind("react", REACT, reactInput, (i, s, rng) => resolveReaction(s, i, rng)),
     mark: bind("mark", MARK, markInput, (i, s, rng) => placeMark(s, { ...i, by: i.caster }, rng)),
     font_of_magic: bind("font_of_magic", FONT, fontInput, (i, s) => resolveFontOfMagic(s, i)),
     smite: bind("smite", SMITE, smiteInput, (i, s, rng) => resolveSmite(s, i, rng)),
-    save: bind("save", SAVE, saveInput, (i, s, rng) => resolveSave(s, i, rng)),
+    save: bind("save", SAVE, saveInput, (i, s, rng) => nearName("save", i.source, i.by ? find(s, i.by) : undefined) ?? resolveSave(s, i, rng)),
     effect: bind("effect", EFFECT, effectInput, (i, s, rng) => resolveEffect(s, i, rng)),
     end: bind("end", END, endInput, (i, s) => resolveEnd(s, i)),
     turn: bind("turn", TURN, turnInput, (i, s, rng) => nextTurn(s, i.actor, rng)),
@@ -639,7 +672,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     check: bind("check", CHECK, checkInput, (i, s, rng) => checkTool(s, i, rng)),
     inspire: bind("inspire", INSPIRE, inspireInput, (i, s) => resolveInspire(s, i)),
     initiative: bind("initiative", INITIATIVE, initiativeInput, (i, s, rng) => resolveInitiative(s, i, rng)),
-    damage: bind("damage", DAMAGE, damageInput, (i, s, rng) => resolveDamage(s, i, rng)),
+    damage: bind("damage", DAMAGE, damageInput, (i, s, rng) => nearName("damage", i.source, i.by ? find(s, i.by) : undefined) ?? resolveDamage(s, i, rng)),
     condition: bind("condition", CONDITION, conditionInput, (i, s) => resolveCondition(s, i)),
     heal: bind("heal", HEAL, healInput, (i, s, rng) => resolveHeal(s, i, rng)),
     grapple: bind("grapple", GRAPPLE, grappleInput, (i, s, rng) => resolveGrapple(s, i, rng)),

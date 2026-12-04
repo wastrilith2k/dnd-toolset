@@ -7,7 +7,7 @@ import { dndTools } from "../src/tools.ts";
 import { nextTurn } from "../src/turns.ts";
 import type { Outcome, Scene } from "../src/types.ts";
 import { broken, slotsLeft } from "./invariants.ts";
-import { mover } from "./moves.ts";
+import { mover, reader } from "./moves.ts";
 import type { Move } from "./moves.ts";
 import { pathsOf } from "./paths.ts";
 import { table } from "./party.ts";
@@ -39,7 +39,7 @@ async function play(seed: number, steps: number): Promise<Fight> {
   let turnOf = "", spent = new Map<string, number>();
   for (let step = 0; step < steps; step++) {
     handed = [];
-    const scene = read(), move = next(scene), before = kept, was = saves, name = move.tool;
+    const scene = read(), move = reader(step, scene) ?? next(scene), before = kept, was = saves, name = move.tool;
     const fail = (...problems: string[]): Fight => ({ failure: { seed, step, move, problems }, succeeded, paths, refused, log });
     const key = `${scene.round}:${scene.turn?.actor}`;
     if (key !== turnOf) { turnOf = key; spent = new Map(); }
@@ -67,6 +67,8 @@ async function play(seed: number, steps: number): Promise<Fight> {
       continue;
     }
     succeeded[name] = (succeeded[name] ?? 0) + 1;
+    // C24: status and help only read: nothing is saved, and the scene is as it was
+    if ((name === "status" || name === "help") && (saves !== was || kept !== before)) return fail(`${name} saved or changed the scene: it only reads`);
     if (typeof text !== "string" || !text.trim() || /undefined|NaN|\[object/.test(text)) return fail(`bad text: ${String(text)}`);
     const after = read(), problems = broken(after);
     if (scene.pending && !after.pending && name !== "react") problems.push(`a held hit vanished in a ${name} call: only react lands one`);

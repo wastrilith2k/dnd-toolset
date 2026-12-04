@@ -33,7 +33,7 @@ test("generateText runs attack from a model's tool call", async () => {
 test("every tool's input schema converts to JSON Schema (what a provider receives), an object with described properties", async () => {
   const { z } = await import("zod");
   const tools = dndTools(() => memory(scene()).session);
-  assert.deepEqual(Object.keys(tools).sort(), ["act", "attack", "check", "condition", "damage", "death_save", "effect", "end", "focus", "font_of_magic", "grapple", "heal", "hide", "initiative", "inspire", "mark", "react", "regain", "rest", "restore", "roll", "save", "shove", "smite", "turn", "wild_shape"].sort());
+  assert.deepEqual(Object.keys(tools).sort(), ["act", "attack", "check", "condition", "damage", "death_save", "effect", "end", "focus", "font_of_magic", "grapple", "heal", "help", "hide", "initiative", "inspire", "mark", "react", "regain", "rest", "restore", "roll", "save", "shove", "smite", "status", "turn", "wild_shape"].sort()); // (C24) help and status
   for (const [name, t] of Object.entries(tools)) {
     const js = z.toJSONSchema(t.inputSchema) as { type: string; properties: Record<string, { description?: string }> };
     assert.equal(js.type, "object", name);
