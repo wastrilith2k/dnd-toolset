@@ -10,7 +10,7 @@ export const TRAITS = [
   // (C23b)
   "Abjure Foes", "Aura of Courage", "Aura of Devotion", "Blessed Healer", "Boon of the Night Spirit", "Divine Intervention", "Divine Strike", "Escape the Horde", "Fast Hands", "Fiendish Vigor", "Fire's Burn", "Frenzy",
   "Frost's Chill", "Gift of the Protectors", "Gnomish Cunning", "Heroic Warrior", "Hill's Tumble", "Holy Nimbus", "Improved Blessed Strikes", "Improved Elemental Fury", "Land's Aid", "Large Form", "Lifedrinker",
-  "Mindless Rage", "Multiattack Defense", "Natural Recovery", "Nature's Sanctuary", "Nature's Veil", "Powerful Build", "Primal Strike", "Radiant Strikes", "Relentless Endurance", "Resourceful", "Sacred Weapon",
+  "Mindless Rage", "Multiattack Defense", "Natural Recovery", "Open Hand Technique", "Nature's Sanctuary", "Nature's Veil", "Powerful Build", "Primal Strike", "Radiant Strikes", "Relentless Endurance", "Resourceful", "Sacred Weapon",
   "Sculpt Spells", "Self-Restoration", "Smite of Protection", "Storm's Thunder", "Sunlight Sensitivity", "Superior Defense", "Superior Hunter's Prey",
   "Arcane Apotheosis", "Blindsight", "Bloodied Fury", "Boon of Combat Prowess", "Boon of Fate", "Boon of Irresistible Offense", "Boon of Spell Recall", "Brave", "Brutal Strike", "Countercharm",
   "Cunning Action", "Cutting Words", "Danger Sense", "Dark One's Own Luck", "Deflect Attacks", "Disciple of Life", "Disciplined Survivor", "Dwarven Resilience", "Eldritch Master", "Elemental Affinity", "Empowered Evocation",

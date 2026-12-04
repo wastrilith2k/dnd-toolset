@@ -196,6 +196,22 @@ export const PATHS: Record<string, Seen> = {
   "a feature's healing computed from the sheet": (c) => c.tool === "heal" && c.input.source === "Second Wind" && !c.input.dice && /1d10\+\d+ = /.test(c.text),
   "a stat block's hit rider": (c) => c.tool === "attack" && (c.after.lasting ?? []).some((l) => /'s (Bite|Slam)$/.test(l.name) && !(c.before.lasting ?? []).some((x) => x.name === l.name && x.on === l.on)),
   "a rider on a charge": says(/On the charge: /),
+  // C23b: by name, nothing typed
+  "a stat block's action by name": (c) => c.tool === "save" && c.input.source === "Frightful Presence" && !c.input.dc && !c.input.ability,
+  "a stat block's unsaved damage by name": (c) => c.tool === "damage" && c.input.source === "Fire Aura" && !c.input.damage,
+  "a gear check's fixed DC": (c) => c.tool === "check" && !!c.input.gear && !c.input.ability,
+  "bound by gear": (c) => c.tool === "check" && / is bound with the /.test(c.text),
+  "an Influence check by attitude": (c) => c.tool === "check" && !!c.input.influence && /Intelligence score/.test(c.text),
+  "Search or Study rolls its check": (c) => c.tool === "act" && !!c.input.skill && /yours to judge/.test(c.text),
+  "a hazard's save by name": (c) => c.tool === "save" && ["Caltrops", "Ball Bearings", "Hunting Trap", "Serpent Venom", "Malnutrition"].includes(String(c.input.source)) && !c.input.dc,
+  "Giant Ancestry's damage, a use spent": (c) => c.tool === "damage" && c.input.source === "Fire's Burn" && /1d10 = /.test(c.text),
+  "a strike by trait": says(/(Radiant Strikes|Primal Strike) \dd8 = /),
+  "a strike's type chosen": (c) => c.tool === "attack" && !!c.input.strikeType && /Primal Strike \dd8 = /.test(c.text),
+  "Basic Poison on a hit": says(/Basic Poison 1d4 = /),
+  "Heroic Warrior at a turn's start": says(/Heroic Warrior: /),
+  "cast from a Spell Scroll": says(/cast from a Spell Scroll/),
+  "Open Hand Technique after a hit": (c) => /^Open Hand Technique/.test(String(c.input.source)) || (c.tool === "effect" && c.input.name === "Addle"),
+  "dropped Prone": (c) => c.tool === "condition" && c.input.source === "Dropping Prone",
   "an item's own DC, not the sheet's": (c) => c.tool === "save" && !!c.input.notSheet && /own, not \w+'s sheet's \d+/.test(c.text),
 };
 

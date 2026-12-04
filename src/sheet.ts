@@ -34,9 +34,10 @@ export function sheetMod(by: Combatant | undefined, typed?: number, not?: NotShe
 /** by's level for what: its sheet's; a typed one that differs is refused, and one is used only when the sheet has none.
  * ponytail: one level for every class's features (a multiclass character's Rage reads its character level, as Brutal Strike, Indomitable and
  * Deflect Attacks do); per-class levels on the sheet when an app maps a multiclass character */
-export function sheetLevel(by: Combatant, typed: number | undefined, what: string): { level?: number } | { error: string } {
-  if (by.level !== undefined && typed !== undefined && typed !== by.level) return { error: `${by.name} is level ${by.level} on its sheet: ${what} can't be at level ${typed}. Leave level out.` };
-  return { level: by.level ?? typed };
+export function sheetLevel(by: Combatant, typed: number | undefined, what: string, cls?: string): { level?: number } | { error: string } {
+  const own = cls ? by.levels?.[cls] ?? by.level : by.level; // (C23b) a class feature: its class's level when the sheet lists levels
+  if (own !== undefined && typed !== undefined && typed !== own) return { error: `${by.name} is level ${own} on its sheet: ${what} can't be at level ${typed}. Leave level out.` };
+  return { level: own ?? typed };
 }
 
 /** (C23b) by's level in cls ("fighter"): its sheet's levels entry, else its character level (a single-class sheet lists only level) */

@@ -4,6 +4,7 @@
 // of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { has } from "./conditions.ts";
 import { takeMagic } from "./economy.ts";
+import { openHand } from "./hazards.ts";
 import { DAMAGE_TYPES } from "./names.ts";
 import { spendUse } from "./uses.ts";
 import type { Def } from "./lasting.ts";
@@ -69,6 +70,12 @@ export const FEATURE_EFFECTS: Record<string, Def> = {
   // "As a Bonus Action, you can use a vial of Basic Poison to coat one weapon or up to three pieces of ammunition ... retains potency for 1
   // minute or until its damage is dealt" (the attack tool adds it: strikes.ts)
   "basic poison": { name: "Basic Poison", level: 0, bonus: true, targets: "self", left: 9, pre: () => ({ text: "Its next hit that deals Piercing or Slashing damage adds 1d4 Poison, and the poison is spent." }) },
+  // Open Hand Technique, Addle: "The target can't make Opportunity Attacks until the start of its next turn." ponytail: it lasts to the start
+  // of the Monk's next turn (an effect counts on its maker's turns), a little longer: end it at the target's turn if it matters
+  "addle": { name: "Addle", level: 0, trait: "Open Hand Technique", targets: 1, left: 0, also: { noOA: true }, pre: (s, by, ons, input) => {
+    const paid = openHand(s, by, { targets: ons.map((o) => o.id) });
+    return paid && "error" in paid ? paid : ons[0] === by && !input.targets?.length ? { error: "Addle is on the creature the Flurry of Blows strike hit: name it in targets." } : { text: "It can't make Opportunity Attacks." };
+  } },
   // "As a Bonus Action, you can drink a vial of Antitoxin to gain Advantage on saving throws to avoid or end the Poisoned condition for 1 hour"
   "antitoxin": { name: "Antitoxin", level: 0, bonus: true, targets: "self", left: 599, mods: { advVs: ["poisoned"] } },
   // "Sunlight Sensitivity. While in sunlight, the [creature] has Disadvantage on ability checks and attack rolls"

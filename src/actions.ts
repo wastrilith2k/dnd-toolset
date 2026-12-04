@@ -22,7 +22,7 @@ export const statAction = (by: Combatant | undefined, source: string | undefined
 /** by lists source as a Recharge part or a stat action: never a spell of the same name (a Giant Spider's Web) */
 export const notSpell = (by: Combatant | undefined, source: string | undefined) => !!statAction(by, source) || !!by?.recharge?.some((r) => key(r.name) === key(source));
 
-export type Pay = (s: Scene, by: Combatant | undefined, o: { extraAction?: boolean; free?: boolean; legendaryAction?: boolean }) => { error: string } | { text: string } | undefined;
+export type Pay = (s: Scene, by: Combatant | undefined, o: { extraAction?: boolean; free?: boolean; legendaryAction?: boolean; targets?: string[] }) => { error: string } | { text: string } | undefined;
 
 /** what the action is checked against before anything is spent: typed dice, its size limit, the condition it needs */
 export function actionRefused(a: StatAction, by: Combatant, ons: (Combatant | undefined)[], typed: { damage?: Damage[]; escape?: number; level?: number; spell?: boolean }): { error: string } | undefined {

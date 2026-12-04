@@ -5,6 +5,7 @@
 import { takeMagic } from "./economy.ts";
 import { classLevel, sheetMod } from "./sheet.ts";
 import { spendUse } from "./uses.ts";
+import { find } from "./scene.ts";
 import type { Pay } from "./actions.ts";
 import type { FeatureHeal, FeatureSave } from "./fixed.ts";
 import type { Combatant } from "./types.ts";
@@ -41,6 +42,13 @@ const lifedrinker: Pay = (s, by) => {
   return { text: ` A d${die.die} Hit Point Die expended (${die.left} left).` };
 };
 
+/** Open Hand Technique: "Whenever you hit a creature with an attack granted by your Flurry of Blows, you can impose one of the following
+ * effects on that target". ponytail: it follows any Unarmed Strike hit of the Monk's turn (turn.fist), and one effect a hit is the table's to
+ * keep; a per-hit count on the Turn if a table abuses it */
+export const openHand: Pay = (s, by, o) => {
+  const on = o.targets?.length === 1 ? find(s, o.targets[0]!) : undefined;
+  return s.turn?.actor === by!.id && on && s.turn.fist === on.id ? undefined : { error: `Open Hand Technique follows a hit with a Flurry of Blows strike on ${by!.name}'s turn: its Unarmed Strike hasn't just hit ${on?.name ?? "that one creature"}.` };
+};
 const poison = (name: string, dc: number, more: Partial<FeatureSave>): FeatureSave => ({ name, ability: "con", dc, types: ["poison"], ...more });
 const con = ["Poisoned"];
 export const MORE_SAVES: Record<string, FeatureSave> = {
@@ -48,6 +56,8 @@ export const MORE_SAVES: Record<string, FeatureSave> = {
     note: "While Frightened this way, a target can do only one of these on its turns: move, take an action, or take a Bonus Action (the table holds it to that)." },
   "land's aid": { name: "Land's Aid", ability: "con", dc: "spell", trait: "Land's Aid", types: ["necrotic"], dice: aid, shape: /^[2-4]d6$/, says: "2d6 (3d6 at Druid level 10, 4d6 at 14)", needs: "wild or level", pay: landsAid("save"),
     note: "Name the creatures of the Druid's choice in the 10-foot-radius Sphere; one creature there regains as much: heal (source: \"Land's Aid\")." },
+  "open hand technique: topple": { name: "Open Hand Technique: Topple", ability: "dex", dc: "wis", trait: "Open Hand Technique", conditions: ["Prone"], targets: 1, pay: openHand },
+  "open hand technique: push": { name: "Open Hand Technique: Push", ability: "str", dc: "wis", trait: "Open Hand Technique", targets: 1, pay: openHand, note: "On a failure the Monk can push it up to 15 feet away: the map's." },
   "caltrops": { name: "Caltrops", ability: "dex", dc: 15, fixed: "1", types: ["piercing"], half: false, note: "A creature that fails has its Speed reduced to 0 until the start of its next turn (the first time it enters the area each turn)." },
   "ball bearings": { name: "Ball Bearings", ability: "dex", dc: 10, conditions: ["Prone"], note: "The first time a creature enters the area each turn." },
   "hunting trap": { name: "Hunting Trap", ability: "dex", dc: 13, fixed: "1d4", types: ["piercing"], half: false, targets: 1,

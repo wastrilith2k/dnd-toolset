@@ -41,7 +41,7 @@ export function once(by: Combatant, name: string): { error: string } | { text: s
 export function freeCast(s: Scene, by: Combatant, what: string, level: number, lowest?: number): { error: string } | { text: string } {
   const name = s.freeCast!.trim(), k = key(name);
   delete s.freeCast;
-  if (level < 1) return { error: `free: "${name}" pays for a spell of level 1 or higher: ${what} is cast as a cantrip, which nothing pays for. Leave free out.` };
+  if (level < 1 && k !== SCROLL) return { error: `free: "${name}" pays for a spell of level 1 or higher: ${what} is cast as a cantrip, which nothing pays for. Leave free out.` };
   if (k === "ritual") {
     if (!RITUALS.includes(key(what))) return { error: `${what} has no Ritual tag: a ritual casting is for ${RITUALS.join(", ")}.` };
     if (lowest !== undefined && level !== lowest) return { error: `A ritual spends no slot, so ${what} is cast at its own level (${lowest}): leave level out.` };

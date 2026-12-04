@@ -21,6 +21,7 @@ import { BOND, rebond } from "./wards.ts";
 import { sheetDc, sheetLevel, sheetMod } from "./sheet.ts";
 import type { NotSheet } from "./sheet.ts";
 import { FEATURE_EFFECTS, traitMods } from "./feature-effects.ts";
+import { scroll, scrolled } from "./freecast.ts";
 import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.ts";
 
 /** a curated effect. level: its lowest slot (0: a feature or an action, whose level input is its class level); save: the ability a target saves
@@ -361,11 +362,12 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
   // save), its spellcasting modifier (Heroism; Aura of Protection: its CHA), its level (Rage)
   const sheet: string[] = [], needsDc = !!known && (!!known.save || !!known.wards || !!known.repeatSave);
   if (typed.notSheet && typed.dc === undefined && typed.mod === undefined) return { error: `notSheet: "${typed.notSheet}" says a number isn't ${by.name}'s sheet's: give that dc or mod.` };
-  const dcx = typed.dc !== undefined || needsDc ? sheetDc(s, by, typed.dc, typed.notSheet) : { dc: undefined, note: "" };
+  const dcx = scrolled(s) && needsDc ? { dc: scroll(typed.level ?? known!.level).dc, note: "" } // (C23b) a Spell Scroll's own DC, by its spell's level
+    : typed.dc !== undefined || needsDc ? sheetDc(s, by, typed.dc, typed.notSheet) : { dc: undefined, note: "" };
   const cha = sheetMod(by).mod ?? by.checks?.cha; // Aura of Protection: the Paladin's CHA
   const modx = known?.temp ? sheetMod(by, typed.mod, typed.notSheet) : known?.name === "Aura of Protection"
     ? { mod: cha ?? typed.mod, note: cha !== undefined && typed.mod !== undefined && typed.mod !== cha ? `${by.name}'s CHA modifier is ${cha} on its sheet: the ${typed.mod} given is not used.` : "" } : { mod: typed.mod, note: "" };
-  const lvx = known?.rage ? sheetLevel(by, typed.level, "its Rage") : { level: typed.level };
+  const lvx = known?.rage ? sheetLevel(by, typed.level, "its Rage", "barbarian") : { level: typed.level };
   if ("error" in lvx) return lvx;
   sheet.push(...[dcx.note, modx.note].filter(Boolean));
   const input: EffectInput = { ...typed, dc: dcx.dc, mod: modx.mod, level: lvx.level };

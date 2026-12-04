@@ -11,6 +11,7 @@ import { restForms } from "./forms.ts";
 import { restUses } from "./uses.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 import { has } from "./conditions.ts";
+import { classLevel } from "./sheet.ts";
 
 /** kind: short or long; who: the creatures resting; spend (a Short Rest): Hit Point Dice a rester spends, count of them, of die's size ("d10"; left
  * out: the biggest it has left first) */
@@ -64,19 +65,23 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     const c = find(s, x.who);
     if (!c || !ons.includes(c)) return { error: `${c?.name ?? x.who} isn't resting: name it in who.` };
     if (input.kind !== "short") return { error: "Arcane Recovery is a Short Rest's (a Long Rest brings back every slot)." };
-    if (!c.arcane || !c.slots) return { error: `${c.name} has no Arcane Recovery in the scene (arcane, with slots).` };
-    if (c.arcane.used) return { error: `${c.name} has used Arcane Recovery: once between Long Rests.` };
-    const most = Math.ceil(c.arcane.level / 2), sum = x.levels.reduce((n, l) => n + l, 0);
+    // (C23b) Natural Recovery (the trait): "recover expended spell slots ... a combined level that is equal to or less than half your Druid
+    // level (round up), and none of the slots can be level 6 or higher", once a Long Rest (spent)
+    const druid = !c.arcane && has(c.traits, "natural recovery") ? c.wild?.level ?? classLevel(c, "druid") : undefined, what = druid !== undefined ? "Natural Recovery" : "Arcane Recovery";
+    const rec = c.arcane ?? (druid !== undefined ? { level: druid, used: has(c.spent, "natural recovery (slots)") } : undefined);
+    if (!rec || !c.slots) return { error: `${c.name} has no Arcane Recovery in the scene (arcane, with slots), nor Natural Recovery (the trait, with wild or level, and slots).` };
+    if (rec.used) return { error: `${c.name} has used ${what}: once between Long Rests.` };
+    const most = Math.ceil(rec.level / 2), sum = x.levels.reduce((n, l) => n + l, 0);
     if (!x.levels.length) return { error: "Name the slot levels Arcane Recovery brings back." };
     if (x.levels.some((l) => l >= 6)) return { error: "Arcane Recovery brings back no slot of level 6 or higher." };
-    if (sum > most) return { error: `Arcane Recovery brings back slot levels adding to at most ${most} for a level ${c.arcane.level} Wizard, not ${sum}.` };
+    if (sum > most) return { error: `Arcane Recovery brings back slot levels adding to at most ${most} for a level ${rec.level} ${druid !== undefined ? "Druid" : "Wizard"}, not ${sum}.` };
     for (const level of x.levels) {
       const slot = c.slots.find((y) => y.level === level && !y.pact && y.left < y.max);
       if (!slot) return { error: `${c.name} has no spent level ${level} slot to recover.` };
       slot.left += 1;
     }
-    c.arcane.used = true;
-    recovered.set(c, `Arcane Recovery: ${c.name} regains ${x.levels.map((l) => `a level ${l} slot`).join(" and ")}.`);
+    if (c.arcane) c.arcane.used = true; else c.spent = [...(c.spent ?? []), "Natural Recovery (slots)"];
+    recovered.set(c, `${what}: ${c.name} regains ${x.levels.map((l) => `a level ${l} slot`).join(" and ")}.`);
   }
   const rested: RestResult["rested"] = [];
   if (s.turn) delete s.turn.felled; // a rest is later than any drop: Hex can move

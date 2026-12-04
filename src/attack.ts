@@ -28,6 +28,7 @@ import { mirrored, sanctuary } from "./wards.ts";
 import { reactionsOf } from "./reactions.ts";
 import { foiled, strikes as strikeParts } from "./strikes.ts";
 import { classLevel } from "./sheet.ts";
+import { scroll, scrolled } from "./freecast.ts";
 
 /** Potent Cantrip (the trait): whether this attack is a damage cantrip that deals half on a miss */
 const potent = (by: Combatant, atk: Attack, level: number) => !!atk.spell && level === 0 && !!atk.damage.length && has(by.traits, "potent cantrip");
@@ -256,7 +257,8 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   if (upkeep !== undefined && input.level !== undefined && input.level !== upkeep) return { error: `${found.name} was cast at level ${upkeep}: its later attacks can't be at level ${input.level}.` };
   const cast = castAttack(found, by, input.level ?? upkeep); // a spell the table knows: its dice at the slot, its rays, its rider on a hit
   if ("error" in cast) return cast;
-  const atk = riderDice(found.spell ? { ...cast.atk, mastery: undefined } : cast.atk, on, input.charged); // a mastery is a weapon's: never Graze on a missed beam; (C22) a rider's other dice
+  const atk = riderDice(found.spell ? { ...cast.atk, mastery: undefined, ...(scrolled(s) ? { toHit: scroll(input.level ?? cast.def?.level ?? 0).toHit } : {}) } : cast.atk, // (C23b) a Spell Scroll's own attack bonus
+    on, input.charged); // a mastery is a weapon's: never Graze on a missed beam; (C22) a rider's other dice
   if (input.knockOut && (atk.ranged || (atk.spell && !entry(ATTACK_SPELLS, atk.name)?.melee))) return { error: `Knocking out is for a melee attack: ${atk.name} isn't one.` };
   const rage = atk.spell ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
   if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };

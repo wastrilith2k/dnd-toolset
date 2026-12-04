@@ -8,6 +8,7 @@ import { EFFECTS } from "../src/lasting.ts";
 import { BLOWS } from "../src/brutal.ts";
 import { METAMAGIC, TRANSMUTE } from "../src/metamagic.ts";
 import { REGAINS } from "../src/regain.ts";
+import { GEAR_CHECKS } from "../src/gearcheck.ts";
 import { SAVE_SPELLS } from "../src/spells.ts";
 import type { Combatant, Lasting, Scene } from "../src/types.ts";
 import { table } from "./party.ts";
@@ -258,6 +259,29 @@ export function mover(random: () => number) {
       // and the blow that kills a creature in a form that lasts at 0 temporary HP (it reverts when it dies)
       const lasting = formed.find((l) => !l.tempEnds);
       if (lasting && chance(0.06)) return { tool: "damage", input: { targets: [all.find((c) => c.id === lasting.on)!.name], damage: [{ dice: "60d6", type: "force" }] } }; }
+    // C23b: what the rules fix, by name: a stat block's action, gear and Influence checks, the actions that are a check, hazards and trait damage
+    { const tied = all.find((c) => c !== turn && c.conditions?.some((k) => ["Grappled", "Restrained", "Incapacitated"].includes(k)));
+      if (turn && tied && !s.turn!.attacks && !s.turn!.magic && !s.turn!.acted && chance(0.08)) return { tool: "check", input: { who: turn.name, gear: pick(["Rope: bind", "Chain: bind", "Manacles: bind"]), bound: tied.name } }; }
+    if (turn?.slots && !s.turn!.attacks && !s.turn!.magic && !s.turn!.acted && !s.turn!.slot && chance(0.04)) return { tool: "save", input: { source: pick(["Fireball", "Burning Hands"]), by: turn.name, targets: [other(turn).name], free: "Spell Scroll" } };
+    if (turn && has(turn, "Open Hand Technique") && s.turn!.fist && chance(0.3)) { const hit = all.find((c) => c.id === s.turn!.fist)!.name;
+      return chance(0.5) ? { tool: "save", input: { source: `Open Hand Technique: ${pick(["Topple", "Push"])}`, by: turn.name, targets: [hit] } } : { tool: "effect", input: { caster: turn.name, name: "Addle", targets: [hit] } }; }
+    if (chance(0.1)) {
+      const by = actor(), on = other(by).name, n = int(1, 12);
+      if (n === 1) return { tool: "save", input: { source: "Frightful Presence", by: "Troll", targets: targets() } };
+      if (n === 2) return { tool: "damage", input: { source: "Fire Aura", by: "Troll", targets: [on] } };
+      if (n === 3) { const gear = pick(GEAR_CHECKS); return { tool: "check", input: { who: by.name, gear, ...(/bind|Trap/.test(gear) && chance(0.9) ? { bound: on } : {}), ...maybe(0.1, "dc", () => int(5, 25)) } }; }
+      if (n === 4) return { tool: "check", input: { who: by.name, influence: on, skill: pick(["Persuasion", "Intimidation", "Deception", "Animal Handling", "Stealth"]), ...maybe(0.9, "attitude", () => pick(["friendly", "indifferent", "hostile"])) } };
+      if (n === 5) return { tool: "act", input: { who: by.name, action: pick(["Search", "Study"]), skill: pick(["Perception", "Insight", "Arcana", "Investigation"]) } };
+      if (n === 6) return { tool: "act", input: { who: by.name, action: "Ready" } };
+      if (n === 7) return { tool: "save", input: { source: pick(["Caltrops", "Ball Bearings", "Hunting Trap", "Serpent Venom", "Malnutrition"]), targets: [on], ...maybe(0.1, "dc", () => int(5, 20)) } };
+      if (n === 8) return { tool: "damage", input: { source: "Fire's Burn", by: chance(0.9) ? "Brann" : by.name, targets: [on] } };
+      if (n === 9) return { tool: "effect", input: { caster: by.name, name: pick(["Basic Poison", "Burning", "Suffocating", "Antitoxin"]), ...maybe(0.5, "targets", () => [by.name]) } };
+      if (n === 10) return { tool: "condition", input: { who: by.name, add: ["Prone"], source: "Dropping Prone" } };
+      if (n === 11) return { tool: "save", input: { source: pick(["Fireball", "Burning Hands"]), by: (turn?.slots ? turn : holding((c) => c.slots)).name, targets: [on], free: pick(["Spell Scroll", "Spell Scroll", "Ritual", "Divine Intervention"]) } };
+      if (n === 12) { const monk = bearer("Open Hand Technique"), hit = all.find((c) => c.id === s.turn?.fist) ?? other(monk);
+        return chance(0.5) ? { tool: "save", input: { source: `Open Hand Technique: ${pick(["Topple", "Push"])}`, by: monk.name, targets: [hit.name] } } : { tool: "effect", input: { caster: monk.name, name: "Addle", targets: [hit.name] } }; }
+    }
+    if (turn && has(turn, "Primal Strike") && turn.attacks?.length && chance(0.15)) return { tool: "attack", input: { attacker: turn.name, attack: turn.attacks[0]!.name, target: other(turn).name, strikeType: pick(["cold", "fire", "lightning", "thunder", "radiant"]) } };
     const roll = random() * TOTAL;
     let upTo = 0;
     const slice = (width: number) => (upTo += width) > roll;
