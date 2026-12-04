@@ -31,7 +31,7 @@ test("one save: d20 + the save bonus against the DC, a success at the DC", () =>
 test("Fireball on two: one damage roll for both, half on a success, each through its own defenses", () => {
   const s = saving();
   c(s, "orc").resist = ["fire"];
-  const r = ok(resolveSave(s, { targets: ["Goblin", "Orc"], ability: "dex", dc: 15, source: "Fireball", spell: true, damage: [{ dice: "8d6", type: "fire" }] },
+  const r = ok(resolveSave(s, { targets: ["Goblin", "Orc"], ability: "dex", dc: 15, source: "Fireball", spell: true }, // (C22) its 8d6 is the tool's: typed dice are refused
     faces(...six(3), [5, 20], [15, 20])));
   assert.equal(r.result.damage?.amount, 24);
   const [g, o] = r.result.saves;

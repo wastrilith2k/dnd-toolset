@@ -1,0 +1,185 @@
+// What the rules fix, kept out of the model's hands (C22): the class and species features whose save or healing is all numbers
+// (FEATURE_SAVES, FEATURE_HEALS), a table spell's refusal of typed dice, ability, conditions and duration, the save DC a call resolves to, and
+// the class features that add to a table spell's damage (boost). The policy: the sheet's or the table's value is used; a typed one that
+// contradicts it is refused (a typed spell save DC is replaced, and the text says so); a sheet that lacks what a feature reads falls back to
+// the typed dice, in the one shape the rule allows. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
+// (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { scale } from "./dice.ts";
+import { has } from "./conditions.ts";
+import { entry } from "./lasting.ts";
+import { find } from "./scene.ts";
+import { abilityDc, sheetDc, sheetMod } from "./sheet.ts";
+import { SAVE_SPELLS, tier } from "./spells.ts";
+import type { SaveInput } from "./saves.ts";
+import type { HealInput } from "./heal.ts";
+import type { Ability, Combatant, Damage, Scene } from "./types.ts";
+
+const sgn = (n: number) => (n ? (n < 0 ? `${n}` : `+${n}`) : "");
+const wis = (by: Combatant) => by.checks?.wis ?? sheetMod(by).mod;
+/** Divine Spark's roll: 1d8 (2d8 at Cleric level 7, 3d8 at 13, 4d8 at 18) + the WIS modifier */
+const spark = (by: Combatant) => (by.level !== undefined && wis(by) !== undefined ? `${by.level >= 18 ? 4 : by.level >= 13 ? 3 : by.level >= 7 ? 2 : 1}d8${sgn(wis(by)!)}` : undefined);
+/** a Monk's Martial Arts die at its level */
+const martial = (level: number) => (level >= 17 ? 12 : level >= 11 ? 10 : level >= 5 ? 8 : 6);
+
+/** dice: the feature's dice from the sheet ("": none; undefined: the sheet lacks what they read, named by needs); shape and says: what typed
+ * dice must look like then */
+interface Dice { dice?: (by: Combatant) => string | undefined; shape?: RegExp; says?: string; needs?: string }
+
+/** a feature's save. dc: "spell" (its user's spell save DC) or the ability of 8 + modifier + Proficiency Bonus; types: its damage type, the
+ * user's choice among several (the first by default), or "breath" (the sheet's); only: the creature type it can target; spares: a creature of
+ * this type takes no damage */
+interface FeatureSave extends Dice {
+  name: string; ability: Ability; dc: "spell" | Ability; types?: string[] | "breath"; half?: false; conditions?: string[]; rounds?: number; repeat?: true; hurtEnds?: true;
+  until?: "start" | "end"; only?: string; spares?: string; targets?: number; magical?: true;
+}
+
+export const FEATURE_SAVES: Record<string, FeatureSave> = {
+  // Sear Undead (the trait): WIS modifier d8s (at least one) of Radiant damage on a failure, which doesn't end the turning (it lands first)
+  "turn undead": { name: "Turn Undead", ability: "wis", dc: "spell", conditions: ["Frightened", "Incapacitated"], rounds: 10, hurtEnds: true, only: "undead", half: false, types: ["radiant"],
+    dice: (by) => (has(by.traits, "sear undead") ? `${Math.max(1, wis(by) ?? 1)}d8` : "") },
+  "divine spark": { name: "Divine Spark", ability: "con", dc: "spell", types: ["radiant", "necrotic"], targets: 1, dice: spark, shape: /^[1-4]d8(?:[+-]\d)?$/,
+    says: "1d8 to 4d8 (by Cleric level: 2d8 at 7, 3d8 at 13, 4d8 at 18) plus the WIS modifier", needs: "level, and checks.wis or spellMod" },
+  "breath weapon": { name: "Breath Weapon", ability: "dex", dc: "con", types: "breath", magical: true, dice: (by) => (by.level === undefined ? undefined : `${tier(by.level)}d10`), shape: /^[1-4]d10$/,
+    says: "1d10 to 4d10 (by character level: 2d10 at 5, 3d10 at 11, 4d10 at 17)", needs: "level" },
+  "intimidating presence": { name: "Intimidating Presence", ability: "wis", dc: "str", conditions: ["Frightened"], rounds: 10, repeat: true },
+  "hurl through hell": { name: "Hurl Through Hell", ability: "cha", dc: "spell", types: ["psychic"], half: false, conditions: ["Incapacitated"], until: "end", spares: "fiend", targets: 1, dice: () => "8d10" },
+};
+
+/** a feature's healing or temporary HP (temp); min1: at least 1 */
+interface FeatureHeal extends Dice { name: string; temp?: true; min1?: true }
+export const FEATURE_HEALS: Record<string, FeatureHeal> = {
+  "second wind": { name: "Second Wind", dice: (by) => (by.level === undefined ? undefined : `1d10+${by.level}`), shape: /^1d10\+(?:[1-9]|1\d|20)$/, says: "1d10 + its level", needs: "level" },
+  "divine spark": { name: "Divine Spark", dice: spark, shape: /^[1-4]d8(?:[+-]\d)?$/, says: "1d8 to 4d8 (by Cleric level) plus the WIS modifier", needs: "level, and checks.wis or spellMod" },
+  "adrenaline rush": { name: "Adrenaline Rush", temp: true, dice: (by) => (by.prof === undefined ? undefined : `${by.prof}`), shape: /^[2-6]$/, says: "its Proficiency Bonus", needs: "prof" },
+  "wholeness of body": { name: "Wholeness of Body", min1: true, dice: (by) => (by.level === undefined || wis(by) === undefined ? undefined : `1d${martial(by.level)}${sgn(wis(by)!)}`), shape: /^1d(?:6|8|10|12)(?:[+-]\d)?$/,
+    says: "its Martial Arts die plus the WIS modifier", needs: "level and checks.wis" },
+  "tireless": { name: "Tireless", temp: true, min1: true, dice: (by) => (wis(by) === undefined ? undefined : `1d8${sgn(wis(by)!)}`), shape: /^1d8(?:[+-]\d)?$/, says: "1d8 plus the WIS modifier", needs: "checks.wis" },
+  "dark one's blessing": { name: "Dark One's Blessing", temp: true, min1: true, dice: (by) => (by.level === undefined || by.checks?.cha === undefined ? undefined : `${by.checks.cha + by.level}`), shape: /^(?:[1-9]|[12]\d)$/,
+    says: "its CHA modifier plus its level", needs: "level and checks.cha" },
+};
+
+/** the feature's dice: the sheet's, a typed one refused unless it is the same; with a sheet that lacks them, the typed one in the rule's shape */
+function fixDice(f: Dice & { name: string }, by: Combatant | undefined, typed: string | undefined): { dice: string } | { error: string } {
+  const own = by ? f.dice?.(by) : undefined, given = typed?.replace(/\s+/g, "");
+  if (own !== undefined) return given !== undefined && given !== own ? { error: `${f.name} is ${own || "no damage"}${f.says ? ` (${f.says})` : ""} for ${by!.name}: the tool rolls it. Leave its dice out.` } : { dice: own };
+  if (given === undefined) return { error: `${f.name} needs ${by ? `${by.name}'s ${f.needs} on its sheet` : "by (who uses it)"}, or its dice typed: ${f.says}.` };
+  return f.shape!.test(given) ? { dice: given } : { error: `${f.name} is ${f.says}: "${given.slice(0, 20)}" isn't.` };
+}
+
+/** a typed input the table or the feature fixes, when it says something else: the refusal */
+function clash(name: string, typed: SaveInput, fix: { ability: Ability; half?: boolean; conditions?: string[]; repeat?: boolean; until?: string; rounds?: number; hurtEnds?: boolean; conc?: boolean }): { error: string } | undefined {
+  const set = (x?: string[]) => [...new Set((x ?? []).map((k) => k.trim().toLowerCase()).filter(Boolean))].sort().join(", ");
+  const off = (what: string, is: string) => ({ error: `${name}'s ${what} ${is}: the tool knows it. Leave ${what} out.` });
+  if (typed.ability !== undefined && typed.ability !== fix.ability) return { error: `${name}'s save is ${fix.ability.toUpperCase()}: the tool knows it. Leave ability out.` };
+  if (typed.half !== undefined && typed.half !== (fix.half ?? true)) return off("half", fix.half ?? true ? "is true (a success takes half)" : "is false (a success takes none)");
+  if (typed.conditions?.length && set(typed.conditions) !== set(fix.conditions)) return off("conditions", fix.conditions?.length ? `are ${fix.conditions.join(" and ")}` : "are none");
+  if (typed.repeat !== undefined && typed.repeat !== !!fix.repeat) return off("repeat", fix.repeat ? "is true" : "is not set");
+  if (typed.hurtEnds !== undefined && typed.hurtEnds !== !!fix.hurtEnds) return off("hurtEnds", fix.hurtEnds ? "is true" : "is not set");
+  if (typed.until !== undefined && typed.until !== fix.until) return off("until", fix.until ? `is ${fix.until}` : "is not set");
+  if (typed.rounds !== undefined && typed.rounds !== fix.rounds) return off("rounds", fix.rounds ? `is ${fix.rounds}` : "is not set");
+  if (typed.concentration && !fix.conc) return off("concentration", "is not set");
+  return undefined;
+}
+
+export const BOOSTS = ["Empowered Evocation", "Elemental Affinity", "Overchannel"] as const;
+/** what fixSave settled: the request with its DC (and a feature's fields filled in); notes for the text; plus and max: a boost on the damage */
+export interface FixedSave { request: SaveInput & { dc: number }; notes: string[]; plus?: number; max?: true }
+
+/** a save call with what the rules fix settled (the scene isn't changed): a feature's ability, DC, dice, conditions and duration
+ * (FEATURE_SAVES); a table spell's typed dice, ability, conditions and duration refused; the DC from the caster's sheet; a boost checked */
+export function fixSave(s: Scene, req: SaveInput): FixedSave | { error: string } {
+  const by = req.by ? find(s, req.by) : undefined, notes: string[] = [];
+  const def = req.source ? entry(SAVE_SPELLS, req.source) : undefined;
+  // a creature's own listed ability of the same name (a monster's Recharge "Breath Weapon") is its stat block's, typed as before
+  const mine = !!by && (by.recharge ?? []).some((r) => r.name.trim().toLowerCase() === req.source?.trim().toLowerCase());
+  const f = req.source && !mine ? entry(FEATURE_SAVES, req.source) : undefined;
+  let out: SaveInput = req;
+  if (f) {
+    if (!by) return { error: `${f.name} needs by: who uses it.` };
+    const bad = clash(f.name, req, f);
+    if (bad) return bad;
+    if (f.targets && req.targets.length > f.targets) return { error: `${f.name} takes ${f.targets === 1 ? "one creature" : `up to ${f.targets} creatures`}.` };
+    const ons = req.targets.map((t) => find(s, t));
+    const wrong = f.only ? ons.find((on) => on?.type && on.type.trim().toLowerCase() !== f.only) : undefined;
+    if (wrong) return { error: `${wrong.name} is ${wrong.type}: ${f.name} works on a creature of the ${f.only![0]!.toUpperCase()}${f.only!.slice(1)} type only.` };
+    let damage: Damage[] | undefined;
+    if (f.dice) {
+      if ((req.damage?.length ?? 0) > 1) return { error: `${f.name} deals one kind of damage.` };
+      const d = fixDice(f, by, req.damage?.[0]?.dice);
+      if ("error" in d) return d;
+      const typed = (req.damageType ?? req.damage?.[0]?.type)?.trim().toLowerCase();
+      const type = f.types === "breath" ? by.breath ?? typed : typed ?? f.types?.[0];
+      if (d.dice && !type) return { error: `${f.name}'s damage type is ${by.name}'s Draconic Ancestry: put it on its sheet (breath), or give damageType.` };
+      if (d.dice && f.types === "breath" && by.breath && typed && typed !== by.breath) return { error: `${by.name}'s ${f.name} is ${by.breath} (its sheet's breath): not ${typed}.` };
+      if (d.dice && Array.isArray(f.types) && !f.types.includes(type!)) return { error: `${f.name}'s damage is ${f.types.join(" or ")}${f.types.length > 1 ? " (damageType)" : ""}: not ${type}.` };
+      const spared = f.spares && ons.length > 0 && ons.every((on) => on?.type?.trim().toLowerCase() === f.spares);
+      if (spared) notes.push(`A ${f.spares![0]!.toUpperCase()}${f.spares!.slice(1)} takes no damage from ${f.name}.`);
+      else if (d.dice) damage = [{ dice: d.dice, type: type! }];
+    } else if (req.damage?.length) return { error: `${f.name} deals no damage.` };
+    const { damageType: _dt, ...rest } = req;
+    out = { ...rest, source: f.name, ability: f.ability, damage, half: f.half ?? true, conditions: f.conditions, rounds: f.rounds, repeat: f.repeat, hurtEnds: f.hurtEnds, until: f.until, ...(f.magical ? { magical: true } : {}) };
+  }
+  if (def) {
+    const bad = clash(def.name, req, { ...def, conc: !!def.conc, until: def.until });
+    if (bad) return bad;
+    if (req.damage?.length) {
+      const base = def.damage, free = !!base && !def.level && !def.feature && by?.level === undefined; // a cantrip whose caster has no level on its sheet
+      if (!base) return { error: `${def.name} deals no damage: leave damage out.` };
+      const up = def.level ? base.map((p) => p.per).filter(Boolean).join(" and ") : "";
+      if (!free) return { error: `${def.name}'s dice are the tool's (${base.map((p) => `${p.dice} ${p.type}`).join(" and ")}${def.level ? (up ? `, ${up} more a slot level above ${def.level}: give level` : "") : `, more of them at its caster's levels 5, 11 and 17`}): leave damage out.` };
+      const p = base[0]!, typed = req.damage[0]!, sizes = [0, 1, 2, 3].map((n) => scale(p.dice, p.dice, n));
+      if (req.damage.length > 1 || !sizes.includes(typed.dice.replace(/\s+/g, ""))) return { error: `${def.name} is ${sizes[0]} to ${sizes[3]} (${sizes[1]} at its caster's level 5, ${sizes[2]} at 11, ${sizes[3]} at 17): "${typed.dice.slice(0, 20)}" isn't. With the caster's level on its sheet the tool picks.` };
+      if (typed.type.trim().toLowerCase() !== p.type) return { error: `${def.name}'s damage is ${p.type}.` };
+    }
+  }
+  // the DC: a feature's own (8 + modifier + Proficiency Bonus), a casting's or Channel Divinity's (the sheet's spell save DC), else the call's
+  const casting = (!!def && !def.feature) || !!req.spell || req.level !== undefined || !!req.bonus || /^channel divinity$/i.test(req.source?.trim() ?? "");
+  const own = f && f.dc !== "spell" ? f.dc : def?.name === "Stunning Strike" ? "wis" : undefined;
+  let dc = req.dc;
+  if (own && by) {
+    const n = abilityDc(by, own);
+    if (n !== undefined && dc !== undefined && dc !== n) notes.push(`${by.name}'s ${f?.name ?? def!.name} DC is ${n} (8 + ${own.toUpperCase()} + Proficiency Bonus): the ${dc} given is not used.`);
+    dc = n ?? dc;
+    if (dc === undefined) return { error: `${f?.name ?? def!.name}'s DC is 8 + ${by.name}'s ${own.toUpperCase()} modifier + Proficiency Bonus: its sheet has no ${by.prof === undefined ? "prof" : `checks.${own}`}. Give dc.` };
+  } else if (by && (f || casting)) {
+    const x = sheetDc(s, by, dc);
+    if (x.note) notes.push(x.note);
+    dc = x.dc;
+    if (dc === undefined) return { error: `${by.name} has no spell save DC on its sheet (spellDc): give dc.` };
+  }
+  if (dc === undefined) return { error: "Give dc: the save's DC (a spell's is its caster's, read from the sheet when by is given and has spellDc)." };
+  // the class features that add to a table spell's damage roll
+  let plus: number | undefined, max: true | undefined;
+  const potent = !!by && !!def?.damage && def.level === 0 && !def.feature && has(by.traits, "potent spellcasting");
+  if (req.boost || potent) {
+    if (req.boost && (!by || !def?.damage || def.feature)) return { error: "boost adds to the damage of a spell this tool knows by name, cast by by." };
+    if (req.boost && !has(by!.traits, req.boost.toLowerCase())) return { error: `${by!.name} has no ${req.boost} (the trait).` };
+    const level = req.level ?? def!.level;
+    // ponytail: Overchannel's later uses (2d12 Necrotic a slot level, 1d12 more each time) are told, not counted: a uses entry when an app asks
+    if (req.boost === "Overchannel") {
+      if (level < 1 || level > 5) return { error: "Overchannel is for a spell cast with a level 1 to 5 slot." };
+      max = true;
+      notes.push("Overchannel: its damage is the maximum. After its first use since a Long Rest, the caster takes 2d12 Necrotic damage per slot level (1d12 more per level each further use), ignoring Resistance and Immunity: call damage.");
+    } else {
+      const m = sheetMod(by).mod, what = req.boost ?? "Potent Spellcasting";
+      if (m === undefined && req.boost) return { error: `${what} adds ${by!.name}'s spellcasting modifier: its sheet has none (spellMod).` };
+      if (m === undefined) notes.push(`Potent Spellcasting not applied: ${by!.name} has no spellMod on its sheet.`);
+      else if (m > 0) { plus = m; notes.push(`${what}: +${m} damage.`); }
+    }
+  }
+  return { request: { ...out, dc }, notes, ...(plus ? { plus } : {}), ...(max ? { max } : {}) };
+}
+
+/** the damage with a boost: the modifier on the first part's roll, or every die at its maximum */
+export const boosted = (damage: Damage[] | undefined, fx: FixedSave): Damage[] | undefined =>
+  damage?.map((p, i) => ({ ...p, dice: fx.max ? p.dice.replace(/(\d*)d(\d+)/gi, "$1d$2min$2") : fx.plus && !i ? `${p.dice}+${fx.plus}` : p.dice }));
+
+/** a heal call's feature (source, FEATURE_HEALS): its dice from by's sheet, or the typed ones in the rule's shape. undefined: not such a feature */
+export function fixHeal(s: Scene, input: HealInput): { dice: string; temp: boolean; min1: boolean } | { error: string } | undefined {
+  const f = !input.spell && input.source ? entry(FEATURE_HEALS, input.source) : undefined;
+  if (!f) return undefined;
+  const by = input.by ? find(s, input.by) : undefined;
+  if (input.dice !== undefined && input.amount !== undefined) return { error: "Give dice or amount, not both." };
+  const d = fixDice(f, by, input.dice ?? (input.amount === undefined ? undefined : `${input.amount}`));
+  return "error" in d ? d : { dice: d.dice, temp: !!f.temp || !!input.temp, min1: !!f.min1 };
+}

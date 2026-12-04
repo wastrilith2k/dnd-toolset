@@ -204,7 +204,7 @@ test("the model is told that dc makes an Enlarge target unwilling, and Heightene
 
 test("Shield stops Magic Missile whose damage the call gives too", () => {
   const s = set(fight(), "pc", { slots: [{ level: 1, left: 2, max: 2 }] });
-  const o = ok(resolveDamage(s, { targets: ["pc"], source: "Magic Missile", damage: [{ dice: "3", type: "force" }], shield: ["pc"] }, rng()));
+  const o = ok(resolveDamage(s, { targets: ["pc"], source: "Magic Missile", damage: [{ dice: "1d4+1", type: "force" }], shield: ["pc"] }, rng()));
   assert.equal(c(o.scene, "pc").hp, 20);
 });
 

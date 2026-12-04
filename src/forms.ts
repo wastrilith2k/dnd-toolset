@@ -63,7 +63,7 @@ export const formOf = (s: Scene, c: Combatant): Lasting | undefined => (s.lastin
 export const beastForm = (name: string, b: Beast): Form => ({
   name, ac: b.ac, hp: b.hp, cr: b.cr, type: "beast", size: b.size, prof: 2 + Math.floor(Math.max(0, b.cr - 1) / 4), attacks: b.attacks, ...(b.multi ? { attacksPerAction: b.multi } : {}),
   checks: Object.fromEntries(SIX.map((k) => [k, b[k]])), saves: Object.fromEntries(SIX.map((k) => [k, b.saves?.[k] ?? b[k]])),
-  ...(b.skills ? { skills: b.skills } : {}), ...(b.resist ? { resist: b.resist } : {}), ...(b.immune ? { immune: b.immune } : {}), ...(b.vuln ? { vuln: b.vuln } : {}), ...(b.recharge ? { recharge: b.recharge } : {}),
+  ...(b.skills ? { skills: b.skills } : {}), ...(b.resist ? { resist: b.resist } : {}), ...(b.immune ? { immune: b.immune } : {}), ...(b.vuln ? { vuln: b.vuln } : {}), ...(b.recharge ? { recharge: b.recharge } : {}), ...(b.traits ? { traits: b.traits } : {}),
 });
 
 const TABLES = [BEASTS, HIGH_BEASTS];

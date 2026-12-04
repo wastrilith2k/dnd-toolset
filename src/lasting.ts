@@ -18,6 +18,7 @@ import { reshapes, shapes, shift, unshift } from "./forms.ts";
 import { beginTurn, find, names } from "./scene.ts";
 import { holding } from "./ready.ts";
 import { BOND, rebond } from "./wards.ts";
+import { sheetDc, sheetLevel, sheetMod } from "./sheet.ts";
 import type { Ability, Combatant, Lasting, Mods, Outcome, Scene } from "./types.ts";
 
 /** a curated effect. level: its lowest slot (0: a feature or an action, whose level input is its class level); save: the ability a target saves
@@ -163,7 +164,7 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
       unshift(on, l);
       text += ` ${on.name} leaves its ${l.form} form: its own statistics are back, and the form's temporary HP are gone.`;
     } else if (l.was) { // Wild Shape: its own statistics are back (a key it didn't have goes)
-      for (const k of ["ac", "size", "attacks", "attacksPerAction", "saves", "checks", "recharge"] as const) { if (l.was[k] === undefined) delete on[k]; else Object.assign(on, { [k]: l.was[k] }); }
+      for (const k of ["ac", "size", "attacks", "attacksPerAction", "saves", "checks", "recharge", "traits"] as const) { if (l.was[k] === undefined) delete on[k]; else Object.assign(on, { [k]: l.was[k] }); }
       text += ` ${on.name} leaves its Beast form: its own AC, attacks and statistics are back.`;
     }
     const held = (s.lasting ?? []).filter((x) => x.on === l.on).flatMap((x) => x.conditions ?? []).map((k) => k.toLowerCase());
@@ -345,9 +346,18 @@ export interface EffectResult { name: string; caster: string; on: string[]; text
 /** caster's effect, applied: a save spell's targets save (saveThrow) and a failure takes it; a concentration spell (or Rage) ends the caster's
  * earlier concentration, and the caster concentrates on it once it takes hold; the same caster's same effect again replaces its earlier one.
  * With no tracked turn (startTurn), it starts the caster's turn, as an attack does (so its "until the start of your next turn" counts from it) */
-export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.random): Outcome<EffectResult> {
-  const s = structuredClone(scene), by = find(s, input.caster), known = entry(EFFECTS, input.name);
-  if (!by) return { error: `No combatant "${input.caster}". In the scene: ${names(s)}.` };
+export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.random): Outcome<EffectResult> {
+  const s = structuredClone(scene), by = find(s, typed.caster), known = entry(EFFECTS, typed.name);
+  if (!by) return { error: `No combatant "${typed.caster}". In the scene: ${names(s)}.` };
+  // (C22) the caster's sheet's numbers win (sheet.ts): its spell save DC where the effect needs one (or one was typed: an unwilling target's
+  // save), its spellcasting modifier (Heroism; Aura of Protection: its CHA), its level (Rage)
+  const sheet: string[] = [], needsDc = !!known && (!!known.save || !!known.wards || !!known.repeatSave);
+  const dcx = typed.dc !== undefined || needsDc ? sheetDc(s, by, typed.dc) : { dc: undefined, note: "" };
+  const modx = known?.temp ? sheetMod(by, typed.mod) : known?.name === "Aura of Protection" ? { mod: sheetMod(by).mod ?? by.checks?.cha ?? typed.mod, note: "" } : { mod: typed.mod, note: "" };
+  const lvx = known?.rage ? sheetLevel(by, typed.level, "its Rage") : { level: typed.level };
+  if ("error" in lvx) return lvx;
+  sheet.push(...[dcx.note, modx.note].filter(Boolean));
+  const input: EffectInput = { ...typed, dc: dcx.dc, mod: modx.mod, level: lvx.level };
   if (known && input.custom) return { error: `${known.name} is an effect the table knows: custom is for a name it doesn't (Stoneskin, Aid, Magic Weapon).` };
   const made = !known && input.custom ? (/^[^\n]{1,40}$/.test(input.name.trim()) ? customDef(input.name.trim(), input.custom) : { error: "A custom effect's name is 1 to 40 characters." }) : undefined;
   if (made && "error" in made) return made;
@@ -370,8 +380,8 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   if (def.trait && !has(by.traits, def.trait.toLowerCase()) && !usesOf(by, def.trait)) return { error: `${by.name} has no ${def.trait} (the trait).` };
   if (def.name === "Guidance" && !input.skill?.trim()) return { error: "Guidance needs the skill it helps (skill)." };
   if (def.reducing && !WARDABLE.includes(input.damageType?.trim().toLowerCase() ?? "")) return { error: `${def.name} is against one damage type: give damageType (${WARDABLE.join(", ")}).` };
-  if (def.repeatSave && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc): the creature saves against it at the end of its turns.` };
-  if (def.wards && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc): a creature that targets the warded one saves against it.` };
+  if (def.repeatSave && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc) when its sheet has no spellDc: the creature saves against it at the end of its turns.` };
+  if (def.wards && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc) when its sheet has no spellDc: a creature that targets the warded one saves against it.` };
   if (def.save && input.dc === undefined) return { error: `${def.name} needs the caster's spell save DC (dc).` };
   if (def.save && !input.targets?.length) return { error: `Name the creatures ${def.name} targets.` };
   if (def.level && made && !Number.isInteger(def.level)) return { error: "spellLevel is a whole number, 1 to 9." };
@@ -495,7 +505,7 @@ export function resolveEffect(scene: Scene, input: EffectInput, rng: Rng = Math.
   lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}${what.length ? `: ${what.join("; ")}` : " (recorded)"}.` : `${def.name} takes hold on no one.`);
   for (const on of took) { const t = checkActs(s, on); if (t) lines.push(t.trim()); }
   if (!took.includes(by)) { const t = checkActs(s, by).trim(); if (t) lines.push(t); } // the caster's Haste ended as it cast: Incapacitated
-  text = [began, slotted, meta?.text, text, old.trim(), shown.trim(), ...lines].filter(Boolean).join(" ");
+  text = [began, ...sheet, slotted, meta?.text, text, old.trim(), shown.trim(), ...lines].filter(Boolean).join(" ");
   return { scene: s, result: { name: def.name, caster: by.name, on: took.map((c) => c.name), text } };
 }
 

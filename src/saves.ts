@@ -22,6 +22,7 @@ import { might, stroke, strokeRefused } from "./capstones.ts";
 import { castAt, castSave, failRider, spellThrow, winRider } from "./spells.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
 import { boost, boostRefused } from "./boosts.ts";
+import { boosted, fixSave } from "./fixed.ts";
 import { sanctuary, unward } from "./wards.ts";
 
 const AUTO_FAIL = ["paralyzed", "petrified", "stunned", "unconscious"];
@@ -135,7 +136,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
  * holds the conditions), repeat (a save at the end of each of the target's turns ends them), until (the start or end of by's next turn: Stunning
  * Strike), rounds (counted on by's turn starts: 1 minute is 10), hurtEnds (taking damage ends them: Turn Undead) */
 export interface SaveInput {
-  targets: string[]; ability?: Ability; dc: number; level?: number; source?: string; spell?: boolean; /** a spell the table doesn't know, cast with a Bonus Action */ bonus?: boolean; /** a magical effect that isn't a spell (Magic Resistance) */ magical?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
+  targets: string[]; ability?: Ability; /** left out: by's sheet's (a spell's: spellDc; a feature's own), fixed.ts */ dc?: number; /** a class feature that adds to a table spell's damage (fixed.ts BOOSTS) */ boost?: "Empowered Evocation" | "Elemental Affinity" | "Overchannel"; level?: number; source?: string; spell?: boolean; /** a spell the table doesn't know, cast with a Bonus Action */ bonus?: boolean; /** a magical effect that isn't a spell (Magic Resistance) */ magical?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
   mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
   until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; /** a Grappled failure's escape DC (checks.ts): by holds it */ escape?: number; /** the damage type of a spell whose caster chooses it */ damageType?: string; inspired?: string[]; indomitable?: string[]; heroic?: string[];
   /** a new casting of a concentration spell by already concentrates on (a second Web): the first one ends */
@@ -179,7 +180,11 @@ function waste(s: Scene, on: Combatant, with_: "action" | "bonus" | "reaction"):
 /** a saving throw effect on its targets. A target at 0 HP that isn't dying is skipped. Evasion (not while it can't act): on a DEX save for half,
  * none on a success and half on a failure. Legendary Resistance is kept when failing would change nothing (the same damage, no condition).
  * source naming a spell the table knows (spells.ts: Fireball, Sacred Flame) fills the rest from it, at level (its slot) */
-export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.random): Outcome<SaveResult> {
+export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.random): Outcome<SaveResult> {
+  // (C22) what the rules fix is settled first: a feature's numbers, a table spell's refusals, the DC from the sheet (fixed.ts)
+  const fixed = fixSave(scene, given);
+  if ("error" in fixed) return fixed;
+  const request = fixed.request;
   const s = structuredClone(scene), ons: Combatant[] = [], covers = new Map<string, Cover>(), faces = new Map<string, number[]>();
   const named = badCondition(request.conditions) ?? badDamageType(request.damage?.map((p) => p.type));
   if (named) return named;
@@ -191,7 +196,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   const asked: SaveInput = at === undefined ? request : { ...request, level: at };
   const cast = castSave(s, asked);
   if ("error" in cast) return cast;
-  const { def } = cast, input = { ...cast.input };
+  const { def } = cast, input = { ...cast.input, dc: request.dc, ...(fixed.plus || fixed.max ? { damage: boosted(cast.input.damage, fixed) } : {}) };
   // Flaming Sphere moved and rammed again: a later call of the spell its caster already concentrates on takes the Bonus Action
   const caster = asked.by ? find(scene, asked.by) : undefined;
   // (C20 review) off its caster's turn a running spell with a save on other turns (Moonbeam, Flaming Sphere: enters) spends nothing
@@ -348,7 +353,7 @@ export function resolveSave(scene: Scene, request: SaveInput, rng: Rng = Math.ra
   catch (e) { return { error: `${(e as Error).message}: give dice as "8d6" or "2d10+4".` }; }
   const potent = def?.level === 0 && !!input.damage?.length && has(by?.traits, "potent cantrip"); // half on a success
   const half = potent || (input.half ?? true), parts = rolled.map((p) => ({ type: p.type, amount: p.r.total })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
-  const saves: TargetSave[] = [], lines: string[] = [turnStart.trim(), cast.text.trim(), slotted, meta?.text, focused,meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
+  const saves: TargetSave[] = [], lines: string[] = [turnStart.trim(), ...fixed.notes, cast.text.trim(), slotted, meta?.text, focused,meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
   // a concentration spell's later call (a creature entering the Web) continues it; another spell replaces it
   if (input.concentration && by!.concentrating && by!.concentrating.trim().toLowerCase() !== input.source!.trim().toLowerCase())
     lines.push(endConcentration(s, by!, ` (${input.source} replaces it)`).trim());

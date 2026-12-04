@@ -129,7 +129,7 @@ export function mover(random: () => number) {
       if (eased && chance(0.2)) return { tool: "damage", input: { targets: [all.find((c) => c.id === eased.on)!.name], damage: [{ dice: "2d6", type: eased.reduce!.type }] } }; }
     { const defier = all.find((c) => c.dying && c.traits?.includes("Survivor")); if (defier && chance(0.3)) return { tool: "death_save", input: { who: defier.name } }; }
     // a Barbarian on its turn rages, and rages again (the Bonus Action that extends it) while it lasts
-    if (turn?.traits?.some((k) => k === "Relentless Rage") && chance(0.3)) return { tool: "effect", input: { caster: turn.name, name: "Rage", level: 9 } };
+    if (turn?.traits?.some((k) => k === "Relentless Rage") && chance(0.3)) return { tool: "effect", input: { caster: turn.name, name: "Rage" } }; // (C22) its level is the sheet's
     const cleave = s.turn?.cleave;
     if (turn && cleave && cleave !== "used" && chance(0.6)) return { tool: "attack", input: { attacker: turn.name, attack: cleave.attack, target: pick(all.filter((c) => c !== turn && !cleave.from.includes(c.id))).name, cleave: true } };
     if (turn && s.turn!.flurry && chance(0.6)) return chance(0.8) ? { tool: "attack", input: { attacker: turn.name, attack: "Unarmed Strike", target: other(turn).name, flurry: true } }
@@ -140,7 +140,7 @@ export function mover(random: () => number) {
     if (turn?.id === "paladin" && !s.turn!.attacks && chance(0.3)) return { tool: "attack", input: { attacker: turn.name, attack: "Warhammer", target: other(turn).name, mode: "advantage" } };
     if (turn?.sneak && chance(0.15)) return { tool: "attack", input: { attacker: turn.name, attack: "Rapier", target: other(turn).name, ally: true, cunning: pick(Object.keys(CUNNING)) } };
     const rager = all.find((c) => c.id === "paladin")!, raging = (s.lasting ?? []).some((l) => l.on === rager.id && l.name === "Rage");
-    if (turn === rager && !raging && chance(0.25)) return { tool: "effect", input: { caster: rager.name, name: "Rage", level: 7 } };
+    if (turn === rager && !raging && chance(0.25)) return { tool: "effect", input: { caster: rager.name, name: "Rage" } };
     if (raging && rager.hp > 0 && chance(0.08)) return { tool: "damage", input: { targets: [rager.name], damage: [{ dice: "12d6", type: "psychic" }] } };
     const wizard = all.find((c) => c.id === "wizard")!, low = wizard.slots?.find((x) => x.left < x.max && x.level < 6);
     if (low && !wizard.arcane?.used && wizard.hp > 0 && chance(0.02)) return { tool: "rest", input: { kind: "short", who: [wizard.name], recover: [{ who: wizard.name, levels: [low.level] }], ...flag(0.6, "fightOver") } };
@@ -213,7 +213,7 @@ export function mover(random: () => number) {
     if (turn?.id === "wizard" && chance(s.turn!.beams?.["Eldritch Blast"] ? 0.4 : 0.03)) return { tool: "attack", input: { attacker: turn.name, attack: "Eldritch Blast", target: other(turn).name } };
     { const weary = bearer("Tireless"); if (weary.exhaustion && chance(0.05)) return { tool: "rest", input: { kind: "short", who: [weary.name], ...flag(0.6, "fightOver") } };
       if (!weary.exhaustion && chance(0.01)) return { tool: "condition", input: { who: weary.name, add: ["Exhaustion"] } };
-      const wildheart = bearer("Persistent Rage"); if (turn === wildheart && chance(0.08)) return { tool: "effect", input: { caster: wildheart.name, name: "Rage", level: 15 } }; }
+      const wildheart = bearer("Persistent Rage"); if (turn === wildheart && chance(0.08)) return { tool: "effect", input: { caster: wildheart.name, name: "Rage" } }; }
     // a form spell's follow-ups (C19): transforming again, True Polymorph kept its full hour, the damage that takes Polymorph's temporary HP
     { const formed = (s.lasting ?? []).filter((l) => l.form), mine = formed.find((l) => (l.name === "Animal Shapes" || l.name === "Shapechange") && (!turn || l.by === turn.id || chance(0.2)));
       if (mine && chance(0.2)) return { tool: "effect", input: { caster: all.find((c) => c.id === mine.by)!.name, name: mine.name, ...(mine.name === "Shapechange" ? {} : { targets: [all.find((c) => c.id === mine.on)!.name] }), form: pick(shapes), ...flag(0.1, "extraAction") } };
@@ -235,13 +235,19 @@ export function mover(random: () => number) {
         ...maybe(0.2, "mode", () => pick(["advantage", "disadvantage", "both"])), ...flag(0.07, "cleave"), ...flag(0.1, "reaction"), ...flag(0.12, "offhand"),
         ...flag(0.07, "flurry"), ...flag(0.07, "martialArts"), ...flag(0.15, "extraAction"), ...flag(0.3, "ally"), ...maybe(0.1, "cunning", () => pick(Object.keys(CUNNING))),
         ...maybe(0.04, "cunningAlso", () => pick(Object.keys(CUNNING))), ...(by.metamagic ? meta(0.25) : {}), ...maybe(0.15, "level", () => int(1, 5)), ...flag(0.05, "free"),
-        ...flag(0.08, "legendaryAction"), ...flag(0.1, "heroicDamage"), ...flag(0.1, "knockOut"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])), ...answers(by), ...maybe(0.04, "instead", () => any().name),
+        ...flag(0.08, "legendaryAction"), ...flag(0.1, "heroicDamage"), ...flag(0.1, "knockOut"), ...flag(0.2, "charged"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])), ...answers(by), ...maybe(0.04, "instead", () => any().name),
       };
       return { tool: "attack", input: chance(0.08) ? { ...input, hold: true } : input };
     }
     if (slice(12)) {
+      if (chance(0.12)) { // (C22) a feature the tool knows: source and by, the rest from the sheet (a typed dc is replaced or used as the rule allows)
+        const source = pick(["Turn Undead", "Divine Spark", "Breath Weapon", "Breath Weapon", "Intimidating Presence", "Hurl Through Hell"]);
+        const by = source === "Breath Weapon" ? holding((c) => !!c.breath) : holding((c) => c.uses?.some((u) => u.name === "Channel Divinity"));
+        return { tool: "save", input: { targets: source === "Turn Undead" && chance(0.7) ? ["Zombie"] : targets(), source, by: by.name, ...maybe(0.5, "dc", () => int(8, 19)), ...maybe(0.3, "damageType", () => pick(["radiant", "necrotic"])),
+          ...maybe(0.1, "damage", () => [{ dice: "20d6", type: "fire" }]), ...flag(0.07, "free") } };
+      }
       const by = actor(), table = chance(0.65), source = table ? pick(Object.values(SAVE_SPELLS)).name
-        : pick(["Turn Undead", "Divine Spark", "Fear", "Gore", "Wing Buffet", "Fire Breath", "Pit Trap", "Channel Divinity", "Dread Aura"]);
+        : pick(["Fear", "Gore", "Wing Buffet", "Fire Breath", "Pit Trap", "Channel Divinity", "Dread Aura"]);
       return { tool: "save", input: {
         targets: targets(), dc: int(8, 19), source, ...maybe(0.9, "by", () => by.name), ...(table ? {} : { ability: ability(), ...maybe(0.5, "damage", () => [{ dice: "2d6", type: pick(["fire", "necrotic", "cold"]) }]),
           ...maybe(0.5, "conditions", () => [pick(conditions)]), ...flag(0.3, "spell"), ...maybe(0.3, "lowersMax", () => pick<boolean | string>([true, "necrotic", "fire"])), ...flag(0.2, "concentration"), ...flag(0.15, "repeat"),
@@ -268,8 +274,9 @@ export function mover(random: () => number) {
     if (slice(7)) {
       const by = holding((c) => c.uses?.some((u) => u.name === "Lay on Hands")), kind = pick(["spell", "feature", "dice"]);
       const body = kind === "spell" ? { spell: pick(Object.values(HEALS)).name, mod: 3, ...maybe(0.2, "level", () => int(1, 5)) }
-        : kind === "dice" ? { dice: "1d10+5", ...maybe(0.5, "source", () => pick(["Second Wind", "Divine Spark", "Rage", "Gore", "Regenerate"])), ...maybe(0.2, "level", () => int(1, 4)) } // (C20) a level: a spell's casting
-        : { source: "Lay on Hands", amount: int(0, 20), ...maybe(all.some((c) => c.conditions?.includes("Poisoned")) ? 0.6 : 0.1, "cure", () => "Poisoned") };
+        : kind === "dice" && chance(0.4) ? { source: pick(["Second Wind", "Second Wind", "Divine Spark", "Tireless", "Adrenaline Rush", "Dark One's Blessing"]), ...maybe(0.15, "dice", () => "5d10+50") } // (C22) a feature the tool computes: typed dice are refused
+        : kind === "dice" ? { dice: "1d10+5", ...maybe(0.5, "source", () => pick(["Rage", "Gore", "Healing Spirit"])), ...maybe(0.35, "level", () => int(1, 4)) } // (C20) a level: a spell's casting
+        : { source: "Lay on Hands", amount: int(0, 20), ...maybe(all.some((c) => c.conditions?.includes("Poisoned")) ? 0.7 : 0.1, "cure", () => "Poisoned") };
       const sick = all.filter((c) => c.conditions?.includes("Poisoned"));
       return { tool: "heal", input: { targets: kind === "feature" && sick.length && chance(0.5) ? [pick(sick).name] : chance(0.8) ? [chance(0.4) ? by.name : any().name] : targets(), ...body, ...maybe(0.85, "by", () => by.name), ...flag(0.1, "temp"), ...flag(0.1, "extraAction"), ...flag(0.07, "free") } };
     }
@@ -300,7 +307,7 @@ export function mover(random: () => number) {
     if (slice(3)) {
       const missile = chance(0.5), who = targets(), by = holding((c) => c.slots);
       return { tool: "damage", input: missile ? { targets: [who[0], who[0], who[0]], source: "Magic Missile", ...maybe(0.85, "by", () => by.name), ...flag(0.1, "free") }
-        : chance(0.5) ? { targets: who, fall: int(10, 100) } : { targets: who, damage: [{ dice: `${int(1, 8)}d6`, type: pick(["fire", "acid", "slashing", "radiant", "psychic"]) }], ...(chance(0.25) ? { by: actor().name, source: "Flame Strike", ...maybe(0.9, "level", () => int(1, 4)) } : {}) } }; // (C20) with a level: a spell the tools don't know, cast
+        : chance(0.5) ? { targets: who, fall: int(10, 100) } : { targets: who, damage: [{ dice: `${int(1, 8)}d6`, type: pick(["fire", "acid", "slashing", "radiant", "psychic"]) }], ...(chance(0.4) ? { by: actor().name, source: "Acid Rain", ...maybe(0.9, "level", () => int(1, 4)) } : {}) } }; // (C20) with a level: a spell the tools don't know, cast
     }
     if (chance(0.01)) return { tool: "check", input: { who: bearer("Supreme Sneak").name, ability: pick(["str", "wis", "cha"] as const), skill: "Stealth", dc: 15 } };
     if (slice(2)) return { tool: "condition", input: { who: any().name, add: [pick(conditions)], ...maybe(0.4, "by", () => any().name), ...maybe(0.1, "escape", () => int(8, 15)), ...maybe(0.2, "until", () => pick(["start", "end"])) } };
@@ -309,7 +316,7 @@ export function mover(random: () => number) {
       return { tool: "end", input: { who: who.name, ...maybe(0.8, "what", () => pick([...effects, ...(who.conditions ?? []), "Prone", "Hex"])) } };
     }
     if (slice(2)) { const who = all.find((c) => c.dying) ?? any(); return { tool: "death_save", input: { who: who.name, ...flag(has(who, "Stroke of Luck") ? 0.4 : 0.02, "strokeOfLuck"), ...fated(0.15) } }; }
-    if (slice(1.5)) return { tool: "inspire", input: chance(0.3) ? { target: any().name, heroic: true } : { bard: holding((c) => c.uses?.some((u) => u.name === "Bardic Inspiration")).name, target: any().name, level: int(1, 20) } };
+    if (slice(1.5)) return { tool: "inspire", input: chance(0.3) ? { target: any().name, heroic: true } : { bard: holding((c) => c.uses?.some((u) => u.name === "Bardic Inspiration")).name, target: any().name, ...maybe(0.15, "level", () => int(1, 20)) } }; // (C22) the level is the sheet's: one that differs is refused
     if (slice(0.5)) return { tool: "initiative", input: {} };
     if (slice(2)) {
       const who = targets(), short = chance(0.6);

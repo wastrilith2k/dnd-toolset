@@ -7,7 +7,7 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 | Rule | SRD line | Status | How |
 |---|---|---|---|
 | Size, Speed, Darkvision (every species) | 19578 | `excluded` | distances and senses; `size` is read by `grapple`, `shove` and Push |
-| Dragonborn: Breath Weapon | 19667 | `tool` | `save` `source: "Breath Weapon"`, `by`: a `uses` entry with `replaces: true` makes it one attack of the Attack action [run] |
+| Dragonborn: Breath Weapon | 19667 | `tool` | `save` `source: "Breath Weapon"`, `by`: DEX against 8 + CON modifier + Proficiency Bonus, 1d10 (2d10 at level 5, 3d10 at 11, 4d10 at 17) of the sheet's `breath` type, half on a success; typed dice or a type that differ are refused (C22). A `uses` entry with `replaces: true` makes it one attack of the Attack action [run] |
 | Dragonborn: Damage Resistance | 19682 | `app` | `resist` on the sheet |
 | Dragonborn: Draconic Flight | 19691 | `excluded` | distances |
 | Dwarf: Dwarven Resilience (Poison Resistance) | 19711 | `app` | `resist` on the sheet |
@@ -32,7 +32,7 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 | Halfling: Halfling Nimbleness, Naturally Stealthy | 19893 | `excluded` | positions |
 | Human: Resourceful | 19910 | `generic` | `inspire` with `heroic: true` after a Long Rest |
 | Human: Skillful, Versatile | 19911 | `app` | the sheet |
-| Orc: Adrenaline Rush | 19921 | `generic` | `heal` `temp`, `source: "Adrenaline Rush"`: a `uses` entry is spent [run]; the Dash and its Bonus Action aren't |
+| Orc: Adrenaline Rush | 19921 | `tool` | `heal` `source: "Adrenaline Rush"`, `by`: temporary HP equal to the sheet's `prof` (C22); a `uses` entry is spent [run]; the Dash and its Bonus Action aren't |
 | Orc: Relentless Endurance | 19929 | `generic` | `effect` `custom` `ward: true`: the first drop to 0 HP leaves 1; put back by hand after a Long Rest [run] |
 | Tiefling: Fiendish Legacy (Resistance, spells) | 19943 | `app` | `resist` on the sheet; `uses` entries for its spells |
 | Tiefling: Otherworldly Presence | 19955 | `app` | a cantrip, narration |

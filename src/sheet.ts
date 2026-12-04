@@ -1,0 +1,32 @@
+// The numbers a creature's sheet fixes, read instead of the call's (C22): its spell save DC, its spellcasting ability modifier, its level, and
+// a feature's own DC (8 + an ability modifier + Proficiency Bonus). The sheet's value wins. A typed spell save DC or modifier that differs is
+// not used, and the note says so; a typed level that differs is refused. A sheet without the value falls back to the typed one (the fields are
+// opt-in, as slots and uses are). Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
+// (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
+import type { Ability, Combatant, Scene } from "./types.ts";
+
+/** by's spell save DC: its sheet's (Innate Sorcery, while it lasts on by, adds 1), else the typed one. note: the typed one wasn't used.
+ * ponytail: Innate Sorcery's +1 is for Sorcerer spells; here it is on every spell by casts (a multiclass sheet would need the spell's class) */
+export function sheetDc(s: Scene, by: Combatant | undefined, typed?: number): { dc?: number; note: string } {
+  if (by?.spellDc === undefined) return { dc: typed, note: "" };
+  const innate = (s.lasting ?? []).some((l) => l.on === by.id && l.name === "Innate Sorcery") ? 1 : 0, dc = by.spellDc + innate;
+  return { dc, note: typed !== undefined && typed !== dc ? `${by.name}'s spell save DC is ${dc} on its sheet${innate ? " (Innate Sorcery: +1)" : ""}: the ${typed} given is not used.` : "" };
+}
+
+/** by's spellcasting ability modifier: its sheet's spellMod, else its check modifier for spellAbility, else the typed one */
+export function sheetMod(by: Combatant | undefined, typed?: number): { mod?: number; note: string } {
+  const own = by?.spellMod ?? (by?.spellAbility ? by.checks?.[by.spellAbility] : undefined);
+  if (own === undefined) return { mod: typed, note: "" };
+  return { mod: own, note: typed !== undefined && typed !== own ? `${by!.name}'s spellcasting modifier is ${own} on its sheet: the ${typed} given is not used.` : "" };
+}
+
+/** by's level for what: its sheet's; a typed one that differs is refused, and one is used only when the sheet has none.
+ * ponytail: one level for every class's features (a multiclass character's Rage reads its character level, as Brutal Strike, Indomitable and
+ * Deflect Attacks do); per-class levels on the sheet when an app maps a multiclass character */
+export function sheetLevel(by: Combatant, typed: number | undefined, what: string): { level?: number } | { error: string } {
+  if (by.level !== undefined && typed !== undefined && typed !== by.level) return { error: `${by.name} is level ${by.level} on its sheet: ${what} can't be at level ${typed}. Leave level out.` };
+  return { level: by.level ?? typed };
+}
+
+/** a feature's save DC, 8 + by's ability modifier + its Proficiency Bonus, when its sheet has both (checks, prof) */
+export const abilityDc = (by: Combatant, ability: Ability): number | undefined => (by.prof !== undefined && by.checks?.[ability] !== undefined ? 8 + by.checks[ability]! + by.prof : undefined);

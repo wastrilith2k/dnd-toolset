@@ -16,16 +16,23 @@ import { find, names } from "./scene.ts";
 import { afterHurt } from "./forms.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 import { preserveLife } from "./preserve.ts";
+import { fixHeal } from "./fixed.ts";
+import { sheetMod } from "./sheet.ts";
 
 /** a healing spell or potion: dice (and the caster's spellcasting modifier with mod), level: its lowest slot (0: a potion), per: what each slot
  * level above it adds, targets: how many; temp: temporary HP; ends: the conditions it ends */
-interface Heal { name: string; dice: string; level: number; per?: string; mod?: true; targets: number; temp?: true; ends?: string[]; bonus?: true; /** its caster's only */ self?: true; /** 10 minutes to cast; once a Long Rest for each creature; a Short Rest's benefits */ slow?: true }
+interface Heal { /** HP shared among the targets as the caster chooses (split): Mass Heal's 700; full: every HP back (Power Word Heal); mend: HP at the start of each of the target's turns for an hour (Regenerate) */ pool?: number; full?: true; mend?: number; name: string; dice: string; level: number; per?: string; mod?: true; targets: number; temp?: true; ends?: string[]; bonus?: true; /** its caster's only */ self?: true; /** 10 minutes to cast; once a Long Rest for each creature; a Short Rest's benefits */ slow?: true; /** 1 minute to cast: no action of a turn */ minute?: true }
 export const HEALS: Record<string, Heal> = {
   "cure wounds": { name: "Cure Wounds", dice: "2d8", level: 1, per: "2d8", mod: true, targets: 1 },
   "healing word": { name: "Healing Word", dice: "2d4", level: 1, per: "2d4", mod: true, targets: 1, bonus: true },
   "mass healing word": { name: "Mass Healing Word", dice: "2d4", level: 3, per: "1d4", mod: true, targets: 6, bonus: true },
   "mass cure wounds": { name: "Mass Cure Wounds", dice: "5d8", level: 5, per: "1d8", mod: true, targets: 6 },
   "prayer of healing": { name: "Prayer of Healing", dice: "2d8", level: 2, per: "1d8", targets: 5, slow: true },
+  // (C22) the SRD's other healing spells. Goodberry here is eating one berry (the eater's Bonus Action); its casting is act's (cast.ts CASTS)
+  "mass heal": { name: "Mass Heal", dice: "0", pool: 700, level: 9, targets: 99, ends: ["Blinded", "Deafened", "Poisoned"] },
+  "power word heal": { name: "Power Word Heal", dice: "0", full: true, level: 9, targets: 1, ends: ["Charmed", "Frightened", "Paralyzed", "Poisoned", "Stunned"] },
+  "regenerate": { name: "Regenerate", dice: "4d8+15", level: 7, targets: 1, mend: 1, minute: true },
+  "goodberry": { name: "Goodberry", dice: "1", level: 0, targets: 1, bonus: true },
   "heal": { name: "Heal", dice: "70", level: 6, per: "10", targets: 1, ends: ["Blinded", "Deafened", "Poisoned"] },
   "false life": { name: "False Life", dice: "2d4+4", level: 1, per: "5", targets: 1, temp: true, self: true },
   "potion of healing": { name: "Potion of Healing", dice: "2d4+2", level: 0, targets: 1, bonus: true },
@@ -44,10 +51,20 @@ export interface HealResult { source: string; rolled: number; dice: string; heal
 
 /** the heal, rolled once for all its targets: each regains HP up to its maximum (a dying one wakes), or temporary HP that stay only when higher.
  * Refused for a dead creature, or one at 0 HP that makes no death saves (it's out) */
-export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.random): Outcome<HealResult> {
+export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.random): Outcome<HealResult> {
+  // (C22) a feature whose healing the rules fix (Second Wind: 1d10 + level) takes its dice from the sheet (fixed.ts); a table heal never takes typed dice
+  const fx = fixHeal(scene, typed);
+  if (fx && "error" in fx) { // any other refusal (not its turn, can't act, the wrong target) comes first: the call as the tool would roll it, on a throwaway roll
+    const probe = typed.dice === undefined && typed.amount === undefined ? fx : resolveHeal(scene, { ...typed, dice: undefined, amount: undefined }, () => 0);
+    return "error" in probe ? probe : fx;
+  }
+  const input: HealInput = fx ? { ...typed, dice: fx.dice, amount: undefined, temp: fx.temp } : typed;
   const spell = input.spell?.trim() || undefined, dice = input.dice?.trim() || undefined, s = structuredClone(scene), h = spell ? entry(HEALS, spell) : undefined;
   if (/^preserve life$/i.test(spell ?? "")) return preserveLife(scene, input);
-  if (input.split) return { error: "split is Preserve Life's (spell)." };
+  const known = !spell && input.source ? entry(HEALS, input.source) : undefined;
+  if (known) return { error: `${known.name} is a heal the tool knows: give spell: "${known.name}" and no dice or amount (the tool rolls it).` };
+  if (input.split && !h?.pool) return { error: "split is Preserve Life's or Mass Heal's (spell)." };
+  if (h?.pool && (input.split?.length !== input.targets.length || input.split.reduce((n, x) => n + x, 0) > h.pool)) return { error: `${h.name} restores up to ${h.pool} HP, divided as its caster chooses: give split, each target's share in order, adding to ${h.pool} at most.` };
   const given = [spell, dice, input.amount].filter((x) => x !== undefined).length;
   if (given !== 1) return { error: "Give one of spell (a healing spell or potion), dice or amount." };
   if (h && input.temp && !h.temp) return { error: `${h.name} heals: it gives no temporary HP.` };
@@ -65,7 +82,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   // ponytail: Prayer of Healing's 10 minutes is said, not refused (a tracked turn can outlast its fight, and the library can't tell)
   const taken = by && h?.bonus ? takeBonus(s, by, h.name, input.free) : undefined; // Healing Word, a potion
   if (taken) return taken;
-  const acted = by && h?.level && !h.bonus ? takeMagic(s, by, h.name, input.extraAction, input.free) : undefined; // a healing spell
+  const acted = by && h?.level && !h.bonus && !h.minute ? takeMagic(s, by, h.name, input.extraAction, input.free) : undefined; // a healing spell
   if (acted) return acted;
   const slot = by && h?.level ? castSlot(s, by, h.name, level, rng, input.free, h.level) : { text: "" };
   if ("error" in slot) return slot;
@@ -129,7 +146,7 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     used = paid.text;
   }
   const cured = cures.length ? cureConditions(s, ons[0]!, cures) : "";
-  const mod = h?.mod ? (input.mod ?? 0) : 0;
+  const own = h?.mod ? sheetMod(by, input.mod) : { mod: 0, note: "" }, mod = own.mod ?? 0; // (C22) the caster's sheet's modifier wins
   const expr = h ? `${scale(h.dice, h.per, level - h.level)}${mod ? (mod < 0 ? mod : `+${mod}`) : ""}` : dice ?? `${input.amount}`;
   // Supreme Healing: a spell's or Channel Divinity's healing dice at their maximum
   const spelled = !!h && h.level > 0 && !h.temp, divine = feature === "divine spark" || feature === "channel divinity";
@@ -139,9 +156,10 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
   let r: { total: number; text: string };
   try { r = rollPart(best, rng); }
   catch (e) { return { error: `${(e as Error).message}: give dice as "1d10+5".` }; }
-  const amount = Math.max(0, r.total), temp = !!(h?.temp || input.temp), source = input.source ?? h?.name ?? (temp ? "Temporary HP" : "Healing");
+  const rolled = Math.max(0, r.total), temp = !!(h?.temp || input.temp), source = input.source ?? h?.name ?? (temp ? "Temporary HP" : "Healing");
   const healed: HealResult["healed"] = [], lines: string[] = [];
-  for (const on of ons) {
+  for (const [i, on] of ons.entries()) {
+    const amount = h?.pool ? input.split![i]! : h?.full ? on.maxHp : fx?.min1 ? Math.max(1, rolled) : rolled;
     const swarm = has(on.traits, "swarm");
     if (temp && swarm) { healed.push({ target: on.name, amount: 0, hp: on.hp }); lines.push(`${on.name} is a swarm: it can't gain temporary HP.`); continue; }
     if (temp) {
@@ -164,7 +182,13 @@ export function resolveHeal(scene: Scene, input: HealInput, rng: Rng = Math.rand
     const woke = on.hp > was ? endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out") : ""; // any healing ends a knock-out
     healed.push({ target: on.name, amount: on.hp - was, hp: on.hp, ...(up ? { up: true as const } : {}) });
     lines.push(`${on.name} regains ${on.hp - was} HP${life ? ` (Disciple of Life +${life})` : ""}: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended}${woke}`);
+    if (h?.mend) { // Regenerate: 1 HP at the start of each of its turns for 1 hour (turns.ts)
+      s.lasting = [...(s.lasting ?? []).filter((l) => !(l.name === h.name && l.on === on.id)), { name: h.name, by: by?.id ?? on.id, on: on.id, left: 599, mend: h.mend }];
+      lines.push(`For 1 hour ${on.name} regains ${h.mend} HP at the start of each of its turns (the turn tool does it).`);
+    }
+    if (h?.full && has(on.conditions, "prone")) lines.push(`${on.name} can use its Reaction to stand up (end its Prone).`);
   }
-  const shown = h && mod === 0 && h.mod && input.mod === undefined ? " (no mod given: +0)" : "";
-  return { scene: s, result: { source, rolled: amount, dice: r.text, healed, text: `${source}: ${r.text}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}${hidden}${h?.slow ? " It takes 10 minutes to cast (not in a fight). Each also gains a Short Rest's benefits: call rest (short) for them." : ""}` } };
+  const shown = h && h.mod && own.mod === undefined ? " (no mod given: +0)" : own.note ? ` (${own.note.replace(/\.$/, "")})` : "";
+  const head = h?.pool ? `up to ${h.pool} HP, shared` : h?.full ? "all its Hit Points" : r.text;
+  return { scene: s, result: { source, rolled: h?.pool ? input.split!.reduce((n, x) => n + x, 0) : rolled, dice: r.text, healed, text: `${source}: ${head}${shown}. ${lines.join(" ")}${cured}${slot.text}${used}${hidden}${h?.minute ? " It takes 1 minute to cast (not in a fight)." : ""}${h?.slow ? " It takes 10 minutes to cast (not in a fight). Each also gains a Short Rest's benefits: call rest (short) for them." : ""}` } };
 }

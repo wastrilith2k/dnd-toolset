@@ -121,7 +121,7 @@ test("a monster's listed save ability is its action: Fire Breath and a full Mult
 test("an ability that replaces one attack of the Attack action counts as that attack, not the whole action", async () => {
   const fighter = () => startTurn(set(fight(), "pc", { attacksPerAction: 2, uses: [{ name: "Breath Weapon", left: 2, max: 2, back: "long", replaces: true }], attacks: [{ name: "Rapier", toHit: 40, damage: [{ dice: "1d8", type: "piercing" }] }] }), "pc", seeded(1));
   const a = play(fighter(), seeded(5));
-  const breath = { targets: ["Orc"], ability: "dex", dc: 40, by: "Tomas", source: "Breath Weapon", damage: [{ dice: "2d6", type: "fire" }] };
+  const breath = { targets: ["Orc"], ability: "dex", dc: 40, by: "Tomas", source: "Breath Weapon", damage: [{ dice: "2d10", type: "fire" }] }; // (C22) a level 9 Dragonborn's 2d10: other dice are refused
   assert.equal((await a.call("save", breath)).error, undefined);
   assert.equal((await a.call("attack", stab)).error, undefined, "the other attack of the two");
   assert.match(String((await a.call("attack", stab)).error), /attack/, "two in all");

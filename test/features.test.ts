@@ -90,7 +90,7 @@ test("Indomitable: a failed save rerolled with the Fighter's level added, while 
 test("Relentless Rage: a raging creature dropped to 0 makes a CON save, DC 10 then 15, and stays up at twice its level; a rest resets it", () => {
   const s = fight();
   Object.assign(c(s, "pc"), { traits: ["Relentless Rage"], deathSaves: { success: 0, fail: 0 }, hp: 5 });
-  const raging = ok(resolveEffect(s, { caster: "Tomas", name: "Rage", level: 11 })).scene;
+  const raging = ok(resolveEffect(s, { caster: "Tomas", name: "Rage" })).scene; // (C22) its level is the sheet's 9: a typed 11 is refused
   const one = ok(resolveDamage(raging, { targets: ["Tomas"], damage: [{ dice: "6", type: "fire" }] }, faces([7, 20])));
   assert.equal(c(one.scene, "pc").hp, 18);
   assert.match(one.result.text, /Relentless Rage: Tomas CON save 1d20\+3 = \[7\] \+ 3 = 10 vs DC 10: success, Tomas stays up at 18 HP\./);
@@ -118,7 +118,7 @@ test("review: a successful Stunning Strike keeps an earlier failure's Stunned to
   assert.deepEqual(c(burnt.scene, "goblin").conditions, ["Unconscious"]);
   const r = fight();
   Object.assign(c(r, "pc"), { traits: ["Relentless Rage"], deathSaves: { success: 0, fail: 0 }, hp: 5 });
-  const raging = ok(resolveEffect(r, { caster: "Tomas", name: "Rage", level: 11 })).scene;
+  const raging = ok(resolveEffect(r, { caster: "Tomas", name: "Rage" })).scene; // (C22) its level is the sheet's 9: a typed 11 is refused
   c(raging, "pc").conditions = ["Stunned"];
   assert.doesNotMatch(ok(resolveDamage(raging, { targets: ["Tomas"], damage: [{ dice: "6", type: "fire" }] }, faces())).result.text, /Relentless Rage/);
   const slow = ok(resolveEffect(fight(), { caster: "Tomas", name: "Slow", targets: ["Orc"], dc: 15 }, faces([3, 20]))).scene;

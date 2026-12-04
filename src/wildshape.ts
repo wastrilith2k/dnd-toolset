@@ -51,10 +51,11 @@ export function resolveWildShape(scene: Scene, input: WildShapeInput): Outcome<W
   if (taken) return taken;
   const left = endLasting(s,(l) => l.on === c.id && !!l.was).trim(); // a new form replaces the old
   c.wild.left -= 1;
-  const was: NonNullable<Lasting["was"]> = { ac: c.ac, size: c.size, attacks: c.attacks, attacksPerAction: c.attacksPerAction, saves: c.saves, checks: c.checks, recharge: c.recharge };
+  const was: NonNullable<Lasting["was"]> = { ac: c.ac, size: c.size, attacks: c.attacks, attacksPerAction: c.attacksPerAction, saves: c.saves, checks: c.checks, recharge: c.recharge, traits: c.traits };
   // Beast Spells (Druid 18): its own spell attacks stay with the Beast's (was holds the whole list, which comes back when the form ends)
   Object.assign(c, { ac: b.ac, size: b.size, attacks: [...structuredClone(b.attacks), ...(level >= 18 ? (was.attacks ?? []).filter((a) => a.spell) : [])] });
   if (b.recharge) c.recharge = structuredClone(b.recharge); else delete c.recharge;
+  if (b.traits) c.traits = [...new Set([...(c.traits ?? []), ...b.traits])]; // (C22) the Beast's traits join its own (it keeps its features)
   if (b.multi) c.attacksPerAction = b.multi; else if (c.attacksPerAction !== undefined) c.attacksPerAction = 1; // a counted Druid stays counted (economy.ts)
   c.saves = { ...c.saves };
   c.checks = { ...c.checks };

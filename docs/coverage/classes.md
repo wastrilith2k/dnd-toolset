@@ -29,7 +29,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Berserker: Frenzy | 5171 | `generic` | `onceDice` (`{ name: "Frenzy", dice: "2d6" }`): once a turn, doubled on a crit; that it needs Rage and Reckless Attack is the model's [run] |
 | Berserker: Mindless Rage | 5180 | `generic` | `effect` `custom` `immune: ["charmed", "frightened"]`, ended by hand when the Rage ends |
 | Berserker: Retaliation | 5186 | `tool` | `attack` off its turn: the reaction is spent |
-| Berserker: Intimidating Presence | 5193 | `generic` | `save` (WIS, `conditions: ["Frightened"]`, `repeat`, `rounds: 10`); a `uses` entry of that name is spent |
+| Berserker: Intimidating Presence | 5193 | `tool` | `save` `source: "Intimidating Presence"`, `by`: WIS against 8 + STR modifier + Proficiency Bonus (`checks.str`, `prof`), Frightened for 10 rounds with a save at each turn's end; a `uses` entry of that name is spent; typed conditions or a duration that differ are refused (C22) [run] |
 
 ## Bard
 
@@ -52,11 +52,11 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 |---|---|---|---|
 | Divine Order (Protector, Thaumaturge) | 7487 | `app` | the sheet |
 | Channel Divinity: uses | 7499 | `tool` | `uses` entry "Channel Divinity", spent by Turn Undead, Divine Spark, or `source: "Channel Divinity"` [run] |
-| Channel Divinity: Turn Undead | 7533 | `tool` | `save` `source: "Turn Undead"` with `conditions`, `rounds: 10`, `hurtEnds`; ends when the Cleric can't act [run] |
-| Channel Divinity: Divine Spark | 7522 | `tool` | `heal` or `save` with `source: "Divine Spark"` (dice from the model): the Magic action, one creature, not the Cleric [run] |
-| Sear Undead | 7557 | `generic` | `damage` on the creatures that failed Turn Undead (WIS modifier d8s) |
+| Channel Divinity: Turn Undead | 7533 | `tool` | `save` `source: "Turn Undead"`, `by`: the tool fills WIS, the Cleric's `spellDc`, Frightened and Incapacitated for 10 rounds until damage, and refuses a target whose `type` isn't Undead and typed conditions or a duration that differ (C22); ends when the Cleric can't act [run] |
+| Channel Divinity: Divine Spark | 7522 | `tool` | `heal` or `save` with `source: "Divine Spark"`, `by`: 1d8 (2d8 at Cleric level 7, 3d8 at 13, 4d8 at 18) plus the WIS modifier from the sheet, the save CON against `spellDc` for half, Radiant or Necrotic (`damageType`); typed dice that differ are refused (C22). The Magic action, one creature, not the Cleric [run] |
+| Sear Undead | 7557 | `tool` | trait "Sear Undead": a failed Turn Undead save also takes WIS modifier d8s of Radiant damage, rolled once, and the turning stays (C22) [run] |
 | Blessed Strikes: Divine Strike | 7573 | `generic` | `onceDice` (`{ name: "Divine Strike", dice: "1d8", type: "radiant" }`): once a turn |
-| Blessed Strikes: Potent Spellcasting | 7577 | `generic` | give `damage` with the modifier added (a table cantrip's own dice leave it out) |
+| Blessed Strikes: Potent Spellcasting | 7577 | `tool` | trait "Potent Spellcasting": `save` adds the caster's `spellMod` to a table cantrip's damage (C22) [run]; an attack cantrip's damage is the sheet's `Attack` |
 | Divine Intervention | 7628 | `generic` | the spell's own tool with `free: true`; once a Long Rest is a `uses` entry of the app's |
 | Improved Blessed Strikes | 7737 | `generic` | `onceDice` 2d8; the cantrip's temporary HP through `heal` `temp` |
 | Greater Divine Intervention | 7752 | `app` | Wish is the DM's |
@@ -75,7 +75,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Wild Shape: uses back (one on a Short Rest, all on a Long Rest) | 9110 | `tool` | `rest` |
 | Wild Resurgence (a slot for a use; a use for a level 1 slot) | 9235 | `tool` | `regain` `Wild Resurgence` (`level`, or `toSlot`) [run] |
 | Elemental Fury: Primal Strike | 9249 | `generic` | `onceDice` 1d8 (2d8 at 15) |
-| Elemental Fury: Potent Spellcasting | 9247 | `generic` | give `damage` with the modifier added |
+| Elemental Fury: Potent Spellcasting | 9247 | `tool` | trait "Potent Spellcasting", as the Cleric's (C22) |
 | Beast Spells (casting in Wild Shape, level 18) | 9265 | `tool` | `wild.level` 18: the form doesn't bar spells; a costly or consumed Material component is the app's to refuse [run] |
 | Archdruid | 9276 | `app` | the app sets `wild.left` at Initiative; Nature Magician as Wild Resurgence |
 | Land: Land's Aid | 10235 | `generic` | `save` (CON, 2d6 necrotic) and `heal`; the Wild Shape use isn't spent |
@@ -88,7 +88,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Rule | SRD line | Status | How |
 |---|---|---|---|
 | Fighting Style | 10366 | `app` | see species-feats.md (Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting) |
-| Second Wind | 10593 | `tool` | `heal` `source: "Second Wind"` with `by` and `dice`: the Bonus Action and a use (one back on a Short Rest: `back: "short-one"`) [run] |
+| Second Wind | 10593 | `tool` | `heal` `source: "Second Wind"` with `by` and no dice: 1d10 + the sheet's `level`; typed dice that differ are refused, and with no `level` on the sheet only `1d10+N` (N 1 to 20) is taken (C22). The Bonus Action and a use (one back on a Short Rest: `back: "short-one"`) [run] |
 | Weapon Mastery | 10614 | `tool` | `attacks[].mastery` |
 | Action Surge | 10625 | `tool` | `extraAction: true`: one more action, never a second Magic action; a `uses` entry is spent [run] |
 | Tactical Mind (1d10 on a failed check for a Second Wind use) | 10634 | `tool` | `check` `tacticalMind` [run] |
@@ -121,7 +121,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Deflect Attacks | 11154 | `tool` | `attack` `hold`, then `react` `reaction: "Deflect Attacks"`: 1d10 + DEX + level off [run] |
 | Deflect Attacks: the redirect (1 Focus Point, a DEX save) | 11154 | `generic` | `save` with `damage`; the Focus Point isn't spent |
 | Slow Fall | 11190 | `tool` | `damage` `fall` with `slowFall` [run] |
-| Stunning Strike | 11201 | `tool` | `save` `source: "Stunning Strike"`, `by`: a Focus Point, once a turn, Stunned or the success's rider [run] |
+| Stunning Strike | 11201 | `tool` | `save` `source: "Stunning Strike"`, `by`: a Focus Point, once a turn, Stunned or the success's rider; the DC is 8 + WIS + Proficiency Bonus from the sheet when it has both (C22) [run] |
 | Empowered Strikes | 11212 | `app` | the sheet's damage type |
 | Evasion | 11218 | `tool` | trait: none on a success, half on a failure (DEX save for half) [run] |
 | Heightened Focus | 11234 | `tool` | in `focus` by the Monk's `level` |
@@ -132,7 +132,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Superior Defense | 11279 | `generic` | `effect` `custom` `resist` (every type but force), `rounds: 10`; the 3 Focus Points aren't spent |
 | Body and Mind | 11292 | `app` | the sheet |
 | Open Hand: Open Hand Technique | 11310 | `generic` | Topple and Push through `save` (`conditions: ["Prone"]`); Addle's "no Opportunity Attacks" has no input |
-| Open Hand: Wholeness of Body | 11321 | `generic` | `heal` `source: "Wholeness of Body"`, `dice`: a `uses` entry is spent [run]; the Bonus Action isn't taken |
+| Open Hand: Wholeness of Body | 11321 | `tool` | `heal` `source: "Wholeness of Body"`, `by`: the Martial Arts die by `level` plus the WIS modifier, at least 1 (C22); a `uses` entry is spent [run]; the Bonus Action isn't taken |
 | Open Hand: Fleet Step | 11332 | `excluded` | distances |
 | Open Hand: Quivering Palm | 11337 | `generic` | `save` (CON, 10d12 force); the 4 Focus Points aren't spent |
 
@@ -165,7 +165,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Weapon Mastery, Fighting Style | 12978 | `app` | `attacks[].mastery`; see species-feats.md |
 | Deft Explorer, Roving, Expertise, Feral Senses | 12990 | `app` | the sheet; distances |
 | Extra Attack | 13028 | `tool` | `attacksPerAction: 2` [run] |
-| Tireless: temporary HP | 13048 | `generic` | `heal` `temp` with `source: "Tireless"`: a `uses` entry is spent |
+| Tireless: temporary HP | 13048 | `tool` | `heal` `source: "Tireless"`, `by`: 1d8 + the WIS modifier (`checks.wis`) of temporary HP, at least 1 (C22); a `uses` entry is spent [run] |
 | Tireless: Exhaustion -1 on a Short Rest | 13048 | `tool` | trait: a Short Rest (`rest`) lowers Exhaustion by 1 [run] |
 | Relentless Hunter (damage can't break Hunter's Mark's concentration) | 13063 | `tool` | trait: damage asks no concentration save for Hunter's Mark [run] |
 | Nature's Veil | 13068 | `generic` | `condition` `add: ["Invisible"]`, `by` itself, `until: "end"` |
@@ -214,7 +214,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Sorcery Incarnate: Innate Sorcery for 2 points | 14718 | `tool` | `effect` `Innate Sorcery` with no use left spends 2 Sorcery Points [run] |
 | Arcane Apotheosis (one free Metamagic a turn) | 14731 | `tool` | the trait, while Innate Sorcery lasts: the costliest option asked is free once on each of its turns [run] |
 | Draconic: Draconic Resilience | 15786 | `app` | the sheet's `maxHp` and `ac` |
-| Draconic: Elemental Affinity | 15823 | `generic` | `resist` on the sheet; give `damage` with the CHA modifier added |
+| Draconic: Elemental Affinity | 15823 | `tool` | `resist` on the sheet; `save` `boost: "Elemental Affinity"` (the trait) adds `spellMod` to one damage roll of a table spell (C22: the damage type matching the ancestry is the model's to check) |
 | Draconic: Dragon Wings | 15832 | `excluded` | distances |
 | Draconic: Dragon Companion | 15842 | `app` | the dragon is a combatant of the app's |
 
@@ -239,10 +239,10 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Invocation: Pact of the Chain, Investment of the Chain Master | 16622 | `app` | the familiar is a combatant of the app's |
 | Invocation: Gift of the Protectors | 16502 | `generic` | `effect` `custom` `ward: true` on the named creature |
 | Other invocations (Ascendant Step, Devil's Sight, Gaze of Two Minds, Gift of the Depths, Lessons of the First Ones, Mask of Many Faces, Master of Myriad Forms, One with Shadows, Otherworldly Leap, Pact of the Tome, Visions of Distant Realms, Whispers of the Grave, Witch Sight) | 16393 | `app` | senses, movement, spells at will (`free: true`), narration |
-| Fiend: Dark One's Blessing | 17257 | `generic` | `heal` `amount`, `temp` when it drops a foe |
+| Fiend: Dark One's Blessing | 17257 | `tool` | `heal` `source: "Dark One's Blessing"`, `by`: CHA modifier + `level` temporary HP, at least 1 (C22) [run]; when it drops a foe is the model's |
 | Fiend: Dark One's Own Luck (1d10 on a check or save) | 17196 | `tool` | `check` `darkLuck`, `save` `darkLuck` [run] |
 | Fiend: Fiendish Resilience | 17286 | `app` | `resist` on the sheet |
-| Fiend: Hurl Through Hell | 17290 | `generic` | `save` (CHA, 8d10 psychic, `half: false`, Incapacitated `until: "end"`) |
+| Fiend: Hurl Through Hell | 17290 | `tool` | `save` `source: "Hurl Through Hell"`, `by`: CHA against `spellDc`, 8d10 Psychic and none on a success, Incapacitated until the end of the Warlock's next turn, no damage to a Fiend (C22) [run] |
 
 ## Wizard
 
@@ -256,5 +256,5 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Evoker: Evocation Savant | 19260 | `app` | the spellbook |
 | Evoker: Potent Cantrip (half damage on a miss or a successful save) | 19341 | `tool` | trait: a missed damage cantrip (`attack`) and a saved one (`save`) deal half [run] |
 | Evoker: Sculpt Spells | 19350 | `generic` | leave the protected creatures out of `targets` |
-| Evoker: Empowered Evocation | 19458 | `generic` | give `damage` with the INT modifier added |
-| Evoker: Overchannel | 19463 | `generic` | give `damage` as a number (the maximum); its Necrotic backlash through `damage` |
+| Evoker: Empowered Evocation | 19458 | `tool` | `save` `boost: "Empowered Evocation"` (the trait): `spellMod` added to one damage roll of a table spell (C22: that the spell is an evocation is the model's) [run] |
+| Evoker: Overchannel | 19463 | `tool` | `save` `boost: "Overchannel"` (the trait): a table spell of a level 1 to 5 slot deals its maximum (C22) [run]; its Necrotic backlash on a later use is told, and goes through `damage` |

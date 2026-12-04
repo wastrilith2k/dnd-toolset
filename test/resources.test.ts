@@ -18,8 +18,8 @@ test("Disciple of Life adds 2 + the slot level; Supreme Healing takes the dice a
   await supreme.call("heal", cure);
   assert.equal(c(supreme.m.scene, "orc").hp, 1 + 16 + 3);
   const spark = play(cleric(["Supreme Healing"]));
-  await spark.call("heal", { targets: ["Orc"], dice: "1d8+3", source: "Divine Spark", by: "Tomas" });
-  assert.equal(c(spark.m.scene, "orc").hp, 1 + 11);
+  await spark.call("heal", { targets: ["Orc"], source: "Divine Spark", by: "Tomas" }); // (C22) the tool computes it: a level 9 Cleric with WIS +1 heals 2d8+1, and other dice are refused
+  assert.equal(c(spark.m.scene, "orc").hp, 1 + 17);
   const potion = play(cleric(["Disciple of Life", "Supreme Healing"]), faces([1, 4], [1, 4]));
   await potion.call("heal", { targets: ["Orc"], spell: "Potion of Healing" });
   assert.equal(c(potion.m.scene, "orc").hp, 1 + 4, "a potion is neither");

@@ -13,6 +13,7 @@ Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the 
 
 ## Next
 - Independent evaluation of 24edeb0 (2026-12-04, `docs/evaluation-2026-12-04.md`): not complete. C20 (merged 2026-12-04; plan `docs/plans/2026-12-04-c20-economy-and-nonsense.md`) fixes findings 1, 2, 3, 5, 6 and 8: off-turn actions refused, `act` casts Misty Step and the like and Dispel Magic, a `level` always spends, a creature at 0 HP can't act, one attack an action by default, strict inputs and known names. Its 15 guesses are Q60 to Q74. In progress: C21 (findings 7 and 10), C22 (finding 4: numbers on the sheet, monster riders), then C23 (`generic` spells into tables) and C24 (finding 9: state check, summary, shorter descriptions), then another independent evaluation.
+- C22 (finding 4 apart from the generic spell rows: sheet spell numbers and level, fixed dice refused, computed features, hit riders and the Beast tables' riders, four healing spells; plan `docs/plans/2026-12-04-c22-fixed-numbers.md`) is built and in review on its branch; its guesses are Q100 to Q114.
 - C17's 12 guesses are Q27 to Q38 in `docs/completion.md`.
 - C18's 9 guesses are Q39 to Q47 in `docs/completion.md`.
 - C19 (the shape-changing spells: Polymorph, Animal Shapes, Shapechange, True Polymorph through `effect` `form`; `Scene.forms`, `Combatant.cr`, `HIGH_BEASTS`): its 10 guesses are Q50 to Q59.

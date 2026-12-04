@@ -11,7 +11,7 @@ Part of the [coverage table](index.md): the status key is there. The library hol
 | Senses (Blindsight, Truesight, Darkvision, Tremorsense) | 43664 | `app` | who sees whom is the app's; see the Invisible gap in rules.md |
 | Gear, ammunition, languages, telepathy, CR and XP | 43629 | `excluded` | items and narration |
 | Attack notation: an attack roll, Hit damage | 43914 | `tool` | an `attacks` entry; `attack` [run] |
-| Attack notation: a Hit's rider (Prone, Grappled with an escape DC, Poisoned) | 43914 | `generic` | `condition` after the hit (`by`, `escape`, `until`); a rider with its own save is `save` [run] |
+| Attack notation: a Hit's rider (Prone, Grappled with an escape DC, Poisoned) | 43914 | `tool` | `Attack.riders` (C22, `riders.ts`): conditions on a hit, a size limit, a save first, a grapple's escape DC, how long (`until`), a charge (`attack` `charged: true`), extra damage, other dice against a Bloodied target or on a charge; `advHurt` (Advantage against a target without all its HP). Applied by `attack`, and by a held hit when it lands [run] |
 | Saving throw effect notation: Failure, Success, half damage | 43932 | `generic` | `save` with `ability`, `dc`, `damage`, `conditions`, `half`; `magical: true` for magic that isn't a spell [run] |
 | Multiattack | 43949 | `tool` | `attacksPerAction`: the attacks counted on its tracked turn [run] |
 | A Multiattack that mixes attacks with another ability | 43949 | `app` | the count is one number: which attacks it may mix is the model's reading |
@@ -66,8 +66,8 @@ Part of the [coverage table](index.md): the status key is there. The library hol
 | Rule | SRD line | Status | How |
 |---|---|---|---|
 | The 64 Beasts of CR 1 or less (Ape to Wolf) | 56648 | `tool` | `BEASTS`: AC, HP, size, Speed, all six ability modifiers, listed saves, skills and defenses, attacks, Multiattack count; `wild_shape` takes one by name, and the form spells through `effect` `form` [run] |
-| A Beast's rider on a hit (a Wolf's Prone, a Giant Spider's poison, a Constrictor Snake's grapple) | 60309 | `generic` | `condition` or `save` after the hit: the table carries no riders |
-| A Beast's traits (Pack Tactics, Keen senses, Charge, Pounce, Flyby) | 58908 | `app` | the table carries none: in Wild Shape the app adds them to `traits` |
+| A Beast's rider on a hit (a Wolf's Prone, a Giant Spider's poison, a Constrictor Snake's grapple) | 60309 | `tool` | the tables carry them (C22): 30 attacks with `riders`, 3 with `advHurt`, filled from the SRD text and checked by `scripts/beast-riders.py`; a form takes them [run]. A Beast's own save action (Constrict, Web) and a swallow stay `save` and `condition` |
+| A Beast's traits (Pack Tactics, Keen senses, Charge, Pounce, Flyby) | 58908 | `tool` | `Beast.traits` (C22): the ones a rule reads, Pack Tactics (9), Bloodied Fury (2: Advantage while Bloodied) and Nimble Escape (3), joined to the creature's own in Wild Shape and a form [run]; a charge is the attack's rider; Flyby, Agile and the senses are positions and narration |
 | The Ape's Rock (Recharge 6) | 56671 | `tool` | a `recharge` entry while in the form |
 | Beasts above CR 1 (the 20 of CR 2 to 8: Giant Ape, Mammoth, Tyrannosaurus Rex, ...) | 57546 | `tool` | `HIGH_BEASTS`, as `BEASTS`: the forms Polymorph, Animal Shapes, Shapechange and True Polymorph take by name (`wild_shape` stays at CR 1; a Moon Druid's forms aren't in the SRD) [run] |
 | Beasts as mounts, familiars and companions | 60241 | `app` | combatants of the app's |

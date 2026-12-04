@@ -27,6 +27,7 @@ import { resolveWildShape } from "./wildshape.ts";
 import { resolveFocus } from "./focus.ts";
 import { resolveFontOfMagic } from "./slots.ts";
 import { CASTS } from "./cast.ts";
+import { BOOSTS, FEATURE_HEALS, FEATURE_SAVES } from "./fixed.ts";
 import { CONDITIONS, DAMAGE_TYPES } from "./names.ts";
 import { checkScene } from "./traits.ts";
 import type { Outcome, Scene } from "./types.ts";
@@ -64,6 +65,7 @@ const attackInput = z.strictObject({
   peerless: z.boolean().optional().describe("Peerless Skill (the trait): on a miss, the attacker's own Bardic Inspiration die is added; spent only if it then hits"),
   horde: z.boolean().optional().describe("Horde Breaker (the trait): one more attack this turn with the same weapon on a creature not attacked this turn"),
   attacker: who("Who attacks"),
+  charged: z.boolean().optional().describe("true: the attacker moved 20 feet or more straight toward the target right before this hit (a Boar's Gore, a horse's Hooves): the attack's own charge rider then applies"),
   knockOut: z.boolean().optional().describe("true: a melee attack that would reduce the target to 0 HP leaves it at 1 HP and Unconscious instead (Knocking Out a Creature)"),
   hold: z.boolean().optional().describe("true when the target can still react (Shield, Uncanny Dodge, Deflect Attacks, Parry, Stone's Endurance, Superior Hunter's Defense, or any reaction among its traits): a hit's damage is rolled but waits; then call react. Not for a hit with no reaction to wait for. A held hit carries no weapon mastery or Cunning Strike (a smite can follow it once react lands it), and a Sneak Attack it used stays used even if Shield turns it into a miss"),
   attack: z.string().describe('The attack\'s name as the attacker\'s attacks list it, e.g. "Rapier", "Eldritch Blast"'),
@@ -112,15 +114,16 @@ const saveInput = z.strictObject({
   countered: z.enum(["action", "bonus", "reaction"]).optional().describe("Counterspell: what the countered creature was casting with (action when left out): it is wasted"),
   legendaryAction: legendary,
   targets: z.array(who("A creature that saves")).min(1).describe("Every creature that makes this save (everyone in the area)"),
-  ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]).optional().describe("The saving throw's ability (a spell the tool knows by name has its own)"),
-  dc: z.number().int().min(1).max(40).describe("The save's DC (a spell's: its caster's spell save DC)"),
-  source: z.string().optional().describe(`What forces the save: "Fireball", "the pit trap". A spell the tool knows by name brings its ability, dice, targets and failure (give by and level): ${known(SAVE_SPELLS)}`),
+  ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]).optional().describe("The saving throw's ability. Leave out for a spell or feature the tool knows by name: it has its own, and another is refused"),
+  dc: z.number().int().min(1).max(40).optional().describe("The save's DC: a trap's, a monster ability's from its stat block. Leave out for a spell by cast or a feature the tool knows: the tool reads by's sheet (its spell save DC, or 8 + modifier + Proficiency Bonus), and a typed one is used only when the sheet has none"),
+  boost: z.enum(BOOSTS).optional().describe("A feature of the caster's (the trait) that adds to the damage of a spell the tool knows by name: Empowered Evocation or Elemental Affinity (its spellcasting modifier, from its sheet), Overchannel (a level 1 to 5 slot: maximum damage). Potent Spellcasting needs nothing here: the tool adds it to a cantrip by the trait"),
+  source: z.string().optional().describe(`What forces the save: "Fireball", "the pit trap". A spell the tool knows by name brings its ability, dice, targets and failure (give by and level): ${known(SAVE_SPELLS)}. So does a feature it knows (give by): ${known(FEATURE_SAVES)}`),
   level: slot.optional().describe("The spell's slot level. Left out: a spell the tool knows by name is cast at its lowest. For any other leveled spell give it: a level always means a casting by by (the Magic action and the slot). A cantrip takes none: its dice grow with by's level"),
   bonus: z.boolean().optional().describe("true: a spell this tool doesn't know by name is cast with a Bonus Action, not the Magic action (Ensnaring Strike right after its weapon hit, Divine Word). With by and level (or spell: true for a cantrip)"),
   spell: z.boolean().optional().describe("true: a spell is being cast (Magic Resistance gives Advantage on its saves); with by it takes the Magic action, and with no level it is a cantrip the tool doesn't know. A magical effect that isn't a spell takes magical instead"),
   magical: z.boolean().optional().describe("true: a magical effect that isn't a spell (a monster's magical glare or burst): Magic Resistance gives Advantage on it, and nothing is cast"),
   damage: z.array(z.strictObject({ dice: z.string().describe('"8d6", "2d10+4"'), type: dtype("fire") })).optional()
-    .describe("The effect's damage, rolled once for every target"),
+    .describe("The effect's damage, rolled once for every target. Never for a spell or feature the tool knows by name: its dice are the tool's (slot level, caster level, sheet) and typed ones are refused. Two exceptions, each in the one shape the rule allows: a cantrip whose caster has no level on its sheet (1 to 4 of its die), a feature whose user's sheet lacks what it reads"),
   half: z.boolean().optional().describe("With damage: true (the default) halves it on a success; false: a success takes none (most cantrips)"),
   conditions: z.array(z.string()).optional().describe(`Conditions a failure gives, e.g. ["Poisoned"] (${CONDS}); "Exhaustion" adds a level`),
   mode: mode("save"),
@@ -133,7 +136,7 @@ const saveInput = z.strictObject({
   until: z.enum(["start", "end"]).optional().describe("The failure's conditions last until the start or end of by's next turn (Stunning Strike: start)"),
   rounds: z.number().int().min(1).max(1000).optional().describe("The failure's conditions last this many rounds (1 minute: 10)"),
   escape: z.number().int().min(1).max(40).optional().describe("With by, when a failure is Grappled: the grapple's escape DC (a stat block gives it)"),
-  damageType: z.enum(["radiant", "necrotic"]).optional().describe("Spirit Guardians' type: necrotic for an evil caster (left out: radiant; later calls keep it)"),
+  damageType: z.enum(DAMAGE_TYPES).optional().describe("A damage type the caster chooses: Spirit Guardians' (radiant or necrotic; later calls keep it), Divine Spark's (radiant or necrotic), a Breath Weapon's when the sheet has no breath"),
   hurtEnds: z.boolean().optional().describe("true: taking damage ends the failure's conditions (Turn Undead)"),
   inspired: z.array(who("A creature using its Bardic Inspiration die")).optional().describe("Creatures that add their Bardic Inspiration die if they fail"),
   cast: z.boolean().optional().describe("true: a new casting of a concentration spell by already concentrates on (a second Web): the first one ends. Left out, a call on that spell continues it (Spirit Guardians' next turn)"),
@@ -176,9 +179,9 @@ const effectInput = z.strictObject({
   form: z.union([z.string().min(1).max(60), z.array(z.string().min(1).max(60)).min(1).max(20)]).optional().describe('Polymorph, Animal Shapes, Shapechange, True Polymorph: the form\'s name ("Giant Ape", "Wolf"): an SRD Beast, or a creature the app put in the scene\'s forms. One name for every target, or (Animal Shapes) one for each target in targets\' order. A name only: never a stat block'),
   permanent: z.boolean().optional().describe("True Polymorph only, with caster alone: its concentration has lasted the full hour, so the spell now lasts until dispelled (no more concentration; nothing is spent)"),
   targets: z.array(who("A creature it's on")).optional().describe("The creatures it's on (the caster when left out); for a save spell, every creature it targets"),
-  level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out); for Rage, the Barbarian's level. A custom effect is a spell only with custom.spellLevel: level without it is refused"),
-  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter). Power Word Stun and Sanctuary need it. For Enlarge or Reduce, give it only for an unwilling target, which then makes a CON save; for Polymorph or True Polymorph, only for an unwilling target, which then makes a WIS save (left out: the target is willing)"),
-  mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn; Aura of Protection: the Paladin's CHA). Mage Armor reads the target's own DEX: leave mod out unless the tool says the target has none, then give the target's DEX modifier"),
+  level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out). For Rage, the Barbarian's level, only when its sheet has none: the tool reads the sheet's, and another is refused. A custom effect is a spell only with custom.spellLevel: level without it is refused"),
+  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter, Power Word Stun, Sanctuary): the tool reads it from the caster's sheet when it is there (then a typed one is not used), so leave it out unless the tool asks. For Enlarge or Reduce, give it (any value when the sheet has one) only for an unwilling target, which then makes a CON save; for Polymorph or True Polymorph, only for an unwilling target, which then makes a WIS save (left out: the target is willing)"),
+  mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn; Aura of Protection: the Paladin's CHA): the tool reads it from the caster's sheet when it is there (then a typed one is not used). Mage Armor reads the target's own DEX: leave mod out unless the tool says the target has none, then give the target's DEX modifier"),
   skill: z.string().optional().describe("Guidance's skill"),
   extraAction: surge,
   free,
@@ -211,7 +214,7 @@ const regainInput = z.strictObject({
 const actInput = z.strictObject({
   spell: z.string().optional().describe(`With Ready: the spell readied, cast now and held ("Fireball", "Hold Person", "Fire Bolt"); its casting time must be an action. With Magic, Bonus Action or Reaction: a spell no other tool resolves, cast now (the tool knows the level and casting time of ${known(CASTS)}; for any other, say level and how it is cast)`),
   level: slot.optional().describe("With spell: the slot it is cast with (left out: its lowest for a spell the tools know by name; none for a cantrip)"),
-  ability: ability.optional().describe("Dispel Magic only: the caster's spellcasting ability, for its check on a spell above the slot's level (the tool says when it is needed)"),
+  ability: ability.optional().describe("Dispel Magic only: the caster's spellcasting ability, for its check on a spell above the slot's level, when its sheet has none (the tool says when it is needed)"),
   who: who("Who acts"),
   action: z.string().describe(`The action: ${ACTS.join(", ")}`),
   bonus: z.boolean().optional().describe("true: taken as a Bonus Action (Cunning Action's Dash or Disengage, or the feature named)"),
@@ -241,7 +244,7 @@ const smiteInput = z.strictObject({
   spell: z.string().describe('"Divine Smite", "Searing Smite", "Shining Smite", or a Warlock\'s "Eldritch Smite" (level: the Pact slot spent)'),
   level: z.number().int().min(1).max(9).describe("The spell slot's level"),
   target: who("The creature just hit (defaults to it)").optional(),
-  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC. Searing Smite needs it: its burn and the target's save then run by themselves each turn"),
+  dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for Searing Smite (its burn and the target's save then run by themselves each turn): the tool reads it from the caster's sheet when it is there (then a typed one is not used)"),
   free,
 });
 
@@ -318,14 +321,14 @@ const CURES = ["Poisoned", "Blinded", "Charmed", "Deafened", "Frightened", "Para
 const healInput = z.strictObject({
   targets: z.array(who("A creature healed")).min(1),
   cure: z.union([z.enum(CURES), z.array(z.enum(CURES))]).optional().describe('With source "Lay on Hands" (by the Paladin): 5 more points from the pool for each condition ended (amount may be 0). Poisoned; with Restoring Touch also Blinded, Charmed, Deafened, Frightened, Paralyzed, Stunned'),
-  split: z.array(z.number().int().min(0)).optional().describe('With spell "Preserve Life" (by the Cleric): each target\'s share of 5 x Cleric level HP, in order'),
+  split: z.array(z.number().int().min(0)).optional().describe('With spell "Preserve Life" (by the Cleric): each target\'s share of 5 x Cleric level HP, in order. With spell "Mass Heal": each target\'s share of its 700 HP'),
   extraAction: surge,
   free,
   by: who("Who casts the healing spell, uses the feature (Second Wind, Lay on Hands, Divine Spark) or gives the potion: give it, or nothing of theirs is spent").optional(),
-  spell: z.string().optional().describe('A healing spell or potion: "Cure Wounds", "Healing Word", "Mass Cure Wounds", "Mass Healing Word", "Prayer of Healing", "Heal", "False Life", "Potion of Healing" (Greater, Superior, Supreme)'),
-  level: z.number().int().min(1).max(9).optional().describe("The spell slot's level (its lowest when left out). With dice or amount it is a healing spell the tool doesn't know (Regenerate, Mass Heal), cast by by with this slot and the Magic action; never give it for a feature"),
-  mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier, for a spell that adds it"),
-  dice: z.string().optional().describe('Dice for any other healing: "1d10+5" (Second Wind)'),
+  spell: z.string().optional().describe('A healing spell or potion: "Cure Wounds", "Healing Word", "Mass Cure Wounds", "Mass Healing Word", "Prayer of Healing", "Heal", "Mass Heal" (split), "Power Word Heal", "Regenerate", "False Life", "Goodberry" (one berry eaten: by the eater; casting it is act\'s), "Potion of Healing" (Greater, Superior, Supreme)'),
+  level: z.number().int().min(1).max(9).optional().describe("The spell slot's level (its lowest when left out). With dice or amount it is a healing spell the tool doesn't know, cast by by with this slot and the Magic action; never give it for a feature"),
+  mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier, for a spell that adds it: the tool reads it from the caster's sheet when it is there (then a typed one is not used)"),
+  dice: z.string().optional().describe(`Dice for a healing the tool doesn't know by name. Leave out (and amount too) for a feature it knows, named in source with by: ${known(FEATURE_HEALS)}. It rolls theirs from by's sheet, and typed dice are taken only when the sheet lacks what they read, in the rule's own shape`),
   amount: z.number().int().min(0).optional().describe("A fixed amount: Lay on Hands' points spent"),
   temp: z.boolean().optional().describe("true: temporary HP instead of healing (they don't stack: the higher stays, unless replaceTemp)"),
   replaceTemp: z.boolean().optional().describe("true: the creature takes the new temporary HP even when they're fewer than it has (its choice)"),
@@ -397,6 +400,7 @@ const ATTACK =
   "mastery is the tool's too (Vex, Sap, Slow, Topple, Graze, Push; Advantage and Disadvantage from Vex and Sap included): narrate what the " +
   "text says. When a hit offers Cleave, call again on the second creature with cleave: true. An opportunity attack takes reaction: true. " +
   "A Rogue's Sneak Attack is the tool's too, once per turn (say ally: true when an ally is next to the target; Pack Tactics reads it too). " +
+  "A stat block's rider on a hit (a Wolf's Prone on a Medium or smaller creature, a Crocodile's grapple, a save against a poison) is the tool's by the attack: never add the condition yourself; say charged: true for a charge. Bloodied Fury is the tool's by the trait. " +
   "Elusive (no Advantage against it), the Boon of Irresistible Offense (Resistance to Bludgeoning, Piercing and Slashing ignored; its ability score added on a 20) and the Boon of Spell Recall's 1d4 for the slot are the tool's by the trait: never apply them. " +
   "What answers the roll after it is seen is asked beforehand and spent only when it changes the result: strokeOfLuck, prowess (Peerless Aim), fate (a Boon of Fate, with fatePenalty against a hit). " +
   "An attack off the attacker's turn spends its reaction (one a round, back on its turn); a Recharge attack waits for its recharge. A creature can't attack itself, and one at 0 HP that makes no death saves can't act. " +
@@ -408,7 +412,9 @@ const ATTACK =
 const SAVE =
   "A saving throw for one creature or many (Halfling Luck is the tool's): a spell's (Fireball, Hold Person), a trap's, a monster's breath or poison. A spell the tool knows by " +
   "name (source, with by and level) brings its own ability, dice at that slot or at by's level, and failure (Vicious Mockery's Disadvantage, " +
-  "Hypnotic Pattern's Charmed, Spirit Guardians' concentration): don't give its damage. The tool rolls each " +
+  "Hypnotic Pattern's Charmed, Spirit Guardians' concentration): never give its damage, ability, conditions or duration (typed ones that aren't the tool's are refused). " +
+  "A class or species feature it knows by name (Turn Undead: Undead only; Divine Spark; a Dragonborn's Breath Weapon; Intimidating Presence; Hurl Through Hell) is the same: source and by, and the tool computes the rest from by's sheet. " +
+  "The DC of a spell by casts, and of Channel Divinity, is its sheet's spell save DC: leave dc out. The tool rolls each " +
   "save with its bonus, conditions (Paralyzed fails STR and DEX saves), traits (Evasion, Magic Resistance, Legendary Resistance), cover and " +
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
@@ -494,7 +500,7 @@ const CONDITION =
   "An {error} changed nothing.";
 
 const inspireInput = z.strictObject({ bard: who("The Bard").optional(), target: who("Who gets the die (another creature), or Heroic Inspiration"),
-  level: z.number().int().min(1).max(20).optional().describe("The Bard's level"), heroic: z.boolean().optional().describe("true: Heroic Inspiration instead (a DM's reward, a Human's Resourceful): no bard") });
+  level: z.number().int().min(1).max(20).optional().describe("The Bard's level, only when its sheet has none: the tool reads the sheet's, and another is refused"), heroic: z.boolean().optional().describe("true: Heroic Inspiration instead (a DM's reward, a Human's Resourceful): no bard") });
 const INSPIRE =
   "Bardic Inspiration: give a creature its die (by the Bard's level). Later, a roll's inspired asks to add it if that roll fails: the tool " +
   "rolls it and spends it then. heroic: true gives Heroic Inspiration instead; a roll's heroic rerolls a failed d20 with it. Never roll either " +
@@ -506,7 +512,7 @@ const DEATH_SAVE =
   "itself. A Champion's Survivor (Defy Death: Advantage, and an 18 or 19 counts as a 20) is the tool's by the trait; strokeOfLuck and fate answer a failure. Never roll or count death saves yourself. An {error} changed nothing.";
 
 const HEAL =
-  "Healing or temporary HP: a healing spell or potion by name (the tool knows its dice), or dice or an amount (Second Wind, Lay on Hands). " +
+  "Healing or temporary HP: a healing spell or potion by name (the tool knows its dice), a feature it knows by name in source (Second Wind, Divine Spark, Adrenaline Rush, Wholeness of Body, Tireless, Dark One's Blessing: by and no dice, the tool computes them from the sheet), Lay on Hands' amount, or dice for anything else. " +
   "Rolled once for every target; HP never pass the maximum; a dying creature wakes; temporary HP don't stack. With by, Healing Word and a potion take its Bonus Action. " + TURN_COSTS + "Never roll healing yourself. " +
   "With by, the tool spends the slot, and a listed feature's uses or Lay on Hands' pool (source names the feature); spend the potion, and anything it doesn't track, yourself. An {error} changed nothing.";
 

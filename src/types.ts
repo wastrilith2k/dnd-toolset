@@ -25,7 +25,20 @@ export interface Attack { name: string; toHit: number; damage: Damage[]; spell?:
   /** a hit lowers the target's HP maximum by the damage taken (Life Drain); a damage type: by that type's damage only (a golem's acid) */
   lowersMax?: boolean | string;
   /** the Light property: when set (true or false), the off-hand attack is checked against it */
-  light?: boolean }
+  light?: boolean;
+  /** what a hit does besides its damage, as a stat block's attack says it (riders.ts): the Wolf's Prone, a Crocodile's grapple */
+  riders?: Rider[];
+  /** "with Advantage if the target doesn't have all its Hit Points" (a shark's Bite) */
+  advHurt?: boolean }
+
+/** one sentence of a stat block's attack after its damage. conditions: what the hit gives the target (Grappled with escape: held by the
+ * attacker); size: only a creature of this size or smaller (one with no size in the scene passes); save: the target saves first, and only a
+ * failure takes the rider; until: the conditions last to the start or end of the attacker's next turn, or the end of the target's next turn
+ * ("targetEnd"), else until ended; charge: only when the attacker moved this many feet straight toward the target right before the hit (the
+ * attack call's charged: true); damage: extra damage with it (a charge's); dice: the attack's first damage part rolls these instead (on a charge,
+ * or with bloodied: against a target at half its Hit Points or fewer) */
+export interface Rider { conditions?: string[]; size?: Size; save?: { ability: Ability; dc: number }; escape?: number; until?: "start" | "end" | "targetEnd";
+  charge?: number; damage?: Damage[]; dice?: string; bloodied?: true }
 
 export interface Combatant {
   id: string;
@@ -144,6 +157,14 @@ export interface Combatant {
   /** ability scores, set only where a rule reads one (checks holds the modifiers): str for Indomitable Might, str or dex (the one the feat
    * raised) for the Boon of Irresistible Offense's Overwhelming Strike */
   scores?: Partial<Record<Ability, number>>;
+  /** its spell save DC and spellcasting ability modifier, as its sheet has them (8 + the modifier + Proficiency Bonus; the modifier): when set, a
+   * spell it casts uses them whatever the call says (sheet.ts). spellAbility: its spellcasting ability (Dispel Magic's check; the modifier is
+   * checks' for it when spellMod is unset) */
+  spellDc?: number;
+  spellMod?: number;
+  spellAbility?: Ability;
+  /** a Dragonborn's Draconic Ancestry damage type, lower case ("fire"): its Breath Weapon's (fixed.ts) */
+  breath?: string;
   /** Boon of Combat Prowess: Peerless Aim is used until the start of its next turn (an attack off its turn can use it, so it isn't the Turn's) */
   prowess?: true;
 }
@@ -201,6 +222,8 @@ export interface Lasting {
   penalty?: number;
   /** its HP maximum bonus (Aid): the bearer's maximum and current HP rose by it, and fall when it ends */
   maxHp?: number;
+  /** HP the bearer regains at the start of each of its turns (Regenerate: 1) */
+  mend?: number;
   /** drops the bearer to 1 HP instead of 0, once, and ends (Death Ward) */
   ward?: true;
   /** a melee attacker within 5 ft who hits the bearer takes this (Fire Shield) */
@@ -301,7 +324,7 @@ export interface Turn {
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */
-export interface PendingHit { /** Peerless Aim made it a hit: a reaction's AC can't turn it into a miss */ prowess?: true; /** Potent Cantrip: how many of parts are the cantrip's own dice, half of which land if it turns into a miss */ potent?: number; /** a melee weapon or Unarmed Strike hit: a smite follows it once it lands */ smitable?: true; /** Great Weapon Fighting's attack: a smite's dice are floored too */ great?: true; /** a Bonus Action's or Flurry's strike: Punch and Grab can't follow it */ outside?: true; /** the attacker chose to knock the target out instead of reducing it to 0 HP */ knockOut?: boolean; /** a melee attack roll (Parry, Fire Shield) */ melee?: boolean; /** from within 5 ft (Fire Shield) */ near?: boolean; by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
+export interface PendingHit { /** the attacker charged (a rider's charge) */ charged?: true; /** Peerless Aim made it a hit: a reaction's AC can't turn it into a miss */ prowess?: true; /** Potent Cantrip: how many of parts are the cantrip's own dice, half of which land if it turns into a miss */ potent?: number; /** a melee weapon or Unarmed Strike hit: a smite follows it once it lands */ smitable?: true; /** Great Weapon Fighting's attack: a smite's dice are floored too */ great?: true; /** a Bonus Action's or Flurry's strike: Punch and Grab can't follow it */ outside?: true; /** the attacker chose to knock the target out instead of reducing it to 0 HP */ knockOut?: boolean; /** a melee attack roll (Parry, Fire Shield) */ melee?: boolean; /** from within 5 ft (Fire Shield) */ near?: boolean; by: string; on: string; attack: string; d20: number[]; total: number; ac: number; crit: boolean; parts: { type: string; amount: number }[]; dice: string }
 
 /** the Combatant keys that are a creature's own state, not its stat block: a spell's form (forms.ts) leaves them alone and swaps every other */
 export type FormKept = "id" | "name" | "hp" | "maxHp" | "tempHp" | "maxHpLoss" | "conditions" | "dying" | "deathSaves" | "stable" | "dead" | "exhaustion" | "concentrating" | "concentratingAt"

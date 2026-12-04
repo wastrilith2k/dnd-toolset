@@ -77,7 +77,7 @@ test("Second Wind and Lay on Hands: Bonus Actions, spent from their uses and poo
 });
 
 test("Channel Divinity: Turn Undead and Divine Spark spend a use and take the Magic action", () => {
-  const turned = ok(resolveSave(hero(), { targets: ["Orc"], ability: "wis", dc: 13, source: "Turn Undead", by: "pc", conditions: ["Frightened"], rounds: 10 }, faces([1, 20])));
+  const turned = ok(resolveSave(hero(), { targets: ["Orc"], ability: "wis", dc: 13, source: "Turn Undead", by: "pc", rounds: 10 }, faces([1, 20]))); // (C22) its conditions are the tool's (Frightened and Incapacitated): typed ones that differ are refused
   assert.equal(uses(turned.scene, "Channel Divinity"), 1);
   assert.equal(turned.scene.turn!.magic, "Turn Undead");
   const spark = ok(resolveHeal(hero(), { targets: ["Orc"], source: "Divine Spark", dice: "1d8+3", by: "pc" }, faces([4, 8])));

@@ -12,6 +12,7 @@ import { find, land, retaliate, drain } from "./scene.ts";
 import { castSlot } from "./slots.ts";
 import { spendUse, usesOf } from "./uses.ts";
 import { ATTACK_SPELLS, hitRider } from "./spells.ts";
+import { hitRiders } from "./riders.ts";
 import type { Outcome, Scene } from "./types.ts";
 import { study } from "./masteries.ts";
 
@@ -92,7 +93,7 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   // a reaction's Resistance (Superior Hunter's Defense) is Resistance: it counts once with the target's own
   const guard = react.kind === "resist" ? { name: react.why, by: on.id, on: on.id, mods: { resist: parts.map((x) => x.type.trim().toLowerCase()) } } : undefined;
   if (guard) { s.lasting = [...(s.lasting ?? []), guard]; deflected = `${react.kind === "resist" ? react.why : ""}: Resistance to this damage. `; }
-  const l = land(s, on, parts, rng, { halve: react.kind === "halve", crit: p.crit, knockOut: p.knockOut, by }), rider = hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt); // a spell's (Chill Touch)
+  const l = land(s, on, parts, rng, { halve: react.kind === "halve", crit: p.crit, knockOut: p.knockOut, by }), rider = hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt) + hitRiders(s, by, on, by.attacks?.find((x) => x.name === p.attack), { charged: p.charged, crit: p.crit }, rng); // a spell's (Chill Touch), a stat block's (riders.ts)
   if (guard) { s.lasting = (s.lasting ?? []).filter((x) => x !== guard); if (!s.lasting.length) delete s.lasting; }
   // the attacker's own turn's hit, landed: a smite or Punch and Grab follows it as it would an unheld one
   if (s.turn?.actor === by.id) {

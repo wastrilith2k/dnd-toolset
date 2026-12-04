@@ -5,7 +5,8 @@
 import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { has, inPlay } from "./conditions.ts";
-import { checkActs, endLasting } from "./lasting.ts";
+import { bearing, checkActs, endLasting } from "./lasting.ts";
+import { revive } from "./death.ts";
 import { saveThrow } from "./saves.ts";
 import type { Thrown } from "./saves.ts";
 import { beginTurn, countDown, find, land, names } from "./scene.ts";
@@ -52,6 +53,14 @@ export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
     if ((who.tempHp ?? 0) >= l.temp! || has(who.traits, "swarm")) continue; // a swarm gains none
     who.tempHp = l.temp!;
     text += ` ${l.name}: ${who.name} has ${l.temp} temporary HP.`;
+  }
+  for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.mend)) { // (C22) Regenerate: 1 HP at the start of each of its turns
+    const block = who.dead ? "dead" : has(who.traits, "swarm") ? "a swarm" : bearing(s, who).find((x) => x.noHeal)?.name;
+    if (block || who.hp >= who.maxHp || !inPlay(who)) continue;
+    const up = who.hp <= 0;
+    who.hp = Math.min(who.maxHp, who.hp + l.mend!);
+    if (up) revive(who);
+    text += ` ${l.name}: ${who.name} regains ${l.mend} HP: ${who.hp}/${who.maxHp}${up ? ", and wakes" : ""}.`;
   }
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && (x.tick || x.repeat?.start))) {
     if (!s.lasting?.includes(l) || !inPlay(who)) continue; // a dying creature burns too: a death save failure

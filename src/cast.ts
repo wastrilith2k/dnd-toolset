@@ -24,6 +24,7 @@ export const CASTS: Record<string, { name: string; level: number; time: CastTime
   "teleport": { name: "Teleport", level: 7, time: "action" },
   "knock": { name: "Knock", level: 2, time: "action" },
   "identify": { name: "Identify", level: 1, time: "minute" },
+  "goodberry": { name: "Goodberry", level: 1, time: "action" }, // (C22) the casting; eating a berry is heal's
 };
 const HOW: Record<CastTime, string> = { action: "its action", bonus: "its Bonus Action", reaction: "its Reaction", minute: "a minute's casting" };
 
@@ -47,7 +48,7 @@ export function castAs(s: Scene, by: Combatant, name: string, level: number, tim
 /** a spell no other tool resolves, cast by by (mutates s). A name CASTS knows brings its level and casting time, whatever the call says; any
  * other is cast as asked: level (none: a cantrip) and time */
 export function castPlain(s: Scene, by: Combatant, spell: string, o: { level?: number; time: CastTime; extra?: boolean; free?: boolean }, rng: Rng): { error: string } | { name: string; how: string; text: string } {
-  const tool = toolOf(by, spell), def = entry(CASTS, spell), name = def?.name ?? spell.trim(), level = o.level ?? heldLevel(s, by.id, name) ?? def?.level ?? 0, time = def?.time ?? o.time;
+  const def = entry(CASTS, spell), tool = def?.name === "Goodberry" ? undefined : toolOf(by, spell), name = def?.name ?? spell.trim(), level = o.level ?? heldLevel(s, by.id, name) ?? def?.level ?? 0, time = def?.time ?? o.time;
   if (tool) return { error: `${name} is resolved by the ${tool} tool, which casts it (its action and its slot): call ${tool}.` };
   if (def && (level < def.level || level > 9)) return { error: `${def.name} takes a level ${def.level} to 9 slot.` };
   const cast = castAs(s, by, name, level, time, rng, { extra: o.extra, free: o.free, lowest: def?.level });

@@ -15,6 +15,7 @@ import { beginTurn, defended, find, land, names, notPlayer, retaliate, drain } f
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { saveThrow } from "./saves.ts";
 import { ATTACK_SPELLS, castAt, castAttack, concentrate, hitRider } from "./spells.ts";
+import { bloodied, hitRiders, riderDice } from "./riders.ts";
 import type { Thrown } from "./saves.ts";
 import type { Asked, Combatant, Cover, Outcome, Scene, Turn, Attack } from "./types.ts";
 import { blows, brutalDice, brutalRefused } from "./brutal.ts";
@@ -84,7 +85,7 @@ export const CUNNING: Record<string, { name: string; cost: number; save?: "con" 
  * at level 2 adds 1d6, Scorching Ray's rays). metamagic: the attacker's Metamagic on a spell attack (metamagic.ts: Empowered, Seeking, Transmuted,
  * with transmute: the new damage type; Seeking's point is spent only on a miss) */
 export type Cunning = "poison" | "trip" | "withdraw" | "daze" | "knockout" | "obscure" | "stealth";
-export interface AttackInput { /** who is attacked instead if the attacker fails Sanctuary's save (wards.ts); left out, the attack is lost */ instead?: string;
+export interface AttackInput { /** the attacker moved straight toward the target right before this hit (a rider's charge: riders.ts) */ charged?: boolean; /** who is attacked instead if the attacker fails Sanctuary's save (wards.ts); left out, the attack is lost */ instead?: string;
   /** Stroke of Luck: a miss's d20 becomes a 20 (capstones.ts); prowess: the Boon of Combat Prowess's Peerless Aim, a miss is a hit, once until the attacker's next turn starts; fate: the Boon of Fate's holder, its 2d4 a bonus on a miss or with fatePenalty a penalty on a hit (boons.ts) */ strokeOfLuck?: boolean; prowess?: boolean; fate?: string; fatePenalty?: boolean;
   /** Brutal Strike's effects (brutal.ts) */ brutal?: Blow[]; /** the Bard whose Cutting Words answers: off the roll, or with cutDamage off the damage */ cuttingWords?: string; cutDamage?: boolean;
   /** Peerless Skill: the Bard's own die on a miss */ peerless?: boolean; /** Horde Breaker: one more attack with the same weapon on a creature not attacked this turn */ horde?: boolean; /** a melee attack that would reduce the target to 0 HP knocks it out instead (1 HP, Unconscious) */ knockOut?: boolean; /** reroll the lowest die of the hit's weapon damage with Heroic Inspiration */ heroicDamage?: boolean; /** the attacker is within 5 ft of the target (left out: a melee attack is) */ within5?: boolean; level?: number; heroic?: boolean; attacker: string; attack: string; target: string; mode?: Asked; cleave?: boolean; reaction?: boolean; d20?: number[]; offhand?: boolean; ally?: boolean; hold?: boolean; cover?: Cover; legendaryAction?: boolean; extraAction?: boolean; cunning?: Cunning; cunningAlso?: Cunning; inspired?: boolean; metamagic?: string[]; transmute?: string; flurry?: boolean; martialArts?: boolean; free?: boolean }
@@ -203,7 +204,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   if (upkeep !== undefined && input.level !== undefined && input.level !== upkeep) return { error: `${found.name} was cast at level ${upkeep}: its later attacks can't be at level ${input.level}.` };
   const cast = castAttack(found, by, input.level ?? upkeep); // a spell the table knows: its dice at the slot, its rays, its rider on a hit
   if ("error" in cast) return cast;
-  const atk = found.spell ? { ...cast.atk, mastery: undefined } : cast.atk; // a mastery is a weapon's: never Graze on a missed beam
+  const atk = riderDice(found.spell ? { ...cast.atk, mastery: undefined } : cast.atk, on, input.charged); // a mastery is a weapon's: never Graze on a missed beam; (C22) a rider's other dice
   if (input.knockOut && (atk.ranged || (atk.spell && !entry(ATTACK_SPELLS, atk.name)?.melee))) return { error: `Knocking out is for a melee attack: ${atk.name} isn't one.` };
   const rage = atk.spell ? (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells) : undefined;
   if (rage) return { error: `${by.name} is in a ${rage.name}: it can't cast spells.` };
@@ -394,6 +395,8 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   const strong = atk.ability ? atk.ability === "str" : atk.finesse ? (by.checks?.str ?? 0) >= (by.checks?.dex ?? 0) : !atk.ranged && !atk.spell;
   const ag = againstOf(s, on, by), melee = !atk.spell && !atk.ranged, reckless = strong && !atk.spell ? bearing(s, by).filter((l) => l.mods?.advMelee).map((l) => `${l.name}: Advantage`) : [];
   if (input.ally && has(by.traits, "pack tactics")) reckless.push("Pack Tactics: Advantage");
+  if (has(by.traits, "bloodied fury") && bloodied(by)) reckless.push("Bloodied Fury: Advantage");
+  if (atk.advHurt && on.hp < on.maxHp) reckless.push(`${atk.name}: Advantage (${on.name} doesn't have all its Hit Points)`);
   if (has(by.traits, "precise hunter") && s.marks?.some((mk) => mk.by === by.id && mk.on === on.id && mk.spell === "Hunter's Mark")) reckless.push("Precise Hunter: Advantage");
   if (atk.spell) reckless.push(...bearing(s, by).filter((l) => l.mods?.advSpell).map((l) => `${l.name}: Advantage`));
   const brutal = input.brutal?.length ? input.brutal : undefined;
@@ -566,7 +569,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   }
   const dice = parts.map((p) => `${p.label} ${p.r.text} ${p.type}`).join("; ");
   if (input.hold) { // ponytail: no mastery or Cleave on a held hit (a foe's, on a PC who can react); a spell's rider lands with it (pending.ts)
-    s.pending = { ...(aimed ? { prowess: true as const } : {}), ...(input.knockOut ? { knockOut: true } : {}), ...(potent(by, atk, input.level ?? cast.def?.level ?? 0) ? { potent: atk.damage.length } : {}), ...(melee ? { smitable: true as const } : {}), ...(great ? { great: true as const } : {}), ...(outside ? { outside: true as const } : {}), melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
+    s.pending = { ...(input.charged ? { charged: true as const } : {}), ...(aimed ? { prowess: true as const } : {}), ...(input.knockOut ? { knockOut: true } : {}), ...(potent(by, atk, input.level ?? cast.def?.level ?? 0) ? { potent: atk.damage.length } : {}), ...(melee ? { smitable: true as const } : {}), ...(great ? { great: true as const } : {}), ...(outside ? { outside: true as const } : {}), melee: !atk.ranged && (!atk.spell || !!entry(ATTACK_SPELLS, atk.name)?.melee), near, by: by.id, on: on.id, attack: atk.name, d20: d20s(d), total, ac, crit, parts: parts.map((p) => ({ type: p.type, amount: p.r.total })), dice };
     return { scene: s, result: { ...base, pending: true, hp: on.hp, dropped: false,
       text: `${crit ? "Critical hit" : "Hit"}: ${total} vs AC ${ac}${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), tail.slice(2), why].filter(Boolean).join("; ") && ` (${[lk.text.slice(2), h.text.slice(2), bi.text.slice(2), tail.slice(2), why].filter(Boolean).join("; ")})`}. Damage rolled, not applied yet: ${dice}. It waits for ${on.name}'s reaction.${strong20.note}${beamText}${luckyDamage}${paid && ` ${paid}.`}` } };
   }
@@ -579,7 +582,7 @@ export function resolveAttack(scene: Scene, input: AttackInput, rng: Rng = Math.
   // Knock Out is rolled last: an Unconscious target would fail a Trip's save unrolled
   const struck = cunning ? [...wants].sort((a, b) => Number(a === "knockout") - Number(b === "knockout")).map((k) => strike(s, by, on, k, rng)).join("")
     : wants.length ? ` Cunning Strike not applied: it needs this hit's Sneak Attack, with at least the ${price}d6 it costs.` : "";
-  let mastery = (brutal ? blows(s, by, on, brutal) : "") + (input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng)) + struck + hitRider(s, cast.def, by, on, l.dealt);
+  let mastery = (brutal ? blows(s, by, on, brutal) : "") + (input.cleave ? "" : onHit(s, by, on, atk, l.dealt, rng)) + struck + hitRider(s, cast.def, by, on, l.dealt) + hitRiders(s, by, on, atk, { charged: input.charged, crit }, rng);
   if (atk.mastery === "Cleave" && !input.cleave && !off && turn.cleave !== "used") {
     if (atk.mod === undefined) mastery = ` Cleave not applied: ${atk.name} has no mod in the scene.`;
     else {

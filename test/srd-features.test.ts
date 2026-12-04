@@ -49,9 +49,9 @@ test("Turn Undead ends early if the Cleric has the Incapacitated condition", () 
 });
 
 test("the Aura of Protection is inactive while the Paladin has the Incapacitated condition", () => {
-  const aura = ok(resolveEffect(caster(), { caster: "pc", name: "Aura of Protection", mod: 4, targets: ["pc", "orc"] })).scene;
+  const aura = ok(resolveEffect(caster(), { caster: "pc", name: "Aura of Protection", mod: 3, targets: ["pc", "orc"] })).scene; // C22: the Paladin's sheet has CHA +3, and the sheet's wins
   const save = (s: Scene) => ok(resolveSave(s, { targets: ["orc"], ability: "wis", dc: 12 }, rng())).result.saves[0]!.text;
-  assert.match(save(aura), /Aura of Protection: \+4/);
+  assert.match(save(aura), /Aura of Protection: \+3/);
   const out = stun(aura, "pc");
   assert.doesNotMatch(save(out), /Aura of Protection/);
   assert.match(save(ok(resolveEnd(out, { who: "pc", what: "Stunned" })).scene), /Aura of Protection/);

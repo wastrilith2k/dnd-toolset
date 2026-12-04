@@ -50,7 +50,7 @@ How to read the statuses here:
 | False Life | 26729 | `tool` | `heal` by name: temporary HP, the caster only [run] |
 | Feather Fall | 26759 | `tool` | `act` `Reaction` with `spell`: the slot and the Reaction, off the caster's turn too (C20); the model then doesn't call `fall` [run] |
 | Fog Cloud | 27169 | `app` | Heavily Obscured is `mode` or Blinded; concentration: `save` `concentration` or `effect` `custom` `concentration` |
-| Goodberry | 27605 | `generic` | `heal` `amount: 1` a berry |
+| Goodberry | 27605 | `tool` | `act` `spell: "Goodberry"` casts it; `heal` `spell: "Goodberry"`, `by` the eater: one berry, 1 HP, its Bonus Action (C22) [run]; the ten berries are the app's to count |
 | Grease | 27636 | `generic` | `save` (DEX, Prone) |
 | Guiding Bolt | 27744 | `tool` | `attack` by name: the next attack roll against it has Advantage [run] |
 | Healing Word | 27914 | `tool` | `heal` by name: the Bonus Action [run] |
@@ -224,7 +224,7 @@ How to read the statuses here:
 | Finger of Death | 26946 | `tool` | `save` by name |
 | Fire Storm | 27018 | `tool` | `save` by name |
 | Prismatic Spray | 29705 | `generic` | `roll` each creature's d8, then `save` (DEX) with that ray's damage |
-| Regenerate | 30111 | `generic` | `heal` `dice: "4d8+15"`; the 1 HP a turn needs `regenerate` set by the app |
+| Regenerate | 30111 | `tool` | `heal` `spell: "Regenerate"`: 4d8+15, then 1 HP at the start of each of the target's turns for an hour (`Lasting.mend`) (C22) [run]; a 1 minute casting, so no action of a turn is taken; severed parts are narration |
 | Resurrection | 30270 | `tool` | `restore` by name: all HP, the -4 penalty a Long Rest lowers, 1 fewer Exhaustion level; dead 365 days or longer taxes its caster (no spells and Disadvantage on D20 Tests until a Long Rest) [run] |
 | Arcane Sword, Forcecage, Simulacrum | 24314 | `app` | an attack entry, a barrier, a combatant of the app's |
 | Etherealness, Plane Shift, Reverse Gravity, Teleport | 26585 | `excluded` | distances and positions (Plane Shift's CHA save is a `save`; the casting itself, its slot and action: `act` with `spell`, C20) |
@@ -253,9 +253,9 @@ How to read the statuses here:
 | Rule | SRD line | Status | How |
 |---|---|---|---|
 | Foresight | 27246 | `generic` | `custom` `own: "advantage"`, `against: "disadvantage"`, `advSaves`, `advChecks` |
-| Mass Heal | 28879 | `generic` | `heal` `amount` for each creature (700 shared), then `end` on Blinded, Deafened, Poisoned |
+| Mass Heal | 28879 | `tool` | `heal` `spell: "Mass Heal"` with `split`: 700 HP shared as the caster chooses, each target's Blinded, Deafened and Poisoned ended (C22) [run] |
 | Meteor Swarm | 29024 | `tool` | `save` by name |
-| Power Word Heal | 29611 | `generic` | `heal` `amount` (all its HP), then `end` on its conditions |
+| Power Word Heal | 29611 | `tool` | `heal` `spell: "Power Word Heal"`: all its HP, and Charmed, Frightened, Paralyzed, Poisoned and Stunned ended (C22) [run]; standing from Prone with its Reaction is the model's |
 | Power Word Kill | 29656 | `tool` | `damage` `source: "Power Word Kill"` with `by`: 100 HP or fewer dies, else 12d12 [run] |
 | Prismatic Wall | 29770 | `generic` | `save` for each layer crossed |
 | Shapechange | 30614 | `tool` | `effect` `form` (a Beast, or a stat block in `Scene.forms`): not a Construct or an Undead, CR at most the caster's `cr` or `level`; its type, INT, WIS and CHA, slots and spell attacks kept; the same call again is the Magic action into another form [run] |

@@ -144,11 +144,11 @@ test("save: a spell the table doesn't know is refused once the Magic action is t
 });
 
 test("heal honours level: dice with a level are a spell's, its slot and the Magic action; refused with no caster or on a feature", async () => {
-  const regen = { targets: ["Tomas"], dice: "4d8+15", level: 7, source: "Regenerate" };
+  const regen = { targets: ["Tomas"], dice: "4d8+15", level: 7, source: "Healing Spirit" }; // C22: Regenerate is now the tool's own; a spell it doesn't know
   const p = play(mine(caster()), seeded(3));
   no(await p.call("heal", regen), /by/);
   ok(await p.call("heal", { ...regen, by: "Tomas" }));
-  assert.deepEqual([left(p.m.scene, 7), p.m.scene.turn?.magic], [0, "Regenerate"]);
+  assert.deepEqual([left(p.m.scene, 7), p.m.scene.turn?.magic], [0, "Healing Spirit"]);
   no(await p.call("heal", { ...regen, by: "Tomas" }), /Magic action/);
   const q = play(mine(caster({ uses: [uses("Second Wind", 1, 1)] })), seeded(3));
   no(await q.call("heal", { targets: ["Tomas"], dice: "1d10+5", source: "Second Wind", by: "Tomas", level: 1 }), /level/);

@@ -62,10 +62,10 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
     if (dm && !target) return { error: "Dispel Magic takes target: the creature whose ongoing spells it ends." };
     if (!dm && (target || ally || input.skill !== undefined)) return { error: "target is Help's or Dispel Magic's, ally and skill are Help's: a spell cast here has nothing the tools resolve on a creature." };
     if (dm && (ally || input.skill !== undefined)) return { error: "ally and skill are Help's." };
-    if (dm && input.ability === undefined && dispelChecks(s, target!, slot)) return { error: `${target!.name} bears a spell above level ${slot}: Dispel Magic ends it on an ability check with the caster's spellcasting ability. Give ability ("int", "wis", "cha").` };
+    if (dm && input.ability === undefined && c.spellAbility === undefined && dispelChecks(s, target!, slot)) return { error: `${target!.name} bears a spell above level ${slot}: Dispel Magic ends it on an ability check with the caster's spellcasting ability. Give ability ("int", "wis", "cha").` };
     const cast = castPlain(s, c, spell!, { level: input.level, time: action === "Reaction" ? "reaction" : action === "Bonus Action" || input.bonus ? "bonus" : "action", extra: input.extraAction, free: input.free }, rng);
     if ("error" in cast) return cast;
-    const ended = dm ? dispel(s, c, target!, slot, input.ability, rng) : "";
+    const ended = dm ? dispel(s, c, target!, slot, c.spellAbility ?? input.ability, rng) : "";
     return { scene: s, result: { who: c.name, action: cast.name, text: `${c.name} uses ${cast.how}: ${cast.name}.${cast.text}${ended}` } };
   }
   const granted = feature ? GRANTS[feature.toLowerCase()] : undefined;

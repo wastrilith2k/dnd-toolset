@@ -13,6 +13,7 @@ import { checkActs, endConcentration, entry, reveal } from "./lasting.ts";
 import { find, land, names } from "./scene.ts";
 import type { Outcome, Scene } from "./types.ts";
 import { eldritchSmite } from "./eldritch.ts";
+import { sheetDc } from "./sheet.ts";
 
 /** each smite: its dice at its own level (n of die), its type and slot level, and what lasts (on: the target, dice: the burn's) */
 export const SMITES: Record<string, { name: string; n: number; die: number; type: string; level: number; after?: (on: string, dice: string) => string }> = {
@@ -29,9 +30,10 @@ export interface SmiteResult { caster: string; spell: string; level: number; tar
 
 /** caster's smite on the creature their last attack this turn hit with a melee weapon: one a turn (a Bonus Action). Paladin's Smite's free
  * casting is a "Divine Smite" entry in uses (uses.ts) */
-export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.random): Outcome<SmiteResult> {
-  const s = structuredClone(scene), by = find(s, input.caster);
-  if (!by) return { error: `No combatant "${input.caster}". In the scene: ${names(s)}.` };
+export function resolveSmite(scene: Scene, typed: SmiteInput, rng: Rng = Math.random): Outcome<SmiteResult> {
+  const s = structuredClone(scene), by = find(s, typed.caster);
+  if (!by) return { error: `No combatant "${typed.caster}". In the scene: ${names(s)}.` };
+  const dcx = sheetDc(s, by, typed.dc), input: SmiteInput = { ...typed, dc: dcx.dc }; // (C22) the caster's sheet's spell save DC wins
   if (/^eldritch smite$/i.test(input.spell.trim())) return eldritchSmite(scene, input, rng); // an invocation, not a spell
   const k = entry(SMITES, input.spell);
   if (!k) return { error: `${input.spell} isn't a smite this tool knows: ${Object.values(SMITES).map((x) => x.name).join(", ")}.` };
@@ -39,7 +41,7 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   const stuck = cantAct(by);
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
   // (C20) its burn is the tools' to run, never the model's: no DC, no cast
-  if (k.name === "Searing Smite" && input.dc === undefined) return { error: "Searing Smite needs the caster's spell save DC (dc): its burn and the target's CON save then run by themselves at the start of each of its turns." };
+  if (k.name === "Searing Smite" && input.dc === undefined) return { error: "Searing Smite needs the caster's spell save DC (dc) when its sheet has no spellDc: its burn and the target's CON save then run by themselves at the start of each of its turns." };
   const t = s.turn?.actor === by.id ? s.turn : undefined;
   if (t?.smite) return { error: "One smite a turn: it is a Bonus Action." };
   const last = t?.lastHit, on = last && find(s, last.on);
@@ -67,6 +69,6 @@ export function resolveSmite(scene: Scene, input: SmiteInput, rng: Rng = Math.ra
   }
   return { scene: s, result: {
     caster: by.name, spell: k.name, level: input.level, target: on.name, dice, damage: { amount: r.total, dealt: l.dealt }, hp: on.hp, dropped: l.dropped,
-    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${burn ? ` (The tools run it: DC ${input.dc}.)` : ""}${glow}${reveal(s, by)}${slot.text}${checkActs(s, by)}`,
+    text: `${k.name} (level ${input.level}): ${r.text} ${k.type}${fiend ? ` (+1d8: ${on.type})` : ""}. ${l.text}${on.hp > 0 ? k.after?.(on.name, `${n}d${k.die}`) ?? "" : ""}${burn ? ` (The tools run it: DC ${input.dc}.)${dcx.note && ` ${dcx.note}`}` : ""}${glow}${reveal(s, by)}${slot.text}${checkActs(s, by)}`,
   } };
 }

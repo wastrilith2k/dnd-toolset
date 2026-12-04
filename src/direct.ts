@@ -13,7 +13,8 @@ import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, reveal, endLasting } from "./lasting.ts";
 import { usesOf } from "./uses.ts";
 import { find, land, names } from "./scene.ts";
-import { darts } from "./spells.ts";
+import { SAVE_SPELLS, darts } from "./spells.ts";
+import { entry } from "./lasting.ts";
 import { sanctuary, unward } from "./wards.ts";
 import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
 
@@ -31,6 +32,10 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   if (typed) return typed;
   const kill_ = /^power word kill$/i.test(input.source?.trim() ?? "");
   if (kill_ && (!input.by || input.targets.length !== 1 || input.damage?.length)) return { error: "Power Word Kill takes its caster (by) and one target, and no damage: the tool goes by the target's HP." };
+  // (C22) a spell the tools know by name never comes through here with typed dice
+  const sv = input.source ? entry(SAVE_SPELLS, input.source) : undefined;
+  if (sv && !sv.feature) return { error: `${sv.name} forces a saving throw: call save (source: "${sv.name}", by its caster), which rolls its dice and its saves.` };
+  if (/^magic missile$/i.test(input.source?.trim() ?? "") && input.damage?.length && !(input.damage.length === 1 && input.damage[0]!.dice.replace(/\s/g, "") === "1d4+1" && input.damage[0]!.type.toLowerCase() === "force")) return { error: "Magic Missile's darts are the tool's (1d4+1 Force each; 3 at level 1, one more a slot level above): leave damage out and name a target for each dart." };
   const mmLevel = input.level ?? heldLevel(s, input.by, "Magic Missile"); // readied: released at its own level
   const missile = darts(input.source, input.damage, input.targets, mmLevel);
   if (missile && "error" in missile) return missile;

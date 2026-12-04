@@ -164,6 +164,12 @@ export const PATHS: Record<string, Seen> = {
   "a turn out of order names the skipped": says(/Skipped in the initiative order/),
   "a skill on another ability": says(/(STR|WIS|CHA) \(Stealth\)/),
   "one form at a time": (c) => c.tool === "effect" && (c.before.lasting ?? []).some((l) => l.name === "Wild Shape" && !(c.after.lasting ?? []).some((x) => x.name === "Wild Shape" && x.on === l.on) && (c.after.lasting ?? []).some((x) => !!x.form && x.on === l.on)),
+  // C22: the sheet's numbers and the tables' fixed answers
+  "the sheet's spell save DC replaces a typed one": says(/spell save DC is \d+ on its sheet/),
+  "a feature's save computed from the sheet": (c) => c.tool === "save" && ["Turn Undead", "Divine Spark", "Breath Weapon"].includes(String(c.input.source)) && !c.input.damage && !c.input.ability,
+  "a feature's healing computed from the sheet": (c) => c.tool === "heal" && c.input.source === "Second Wind" && !c.input.dice && /1d10\+\d+ = /.test(c.text),
+  "a stat block's hit rider": (c) => c.tool === "attack" && (c.after.lasting ?? []).some((l) => /'s (Bite|Slam)$/.test(l.name) && !(c.before.lasting ?? []).some((x) => x.name === l.name && x.on === l.on)),
+  "a rider on a charge": says(/On the charge: /),
 };
 
 export const pathsOf = (move: Move, text: string, before: Scene, after: Scene): string[] => {
