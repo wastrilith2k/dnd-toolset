@@ -6,6 +6,8 @@ import { cantAct, title } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { spellRule, takeBonus, takeSlot } from "./economy.ts";
 import { find, names } from "./scene.ts";
+import { freeCast } from "./freecast.ts";
+import { has } from "./conditions.ts";
 import { releaseHeld } from "./ready.ts";
 import { spendUse, usesOf } from "./uses.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
@@ -23,7 +25,10 @@ export function castSlot(s: Scene, by: Combatant, what: string, level: number, r
   if (out) return out;
   const rule = spellRule(s, by, what, level, quick); // a free casting is still a casting
   if (rule) return rule;
+  if (s.freeCast) return freeCast(s, by, what, level, lowest); // (C23b) free names what pays: a feature, a ritual, a scroll, a uses entry
   if (free || level < 1) return { text: "" };
+  // (C23b) Spell Mastery's spells and a stat block's At Will list: "cast ... at its lowest level without expending a spell slot"
+  if (has(by.atWill, what.trim().toLowerCase()) && (lowest === undefined || level === lowest)) return { text: ` ${by.name} casts ${what} at will: no slot spent.` };
   // the spell's own uses (a monster's X/Day, Paladin's Smite listed as "Divine Smite") pay before a slot, at their level only (the entry's, else
   // the spell's lowest: no upcast comes free); otherwise, or with none left, a slot if it has them. ponytail: a spell the table doesn't know
   // has no lowest, so only an entry's level holds it

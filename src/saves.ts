@@ -37,7 +37,7 @@ export interface Thrown { saved: boolean; d20: number[]; total?: number; auto?: 
  * Plant); succeeds: it succeeds unrolled, and why (Sleep on an elf); keep: Legendary Resistance isn't spent (failing changes nothing);
  * indomitable: a failure is rerolled with its level added (Indomitable, while it has a use); moot: the save's stated stakes (damage,
  * conditions) are the same either way, so a player's die (Heroic, Bardic, Indomitable) isn't spent on it */
-export interface ThrowOpts { moot?: boolean; heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean; careful?: boolean; /** a failure rerolled or added to: Dark One's Own Luck, Disciplined Survivor, a Bard's Countercharm */ darkLuck?: boolean; survivor?: boolean; charm?: { bard: Combatant; sung?: true }; /** Stroke of Luck: a failure's d20 becomes a 20; the Boon of Fate's holder and its choice (a penalty on a success, else a bonus on a failure) */ stroke?: boolean; fate?: { holder: Combatant; penalty?: boolean }; /** the conditions a failure would give, or this save would end (Fey Ancestry and the rest) */ against?: string[] }
+export interface ThrowOpts { /** (C23b) who forces the save (Holy Ward) */ from?: Combatant; moot?: boolean; heroic?: boolean; spell?: boolean; mode?: Asked; cover?: Cover; d20?: number[]; adv?: string[]; dis?: string[]; fails?: string; succeeds?: string; keep?: boolean; inspired?: boolean; indomitable?: boolean; careful?: boolean; /** a failure rerolled or added to: Dark One's Own Luck, Disciplined Survivor, a Bard's Countercharm */ darkLuck?: boolean; survivor?: boolean; charm?: { bard: Combatant; sung?: true }; /** Stroke of Luck: a failure's d20 becomes a 20; the Boon of Fate's holder and its choice (a penalty on a success, else a bonus on a failure) */ stroke?: boolean; fate?: { holder: Combatant; penalty?: boolean }; /** the conditions a failure would give, or this save would end (Fey Ancestry and the rest) */ against?: string[] }
 
 /** the traits that give Advantage on saves against one condition */
 const RESILIENT: [string, string][] = [["poisoned", "Dwarven Resilience"], ["charmed", "Fey Ancestry"], ["frightened", "Brave"]];
@@ -80,6 +80,10 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
     if (ability === "dex" && has(on.conditions, "restrained")) dis.push("Restrained: Disadvantage");
     if (o.spell && has(on.traits, "magic resistance")) adv.push("Magic Resistance: Advantage");
     if (ability === "dex" && !cantAct(on) && has(on.traits, "danger sense")) adv.push("Danger Sense: Advantage");
+    // (C23b) Gnomish Cunning; Antitoxin (advVs); Holy Nimbus's Holy Ward: "any saving throw you are forced to make by a Fiend or an Undead"
+    if (ability !== "str" && ability !== "dex" && ability !== "con" && has(on.traits, "gnomish cunning")) adv.push("Gnomish Cunning: Advantage");
+    for (const l of bearing(s, on)) if (l.mods?.advVs?.some((k) => o.against?.some((x) => x.trim().toLowerCase() === k))) adv.push(`${l.name}: Advantage`);
+    if (o.from && /^(?:fiend|undead)$/i.test(o.from.type?.trim() ?? "") && bearing(s, on).some((l) => l.name === "Holy Nimbus" && l.by === on.id)) adv.push("Holy Nimbus: Advantage");
     for (const [k, trait] of RESILIENT) if (has(on.traits, trait.toLowerCase()) && o.against?.some((x) => x.trim().toLowerCase() === k)) adv.push(`${trait}: Advantage`);
     if (on.untrained && (ability === "str" || ability === "dex")) dis.push("Armor without training: Disadvantage");
     for (const l of bearing(s, on)) if (l.mods?.disSaves?.includes(ability)) dis.push(`${l.name}: Disadvantage`);
@@ -140,6 +144,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
  * Strike), rounds (counted on by's turn starts: 1 minute is 10), hurtEnds (taking damage ends them: Turn Undead) */
 export interface SaveInput {
   /** the typed dc is an item's own or a second spellcasting ability's, used instead of the sheet's (sheet.ts) */ notSheet?: NotSheet;
+  /** (C23b) Sculpt Spells: the creatures its caster protects (fixed.ts) */ sculpt?: string[];
   targets: string[]; ability?: Ability; /** left out: by's sheet's (a spell's: spellDc; a feature's own), fixed.ts */ dc?: number; /** a class feature that adds to a table spell's damage (fixed.ts BOOSTS) */ boost?: "Empowered Evocation" | "Elemental Affinity" | "Overchannel"; level?: number; source?: string; spell?: boolean; /** a spell the table doesn't know, cast with a Bonus Action */ bonus?: boolean; /** a magical effect that isn't a spell (Magic Resistance) */ magical?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
   mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
   until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; /** a Grappled failure's escape DC (checks.ts): by holds it */ escape?: number; /** the damage type of a spell whose caster chooses it */ damageType?: string; inspired?: string[]; indomitable?: string[]; heroic?: string[];
@@ -200,7 +205,9 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   const at = again ? castAt(holder, request.source) : undefined;
   if (at !== undefined && request.level !== undefined && request.level !== at) return { error: `${holder!.concentrating} was cast at level ${at}: its later calls can't be at level ${request.level} (leave level out; a new casting says cast: true).` };
   const asked: SaveInput = at === undefined ? request : { ...request, level: at };
-  const cast = castSave(s, asked);
+  // (C23b) the tool's own numbers (a stat block's action, a feature, gear, a poison) are never looked up as a spell of that name
+  const cast: ReturnType<typeof castSave> = !fixed.own ? castSave(s, asked) : asked.ability ? { input: asked as SaveInput & { ability: Ability }, text: "" }
+    : { error: `${asked.source} is ${asked.by}'s own action (its Recharge part), not the spell: give its save's ability, DC and what a failure does as its stat block has them, or put it in the creature's actions.` };
   if ("error" in cast) return cast;
   const { def } = cast, input = { ...cast.input, dc: request.dc, ...(fixed.plus || fixed.max ? { damage: boosted(cast.input.damage, fixed) } : {}) };
   // Flaming Sphere moved and rammed again: a later call of the spell its caster already concentrates on takes the Bonus Action
@@ -241,7 +248,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   for (const x of input.keepLegendary ?? []) { const on = pick(x, "keepLegendary"); if ("error" in on) return on; keepers.push(on); }
   for (const x of input.heroic ?? []) { const on = pick(x, "Heroic Inspiration"); if ("error" in on) return on; }
   if (input.escape !== undefined && !input.conditions?.some((k) => k.trim().toLowerCase() === "grappled")) return { error: "escape is a grapple's escape DC: Grappled goes among the conditions." };
-  const lasts = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds || input.escape !== undefined), by = input.by ? find(s, input.by) : undefined;
+  const lasts = !!(input.concentration || input.repeat || input.until || input.rounds || input.hurtEnds || input.escape !== undefined || (fixed.also && input.conditions?.length)), by = input.by ? find(s, input.by) : undefined;
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   // (C21) "A creature makes this save only once per turn": Spirit Guardians and the other spells that say it (spells.ts ONCE_A_TURN), by caster,
   // spell and creature. ponytail: kept on a tracked turn and with by (the count lives on the turn); untracked play has no turn to count in
@@ -250,7 +257,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     if (again) return { error: `${again.name} has made its save against ${input.source!.trim()} this turn: a creature makes that save only once per turn (when it enters the area or the area comes onto it, or when it ends its turn there). Name the others, or wait for the next turn.` };
     s.turn.saved = [...(s.turn.saved ?? []), ...ons.map(key)];
   }
-  if (lasts && (!by || !input.source)) return { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds, escape) needs by (its caster) and source (the spell's name)." };
+  if (lasts && ((!by && !fixed.own) || !input.source)) return { error: "A lasting failure (concentration, repeat, until, rounds, hurtEnds, escape) needs by (its caster) and source (the spell's name)." };
   // casting a spell, concentrating or using Channel Divinity takes a creature that can act. Another effect with a source may outlast it (a death
   // burst, a lingering aura). ponytail: so a monster's own ability forced while it can't act is the app's to refuse
   const grabs = lasts && !!input.conditions?.some((k) => k.trim().toLowerCase() === "grappled");
@@ -287,6 +294,8 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   // (a reaction spell on its caster's own turn spends the slot, no action)
   // (a spell the table doesn't know spends a slot when it says spell and its level)
   let slotted = "", turnStart = "", castOwn: number | undefined;
+  const fee = fixed.pay?.(s, by, asked); // (C23b) a feature's or stat action's own cost
+  if (fee && "error" in fee) return fee;
   // the slot a lasting failure's spell was cast with, kept for Dispel Magic when the table can't tell it (an upcast, a spell it doesn't know)
   const spellAt = def ? (def.level && (asked.level ?? def.level) > def.level ? asked.level : undefined) : asked.spell || asked.level !== undefined ? asked.level ?? 0 : undefined;
   if (by && !def?.feature) {
@@ -350,7 +359,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     if ("error" in g) return g;
     input.dc = g.dc;
     focused = g.text;
-  }
+  } else if (def?.gear) focused = `${def.name} with no thrower (by): no throw was counted against anyone's Attack action, and the DC is the call's.`;
   // Stunning Strike: a Monk with Focus Points in the scene spends one, once a turn
   if (by?.focus && def?.name === "Stunning Strike") {
     const own = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined;
@@ -365,6 +374,8 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   const careful = new Set<Combatant>();
   if (input.careful?.length && !meta?.has("careful")) return { error: "careful names Careful Spell's creatures: ask for the careful option in metamagic." };
   for (const x of input.careful ?? []) { const on = pick(x, "Careful Spell"); if ("error" in on) return on; careful.add(on); }
+  const sculpted = new Set<Combatant>(); // (C23b) Sculpt Spells: they succeed and take nothing, as Careful Spell's do
+  for (const x of fixed.sculpt ?? []) { const on = pick(x, "Sculpt Spells"); if ("error" in on) return on; sculpted.add(on); }
   if (careful.size > (meta?.cha ?? 0)) return { error: `Careful Spell protects up to ${meta?.cha} creature${meta?.cha === 1 ? "" : "s"} (its CHA modifier, at least 1).` };
   if (meta?.has("extended") && input.rounds) input.rounds = Math.min(input.rounds * 2, 14400);
   const wanted = [...new Set((input.conditions ?? []).map((k) => k.trim().toLowerCase()).filter(Boolean))], tired = wanted.includes("exhaustion");
@@ -382,7 +393,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   catch (e) { return { error: `${(e as Error).message}: give dice as "8d6" or "2d10+4".` }; }
   const potent = def?.level === 0 && !def.feature && !!input.damage?.length && has(by?.traits, "potent cantrip"); // half on a success
   const half = potent || (input.half ?? true), parts = rolled.map((p) => ({ type: p.type, amount: p.r.total })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
-  const saves: TargetSave[] = [], lines: string[] = [turnStart.trim(), ...fixed.notes, cast.text.trim(), slotted, meta?.text, focused,meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
+  const saves: TargetSave[] = [], lines: string[] = [turnStart.trim(), ...fixed.notes, cast.text.trim(), slotted, fee?.text.trim(), meta?.text, focused,meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
   // a concentration spell's later call (a creature entering the Web) continues it; another spell replaces it
   if (input.concentration && by!.concentrating && by!.concentrating.trim().toLowerCase() !== input.source!.trim().toLowerCase())
     lines.push(endConcentration(s, by!, ` (${input.source} replaces it)`).trim());
@@ -426,7 +437,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     if (ward && !ward.saved) { lines.push(`${ward.text} ${def!.name} is lost on ${on.name}.`); continue; }
     if (ward) lines.push(ward.text);
     const evasion = input.ability === "dex" && half && has(on.traits, "evasion") && !cantAct(on);
-    const care = careful.has(on), share = (saved: boolean) => (saved ? (half && !evasion && !care ? "half" : "none") : evasion ? "half" : "all");
+    const care = careful.has(on) || sculpted.has(on), share = (saved: boolean) => (saved ? (half && !evasion && !care ? "half" : "none") : evasion ? "half" : "all");
     const hurts = (x: string) => (x === "none" || !parts.length ? 0 : defended(armored(s, on), parts, x === "half", undefined, pierces(by)).amount);
     // a rider that would change something (Moonbeam's only a shape-shifted creature)
     const rides = !!def?.fail && (def.fail !== "revert" || !!(s.lasting ?? []).some((l) => l.on === on.id && l.was));
@@ -434,7 +445,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     const t = saveThrow(s, on, input.ability, input.dc, rng, { stroke: struck.includes(on), ...(seer && on === fatedOn ? { fate: { holder: seer, penalty: input.fatePenalty } } : {}), darkLuck: lucky.includes(on), survivor: tough.includes(on), charm: song, against: wants, spell: magic, mode: input.mode, cover: covers.get(on.id), d20: faces.get(on.id), keep: keepers.includes(on) || (!lands && !rides && hurts(share(false)) === hurts(share(true))),
       moot: (parts.length > 0 || wants.length > 0 || tired) && !lands && !rides && hurts(share(false)) === hurts(share(true)),
       inspired: (input.inspired ?? []).some((x) => find(s, x) === on), indomitable: (input.indomitable ?? []).some((x) => find(s, x) === on), heroic: (input.heroic ?? []).some((x) => find(s, x) === on),
-      ...(care ? { succeeds: "Careful Spell", careful: true } : {}), ...spellThrow(def, on), ...(pressed ? { dis: ["Heightened Spell: Disadvantage", ...(spellThrow(def, on).dis ?? [])] } : {}) });
+      ...(care ? { succeeds: sculpted.has(on) ? "Sculpt Spells" : "Careful Spell", careful: true } : {}), from: by, ...spellThrow(def, on), ...(pressed ? { dis: ["Heightened Spell: Disadvantage", ...(spellThrow(def, on).dis ?? [])] } : {}) });
     if ("error" in t) return t;
     const out: TargetSave = { target: on.name, ...t, hp: on.hp, dropped: false, text: "" };
     let line = `${t.text}.`;
@@ -459,7 +470,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
       }
       const holds = wants.filter((k) => !has(armored(s, on, by).immune, k.toLowerCase())); // it holds them even where another effect gave them first
       if (lasts && holds.length) {
-        s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by!.id, on: on.id, ...(spellAt !== undefined ? { level: spellAt } : {}), ...(input.concentration ? { conc: true as const } : {}), conditions: holds,
+        s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by?.id ?? on.id, on: on.id, ...fixed.also, ...(spellAt !== undefined ? { level: spellAt } : {}), ...(input.concentration ? { conc: true as const } : {}), conditions: holds,
           ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc, ...(magic ? { magic: true as const } : {}), ...(pressed ? { dis: true as const } : {}) } } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}),
           ...(input.rounds ? { left: input.rounds - 1 } : {}), ...(input.hurtEnds ? { hurtEnds: true as const } : {}), ...(input.escape !== undefined ? { escape: input.escape } : {}), ...(def?.then ? { then: def.then } : {}), ...(def?.area ? { area: true as const } : {}) }];
         held = true;
