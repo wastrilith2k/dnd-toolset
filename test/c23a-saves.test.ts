@@ -206,6 +206,9 @@ test("Sleet Storm breaks concentration; Contagion counts to three; Weird hurts a
   const s = caster();
   set(s, "orc", { concentrating: "Bless" });
   const p = play(mine(s), seeded(3));
+  // (C26) Sleet Storm has no save as it appears: act casts it, then a creature that enters it or starts its turn there saves
+  no(await p.call("save", { source: "Sleet Storm", by: "Tomas", targets: ["Orc"] }), /no save as it appears/);
+  ok(await p.call("act", { who: "Tomas", action: "Magic", spell: "Sleet Storm" }));
   assert.match(ok(await p.call("save", { source: "Sleet Storm", by: "Tomas", targets: ["Orc"] })), /Orc's concentration on Bless ends \(Sleet Storm\)/);
   const q = play(mine(caster()), seeded(3));
   no(await q.call("save", { source: "Contagion", by: "Tomas", targets: ["Orc"] }), /needs choice: str, dex/);

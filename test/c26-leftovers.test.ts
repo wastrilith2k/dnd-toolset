@@ -45,9 +45,9 @@ test("Irresistible Dance's repeat save is the dancer's action", async () => {
 
 // "During that time, it also subtracts 1d8 from all its damage rolls."
 test("Ray of Enfeeblement takes 1d8 off every damage roll, not only a weapon's", async () => {
-  const howl = { name: "Howl", ability: "wis" as const, dc: 12, damage: [{ dice: "30", type: "thunder" }], half: false as const };
+  const howl = { name: "Howl", ability: "wis" as const, dc: 30, damage: [{ dice: "30", type: "thunder" }], half: false as const };
   const fire = { name: "Flame Tongue", damage: [{ dice: "30", type: "fire" }] };
-  const p = play(startTurn(duo({ actions: [howl, fire], attacks: [...wolf().attacks!, { name: "Spit", toHit: 30, spell: true, ranged: true, damage: [{ dice: "30", type: "acid" }] }] }, { saves: WEAK, immune: ["prone"] }), "aria", seeded(1)));
+  const p = play(startTurn(duo({ actions: [howl, fire], attacks: [...wolf().attacks!, { name: "Spit", toHit: 30, spell: true, ranged: true, damage: [{ dice: "30", type: "acid" }] }] }, { saves: { ...aria().saves, con: 30 } }), "aria", seeded(1))); // (she keeps her concentration)
   assert.match(text(await p.call("effect", { caster: "Aria", name: "Ray of Enfeeblement", targets: ["Dire Wolf"] })), /every damage roll of its own falls by 1d8/);
   ok(await p.call("turn", {}));
   const saved = ok(await p.call("save", { source: "Howl", by: "Dire Wolf", targets: ["Aria"] }));
@@ -62,7 +62,7 @@ test("Ray of Enfeeblement takes 1d8 off every damage roll, not only a weapon's",
   const then = who(p.m.scene, "aria").hp, spit = ok(await p.call("attack", { attacker: "Dire Wolf", attack: "Spit", target: "Aria" }));
   if (spit.hit) assert.ok(then - who(p.m.scene, "aria").hp <= 29, String(spit.text)); // a spell attack's damage roll too
   // Reduce stays on weapons: "its attacks with its reduced weapons"
-  const q = play(startTurn(duo({ actions: [howl] }, { saves: WEAK }), "aria", seeded(1)));
+  const q = play(startTurn(duo({ actions: [howl] }, { saves: { ...aria().saves, con: 30 } }), "aria", seeded(1)));
   ok(await q.call("effect", { caster: "Aria", name: "Reduce", targets: ["Dire Wolf"] }));
   ok(await q.call("turn", {}));
   ok(await q.call("save", { source: "Howl", by: "Dire Wolf", targets: ["Aria"] }));
@@ -136,7 +136,7 @@ test("the texts: Nature's Veil's end, the Hunting Trap's Speed, Spider's Sting's
   assert.match(sting, /failed by 5 or more: Dire Wolf is also Unconscious/);
   assert.deepEqual(who(p.m.scene, "wolf").conditions, ["Poisoned", "Unconscious"]);
   ok(await p.call("damage", { targets: ["Dire Wolf"], damage: [{ dice: "1", type: "fire" }] }));
-  assert.deepEqual(who(p.m.scene, "wolf").conditions, ["Poisoned"]); // damage wakes it; the poison stays
+  assert.deepEqual(who(p.m.scene, "wolf").conditions, ["Poisoned", "Prone"]); // damage wakes it (on the ground, where it fell); the poison stays
 });
 
 test("a stat block's action named like a spell is its own: not held to that spell's one save a turn", async () => {

@@ -580,8 +580,9 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
     if (shown.length) rolls = [{ ...rolls[0]!, total: rolls[0]!.total + added, text: `${rolls[0]!.text}; Sorcerous Burst's 8s add ${shown.join(", ")} = ${rolls[0]!.total + added}` }, ...rolls.slice(1)];
   }
   // Reduce: the reduced creature's weapon damage falls by its die, never below 1
-  for (const l of atk.spell ? [] : bearing(s, by).filter((x) => x.mods?.shrink)) {
-    const less = roll(l.mods!.shrink!, rng).total, sum = rolls.reduce((n, x) => n + x.total, 0), cut = Math.min(less, Math.max(0, sum - 1));
+  // (C26) Ray of Enfeeblement (weaken): every damage roll of its bearer's, a spell attack's too, with no floor of 1
+  for (const l of bearing(s, by).filter((x) => (x.mods?.shrink && !atk.spell) || x.mods?.weaken)) {
+    const weak = l.mods!.weaken, less = roll(weak ?? l.mods!.shrink!, rng).total, sum = rolls.reduce((n, x) => n + x.total, 0), cut = Math.min(less, Math.max(0, sum - (weak ? 0 : 1)));
     let left = cut;
     rolls = rolls.map((x) => { const took = Math.min(left, Math.max(0, x.total)); left -= took; return took ? { ...x, total: x.total - took, text: `${x.text}, ${l.name} -${took} = ${x.total - took}` } : x; });
   }

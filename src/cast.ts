@@ -56,6 +56,9 @@ export function castPlain(s: Scene, by: Combatant, spell: string, o: { level?: n
   const def = entry(CASTS, spell), tool = def?.name === "Goodberry" ? undefined : toolOf(by, spell), name = def?.name ?? spell.trim(), level = o.level ?? heldLevel(s, by.id, name) ?? def?.level ?? own ?? 0, time = def?.time ?? o.time;
   const quiet = quietOf(spell); // (C23a) an area with no save as it appears (Stinking Cloud, Spike Growth): cast here, its saves or damage come later
   if (quiet) return castQuiet(s, by, quiet, o, rng);
+  // (C26) a spell of two halves that a tool resolves under each half's name ("Enlarge/Reduce": effect's Enlarge and Reduce)
+  const halves = !tool && spell.includes("/") ? spell.split("/").map((x) => x.trim()).filter((x) => toolOf(by, x)) : [];
+  if (halves.length) return { error: `${name} is resolved by the ${toolOf(by, halves[0]!)} tool, which casts it (its action and its slot), under the name of the half that is cast: ${halves.map((x) => `"${x}"`).join(" or ")}.` };
   if (tool) return { error: `${name} is resolved by the ${tool} tool, which casts it (its action and its slot): call ${tool}.` };
   if (def && (level < def.level || level > 9)) return { error: `${def.name} takes a level ${def.level} to 9 slot.` };
   if (own && level < own) return { error: `${name} takes a level ${own} to 9 slot.` };

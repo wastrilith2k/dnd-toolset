@@ -40,7 +40,10 @@ export interface Attack { name: string; toHit: number; damage: Damage[]; spell?:
  * Burst, an aura); each: damage a creature that failed takes at the start of each of this creature's turns while the failure's conditions
  * hold (a Swallow's acid); touch: a creature that hits this one with a melee attack roll takes the damage (Heated Body) */
 export interface StatAction { name: string; ability?: Ability; dc?: number; damage?: Damage[]; half?: false; conditions?: string[]; repeat?: true; rounds?: number; until?: "start" | "end";
-  hurtEnds?: true; escape?: number; then?: string[]; magical?: true; size?: Size; needs?: string; passive?: true; each?: Damage; touch?: true }
+  hurtEnds?: true; escape?: number; then?: string[]; magical?: true; size?: Size; needs?: string; passive?: true; each?: Damage; touch?: true;
+  /** (C26) it happens when its creature dies ("Death Burst. The mephit explodes when it dies"): only at 0 Hit Points or dead, and once. An
+   * action named Death Burst or Death Throes is one without the flag */
+  death?: true }
 
 /** one sentence of a stat block's attack after its damage. conditions: what the hit gives the target (Grappled with escape: held by the
  * attacker); size: only a creature of this size or smaller (one with no size in the scene passes); save: the target saves first, and only a
@@ -156,7 +159,7 @@ export interface Combatant {
   /** a Monk's Focus Points: all back on a Short or Long Rest (focus.ts) */
   focus?: { left: number; max: number };
   /** limited uses by feature, ability or spell name (a pool's left is its points); back: when they return (uses.ts). Only those listed are tracked */
-  uses?: { name: string; left: number; max: number; back?: "short" | "long" | "short-one"; /** a spell's uses: the level they cast it at (its lowest when unset) */ level?: number; /** it replaces one attack of the Attack action (a Breath Weapon), not the whole action */ replaces?: true; /** the feature is its true form's: a spell's form replaced the stat block that has it (forms.ts), so it can't be used */ away?: true }[];
+  uses?: { name: string; left: number; max: number; back?: "short" | "long" | "short-one"; /** a spell's uses: the level they cast it at (its lowest when unset) */ level?: number; /** (C26) the spells this entry casts with no slot, by name (a Wand of Fireballs: ["Fireball"]): a call's free naming it pays for these only */ casts?: string[]; /** it replaces one attack of the Attack action (a Breath Weapon), not the whole action */ replaces?: true; /** the feature is its true form's: a spell's form replaced the stat block that has it (forms.ts), so it can't be used */ away?: true }[];
   /** abilities of its uses paid as an attack or a save whose other half may still come (uses.ts spendHalf); cleared at every turn start */
   halves?: { name: string; from: "attack" | "save" }[];
   /** its spell slots by level (pact: Pact Magic's, back on a Short Rest): when set, casting spends them (slots.ts) */
@@ -214,7 +217,7 @@ export interface Mods {
   plus?: number; advSpell?: true;
   attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true; /** weapons only: not an Unarmed Strike or a Beast form's attacks */ weapon?: true; /** attacks using Strength (Rage) */ strength?: true };
   /** Haste: one more action each turn (one attack, Hide, ...) and lethargy when it ends; Faerie Fire's glow: nothing from the Invisible condition */
-  haste?: true; noInvisible?: true; /** it sees the Invisible; Disadvantage on those saves and checks; its weapon damage falls by this die (Reduce) */ seesInvisible?: true; disSaves?: Ability[]; disChecks?: Ability[]; shrink?: string; /** Disadvantage on all its D20 Tests (Resurrection's toll on its caster) */ d20dis?: true; ac?: number; acMin?: number; base?: number; baseDex?: number;
+  haste?: true; noInvisible?: true; /** it sees the Invisible; Disadvantage on those saves and checks; its weapon damage falls by this die (Reduce) */ seesInvisible?: true; disSaves?: Ability[]; disChecks?: Ability[]; shrink?: string; /** (C26) every damage roll of its own falls by this die (Ray of Enfeeblement) */ weaken?: string; /** Disadvantage on all its D20 Tests (Resurrection's toll on its caster) */ d20dis?: true; ac?: number; acMin?: number; base?: number; baseDex?: number;
   against?: "advantage" | "disadvantage"; advSaves?: Ability[]; advMelee?: true; resist?: string[]; immune?: string[];
   /** check: dice on its ability checks (with skill: that skill's only: Guidance); advChecks: Advantage on those abilities' checks */
   check?: { dice: string; skill?: string }; advChecks?: Ability[];

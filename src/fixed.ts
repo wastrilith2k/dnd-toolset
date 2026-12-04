@@ -39,6 +39,8 @@ export interface Dice { dice?: (by: Combatant) => string | undefined; /** (C23b)
  * function: from its user's sheet (Abjure Foes: the CHA modifier) */
 export interface FeatureSave extends Dice {
   trait?: string; pay?: Pay; also?: Partial<Lasting>; note?: string;
+  /** (C26) conditions a save failed by 5 or more also gives, while the failure's own last, until the creature takes damage or is shaken awake (Spider's Sting) */
+  deep?: string[];
   name: string; ability: Ability; dc: "spell" | Ability | number; types?: string[] | "breath"; half?: false; conditions?: string[]; rounds?: number; repeat?: true; hurtEnds?: true;
   until?: "start" | "end"; only?: string; spares?: string; targets?: number | ((by: Combatant) => number); magical?: true;
 }
@@ -110,7 +112,7 @@ export const BOOSTS = ["Empowered Evocation", "Elemental Affinity", "Overchannel
 /** what fixSave settled: the request with its DC (and a feature's fields filled in); notes for the text; plus and max: a boost on the damage */
 /** (C23b) own: the tool's own numbers, not a spell's (no spell lookup; a lasting failure needs no caster); pay, also: a feature's or stat
  * action's cost and its lasting record's extras; sculpt: Sculpt Spells' creatures */
-export interface FixedSave { request: SaveInput & { dc: number }; notes: string[]; plus?: number; max?: true; own?: true; pay?: Pay; also?: Partial<Lasting>; sculpt?: string[] }
+export interface FixedSave { request: SaveInput & { dc: number }; notes: string[]; plus?: number; max?: true; own?: true; pay?: Pay; also?: Partial<Lasting>; sculpt?: string[]; deep?: string[] }
 
 /** a save call with what the rules fix settled (the scene isn't changed): a feature's ability, DC, dice, conditions and duration
  * (FEATURE_SAVES); a table spell's typed dice, ability, conditions and duration refused; the DC from the caster's sheet; a boost checked */
@@ -255,7 +257,7 @@ export function fixSave(s: Scene, given: SaveInput): FixedSave | { error: string
     const n = 1 + (req.level ?? def.level);
     if (req.sculpt.length > n) return { error: `Sculpt Spells protects up to ${n} creatures (1 + the spell's level).` };
   }
-  return { request: { ...out, notSheet: req.notSheet, dc }, notes, ...(plus ? { plus } : {}), ...(max ? { max } : {}), ...(own ? { own: true as const } : {}), ...(pay ? { pay } : {}), ...(also ? { also } : {}), ...(req.sculpt?.length ? { sculpt: req.sculpt } : {}) };
+  return { request: { ...out, notSheet: req.notSheet, dc }, notes, ...(plus ? { plus } : {}), ...(max ? { max } : {}), ...(own ? { own: true as const } : {}), ...(pay ? { pay } : {}), ...(also ? { also } : {}), ...(req.sculpt?.length ? { sculpt: req.sculpt } : {}), ...(f?.deep ? { deep: f.deep } : {}) };
 }
 
 /** the damage with a boost: the modifier on the first part's roll, or every die at its maximum */

@@ -56,6 +56,9 @@ export interface SaveSpell {
   /** rerun: the SRD gives this row saves after its casting (an area, a later action): a later call by its concentrating caster runs free; without
    * it a later call is refused (a new casting says cast: true). once: such a later call comes once a casting. oneHeld: it holds one creature at a time */
   rerun?: true; once?: true; oneHeld?: true;
+  /** (C26) late: the SRD gives it no save as it appears (Stinking Cloud: "Each creature that starts its turn in the Sphere"), so save never
+   * casts it (act does); owes: this save is taken with its creature's own action (Irresistible Dance's repeat) */
+  late?: true; owes?: true;
   lone?: true; quiet?: true; grows?: true; ends?: true; runOnly?: true; spares?: string[]; advBig?: true;
 }
 

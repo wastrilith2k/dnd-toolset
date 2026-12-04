@@ -5,7 +5,7 @@
 import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { exhaustion, has, inPlay } from "./conditions.ts";
-import { bearing, checkActs, endLasting } from "./lasting.ts";
+import { armored, bearing, checkActs, endLasting } from "./lasting.ts";
 import { kill, revive } from "./death.ts";
 import { saveThrow } from "./saves.ts";
 import { repeated, turnRolls } from "./spells-more.ts";
@@ -69,8 +69,13 @@ export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
   // (C25) what a spell told it to do on this turn (Command): said, and its condition given (Grovel's Prone)
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.told)) {
     if (who.hp <= 0 || who.dead) continue;
-    for (const k of l.gives ?? []) if (!has(who.immune, k.toLowerCase()) && !has(who.conditions, k.toLowerCase())) who.conditions = [...(who.conditions ?? []), k];
-    text += ` ${l.name}: ${l.told!.replaceAll("{who}", who.name)}`;
+    // (C26) {gives}: what its conditions come to on this creature (one immune to Prone can't be made to have it)
+    const got = (l.gives ?? []).map((k) => {
+      if (has(armored(s, who).immune, k.toLowerCase())) return `can't be ${k} (immune)`;
+      if (!has(who.conditions, k.toLowerCase())) who.conditions = [...(who.conditions ?? []), k];
+      return `has the ${k} condition`;
+    }).join(" and ");
+    text += ` ${l.name}: ${l.told!.replaceAll("{who}", who.name).replaceAll("{gives}", got)}`;
   }
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.temp)) {
     if ((who.tempHp ?? 0) >= l.temp! || has(who.traits, "swarm")) continue; // a swarm gains none

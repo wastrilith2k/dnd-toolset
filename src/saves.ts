@@ -8,7 +8,7 @@ import type { Rng } from "./dice.ts";
 import type { NotSheet } from "./sheet.ts";
 import { COVER, cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { kill } from "./death.ts";
-import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollDice, endLasting } from "./lasting.ts";
+import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollDice, endLasting, weakened } from "./lasting.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { defended, find, land, names, notPlayer, drain } from "./scene.ts";
 import { eitherOnly, hasted, offTurn, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
@@ -22,7 +22,8 @@ import { apotheosis, rollEmpowered, spendMeta, transmuted, incarnate } from "./m
 import { fate, fateHolder, pierces } from "./boons.ts";
 import { might, stroke, strokeRefused } from "./capstones.ts";
 import { ONCE_A_TURN, castAt, castSave, failRider, spellThrow, winRider } from "./spells.ts";
-import { afterSave, lastingMore, repeatNote, standing, stand } from "./spells-more.ts";
+import { holding } from "./ready.ts";
+import { afterSave, budgetOf, lastingMore, repeatNote, standing, stand } from "./spells-more.ts";
 import { PALM, thrown } from "./gear.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
 import { boost, boostRefused } from "./boosts.ts";
@@ -257,7 +258,8 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   if (input.by && !by) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` };
   // (C21) "A creature makes this save only once per turn": Spirit Guardians and the other spells that say it (spells.ts ONCE_A_TURN), by caster,
   // spell and creature. ponytail: kept on a tracked turn and with by (the count lives on the turn); untracked play has no turn to count in
-  if (by && s.turn?.tracked && ONCE_A_TURN.includes(input.source?.trim().toLowerCase() ?? "")) {
+  // (C26) the spell's rule, not a stat block action's of the same name (def is the spell's row, unset for a creature's own action)
+  if (by && def && s.turn?.tracked && ONCE_A_TURN.includes(input.source?.trim().toLowerCase() ?? "")) {
     const key = (on: Combatant) => `${by.id}:${input.source!.trim().toLowerCase()}:${on.id}`, again = ons.find((on) => s.turn!.saved?.includes(key(on)));
     if (again) return { error: `${again.name} has made its save against ${input.source!.trim()} this turn: a creature makes that save only once per turn (when it enters the area or the area comes onto it, or when it ends its turn there). Name the others, or wait for the next turn.` };
     s.turn.saved = [...(s.turn.saved ?? []), ...ons.map(key)];
@@ -312,6 +314,8 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     if (!half) {
       // a spell the table does not know runs too, when the call says it concentrates
       const going = again && (def ? !!def.conc || (!!def.stands && standing(s, by, def.name)) : true); // (a readied area spell isn't standing yet: its release sets it down)
+      // (C26) a spell with no save as it appears isn't cast by a save: no creature saves until its own turn there. (A readied one is released here.)
+      if (def?.late && !going && !holding(s, by, def.name)) return { error: `${def.name} has no save as it appears: cast it with act (action: "Magic", spell: "${def.name}"), which rolls none, then call save for a creature when the spell gives it one. ${def.says ?? ""}`.trim() };
       // (C20) a new concentration the table doesn't know costs something: a slot (level), a cantrip's action (spell: true), a listed use, a
       // legendary action, or nothing of the caster's (free)
       if (!def && input.concentration && !going && !casts && !ownAbility && !pass) return { error: `${asked.source} is concentrated on, so it is cast: give its slot level (level), spell: true alone for a cantrip, or free: true when nothing of ${by.name}'s pays for it (an item). A feature listed in its uses pays by itself.` };
@@ -369,6 +373,8 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     input.dc = g.dc;
     focused = g.text;
   } else if (def?.gear) focused = `${def.name} with no thrower (by): no throw was counted against anyone's Attack action, and the DC is the call's.`;
+  // (C26) "On each of its turns, the target can take an action to collect itself and repeat the save": the dancer's action, on its own turn
+  if (def?.owes) { const one = takeAction(s, ons[0]!, `${def.name}'s repeat save`); if (one) return one; }
   // (C25) Stunning Strike is a Monk's (its Focus Points, the trait or Monk level 5: owns.ts), and it follows a hit: "Once per turn when you
   // hit a creature with a Monk weapon or an Unarmed Strike, you can expend 1 Focus Point to attempt a stunning strike".
   // ponytail: any hit of its user's on the target this turn (the sheet has no Monk-weapon flag), checked on a tracked turn; untracked play
@@ -383,13 +389,15 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   }
   // a Monk with Focus Points in the scene spends one, once a turn
   if (by?.focus && def?.name === "Stunning Strike") {
-    const own = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined;
-    if (own?.stunned) return { error: "Stunning Strike is once a turn." };
+    // (C26) "Once per turn": on any creature's turn (an Opportunity Attack's hit), so the mark is the Monk's on the turn in progress
+    const own = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined, mark = `${by.id}:Stunning Strike`;
+    if (own?.stunned || (s.turn?.tracked && s.turn.once?.includes(mark))) return { error: "Stunning Strike is once a turn." };
     if (!ons.some(inPlay)) return { error: `Stunning Strike needs a creature still up: ${ons.map((o) => o.name).join(", ")} is ${ons[0]!.dead ? "dead" : "at 0 HP"}.` };
     const paid = spendFocus(by, def.name);
     if ("error" in paid) return paid;
     focused = paid.text;
     if (own) own.stunned = true;
+    else if (s.turn?.tracked) s.turn.once = [...(s.turn.once ?? []), mark];
   }
   const first = ons.find(inPlay); // Heightened Spell: the first target that rolls
   const careful = new Set<Combatant>();
@@ -414,7 +422,8 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   catch (e) { return { error: `${(e as Error).message}: give dice as "8d6" or "2d10+4".` }; }
   const potent = def?.level === 0 && !def.feature && !!input.damage?.length && has(by?.traits, "potent cantrip"); // half on a success
   const half = potent || (input.half ?? true), parts = rolled.map((p) => ({ type: p.type, amount: p.r.total })), dice = rolled.map((p) => `${p.r.text} ${p.type}`).join("; ");
-  const saves: TargetSave[] = [], lines: string[] = [turnStart.trim(), ...fixed.notes, cast.text.trim(), slotted, fee?.text.trim(), meta?.text, focused,meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
+  const weak = weakened(s, by, parts, rng).trim(); // (C26) Ray of Enfeeblement on the one who deals it
+  const saves: TargetSave[] = [], lines: string[] = [turnStart.trim(), ...fixed.notes, cast.text.trim(), slotted, fee?.text.trim(), meta?.text, focused, weak, meta?.has("extended") && !input.rounds ? "Its duration isn't counted here: double it yourself." : ""].filter(Boolean) as string[];
   // a concentration spell's later call (a creature entering the Web) continues it; another spell replaces it
   if (input.concentration && by!.concentrating && by!.concentrating.trim().toLowerCase() !== input.source!.trim().toLowerCase())
     lines.push(endConcentration(s, by!, ` (${input.source} replaces it)`).trim());
@@ -447,9 +456,12 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   }
   const song = charm && { bard: charm };
   let held = false;
+  // (C26) "The spirit vanishes when it has dealt a total of 60 damage": the creatures named after that take nothing
+  let budget = def?.budget !== undefined ? budgetOf(s, by, def.name) : undefined;
   for (const on of ons) {
     const pressed = (meta?.has("heightened") && on === first) || marked === on.id;
     if (!inPlay(on)) { lines.push(`${on.name} is ${on.dead ? "dead" : "at 0 HP"}: skipped.`); continue; }
+    if (budget !== undefined && budget <= 0) { lines.push(`${on.name} makes no save: ${def!.name} has dealt its ${def!.budget} damage before reaching it.`); continue; }
     if (def?.only && !def.only.includes(on.type?.trim().toLowerCase() ?? "")) { lines.push(`${def.name} does nothing to ${on.name}: it harms only a ${def.only.join(" or ")}${on.type ? "" : " (no type in the scene)"}.`); continue; }
     // Sanctuary (wards.ts): a damaging spell aimed at the warded creature asks its caster's WIS save first; an area never does. ponytail: the
     // aimed spells are the table's own with targets (a damaging spell it doesn't know doesn't ask: an `aimed` flag would), and a failure loses
@@ -475,6 +487,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     else if (parts.length) {
       const l = land(s, on, parts, rng, { halve: x === "half", by });
       Object.assign(out, { damage: { amount: l.amount, dealt: l.dealt }, dropped: l.dropped });
+      if (budget !== undefined) budget -= l.dealt;
       line += ` ${evasion ? "Evasion: half. " : x === "half" ? "Half: " : ""}${l.text}`;
       if (def?.fail !== "drain") line += drain(s, on, l.dealt, parts, input.lowersMax); // a Life Drain (Harm drains on its own)
     }
@@ -497,6 +510,15 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
           ...(input.repeat ? { repeat: { ability: input.ability, dc: input.dc, ...(magic ? { magic: true as const } : {}), ...(pressed ? { dis: true as const } : {}), ...more.again } } : {}), ...(input.until ? { left: 0, ...(input.until === "end" ? { endOf: true as const } : {}) } : {}),
           ...(input.rounds ? { left: input.rounds - 1 } : {}), ...(input.hurtEnds ? { hurtEnds: true as const } : {}), ...(input.escape !== undefined ? { escape: input.escape } : {}), ...(def?.then ? { then: def.then } : {}), ...(def?.area ? { area: true as const } : {}) }];
         held = true;
+      }
+      // (C26) "If the creature fails the save by 5 or more, the creature also has the Unconscious condition while Poisoned in this way. The
+      // creature wakes up if it takes damage or if another creature takes an action to shake it awake" (Spider's Sting)
+      const deep = t.total !== undefined && input.dc - t.total >= 5 ? (fixed.deep ?? []).filter((k) => !has(armored(s, on, by).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase())) : [];
+      if (deep.length) {
+        on.conditions = [...(on.conditions ?? []), ...deep];
+        s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by?.id ?? on.id, on: on.id, conditions: deep, hurtEnds: true, ...(input.rounds ? { left: input.rounds - 1 } : {}) }];
+        given.push(...deep);
+        line += ` It failed by 5 or more: ${on.name} is also ${deep.join(" and ")} while that lasts, until it takes damage or a creature takes an action to shake it awake (condition, with ends).`;
       }
       out.conditions = given;
       line += checkActs(s, on);

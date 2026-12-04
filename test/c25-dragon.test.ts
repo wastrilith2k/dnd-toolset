@@ -25,6 +25,7 @@ export const adultRedDragon = (): Combatant => ({
   attacksPerAction: 3, // "The dragon makes three Rend attacks."
   swaps: ["Scorching Ray"], // "It can replace one attack with a use of Spellcasting to cast Scorching Ray."
   spellDc: 20, spellMod: 6, spellAbility: "cha", // +12 to hit with spell attacks: prof 6 + CHA 6
+  slots: [], // (C26) every sheet says its slots: a stat block has none
   atWill: ["Command", "Detect Magic", "Scorching Ray"], versions: { command: 2 }, // "At Will: Command (level 2 version), Detect Magic, Scorching Ray"
   uses: [{ name: "Fireball", left: 1, max: 1, back: "long" }, { name: "Scrying", left: 1, max: 1, back: "long" }],
   recharge: [{ name: "Fire Breath", min: 5 }],

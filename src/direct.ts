@@ -16,7 +16,7 @@ import { find, land, names } from "./scene.ts";
 import { ATTACK_SPELLS, darts, saveSpell } from "./spells.ts";
 import { RUNS, runDamage } from "./spells-more.ts";
 import { FEATURE_SAVES, ownAction } from "./fixed.ts";
-import { entry } from "./lasting.ts";
+import { entry, weakened } from "./lasting.ts";
 import { sanctuary, unward } from "./wards.ts";
 import { featureCondition, featureDamage } from "./features.ts";
 import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
@@ -135,6 +135,9 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   let rolled: { type: string; r: { total: number; text: string } }[];
   try { rolled = damage.map((p) => ({ type: p.type.trim().toLowerCase(), r: rollPart(p.dice, rng) })); }
   catch (e) { return { error: `${(e as Error).message}: give dice as "1d4+1" or "3d6".` }; }
+  // (C26) Ray of Enfeeblement on the one who deals it: 1d8 off this damage roll
+  const lessened = rolled.map((x) => ({ amount: x.r.total })), weak = weakened(s, dealer, lessened, rng);
+  if (weak) { rolled = rolled.map((x, i) => ({ ...x, r: { ...x.r, total: lessened[i]!.amount } })); slotted += weak; }
   const soft: Combatant[] = [];
   for (const x of input.slowFall ?? []) {
     const on = find(s, x);

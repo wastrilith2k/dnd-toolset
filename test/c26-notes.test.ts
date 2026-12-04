@@ -69,7 +69,7 @@ test("act doesn't swallow Enlarge/Reduce: it and effect name the two effects", a
   assert.equal(who(p.m.scene, "aria").concentrating, undefined);
   assert.match(text(await p.call("effect", { caster: "Aria", name: "Enlarge", targets: ["Aria"] })), /Enlarge on Aria/);
   // a spell no tool resolves is still act's
-  assert.match(text(await play(startTurn(duo({ slots: SLOTS }), "aria", seeded(1))).call("act", { who: "Aria", action: "Magic", spell: "Antipathy/Sympathy" })), /Level 8 slot spent/);
+  assert.match(text(await play(startTurn(duo({ slots: SLOTS }), "aria", seeded(1))).call("act", { who: "Aria", action: "Magic", spell: "Antipathy/Sympathy", level: 8 })), /Level 8 slot spent/);
 });
 
 test("Command's Grovel on a creature immune to Prone: its turn says it can't be Prone", async () => {

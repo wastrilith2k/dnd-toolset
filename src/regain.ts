@@ -7,6 +7,7 @@ import type { Rng } from "./dice.ts";
 import { bearing } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import { once as onceUse } from "./freecast.ts";
+import { lacks } from "./owns.ts";
 import { usesOf } from "./uses.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
@@ -39,14 +40,15 @@ function back(c: Combatant, name: string, n: number): { error: string } | { text
 export function resolveRegain(scene: Scene, input: RegainInput, rng: Rng = Math.random): Outcome<RegainResult> {
   const s = structuredClone(scene), c = find(s, input.who);
   if (!c) return { error: `No combatant "${input.who}". In the scene: ${names(s)}.` };
-  if (!has(c.traits, input.feature.toLowerCase())) return { error: `${c.name} has no ${input.feature} (the trait).` };
+  const stranger = lacks(c, input.feature); // (C26) the trait, a uses entry or the class level, as the other class features (owns.ts)
+  if (stranger) return stranger;
   const stuck = c.dead ? "dead" : cantAct(c);
   if (stuck) return { error: `${c.name} is ${title(stuck)}: it can't use ${input.feature}.` };
   if (input.toSlot && input.feature !== "Wild Resurgence") return { error: "toSlot is Wild Resurgence's." };
   const done = (text: string): Outcome<RegainResult> => ({ scene: s, result: { who: c.name, text: `${input.feature}: ${text.replace(/[;.]$/, "")}.` } });
   // (C25) "Once you use this feature, you can't do so again until you finish a Long Rest" (Magical Cunning, Persistent Rage, Uncanny
   // Metabolism, Wild Resurgence's slot): the uses entry when listed, else the sheet's spent list, which a Long Rest clears
-  const once = () => onceUse(c, input.feature);
+  const once = () => onceUse(c, input.feature, true);
   if (input.feature === "Font of Inspiration") {
     const slot = pay(c, input.level, input.feature);
     if ("error" in slot) return slot;

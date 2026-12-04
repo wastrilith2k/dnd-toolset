@@ -41,7 +41,7 @@ export const MORE_SAVES: Record<string, SaveSpell> = {
     approach: { says: `Approach: on its next turn a creature that failed moves toward the caster by the shortest and most direct route, and its turn ends if it comes within 5 feet. ${NEXT}`, nextTurn: { told: "{who} moves toward the caster by the shortest and most direct route, and its turn ends if it comes within 5 feet of the caster." } },
     drop: { says: `Drop: on its next turn a creature that failed drops whatever it is holding, and then its turn ends. ${NEXT}`, nextTurn: { told: "{who} drops whatever it is holding and then its turn ends." } },
     flee: { says: `Flee: a creature that failed spends its next turn moving away from the caster by the fastest available means. ${NEXT}`, nextTurn: { told: "{who} spends this turn moving away from the caster by the fastest available means." } },
-    grovel: { says: `Grovel: on its next turn a creature that failed has the Prone condition and its turn ends. ${NEXT}`, nextTurn: { told: "{who} has the Prone condition and then its turn ends.", gives: ["Prone"] } },
+    grovel: { says: `Grovel: on its next turn a creature that failed has the Prone condition and its turn ends. ${NEXT}`, nextTurn: { told: "{who} {gives} and then its turn ends.", gives: ["Prone"] } },
     halt: { says: `Halt: on its next turn a creature that failed doesn't move and takes no action or Bonus Action. ${NEXT}`, nextTurn: { told: "{who} doesn't move and takes no action or Bonus Action this turn." } } } },
   "ensnaring strike": { name: "Ensnaring Strike", level: 1, ability: "str", bonus: true, targets: 1, conditions: ["Restrained"], holds: "conc", conc: true, lone: true, advBig: true,
     extra: { tick: { dice: "1d6", type: "piercing" } }, tickPer: "1d6", says: "Cast right after its caster hit with a weapon. The Restrained creature, or one within its reach, can take an action for a Strength (Athletics) check against the caster's spell save DC: a success ends the spell (end)." },
@@ -57,8 +57,8 @@ export const MORE_SAVES: Record<string, SaveSpell> = {
   "fear": { name: "Fear", level: 3, ability: "wis", conditions: ["Frightened"], holds: "conc", conc: true, options: {
     cast: { says: "A creature that failed drops whatever it is holding. While Frightened it takes the Dash action and moves away from the caster by the safest route on each of its turns. When one ends its turn with no line of sight to the caster, call save again with choice: \"repeat\": a success ends the spell on it." },
     repeat: { conditions: undefined, holds: undefined, rerun: true } } },
-  "sleet storm": { name: "Sleet Storm", level: 3, ability: "dex", conditions: ["Prone"], conc: true, quiet: true, fail: "unfocus", says: "A creature saves when it enters the storm for the first time on a turn or starts its turn there. The area is Heavily Obscured and Difficult Terrain." },
-  "stinking cloud": { name: "Stinking Cloud", level: 3, ability: "con", conc: true, quiet: true, fail: "stink", says: "Only a creature that starts its turn in the cloud saves: call save at the start of its turn. Poisoned this way, it can't take an action or a Bonus Action that turn." },
+  "sleet storm": { name: "Sleet Storm", level: 3, ability: "dex", conditions: ["Prone"], conc: true, quiet: true, late: true, fail: "unfocus", says: "A creature saves when it enters the storm for the first time on a turn or starts its turn there. The area is Heavily Obscured and Difficult Terrain." },
+  "stinking cloud": { name: "Stinking Cloud", level: 3, ability: "con", conc: true, quiet: true, late: true, fail: "stink", says: "Only a creature that starts its turn in the cloud saves: call save at the start of its turn. Poisoned this way, it can't take an action or a Bonus Action that turn." },
   // level 4
   "banishment": { name: "Banishment", level: 4, ability: "cha", targets: 1, more: true, conditions: ["Incapacitated"], holds: "conc", conc: true, lone: true, says: "A banished creature is on a harmless demiplane until the spell ends: nothing can target it. An Aberration, Celestial, Elemental, Fey or Fiend doesn't return if the spell lasts its full minute." },
   "black tentacles": { name: "Black Tentacles", rerun: true, level: 4, ability: "str", damage: [d("3d6", "bludgeoning")], half: false, conditions: ["Restrained"], holds: "conc", conc: true, area: true, says: "A Restrained creature can take an action for a Strength (Athletics) check against the caster's spell save DC to end it on itself. The area is Difficult Terrain." },
@@ -91,8 +91,8 @@ export const MORE_SAVES: Record<string, SaveSpell> = {
     says: "On a success the target's Speed is 0 until the start of the caster's next turn. A Restrained target saves at the end of each of its turns (the tool rolls and counts): three successes end the spell, three failures leave it Petrified while the concentration lasts (after the full minute: until Greater Restoration)." },
   "freezing sphere": { name: "Freezing Sphere", level: 6, ability: "con", damage: [d("10d6", "cold", "1d6")], says: "Water it strikes freezes for 1 minute, and a creature swimming at its surface is Restrained until an action's Strength (Athletics) check against the caster's spell save DC frees it (condition, check). A globe held back instead explodes when thrown, or after 1 minute: call this save then, free: true." },
   "irresistible dance": { name: "Irresistible Dance", level: 6, ability: "wis", targets: 1, conditions: ["Charmed"], holds: "conc", conc: true, lone: true, options: {
-    cast: { extra: { mods: { disSaves: ["dex"], own: "disadvantage", against: "advantage" } }, says: "A creature that succeeds still dances in place until the end of its next turn, spending all its movement. A Charmed dancer uses all its movement to dance; on each of its turns it can take an action to repeat the save: call save with choice: \"repeat\"." },
-    repeat: { conditions: undefined, holds: undefined, rerun: true } } },
+    cast: { extra: { mods: { disSaves: ["dex"], own: "disadvantage", against: "advantage" } }, says: "A creature that succeeds still dances in place until the end of its next turn, spending all its movement. A Charmed dancer uses all its movement to dance; on each of its turns it can take an action to repeat the save: call save with choice: \"repeat\" on its turn (the tool takes its action)." },
+    repeat: { conditions: undefined, holds: undefined, rerun: true, owes: true } } },
   "wall of ice": { name: "Wall of Ice", level: 6, ability: "dex", conc: true, options: {
     appears: { damage: [d("10d6", "cold", "2d6")], says: "Each 10-foot section is an object with AC 12, 30 HP, Immunity to Cold, Poison and Psychic and Vulnerability to Fire; a destroyed section leaves frigid air (choice: \"air\" for a creature moving through it for the first time on a turn)." },
     air: { ability: "con", damage: [d("5d6", "cold", "1d6")], rerun: true, runOnly: true } } },
@@ -126,12 +126,15 @@ export const MORE_SAVES: Record<string, SaveSpell> = {
 
 /** a spell's damage with no saving throw, dealt through the damage tool by the spell's name. level: set when damage (or act) can cast it; parts:
  * its dice (several: the call's damage must be one of them); later: what a later call costs its caster ("bonus": Heat Metal) */
-interface Run { name: string; level?: number; parts: { dice: string; type: string; per?: string }[]; from?: number; later?: "bonus"; says?: string }
+interface Run { name: string; level?: number; parts: { dice: string; type: string; per?: string }[]; from?: number; later?: "bonus"; says?: string;
+  /** (C26) target: only the creature the spell is on, once on each of its caster's turns (Phantasmal Force); twice: at most two a turn on one
+   * creature (Wall of Fire: entering it, and ending its turn there) */
+  target?: true; twice?: true }
 export const RUNS: Record<string, Run> = {
   "heat metal": { name: "Heat Metal", level: 2, parts: [d("2d8", "fire", "1d8")], later: "bonus", says: "A creature holding or wearing the object that took this damage makes a CON save (save: ability con, by the caster, spell: true, free: true) or drops it if it can; one that doesn't drop it has Disadvantage on attack rolls and ability checks until the start of the caster's next turn." },
   "spike growth": { name: "Spike Growth", level: 2, parts: [d("2d4", "piercing")], says: "One call for every 5 feet a creature travels into or within the area." },
-  "wall of fire": { name: "Wall of Fire", from: 4, parts: [d("5d8", "fire", "1d8")] },
-  "phantasmal force": { name: "Phantasmal Force", parts: [d("2d8", "psychic")] },
+  "wall of fire": { name: "Wall of Fire", from: 4, parts: [d("5d8", "fire", "1d8")], twice: true },
+  "phantasmal force": { name: "Phantasmal Force", parts: [d("2d8", "psychic")], target: true },
   "storm of vengeance": { name: "Storm of Vengeance", parts: [d("4d6", "acid"), d("2d6", "bludgeoning"), d("1d6", "cold")] },
 };
 
@@ -191,6 +194,8 @@ export function turnRolls(s: Scene, who: Combatant, when: "start" | "end", rng: 
 
 /** by's area spell that stays without concentration (Grease, Guardian of Faith, a Prismatic Wall), still standing */
 const marker = (s: Scene, by: Combatant | undefined, name: string | undefined) => (by && name ? (s.lasting ?? []).find((l) => l.by === by.id && l.on === by.id && !!l.area && same(l.name, name.trim())) : undefined);
+/** (C26) what by's standing spell can still deal (Guardian of Faith's 60); undefined: no such count */
+export const budgetOf = (s: Scene, by: Combatant | undefined, name: string | undefined): number | undefined => marker(s, by, name)?.budget;
 export const standing = (s: Scene, by: Combatant | undefined, name: string | undefined): boolean => { const m = marker(s, by, name); return !!m && !m.conc; };
 /** the area set down (mutates s): its later calls find it and cost nothing, until its rounds run out on its caster's turn starts */
 export function stand(s: Scene, by: Combatant, def: SaveSpell, level: number): void {
@@ -283,7 +288,7 @@ export function castQuiet(s: Scene, by: Combatant, q: NonNullable<ReturnType<typ
 
 /** a RUNS spell's damage for a damage call (mutates s): cast now (Heat Metal: the action, the slot, concentration) or, running, at the level
  * it was cast with. The dice are the table's: typed ones are refused unless they pick among a spell's several (Storm of Vengeance's turns) */
-export function runDamage(s: Scene, run: Run, input: { by?: string; level?: number; damage?: Damage[]; free?: boolean; extraAction?: boolean; legendaryAction?: boolean }, rng: Rng): { damage: Damage[]; text: string } | { error: string } {
+export function runDamage(s: Scene, run: Run, input: { targets?: string[]; by?: string; level?: number; damage?: Damage[]; free?: boolean; extraAction?: boolean; legendaryAction?: boolean }, rng: Rng): { damage: Damage[]; text: string } | { error: string } {
   const by = input.by ? find(s, input.by) : undefined;
   if (!by) return { error: `${run.name} needs by: its caster.` };
   const held = holding(s, by, run.name), running = by.concentrating === run.name && !held; // (readied: this call releases it)
@@ -308,6 +313,22 @@ export function runDamage(s: Scene, run: Run, input: { by?: string; level?: numb
     const taken = casting ? undefined : takeBonus(s, by, run.name, !!input.free);
     if (taken) return taken;
     dealt();
+  }
+  // (C26) "On each of your turns, such a phantasm can deal 2d8 Psychic damage to the target"; a creature "that ends its turn within 10 feet
+  // of that side or inside the wall" or "enters the wall for the first time on a turn". ponytail: counted on a tracked turn (the count
+  // lives on the turn), and Wall of Fire's two are by creature, not by which of its two triggers each was
+  const ons = (input.targets ?? []).map((t) => find(s, t)).filter((x): x is Combatant => !!x), t = s.turn?.tracked ? s.turn : undefined;
+  if (run.target && running) {
+    const on = (s.lasting ?? []).filter((l) => l.by === by.id && l.on !== by.id && same(l.name, run.name)).map((l) => find(s, l.on)?.name).filter(Boolean);
+    if (ons.length !== 1 || !on.includes(ons[0]!.name)) return { error: `${run.name} deals its damage to its target only: ${on.join(", ") || "no creature is under it"}.` };
+    if (t && t.actor !== by.id) return { error: `${run.name} deals its damage on each of ${by.name}'s turns: this is another creature's.` };
+    if (t?.saved?.includes(key)) return { error: `${run.name} deals its damage once on each of ${by.name}'s turns: it has this turn.` };
+    dealt();
+  }
+  if (run.twice && t) for (const on of ons) {
+    const k = `${key}:${on.id}`;
+    if ((t.saved ?? []).filter((x) => x === k).length >= 2) return { error: `${on.name} has taken ${run.name}'s damage twice this turn (entering it for the first time on the turn, and ending its turn there): no more until the next turn.` };
+    t.saved = [...(t.saved ?? []), k];
   }
   const typed = input.damage?.[0], is = (p: { dice: string; type: string }) => !!typed && input.damage!.length === 1 && typed.dice.replace(/\s/g, "") === p.dice && typed.type.trim().toLowerCase() === p.type;
   const list = run.parts.map((p) => `${p.dice} ${p.type}`).join(", ");

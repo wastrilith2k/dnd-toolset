@@ -51,7 +51,10 @@ function spend(s: Scene, by: Combatant, what: string, level: number, rng: Rng, f
   if (free) return { text: " Nothing paid (free: true): no slot, no use." };
   // (C23b) Spell Mastery's spells and a stat block's At Will list: "cast ... at its lowest level without expending a spell slot"
   // (C25) "Scorching Ray (level 3 version)": at its version's level when the sheet gives one
-  if (has(by.atWill, what.trim().toLowerCase()) && (lowest === undefined || level === (versionOf(by, what) ?? lowest))) return { text: ` ${by.name} casts ${what} at will: no slot spent.` };
+  const will = has(by.atWill, what.trim().toLowerCase()), willAt = versionOf(by, what) ?? lowest;
+  if (will && (willAt === undefined || level === willAt)) return { text: ` ${by.name} casts ${what} at will: no slot spent.` };
+  // (C26) above that level it takes a slot, and a sheet with none set has none to give (as an X/Day spell's below)
+  if (will && !by.slots) return { error: `${by.name} casts ${what} at will at level ${willAt}, with no slot: at level ${level} it would take a slot, and its sheet has none. Leave level out.` };
   // the spell's own uses (a monster's X/Day, Paladin's Smite listed as "Divine Smite") pay before a slot, at their level only (the entry's, else
   // the spell's lowest: no upcast comes free); otherwise, or with none left, a slot if it has them. ponytail: a spell the table doesn't know
   // has no lowest, so only an entry's level holds it

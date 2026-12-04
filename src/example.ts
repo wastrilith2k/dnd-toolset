@@ -44,6 +44,7 @@ export const exampleMonster = (): Combatant => ({
   checks: { str: 3, dex: 2, con: 2, int: -4, wis: 1, cha: -2 }, // its MOD column
   skills: { Perception: 5, Stealth: 4 },
   attacksPerAction: 1, // a Multiattack's count goes here
+  slots: [], // every sheet says its slots: none here (a stat block's X/Day spells go in uses, its At Will ones in atWill)
   attacks: [{ name: "Bite", toHit: 5, damage: [{ dice: "1d10+3", type: "piercing" }], mod: 3, riders: [{ conditions: ["Prone"], size: "Large" }] }],
   traits: ["Pack Tactics"],
 });

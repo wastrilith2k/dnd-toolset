@@ -39,6 +39,13 @@ export function actionRefused(a: StatAction, by: Combatant, ons: (Combatant | un
 /** the action's cost on its creature's turn: it must be able to act (unless passive), and an action neither listed in uses or recharge (the
  * save tool counts those) nor passive takes its action */
 export const actionPay = (a: StatAction): Pay => (s, by, o) => {
+  // (C26) "Death Burst. The mephit explodes when it dies": not while it lives, and once (its sheet's spent list)
+  if (by && (a.death ?? /^death (?:burst|throes)$/i.test(a.name.trim()))) {
+    if (by.hp > 0 && !by.dead) return { error: `${a.name} happens when ${by.name} dies: it has ${by.hp} Hit Points. Call it once it is at 0.` };
+    if (has(by.spent, key(a.name))) return { error: `${by.name}'s ${a.name} has happened: it comes once, when it dies.` };
+    by.spent = [...(by.spent ?? []), a.name];
+    return undefined;
+  }
   if (!by || a.passive) return undefined;
   const stuck = cantAct(by);
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };

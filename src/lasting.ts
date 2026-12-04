@@ -305,6 +305,20 @@ export function damageSaves(s: Scene, on: Combatant, rng: Rng): string {
   return text;
 }
 
+/** (C26) Ray of Enfeeblement: "it also subtracts 1d8 from all its damage rolls". One damage roll of by's (parts, mutated): the die is rolled
+ * once and taken off, never below 0. text: " Ray of Enfeeblement: -5 (off Wolf's damage roll)." ponytail: a roll dealt to several creatures
+ * loses it once, as it is one roll; the attack tool takes it off each attack's roll itself (attack.ts) */
+export function weakened(s: Scene, by: Combatant | undefined, parts: { amount: number }[], rng: Rng): string {
+  let text = "";
+  for (const l of by && parts.length ? bearing(s, by).filter((x) => x.mods?.weaken) : []) {
+    let left = roll(l.mods!.weaken!, rng).total;
+    const sum = parts.reduce((n, p) => n + p.amount, 0), cut = Math.min(left, Math.max(0, sum));
+    for (const p of parts) { const took = Math.min(left, Math.max(0, p.amount)); p.amount -= took; left -= took; }
+    text += ` ${l.name}: -${cut} (off ${by!.name}'s damage roll).`;
+  }
+  return text;
+}
+
 /** the effect's mods in words: "+1d4 on attack rolls and saves", "AC +2" */
 function describe(m: Mods = {}): string[] {
   return [
@@ -314,7 +328,7 @@ function describe(m: Mods = {}): string[] {
     m.advSpell ? "Advantage on its spell attack rolls" : "", m.own ? `${title(m.own)} on its attack rolls` : "",
     m.advMelee ? "Advantage on its melee attack rolls" : "", m.damage ? `${m.damage.dice.startsWith("+") ? m.damage.dice : `+${m.damage.dice}`}${m.damage.type ? ` ${m.damage.type}` : ""} on ${m.damage.melee ? "melee " : m.damage.strength ? "Strength " : ""}weapon hits` : "",
     m.resist ? `Resistance to ${m.resist.join(", ")} damage` : "", m.immune ? `immune to ${m.immune.map(title).join(", ")}` : "",
-    m.seesInvisible ? "it sees the Invisible" : "", m.shrink ? `its weapon damage falls by ${m.shrink} (at least 1)` : "", m.disSaves ? `Disadvantage on ${m.disSaves.map((a) => a.toUpperCase()).join(" and ")} saves` : "", m.disChecks ? `Disadvantage on ${m.disChecks.map((a) => a.toUpperCase()).join(" and ")} checks` : "",
+    m.seesInvisible ? "it sees the Invisible" : "", m.shrink ? `its weapon damage falls by ${m.shrink} (at least 1)` : "", m.weaken ? `every damage roll of its own falls by ${m.weaken}` : "", m.disSaves ? `Disadvantage on ${m.disSaves.map((a) => a.toUpperCase()).join(" and ")} saves` : "", m.disChecks ? `Disadvantage on ${m.disChecks.map((a) => a.toUpperCase()).join(" and ")} checks` : "",
     m.check ? `${m.check.dice} on ${m.check.skill ? `${m.check.skill} checks` : "ability checks"}` : "", m.advChecks ? `Advantage on ${m.advChecks.map((a) => a.toUpperCase()).join(" and ")} checks` : "",
     ...Object.entries(m.saves ?? {}).map(([a, n]) => `${sgn(n)} on ${a.toUpperCase()} saves`),
   ].filter(Boolean);
@@ -387,6 +401,8 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
   const made = !known && input.custom ? (/^[^\n]{1,40}$/.test(input.name.trim()) ? customDef(input.name.trim(), input.custom) : { error: "A custom effect's name is 1 to 40 characters." }) : undefined;
   if (made && "error" in made) return made;
   const def = known ?? made;
+  const halves = !def && input.name.includes("/") ? input.name.split("/").map((x) => effectDef(x.trim())?.name).filter(Boolean) : []; // (C26) "Enlarge/Reduce"
+  if (halves.length) return { error: `${input.name.trim()} is cast as one of its halves: give name ${halves.map((x) => `"${x}"`).join(" or ")}.` };
   if (!def) return { error: `${input.name} isn't an effect this tool knows: ${Object.values(EFFECTS).map((d) => d.name).join(", ")}. A save spell's lasting condition goes through save (by, concentration, repeat).` };
   if (input.legendaryAction) {
     const lg = takeLegendary(s, by);
@@ -537,7 +553,7 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
     ...(def.wards ? [`a creature that targets it with an attack roll or a damaging spell first makes a DC ${input.dc} WIS save (attack, save and damage roll it; for a damaging spell they don't know, roll save for its caster first) or loses the attack or spell; it ends once the bearer makes an attack roll, casts a spell or deals damage`] : []),
     ...(def.name === BOND ? [`+1 on saves; each time it takes damage ${by.name} takes the same amount (the tools apply it); it ends if ${by.name} drops to 0 HP, and end it yourself when they are more than 60 feet apart`] : []),
     ...(def.attackEnds && !def.wards ? ["it ends once the bearer makes an attack roll"] : []), ...(hpUp ? [`HP maximum and current HP +${hpUp} while it lasts`] : []), ...(def.ward ? ["the first drop to 0 HP leaves 1 HP, and it ends"] : []), ...(def.reducing ? [`${input.damageType!.trim()} damage it takes falls by ${def.reducing}, once a turn`] : []), ...(def.repeatSave ? [`a ${def.repeatSave.toUpperCase()} save at the end of each of its turns ends it`] : []), ...(back ? [`a melee attacker within 5 ft who hits it takes ${back.dice} ${back.type}`] : []),
-    ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed; a spell it casts with a Somatic component fails 25% of the time (roll that yourself: the tools don't know components)"] : []), ...(def.thisTurn ? ["this turn only"] : def.left === 0 ? [`until the start of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
+    ...(def.noReact ? ["no reactions; one attack an Attack action; half Speed; a spell it casts with a Somatic component fails 25% of the time (roll that yourself: the tools don't know components)"] : []), ...(def.thisTurn ? ["this turn only"] : def.left === 0 ? [`until the ${def.also?.endOf ? "end" : "start"} of ${by.name}'s next turn`] : []), ...(def.conc ? ["concentration"] : [])];
   lines.push(took.length ? `${def.name} on ${took.map((c) => c.name).join(", ")}${what.length ? `: ${what.join("; ")}` : " (recorded)"}.` : `${def.name} takes hold on no one.`);
   if (def.says && took.length) lines.push(def.says);
   if (def.slow) lines.push(`${def.name} takes ${def.slow} to cast (not within a fight's turn: no action was taken).`);

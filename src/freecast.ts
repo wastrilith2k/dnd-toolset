@@ -5,6 +5,9 @@
 // Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { has } from "./conditions.ts";
+import { GRANTS } from "./owns.ts";
+import { SRD_SPELLS } from "./srd-spells.ts";
+import { TRAITS } from "./traits.ts";
 import { spendUse, usesOf } from "./uses.ts";
 import type { Combatant, Scene } from "./types.ts";
 
@@ -32,12 +35,29 @@ export const scrolled = (s: Scene) => key(s.freeCast ?? "") === SCROLL;
 export const SHORT_BACK = ["stroke of luck", "boon of fate"];
 
 /** a use of by's once-a-rest feature name (mutates by): its uses entry when listed, else its trait and the sheet's spent list */
-export function once(by: Combatant, name: string): { error: string } | { text: string } {
+export function once(by: Combatant, name: string, owned = false): { error: string } | { text: string } {
   if (usesOf(by, name)) return spendUse(by, name);
-  if (!has(by.traits, key(name))) return { error: `${by.name} has no ${name} (the trait, or an entry in uses).` };
+  // owned: its caller checked who has it (a class level's: owns.ts)
+  if (!owned && !has(by.traits, key(name))) return { error: `${by.name} has no ${name} (the trait, or an entry in uses).` };
   if (has(by.spent, key(name))) return { error: `${by.name} has used ${name}: it comes back when it finishes a ${SHORT_BACK.includes(key(name)) ? "Short or Long" : "Long"} Rest.` };
   by.spent = [...(by.spent ?? []), name];
   return { text: ` ${name}: used until ${by.name} finishes a ${SHORT_BACK.includes(key(name)) ? "Short or Long" : "Long"} Rest.` };
+}
+
+/** (C26) why by's uses entry name can't pay for a casting of what; undefined when it can. An entry that lists its spells (casts) pays for
+ * those; one named for a spell is that spell's own uses; one named for a feature the library runs (a trait the rules read, a class feature,
+ * Wild Shape) or for the creature's own stat block action or attack casts nothing. Any other (an item, a feat, a species trait) pays.
+ * ponytail: an entry with no casts pays for any spell, as free: true does: the tool can't know a staff's list. casts on every item entry when
+ * an app wants it held */
+const NOT_CASTING = [...TRAITS.map(key), ...Object.keys(GRANTS), "wild shape", "giant ancestry", "sorcerous restoration"];
+function cantPay(by: Combatant, name: string, what: string): { error: string } | undefined {
+  const u = usesOf(by, name)!, k = key(name), w = key(what), is = (x: { name: string }) => key(x.name) === k;
+  if (u.casts) return u.casts.some((x) => key(x) === w) ? undefined : { error: `${u.name} casts ${u.casts.join(", ") || "nothing"} (its entry's casts): not ${what}. Nothing was spent.` };
+  if (k === w) return undefined;
+  if (SRD_SPELLS.some((x) => key(x) === k)) return { error: `"${u.name}" in ${by.name}'s uses is that spell's own uses: it casts ${u.name}, not ${what}. Nothing was spent.` };
+  if ([...(by.actions ?? []), ...(by.attacks ?? []), ...(by.recharge ?? [])].some(is)) return { error: `${u.name} is ${by.name}'s own action on its stat block, not something that casts ${what}: it pays for no spell. Nothing was spent.` };
+  if (NOT_CASTING.includes(k)) return { error: `${u.name} is a feature with its own use, not a spell's: it pays for no casting, so ${what} isn't cast with it. free names what casts the spell (an item, a feat's or a species' spell, listed in uses). Nothing was spent.` };
+  return undefined;
 }
 
 /** the casting of what at level paid by scene.freeCast (mutates s: the name is consumed, the use spent). lowest: the spell's own level */
@@ -60,6 +80,6 @@ export function freeCast(s: Scene, by: Combatant, what: string, level: number, l
     return "error" in used ? used : { text: `${used.text} No slot spent${k === "divine intervention" ? " (a Cleric spell that isn't a Reaction; no Material components needed)" : " (a spell prepared from its Circle Spells)"}.` };
   }
   if (!usesOf(by, name)) return { error: `free: "${name}" names what pays for the casting: Ritual, Spell Scroll, Divine Intervention, Natural Recovery, or an entry in ${by.name}'s uses (it lists ${by.uses?.map((u) => u.name).join(", ") || "none"}). free: true when nothing the scene tracks pays.` };
-  const used = spendUse(by, name);
+  const used = cantPay(by, name, what) ?? spendUse(by, name);
   return "error" in used ? used : { text: `${used.text} No slot spent.` };
 }

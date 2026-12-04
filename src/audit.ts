@@ -22,7 +22,9 @@ const KNOWN_BACK = ["rage", "second wind", "channel divinity", "action surge", "
 type Need = { field: string; from?: number; has: (c: Combatant) => boolean; note: string };
 const uses = (name: string, from?: number): Need => ({ field: "uses", ...(from ? { from } : {}), has: (c) => !!usesOf(c, name),
   note: `no "${name}" entry in uses: ${name} is never counted (it has it, with no limit on its uses)` });
-const SLOTS: Need = { field: "slots", has: (c) => c.slots !== undefined || !!c.atWill?.length, note: "no slots: a leveled spell it casts spends nothing and is never refused" };
+// (C26) every sheet says its slots: with none set, any spell cast in its name (by, with a typed dc) spends nothing at any level, whatever
+// else the sheet lists. [] is the answer for a creature with none (an SRD 5.2.1 stat block casts At Will and X/Day, never from slots)
+const SLOTS: Need = { field: "slots", has: (c) => c.slots !== undefined, note: "no slots: a leveled spell cast in its name spends nothing and is never refused, at any level" };
 /** what each SRD class's sheet must carry for its features to be counted, from the level the class gets it.
  * ponytail: the SRD's twelve classes by name; a homebrew class in levels is not checked (add a row) */
 const CLASS: Record<string, Need[]> = {
@@ -47,6 +49,10 @@ const TRAIT_NEEDS: Record<string, Need> = {
   "stunning strike": { field: "focus", has: (c) => !!c.focus, note: "no focus: Stunning Strike expends a Focus Point and is refused" },
   "stroke of luck": uses("Stroke of Luck"), "boon of fate": uses("Boon of Fate"), "tactical mind": uses("Second Wind"), "uncanny metabolism": uses("Uncanny Metabolism"),
   "innate sorcery": uses("Innate Sorcery"), "cutting words": uses("Bardic Inspiration"), "peerless skill": uses("Bardic Inspiration"),
+  // (C26) the features spent "when their entry is listed" that nothing else on the sheet stops
+  ...Object.fromEntries(["Fire's Burn", "Frost's Chill", "Hill's Tumble", "Storm's Thunder"].map((n) => [n.toLowerCase(), uses("Giant Ancestry")])),
+  "stone's endurance": uses("Stone's Endurance"), "dark one's own luck": uses("Dark One's Own Luck"), "nature's veil": uses("Nature's Veil"),
+  "sacred weapon": uses("Channel Divinity"), "abjure foes": uses("Channel Divinity"), "preserve life": uses("Channel Divinity"),
   "indomitable might": { field: "scores", has: (c) => c.scores?.str !== undefined, note: "no scores.str: Indomitable Might is not applied" },
   "boon of irresistible offense": { field: "scores", has: (c) => c.scores?.str !== undefined || c.scores?.dex !== undefined, note: "no scores.str or scores.dex: Overwhelming Strike adds nothing" },
   "elemental affinity": { field: "affinity", has: (c) => !!c.affinity, note: "no affinity: Elemental Affinity's damage type is not checked" },
@@ -73,9 +79,10 @@ export function auditScene(scene: Scene): SceneNote[] {
     if (c.legendary !== undefined && c.legendaryMax === undefined) add("legendaryMax", "legendary (Legendary Resistance) with no legendaryMax: a Long Rest doesn't bring its uses back");
     if (c.indomitable !== undefined && c.indomitableMax === undefined && !indomitableUses(c)) add("indomitableMax", "indomitable with no indomitableMax and no Fighter level: a Long Rest doesn't bring its uses back");
     // a caster: its sheet has a spell number, or a class that casts
-    const caster = c.spellDc !== undefined || c.spellMod !== undefined || c.spellAbility !== undefined || c.slots !== undefined;
-    const statBlock = c.cr !== undefined && !!c.uses?.length; // a stat block's spells are its X/Day uses
-    if (caster && !SLOTS.has(c) && !statBlock) add("slots", `${SLOTS.note} (set slots, [] for a caster of cantrips only; a stat block's X/Day spells go in uses, its At Will ones in atWill)`);
+    const caster = c.spellDc !== undefined || c.spellMod !== undefined || c.spellAbility !== undefined || !!c.slots?.length || !!c.atWill?.length;
+    if (!SLOTS.has(c)) add("slots", `${SLOTS.note} (set slots: [] for a creature with none; a stat block's X/Day spells go in uses, its At Will ones in atWill)`);
+    // (C26) a Dragonborn's breath is its Breath Weapon (fixed.ts), counted only by its uses entry
+    if (c.breath !== undefined && !usesOf(c, "Breath Weapon") && !c.recharge?.some((r) => key(r.name) === "breath weapon")) add("uses", uses("Breath Weapon").note);
     if (caster && c.spellDc === undefined) add("spellDc", "no spellDc: a spell with a save asks the model for dc");
     if (caster && c.spellMod === undefined && (c.spellAbility === undefined || c.checks?.[c.spellAbility] === undefined)) add("spellMod", "no spellMod: a spell that adds the spellcasting modifier (a healing spell, Heroism) asks the model for mod or adds 0");
     for (const a of c.attacks ?? []) if (a.mastery && a.mod === undefined) add("attacks", `${a.name} has a mastery and no mod: Graze and Topple are skipped`);
