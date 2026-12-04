@@ -39,5 +39,8 @@ export function sheetLevel(by: Combatant, typed: number | undefined, what: strin
   return { level: by.level ?? typed };
 }
 
+/** (C23b) by's level in cls ("fighter"): its sheet's levels entry, else its character level (a single-class sheet lists only level) */
+export const classLevel = (by: Combatant, cls: string): number | undefined => by.levels?.[cls] ?? by.level;
+
 /** a feature's save DC, 8 + by's ability modifier + its Proficiency Bonus, when its sheet has both (checks, prof) */
 export const abilityDc = (by: Combatant, ability: Ability): number | undefined => (by.prof !== undefined && by.checks?.[ability] !== undefined ? 8 + by.checks[ability]! + by.prof : undefined);

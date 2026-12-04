@@ -35,7 +35,7 @@ import type { Combatant, Form, FormKept, Lasting, Scene, Size } from "./types.ts
 
 // every FormKept key, checked by the compiler: a Combatant key not here is stat block, so a field added later is swapped by default
 const KEPT_KEYS: Record<FormKept, 1> = { id: 1, name: 1, hp: 1, maxHp: 1, tempHp: 1, maxHpLoss: 1, conditions: 1, dying: 1, deathSaves: 1, stable: 1, dead: 1, exhaustion: 1, concentrating: 1,
-  concentratingAt: 1, concMeta: 1, inspiration: 1, heroic: 1, reacted: 1, prowess: 1, relentless: 1, prayed: 1, player: 1, level: 1, cr: 1, hitDice: 1, halves: 1 };
+  concentratingAt: 1, concMeta: 1, inspiration: 1, heroic: 1, reacted: 1, prowess: 1, relentless: 1, prayed: 1, player: 1, level: 1, cr: 1, hitDice: 1, halves: 1, levels: 1, spent: 1 };
 /** the Combatant keys a spell's form leaves alone: the creature's own state */
 export const KEPT: ReadonlySet<string> = new Set(Object.keys(KEPT_KEYS));
 

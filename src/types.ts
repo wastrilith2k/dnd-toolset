@@ -29,7 +29,18 @@ export interface Attack { name: string; toHit: number; damage: Damage[]; spell?:
   /** what a hit does besides its damage, as a stat block's attack says it (riders.ts): the Wolf's Prone, a Crocodile's grapple */
   riders?: Rider[];
   /** "with Advantage if the target doesn't have all its Hit Points" (a shark's Bite) */
-  advHurt?: boolean }
+  advHurt?: boolean;
+  /** a Warlock's pact weapon (Lifedrinker: strikes.ts) */
+  pact?: true }
+/** (C23b) a stat block's own action that is a saving throw or plain damage, by name, as attacks holds its attack rolls (actions.ts): the
+ * save and damage tools read it by source and by, and typed numbers that differ are refused. ability and dc: the save (neither: the damage
+ * lands unsaved, a Fire Aura); half: false when a success takes none; conditions with repeat, rounds, until, hurtEnds and escape as the save
+ * tool's; then: what a failed repeat save turns the conditions into (a Sleep Breath's Unconscious); size: only a creature of this size or
+ * smaller; needs: a condition the target must have (a Trample's Prone); passive: it works while its creature can't act or is dead (a Death
+ * Burst, an aura); each: damage a creature that failed takes at the start of each of this creature's turns while the failure's conditions
+ * hold (a Swallow's acid); touch: a creature that hits this one with a melee attack roll takes the damage (Heated Body) */
+export interface StatAction { name: string; ability?: Ability; dc?: number; damage?: Damage[]; half?: false; conditions?: string[]; repeat?: true; rounds?: number; until?: "start" | "end";
+  hurtEnds?: true; escape?: number; then?: string[]; magical?: true; size?: Size; needs?: string; passive?: true; each?: Damage; touch?: true }
 
 /** one sentence of a stat block's attack after its damage. conditions: what the hit gives the target (Grappled with escape: held by the
  * attacker); size: only a creature of this size or smaller (one with no size in the scene passes); save: the target saves first, and only a
@@ -167,6 +178,17 @@ export interface Combatant {
   breath?: string;
   /** Boon of Combat Prowess: Peerless Aim is used until the start of its next turn (an attack off its turn can use it, so it isn't the Turn's) */
   prowess?: true;
+  /** (C23b) its stat block's save and damage actions (StatAction: actions.ts) */
+  actions?: StatAction[];
+  /** (C23b) its class levels by class name, lower case ({ fighter: 2, wizard: 5 }): a class feature reads its own class's (sheet.ts
+   * classLevel), and level, the character's, when its class isn't listed */
+  levels?: Record<string, number>;
+  /** (C23b) the spells it casts at their lowest level with no slot, by name (Spell Mastery's, a stat block's At Will list): slots.ts */
+  atWill?: string[];
+  /** (C23b) Elemental Affinity's damage type, lower case (a Draconic Sorcerer's) */
+  affinity?: string;
+  /** (C23b) the once-a-Long-Rest traits it has used, by name (Relentless Endurance, Divine Intervention with no uses entry): a Long Rest clears it */
+  spent?: string[];
 }
 
 /** Hex or Hunter's Mark: by and on are combatant ids */
@@ -197,6 +219,8 @@ export interface Mods {
   saves?: Partial<Record<Ability, number>>;
   /** a number on all its saving throws, death saves included (Aura of Protection) */
   saveAll?: number;
+  /** (C23b) attack applies only to attack rolls with the attack of this name (Sacred Weapon); advVs: Advantage on saves against these conditions (Antitoxin) */
+  with?: string; advVs?: string[];
 }
 
 /** a spell's or feature's lasting effect: by (its caster or user) put it on on (ids). conc: it ends with by's concentration. conditions: the ones
@@ -208,9 +232,11 @@ export interface Mods {
  * by's turn once left is below 0 (until the end of by's next turn), not at a turn's start */
 export interface Lasting {
   name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true; /** a spell's or another magical effect's save (Magic Resistance); Heightened Spell's target: Disadvantage */ magic?: true; dis?: true };
-  left?: number; lapse?: "acts" | "moves" | "out"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string; /** dealt once, when the effect ends at the end of its bearer's turn (Acid Arrow's later acid: later.ts), not at each turn's start */ end?: true }; endOf?: true;
+  left?: number; lapse?: "acts" | "moves" | "out"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string; /** (C23b) dealt at the start of each of by's turns, not its bearer's (a Swallow's acid) */ by?: true; /** dealt once, when the effect ends at the end of its bearer's turn (Acid Arrow's later acid: later.ts), not at each turn's start */ end?: true }; endOf?: true;
   /** a grapple's escape DC (checks.ts) */
   escape?: number;
+  /** (C23b) Suffocating: the bearer gains 1 Exhaustion level at the end of each of its turns; the count so far, taken off when it ends */
+  choke?: number;
   /** it lasts until its bearer finishes a Long Rest (Resurrection's toll) */
   untilRest?: true;
   /** Help: its maker doesn't benefit from it; helpCheck: the helped creature's next check with this skill ("": any) has Advantage */
@@ -329,6 +355,8 @@ export interface Turn {
   leap?: { by: string; name: string; level: number; left: number; hit: string[] };
   /** the creature the actor's Unarmed Strike last hit this turn, any strike (Quivering Palm: focus.ts) */
   fist?: string;
+  /** (C23b) who has hit whom with an attack roll this turn, "attacker:target" (Multiattack Defense) */
+  hitters?: string[];
 }
 
 /** a hit rolled with hold: its damage parts rolled, not yet applied, waiting for the target's reaction (resolvePending); dice: their roll text */
@@ -336,14 +364,16 @@ export interface PendingHit { /** the attacker charged (a rider's charge) */ cha
 
 /** the Combatant keys that are a creature's own state, not its stat block: a spell's form (forms.ts) leaves them alone and swaps every other */
 export type FormKept = "id" | "name" | "hp" | "maxHp" | "tempHp" | "maxHpLoss" | "conditions" | "dying" | "deathSaves" | "stable" | "dead" | "exhaustion" | "concentrating" | "concentratingAt"
-  | "concMeta" | "inspiration" | "heroic" | "reacted" | "prowess" | "relentless" | "prayed" | "player" | "level" | "cr" | "hitDice" | "halves";
+  | "concMeta" | "inspiration" | "heroic" | "reacted" | "prowess" | "relentless" | "prayed" | "player" | "level" | "cr" | "hitDice" | "halves" | "levels" | "spent";
 /** a stat block a spell's form can take: a Combatant as an app maps a monster, with its Challenge Rating; hp is the form's Hit Points (the
  * temporary HP it gives). An app can pass the object it would put in combatants: its state keys are ignored */
 export type Form = Pick<Combatant, "name" | "ac" | "hp"> & { cr: number } & Partial<Omit<Combatant, FormKept>>;
 
 /** order: the initiative order (ids, highest first), round: the current round (the turn tool's next actor and its count); forms: the stat
  * blocks a shape-changing spell can name beyond the SRD Beasts the library holds (a dragon for Shapechange) */
-export interface Scene { combatants: Combatant[]; forms?: Form[]; marks?: Mark[]; effects?: Effect[]; lasting?: Lasting[]; turn?: Turn; pending?: PendingHit; order?: string[]; round?: number }
+export interface Scene { combatants: Combatant[]; forms?: Form[]; marks?: Mark[]; effects?: Effect[]; lasting?: Lasting[]; turn?: Turn; pending?: PendingHit; order?: string[]; round?: number;
+  /** (C23b) transient: what the call's free named as paying for its casting (freecast.ts); the casting consumes it, and no saved scene has it */
+  freeCast?: string }
 
 /** a handler's answer: the new scene and its result, or why nothing changed */
 export type Outcome<R> = { scene: Scene; result: R } | { error: string };
