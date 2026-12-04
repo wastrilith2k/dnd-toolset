@@ -5,7 +5,7 @@
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { roll, rollPart, scale } from "./dice.ts";
 import type { Rng } from "./dice.ts";
-import { has, inPlay } from "./conditions.ts";
+import { cantAct, has, inPlay } from "./conditions.ts";
 import { kill } from "./death.ts";
 import { takeBonus } from "./economy.ts";
 import { castAs } from "./cast.ts";
@@ -280,6 +280,8 @@ export function runDamage(s: Scene, run: Run, input: { by?: string; level?: numb
   let text = "", level = castAt(by, run.name) ?? run.level ?? run.from ?? 0;
   if (running && input.level !== undefined && input.level !== level) return { error: `${run.name} was cast at level ${level}: leave level out.` };
   if (!running) {
+    const stuck = cantAct(by) ?? ((s.lasting ?? []).some((l) => l.on === by.id && l.noSpells) ? "unable to cast spells" : undefined);
+    if (stuck) return { error: `${by.name} is ${stuck}: it can't cast ${run.name}.` };
     if (!run.level) return { error: `${by.name} isn't concentrating on ${run.name}: cast it with save first (source: "${run.name}").` };
     level = input.level ?? run.level;
     if (!Number.isInteger(level) || level < run.level || level > 9) return { error: `${run.name} takes a level ${run.level} to 9 slot.` };

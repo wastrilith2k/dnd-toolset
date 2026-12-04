@@ -22,10 +22,10 @@ Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coa
 | [rules.md](rules.md) | 72 | 9 | 19 | 13 | 0 | 0 | 113 | 66 |
 | [classes.md](classes.md) | 118 | 32 | 35 | 10 | 0 | 0 | 195 | 98 |
 | [species-feats.md](species-feats.md) | 19 | 9 | 15 | 7 | 0 | 0 | 50 | 19 |
-| [spells.md](spells.md) | 106 | 72 | 14 | 16 | 0 | 0 | 208 | 68 |
+| [spells.md](spells.md) | 172 | 6 | 14 | 16 | 0 | 0 | 208 | 68 |
 | [monsters.md](monsters.md) | 32 | 11 | 10 | 2 | 0 | 0 | 55 | 29 |
 | [equipment.md](equipment.md) | 18 | 5 | 15 | 7 | 0 | 0 | 45 | 18 |
-| **all** | 365 | 138 | 108 | 55 | 0 | 0 | 666 | 298 |
+| **all** | 431 | 72 | 108 | 55 | 0 | 0 | 666 | 298 |
 
 "run" counts the rows confirmed by running the handler through `dndTools` with the input schema parsed first, as a model's call is (`[run]` in the row). Every other `tool` row was confirmed in `src/` (its tables, input schemas and the handler's code), not run. `generic` rows were mostly reasoned from the generic tool's inputs: only those marked `[run]` were tried. A row is a rule, or a group of rules that share one answer, so the counts measure the table, not the size of the rules.
 

@@ -20,7 +20,7 @@ const HOME = table();
 export type Move = { tool: string; input: Record<string, unknown> };
 
 /** the widths of the slices below, added up: a slice past it would never be played (fight.ts checks every tool succeeded somewhere) */
-const TOTAL = 113;
+const TOTAL = 110;
 /** the spells the player readies (C18): any caster's, then the Wizard's own spell attacks */
 const READY = ["Dispel Magic", "Dimension Door", "Fireball", "Hold Person", "Web", "Cure Wounds", "Mirror Image", "Magic Missile", "Fire Bolt", "Guiding Bolt", "Vampiric Touch"];
 
@@ -276,8 +276,9 @@ export function mover(random: () => number) {
       };
       return { tool: "attack", input: chance(0.08) ? { ...input, hold: true } : chance(0.05) ? { ...input, hold: false } : input }; // (C21) left out: the tool holds a hit by itself
     }
-    if (slice(7)) { // (C23a) the rest of the SRD's spells by name: a save (with its choice), an effect, a quiet casting, a running spell's damage
-      const by = turn && chance(0.8) ? turn : actor(), kind = random(), cheap = { ...maybe(0.25, "level", () => int(1, 5)), ...flag(0.45, "free") };
+    if (slice(4)) { // (C23a) the rest of the SRD's spells by name: a save (with its choice), an effect, a quiet casting, a running spell's damage
+      const by = turn && chance(0.8) ? turn : actor(), kind = random(), cheap = { ...maybe(0.25, "level", () => int(1, 5)), ...flag(0.15, "free") };
+      if (kind < 0.04) return { tool: "effect", input: { caster: by.name, name: "Reduce", targets: [by.name], free: true } }; // a willing Reduce, so its bearer's weapon hits show it
       if (kind < 0.5) {
         const def = pick(Object.values(MORE_SAVES)), keys = Object.keys(def.options ?? {});
         return { tool: "save", input: { targets: def.targets === 1 ? [other(by).name] : targets(), source: def.name, by: by.name, dc: 14, ...(keys.length && chance(0.9) ? { choice: pick(keys) } : {}),

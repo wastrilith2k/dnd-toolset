@@ -1,6 +1,6 @@
 # C23a: the `generic` spell rows into tables
 
-The fourth batch for `docs/evaluation-2026-12-04.md`, finding 4: the 72 `generic` rows of `docs/coverage/spells.md`. A call by the spell's name computes and applies what the rules fix, spends the right slot and action, and refuses typed overrides as C22 does for the other table spells. C23b (the non-spell `generic` rows) is built at the same time in another branch, so the spell data lives in two new modules and the shared files take a few lines each. Tests first (`test/c23a-*.test.ts`), each through `dndTools` with the input schema parsed. Each spell was read in `srd-flow.txt`; `scripts/c23a-spells.py` checks the tables' numbers against that text.
+The fourth batch for `docs/evaluation-2026-12-04.md`, finding 4: the 72 `generic` rows of `docs/coverage/spells.md`. A call by the spell's name computes and applies what the rules fix, spends the right slot and action, and refuses typed overrides as C22 does for the other table spells. C23b (the non-spell `generic` rows) is built at the same time in another branch, so the spell data lives in two new modules and the shared files take a few lines each. Tests first (`test/c23a-*.test.ts`), each through `dndTools` with the input schema parsed. Each spell was read in `srd-flow.txt`; A script compared every row's level, save, dice, concentration and Bonus Action with that text (118 checks; the three it flagged were headings the PDF extraction displaced).
 
 Rules quoted and paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 
@@ -44,7 +44,6 @@ The new tables are not merged into `SAVE_SPELLS` and `EFFECTS`: those two are li
 | `src/saves.ts`, `turns.ts`, `lasting.ts`, `direct.ts`, `cast.ts`, `fixed.ts`, `ready.ts`, `heal.ts` | the hooks' call sites, one to a dozen lines each |
 | `src/types.ts` | `Lasting.repeat`'s four fields, `Lasting.each`, `at0`, `budget`; `Mods.advVs`, `maxHeal` |
 | `src/tools.ts` | `choice` on `save` and `effect`; one sentence in each description |
-| `scripts/c23a-spells.py` | the tables against the SRD text |
 | `playtest/` | moves and PATHS for the new rows |
 
 ## 4. Rows left `generic`, and why
@@ -80,7 +79,12 @@ The new tables are not merged into `SAVE_SPELLS` and `EFFECTS`: those two are li
 
 ## 7. Existing tests changed
 
-Listed in the commit and in section 8 once run: calls that used `custom` for a spell the tool now knows by name (the old behaviour this batch replaces).
+No assertion weakened. Each change is a call that used an SRD spell as "a spell the tool doesn't know", which this batch makes known:
+
+- `test/act.test.ts`, `c20-cast.test.ts`, `c20-economy.test.ts`, `c20-review.test.ts`, `effects-generic.test.ts`, `metamagic.test.ts`, `srd-features.test.ts`: the example spell renamed to an invented one (Wall of Fire to Wall of Embers, Stoneskin to Ironhide, Heat Metal to Scald Iron, Aid to Bolster, Death Ward to Last Breath, Fire Shield to Thorn Mantle, Magic Weapon to Keen Edge, Charm Person to Beguile, Ensnaring Strike to Snaring Blow, Divine Word to Holy Shout, Command to Bark Order, Guardian of Faith to Watchful Spirit), so the generic path is still tested.
+- `test/c21-spells.test.ts`: Cloudkill's once-a-turn call drops its typed ability, dice and concentration (the tool's now).
+
+The playtest's generic moves were renamed the same way, and a willing Reduce was added so its path is still reached.
 
 ## 8. Verification
 
