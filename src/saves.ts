@@ -513,10 +513,10 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
       }
       // (C26) "If the creature fails the save by 5 or more, the creature also has the Unconscious condition while Poisoned in this way. The
       // creature wakes up if it takes damage or if another creature takes an action to shake it awake" (Spider's Sting)
-      const deep = t.total !== undefined && input.dc - t.total >= 5 ? (fixed.deep ?? []).filter((k) => !has(armored(s, on, by).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase())) : [];
+      const deep = t.total !== undefined && input.dc - t.total >= 5 ? !given.some((k) => fixed.request.conditions?.includes(k)) ? [] /* (review) "while Poisoned in this way": only when this save gave it */ : (fixed.deep ?? []).filter((k) => !has(armored(s, on, by).immune, k.toLowerCase()) && !has(on.conditions, k.toLowerCase())) : [];
       if (deep.length) {
         on.conditions = [...(on.conditions ?? []), ...deep];
-        s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by?.id ?? on.id, on: on.id, conditions: deep, hurtEnds: true, ...(input.rounds ? { left: input.rounds - 1 } : {}) }];
+        s.lasting = [...(s.lasting ?? []), { name: input.source!, by: by?.id ?? on.id, on: on.id, conditions: deep, hurtEnds: true, tied: true, ...(input.rounds ? { left: input.rounds - 1 } : {}) }];
         given.push(...deep);
         line += ` It failed by 5 or more: ${on.name} is also ${deep.join(" and ")} while that lasts, until it takes damage or a creature takes an action to shake it awake (condition, with ends).`;
       }

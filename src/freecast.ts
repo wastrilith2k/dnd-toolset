@@ -49,14 +49,18 @@ export function once(by: Combatant, name: string, owned = false): { error: strin
  * Wild Shape) or for the creature's own stat block action or attack casts nothing. Any other (an item, a feat, a species trait) pays.
  * ponytail: an entry with no casts pays for any spell, as free: true does: the tool can't know a staff's list. casts on every item entry when
  * an app wants it held */
+/** (C26 review) the spells a library feature's use casts by the rules, when its entry lists none. Wild Companion: "expend a spell slot or a
+ * use of Wild Shape to cast the Find Familiar spell" */
+const CASTS: Record<string, string[]> = { "wild shape": ["Find Familiar"] };
 const NOT_CASTING = [...TRAITS.map(key), ...Object.keys(GRANTS), "wild shape", "giant ancestry", "sorcerous restoration"];
 function cantPay(by: Combatant, name: string, what: string): { error: string } | undefined {
   const u = usesOf(by, name)!, k = key(name), w = key(what), is = (x: { name: string }) => key(x.name) === k;
-  if (u.casts) return u.casts.some((x) => key(x) === w) ? undefined : { error: `${u.name} casts ${u.casts.join(", ") || "nothing"} (its entry's casts): not ${what}. Nothing was spent.` };
+  const casts = u.casts ?? CASTS[k];
+  if (casts) return casts.some((x) => key(x) === w) ? undefined : { error: `${u.name} casts ${casts.join(", ") || "nothing"} (${u.casts ? "its entry's casts" : "by the rules; list more in its entry's casts"}): not ${what}. Nothing was spent.` };
   if (k === w) return undefined;
   if (SRD_SPELLS.some((x) => key(x) === k)) return { error: `"${u.name}" in ${by.name}'s uses is that spell's own uses: it casts ${u.name}, not ${what}. Nothing was spent.` };
   if ([...(by.actions ?? []), ...(by.attacks ?? []), ...(by.recharge ?? [])].some(is)) return { error: `${u.name} is ${by.name}'s own action on its stat block, not something that casts ${what}: it pays for no spell. Nothing was spent.` };
-  if (NOT_CASTING.includes(k)) return { error: `${u.name} is a feature with its own use, not a spell's: it pays for no casting, so ${what} isn't cast with it. free names what casts the spell (an item, a feat's or a species' spell, listed in uses). Nothing was spent.` };
+  if (NOT_CASTING.includes(k)) return { error: `${u.name} is a feature with its own use, not a spell's: it casts no spell the tools know of, so ${what} isn't cast with it. If this sheet's ${u.name} does cast it, list the spell in the entry's casts (uses: { name, casts: ["${what}"] }). Nothing was spent.` };
   return undefined;
 }
 

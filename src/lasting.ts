@@ -168,7 +168,8 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
   if (!gone.length) return "";
   s.lasting = (s.lasting ?? []).filter((l) => !gone.includes(l));
   if (!s.lasting.length) delete s.lasting;
-  let text = "";
+  // (C26 review) what lasted only while one of these did goes with it
+  let text = endLasting(s, (x) => !!x.tied && gone.some((l) => !l.tied && l.name === x.name && l.on === x.on));
   const tired: Combatant[] = [];
   for (const l of gone) {
     const on = s.combatants.find((c) => c.id === l.on);

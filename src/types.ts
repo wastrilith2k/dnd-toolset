@@ -278,6 +278,9 @@ export interface Lasting {
   rage?: { fresh?: true; left: number };
   /** it ends when on takes damage (Turn Undead) */
   hurtEnds?: true;
+  /** (C26 review) it lasts only while a sibling effect does (the same name on the same creature, without this flag): Spider's Sting's
+   * Unconscious "while Poisoned in this way" */
+  tied?: true;
   /** it's spent by on's next attack roll ("attack": Vicious Mockery) or by the next attack roll against on ("against": Guiding Bolt) */
   next?: "attack" | "against" | "save";
   /** it lasts no longer than the turn it was made on (Steady Aim) */

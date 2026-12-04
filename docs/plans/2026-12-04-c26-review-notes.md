@@ -65,3 +65,4 @@ All eight items reproduced at 23adf8e and fixed; none was already fixed or suppo
 - New sheet fields, all optional: `uses[].casts`, `StatAction.death`, `Mods.weaken`.
 - Not counted (Q195): Heat Metal, Spike Growth and Storm of Vengeance's running damage.
 - Spider's Sting's Unconscious is applied by the tool (Q198), more than the text change asked for.
+- Review (test/c26-review.test.ts): that Unconscious comes only with the Poisoned this save gave and ends with it (`Lasting.tied`); a use of Wild Shape casts Find Familiar (Wild Companion), and the refusal of a feature points to `casts`. No other feature on the refuse list has a casting use in the SRD (Divine Intervention and Natural Recovery are handled by name before it).
