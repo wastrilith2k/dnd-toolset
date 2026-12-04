@@ -13,7 +13,8 @@ import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, reveal, endLasting } from "./lasting.ts";
 import { usesOf } from "./uses.ts";
 import { find, land, names } from "./scene.ts";
-import { SAVE_SPELLS, darts } from "./spells.ts";
+import { ATTACK_SPELLS, SAVE_SPELLS, darts } from "./spells.ts";
+import { FEATURE_SAVES, ownAction } from "./fixed.ts";
 import { entry } from "./lasting.ts";
 import { sanctuary, unward } from "./wards.ts";
 import type { Combatant, Damage, Outcome, Scene } from "./types.ts";
@@ -34,6 +35,10 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   if (kill_ && (!input.by || input.targets.length !== 1 || input.damage?.length)) return { error: "Power Word Kill takes its caster (by) and one target, and no damage: the tool goes by the target's HP." };
   // (C22) a spell the tools know by name never comes through here with typed dice
   const sv = input.source ? entry(SAVE_SPELLS, input.source) : undefined;
+  const user = input.by ? find(s, input.by) : undefined, fs = input.source && !ownAction(user, input.source) ? entry(FEATURE_SAVES, input.source) : undefined;
+  if (fs) return { error: `${fs.name} is a feature the save tool computes: call save (source: "${fs.name}", by its user), which rolls its dice from the sheet. (A stat block's own action of that name, on a creature with it in recharge or a monster's uses, and a trap under its own name still take typed dice here.)` };
+  const as = input.source ? entry(ATTACK_SPELLS, input.source) ?? user?.attacks?.find((a) => a.spell && a.name.trim().toLowerCase() === input.source!.trim().toLowerCase()) : undefined; // a spell the table knows, or one on its caster's sheet (a cantrip)
+  if (as) return { error: `${as.name} is a spell attack: call attack (attack: "${as.name}"), which rolls the hit and its dice. A trap or hazard takes its own name here.` };
   if (sv && !sv.feature) return { error: `${sv.name} forces a saving throw: call save (source: "${sv.name}", by its caster), which rolls its dice and its saves.` };
   if (/^magic missile$/i.test(input.source?.trim() ?? "") && input.damage?.length && !(input.damage.length === 1 && input.damage[0]!.dice.replace(/\s/g, "") === "1d4+1" && input.damage[0]!.type.toLowerCase() === "force")) return { error: "Magic Missile's darts are the tool's (1d4+1 Force each; 3 at level 1, one more a slot level above): leave damage out and name a target for each dart." };
   const mmLevel = input.level ?? heldLevel(s, input.by, "Magic Missile"); // readied: released at its own level

@@ -11,6 +11,7 @@ A number the rules fix is read from the sheet or a table, never from the call.
 - **The sheet has it**: the tool uses it. A typed spell save DC or spellcasting modifier that differs is not used, and the text says so. A typed level, dice, save ability, condition or duration that differs is refused (the call claims what the sheet or the table contradicts); one that agrees is accepted.
 - **The sheet lacks it** (an app that hasn't mapped the field): the typed value is taken, as before, but only in the shape the rule allows (Second Wind is `1d10+N` with N from 1 to 20, a Breath Weapon one to four d10), so `5d10+50` is refused either way. With neither, the call is refused and names the sheet field.
 - A spell or feature the tables know never takes typed dice.
+- **The named override** (`notSheet`, added in review): a spell from a magic item or Spell Scroll has its own save DC (SRD 42079, 43098), and a multiclass, species or feat spell another ability's. `notSheet: "item" | "second ability"` on `save`, `effect` and `heal` uses the typed `dc` or `mod` and says so; without it a typed number is still not trusted.
 
 ## 2. What changes
 
@@ -74,4 +75,13 @@ A number the rules fix is read from the sheet or a table, never from the call.
 - The refusals for a missing DC keep their old wording ("needs the caster's spell save DC (dc)") and add the sheet field after it.
 - `scripts/beast-riders.py` is not run by `npm test` (the SRD text isn't in the repository): the tests pin its counts (30 attacks with riders, 9 Pack Tactics) and several rows.
 - The playtest has no Regenerate, Mass Heal or Power Word Heal path: the party has no slot of level 7 or 9. The unit tests run them.
+
+## 8. Review of 99cad7e (changes required)
+
+1. `notSheet` (above): `sheetDc` and `sheetMod` take it; `sheet.ts` carries the `ponytail:` note for the one spellcasting ability.
+2. `damage` refuses a `source` that names a `FEATURE_SAVES` feature or a spell attack (`ATTACK_SPELLS`, or a `spell` attack on the caster's sheet). The legitimate routes: a trap or hazard under its own name; a stat block's own action of that name, on a creature with it in `recharge` or (with a `cr`) in `uses` (`ownAction`, which `save` uses too).
+3. Sear Undead with no WIS on the sheet is refused naming `checks.wis`, or takes typed `1d8` to `5d8`.
+4. A feature refuses `level` (it spent a spell slot and left Channel Divinity untouched).
+5. Also: a Breath Weapon with no `breath` takes only acid, cold, fire, lightning or poison; Aura of Protection says when a typed `mod` isn't used.
+6. Not taken: Empowered Evocation's school and Elemental Affinity's type (no school or ancestry in the tables: Q111); a Giant Spider's Web resolving as the spell (the save table is read by name in `saves.ts`, C21's file); a rider's grapple outliving its form; per-class levels (Q102: a Fighter 2 / Wizard 5's Second Wind reads level 7); `notSheet` on `smite`.
 

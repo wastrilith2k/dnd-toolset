@@ -170,6 +170,7 @@ export const PATHS: Record<string, Seen> = {
   "a feature's healing computed from the sheet": (c) => c.tool === "heal" && c.input.source === "Second Wind" && !c.input.dice && /1d10\+\d+ = /.test(c.text),
   "a stat block's hit rider": (c) => c.tool === "attack" && (c.after.lasting ?? []).some((l) => /'s (Bite|Slam)$/.test(l.name) && !(c.before.lasting ?? []).some((x) => x.name === l.name && x.on === l.on)),
   "a rider on a charge": says(/On the charge: /),
+  "an item's own DC, not the sheet's": (c) => c.tool === "save" && !!c.input.notSheet && /own, not \w+'s sheet's \d+/.test(c.text),
 };
 
 export const pathsOf = (move: Move, text: string, before: Scene, after: Scene): string[] => {

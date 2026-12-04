@@ -5,17 +5,28 @@
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import type { Ability, Combatant, Scene } from "./types.ts";
 
+/** the named override (notSheet): the typed DC or modifier is used instead of the sheet's. "item": a magic item or Spell Scroll with its own
+ * save DC ("cast Fireball (save DC 15) from it"; "The level of the spell on the scroll determines the spell's saving throw DC");
+ * "second ability": a spell cast with another spellcasting ability than the sheet's (a multiclass character's, a species' or a feat's spell).
+ * ponytail: the sheet holds one spellcasting ability (spellDc, spellMod, spellAbility); a list by class when an app maps a multiclass sheet,
+ * and then "second ability" can be read instead of typed */
+export const NOT_SHEET = ["item", "second ability"] as const;
+export type NotSheet = (typeof NOT_SHEET)[number];
+const whose = (own: NotSheet) => (own === "item" ? "the item's own" : "a second spellcasting ability's own");
+
 /** by's spell save DC: its sheet's (Innate Sorcery, while it lasts on by, adds 1), else the typed one. note: the typed one wasn't used.
  * ponytail: Innate Sorcery's +1 is for Sorcerer spells; here it is on every spell by casts (a multiclass sheet would need the spell's class) */
-export function sheetDc(s: Scene, by: Combatant | undefined, typed?: number): { dc?: number; note: string } {
+export function sheetDc(s: Scene, by: Combatant | undefined, typed?: number, own?: NotSheet): { dc?: number; note: string } {
+  if (own && typed !== undefined) return { dc: typed, note: by?.spellDc === undefined ? "" : `DC ${typed} is ${whose(own)}, not ${by.name}'s sheet's ${by.spellDc}.` };
   if (by?.spellDc === undefined) return { dc: typed, note: "" };
   const innate = (s.lasting ?? []).some((l) => l.on === by.id && l.name === "Innate Sorcery") ? 1 : 0, dc = by.spellDc + innate;
   return { dc, note: typed !== undefined && typed !== dc ? `${by.name}'s spell save DC is ${dc} on its sheet${innate ? " (Innate Sorcery: +1)" : ""}: the ${typed} given is not used.` : "" };
 }
 
 /** by's spellcasting ability modifier: its sheet's spellMod, else its check modifier for spellAbility, else the typed one */
-export function sheetMod(by: Combatant | undefined, typed?: number): { mod?: number; note: string } {
+export function sheetMod(by: Combatant | undefined, typed?: number, not?: NotSheet): { mod?: number; note: string } {
   const own = by?.spellMod ?? (by?.spellAbility ? by.checks?.[by.spellAbility] : undefined);
+  if (not && typed !== undefined) return { mod: typed, note: own === undefined ? "" : `modifier ${typed} is ${whose(not)}, not ${by!.name}'s sheet's ${own}.` };
   if (own === undefined) return { mod: typed, note: "" };
   return { mod: own, note: typed !== undefined && typed !== own ? `${by!.name}'s spellcasting modifier is ${own} on its sheet: the ${typed} given is not used.` : "" };
 }

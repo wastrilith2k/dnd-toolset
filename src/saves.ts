@@ -5,6 +5,7 @@
 // under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { d20Expr, d20s, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
+import type { NotSheet } from "./sheet.ts";
 import { COVER, cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollDice, endLasting } from "./lasting.ts";
@@ -136,6 +137,7 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
  * holds the conditions), repeat (a save at the end of each of the target's turns ends them), until (the start or end of by's next turn: Stunning
  * Strike), rounds (counted on by's turn starts: 1 minute is 10), hurtEnds (taking damage ends them: Turn Undead) */
 export interface SaveInput {
+  /** the typed dc is an item's own or a second spellcasting ability's, used instead of the sheet's (sheet.ts) */ notSheet?: NotSheet;
   targets: string[]; ability?: Ability; /** left out: by's sheet's (a spell's: spellDc; a feature's own), fixed.ts */ dc?: number; /** a class feature that adds to a table spell's damage (fixed.ts BOOSTS) */ boost?: "Empowered Evocation" | "Elemental Affinity" | "Overchannel"; level?: number; source?: string; spell?: boolean; /** a spell the table doesn't know, cast with a Bonus Action */ bonus?: boolean; /** a magical effect that isn't a spell (Magic Resistance) */ magical?: boolean; damage?: Damage[]; half?: boolean; conditions?: string[];
   mode?: Asked; cover?: { target: string; cover: Cover }[]; rolls?: { target: string; d20: number[] }[]; by?: string; concentration?: boolean; repeat?: boolean;
   until?: "start" | "end"; rounds?: number; hurtEnds?: boolean; /** a Grappled failure's escape DC (checks.ts): by holds it */ escape?: number; /** the damage type of a spell whose caster chooses it */ damageType?: string; inspired?: string[]; indomitable?: string[]; heroic?: string[];

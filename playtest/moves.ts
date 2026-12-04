@@ -65,7 +65,7 @@ export function mover(random: () => number) {
     if (turn?.slots && !s.turn!.bonus && chance(0.04)) return chance(0.5) ? { tool: "save", input: { targets: [other(turn).name], dc: 14, source: pick(["Moonbeam", "Flaming Sphere"]), by: turn.name } }
       : { tool: "save", input: { targets: [other(turn).name], dc: 14, ability: "str", source: "Ensnaring Strike", by: turn.name, level: 1, bonus: true, concentration: true, conditions: ["Restrained"] } };
     // C20: a damaging spell the tools don't know, cast by its level
-    if (turn?.slots && !s.turn!.attacks && !s.turn!.magic && !s.turn!.acted && chance(0.03)) return { tool: "damage", input: { targets: targets(), damage: [{ dice: "4d6", type: "radiant" }], by: turn.name, source: "Flame Strike", level: int(1, 3) } };
+    if (turn?.slots && !s.turn!.attacks && !s.turn!.magic && !s.turn!.acted && chance(0.03)) return { tool: "damage", input: { targets: targets(), damage: [{ dice: "4d6", type: "radiant" }], by: turn.name, source: "Acid Rain", level: int(1, 3) } };
     // C20: on a counted turn the rarer castings need their caster's own turn: Metamagic on an effect or a save, a Wild Shape to spend
     if (turn?.metamagic && !s.turn!.magic && !s.turn!.attacks && chance(0.12)) return { tool: "save", input: { targets: [other(turn).name], dc: 14, source: pick(["Fireball", "Burning Hands", "Sacred Flame"]), by: turn.name, metamagic: [pick(["distant", "empowered", "heightened", "subtle"])] } };
     if (turn?.metamagic && !s.turn!.magic && !s.turn!.attacks && chance(0.05)) return { tool: "effect", input: { caster: turn.name, name: pick(["Bless", "Bane", "Hold Person"]), targets: [other(turn).name], dc: 14, metamagic: [pick(["extended", "subtle", "distant"])] } };
@@ -129,7 +129,7 @@ export function mover(random: () => number) {
       if (eased && chance(0.2)) return { tool: "damage", input: { targets: [all.find((c) => c.id === eased.on)!.name], damage: [{ dice: "2d6", type: eased.reduce!.type }] } }; }
     { const defier = all.find((c) => c.dying && c.traits?.includes("Survivor")); if (defier && chance(0.3)) return { tool: "death_save", input: { who: defier.name } }; }
     // a Barbarian on its turn rages, and rages again (the Bonus Action that extends it) while it lasts
-    if (turn?.traits?.some((k) => k === "Relentless Rage") && chance(0.3)) return { tool: "effect", input: { caster: turn.name, name: "Rage" } }; // (C22) its level is the sheet's
+    if (turn?.traits?.some((k) => k === "Relentless Rage") && chance(0.05)) return { tool: "effect", input: { caster: turn.name, name: "Rage" } }; // (C22) its level is the sheet's
     const cleave = s.turn?.cleave;
     if (turn && cleave && cleave !== "used" && chance(0.6)) return { tool: "attack", input: { attacker: turn.name, attack: cleave.attack, target: pick(all.filter((c) => c !== turn && !cleave.from.includes(c.id))).name, cleave: true } };
     if (turn && s.turn!.flurry && chance(0.6)) return chance(0.8) ? { tool: "attack", input: { attacker: turn.name, attack: "Unarmed Strike", target: other(turn).name, flurry: true } }
@@ -252,7 +252,7 @@ export function mover(random: () => number) {
         targets: targets(), dc: int(8, 19), source, ...maybe(0.9, "by", () => by.name), ...(table ? {} : { ability: ability(), ...maybe(0.5, "damage", () => [{ dice: "2d6", type: pick(["fire", "necrotic", "cold"]) }]),
           ...maybe(0.5, "conditions", () => [pick(conditions)]), ...flag(0.3, "spell"), ...maybe(0.3, "lowersMax", () => pick<boolean | string>([true, "necrotic", "fire"])), ...flag(0.2, "concentration"), ...flag(0.15, "repeat"),
           ...maybe(0.1, "until", () => pick(["start", "end"])), ...maybe(0.1, "rounds", () => int(1, 12)), ...flag(0.1, "hurtEnds") }),
-        ...maybe(0.2, "level", () => int(1, 5)), ...(by.metamagic ? meta(0.2) : {}), ...maybe(0.1, "careful", () => [any().name]), ...flag(0.1, "cast"), ...flag(0.07, "free"),
+        ...maybe(0.2, "level", () => int(1, 5)), ...(by.metamagic ? meta(0.2) : {}), ...maybe(0.1, "careful", () => [any().name]), ...flag(0.1, "cast"), ...flag(0.07, "free"), ...maybe(0.08, "notSheet", () => pick(["item", "second ability"])),
         ...flag(0.15, "extraAction"), ...maybe(0.08, "indomitable", () => [any().name]), ...maybe(0.08, "heroic", () => [any().name]), ...maybe(0.08, "inspired", () => [any().name]),
         ...flag(0.04, "legendaryAction"),
       } };

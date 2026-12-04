@@ -61,7 +61,7 @@ Part of the [coverage table](index.md): the status key is there. Magic items are
 | Manacles, Chain, Rope, Lock | 21502 | `generic` | `check` against the item's DC |
 | Healer's Kit: Stable without a check | 21842 | `tool` | `check` `stabilize` with `kit`: Stable with no check, a listed use spent [run] |
 | Torch as a weapon | 21860 | `app` | an `attacks` entry (1 fire) |
-| Spell Scroll | 21776 | `generic` | the spell's own tool with `free: true`; a `check` when the level is too high |
+| Spell Scroll | 21776 | `generic` | the spell's own tool with `free: true`, and the scroll's own save DC as `dc` with `notSheet: "item"` (used instead of the reader's `spellDc`; the same for a staff's or wand's "save DC 15") [run]; a `check` when the level is too high |
 | Spellcasting focus, component pouch | 21722 | `app` | components aren't modelled |
 | Mounts, barding, vehicles | 22743 | `excluded` | positions; a mount is a combatant of the app's |
 | Magic items other than healing potions | 23206 | `excluded` | by decision: weapons +1 to +3 through the sheet's numbers or `effect` `custom` |

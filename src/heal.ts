@@ -18,6 +18,7 @@ import type { Combatant, Outcome, Scene } from "./types.ts";
 import { preserveLife } from "./preserve.ts";
 import { fixHeal } from "./fixed.ts";
 import { sheetMod } from "./sheet.ts";
+import type { NotSheet } from "./sheet.ts";
 
 /** a healing spell or potion: dice (and the caster's spellcasting modifier with mod), level: its lowest slot (0: a potion), per: what each slot
  * level above it adds, targets: how many; temp: temporary HP; ends: the conditions it ends */
@@ -46,7 +47,7 @@ export const HEALS: Record<string, Heal> = {
  * Second Wind), amount (a number: Lay on Hands). temp: temporary HP instead (dice or amount; a temp spell is one already). source names it */
 /** by: who casts a healing spell (refused while it can't cast: Rage, Wild Shape) or uses a potion. With it, Healing Word, Mass Healing Word
  * and a potion take its Bonus Action; leave it out for a feature */
-export interface HealInput { /** Preserve Life: each target's share, in order */ split?: number[]; /** take the new temporary HP even when they're fewer */ replaceTemp?: boolean; targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string; extraAction?: boolean; free?: boolean; cure?: string | string[] }
+export interface HealInput { /** the typed mod is an item's own or a second spellcasting ability's, used instead of the sheet's (sheet.ts) */ notSheet?: NotSheet; /** Preserve Life: each target's share, in order */ split?: number[]; /** take the new temporary HP even when they're fewer */ replaceTemp?: boolean; targets: string[]; spell?: string; level?: number; mod?: number; dice?: string; amount?: number; temp?: boolean; source?: string; by?: string; extraAction?: boolean; free?: boolean; cure?: string | string[] }
 export interface HealResult { source: string; rolled: number; dice: string; healed: { target: string; amount: number; hp: number; tempHp?: number; up?: true }[]; text: string }
 
 /** the heal, rolled once for all its targets: each regains HP up to its maximum (a dying one wakes), or temporary HP that stay only when higher.
@@ -60,6 +61,7 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
   }
   const input: HealInput = fx ? { ...typed, dice: fx.dice, amount: undefined, temp: fx.temp } : typed;
   const spell = input.spell?.trim() || undefined, dice = input.dice?.trim() || undefined, s = structuredClone(scene), h = spell ? entry(HEALS, spell) : undefined;
+  if (input.notSheet && !(h?.mod && input.mod !== undefined)) return { error: "notSheet is for a healing spell that adds a spellcasting modifier (Cure Wounds, Healing Word), with mod: the item's or the other ability's. Leave it out here." };
   if (/^preserve life$/i.test(spell ?? "")) return preserveLife(scene, input);
   const known = !spell && input.source ? entry(HEALS, input.source) : undefined;
   if (known) return { error: `${known.name} is a heal the tool knows: give spell: "${known.name}" and no dice or amount (the tool rolls it).` };
@@ -146,7 +148,7 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
     used = paid.text;
   }
   const cured = cures.length ? cureConditions(s, ons[0]!, cures) : "";
-  const own = h?.mod ? sheetMod(by, input.mod) : { mod: 0, note: "" }, mod = own.mod ?? 0; // (C22) the caster's sheet's modifier wins
+  const own = h?.mod ? sheetMod(by, input.mod, input.notSheet) : { mod: 0, note: "" }, mod = own.mod ?? 0; // (C22) the caster's sheet's modifier wins
   const expr = h ? `${scale(h.dice, h.per, level - h.level)}${mod ? (mod < 0 ? mod : `+${mod}`) : ""}` : dice ?? `${input.amount}`;
   // Supreme Healing: a spell's or Channel Divinity's healing dice at their maximum
   const spelled = !!h && h.level > 0 && !h.temp, divine = feature === "divine spark" || feature === "channel divinity";

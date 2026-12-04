@@ -36,7 +36,8 @@ interface FeatureSave extends Dice {
 export const FEATURE_SAVES: Record<string, FeatureSave> = {
   // Sear Undead (the trait): WIS modifier d8s (at least one) of Radiant damage on a failure, which doesn't end the turning (it lands first)
   "turn undead": { name: "Turn Undead", ability: "wis", dc: "spell", conditions: ["Frightened", "Incapacitated"], rounds: 10, hurtEnds: true, only: "undead", half: false, types: ["radiant"],
-    dice: (by) => (has(by.traits, "sear undead") ? `${Math.max(1, wis(by) ?? 1)}d8` : "") },
+    dice: (by) => (!has(by.traits, "sear undead") ? "" : wis(by) === undefined ? undefined : `${Math.max(1, wis(by)!)}d8`), shape: /^[1-5]d8$/,
+    says: "Sear Undead's d8s, one for each point of the WIS modifier (at least 1d8)", needs: "checks.wis or spellMod" },
   "divine spark": { name: "Divine Spark", ability: "con", dc: "spell", types: ["radiant", "necrotic"], targets: 1, dice: spark, shape: /^[1-4]d8(?:[+-]\d)?$/,
     says: "1d8 to 4d8 (by Cleric level: 2d8 at 7, 3d8 at 13, 4d8 at 18) plus the WIS modifier", needs: "level, and checks.wis or spellMod" },
   "breath weapon": { name: "Breath Weapon", ability: "dex", dc: "con", types: "breath", magical: true, dice: (by) => (by.level === undefined ? undefined : `${tier(by.level)}d10`), shape: /^[1-4]d10$/,
@@ -87,15 +88,25 @@ export interface FixedSave { request: SaveInput & { dc: number }; notes: string[
 
 /** a save call with what the rules fix settled (the scene isn't changed): a feature's ability, DC, dice, conditions and duration
  * (FEATURE_SAVES); a table spell's typed dice, ability, conditions and duration refused; the DC from the caster's sheet; a boost checked */
+/** by's stat block lists an action of this name itself (a Recharge part; a monster's, one with a cr, limited use): its numbers are the
+ * stat block's, typed, not a class or species feature's */
+export const ownAction = (by: Combatant | undefined, source: string | undefined): boolean => {
+  const is = (x: { name: string }) => x.name.trim().toLowerCase() === source?.trim().toLowerCase();
+  return !!by && ((by.recharge ?? []).some(is) || (by.cr !== undefined && (by.uses ?? []).some(is)));
+};
+const ANCESTRY = ["acid", "cold", "fire", "lightning", "poison"];
+
 export function fixSave(s: Scene, req: SaveInput): FixedSave | { error: string } {
   const by = req.by ? find(s, req.by) : undefined, notes: string[] = [];
   const def = req.source ? entry(SAVE_SPELLS, req.source) : undefined;
   // a creature's own listed ability of the same name (a monster's Recharge "Breath Weapon") is its stat block's, typed as before
-  const mine = !!by && (by.recharge ?? []).some((r) => r.name.trim().toLowerCase() === req.source?.trim().toLowerCase());
+  const mine = ownAction(by, req.source);
   const f = req.source && !mine ? entry(FEATURE_SAVES, req.source) : undefined;
   let out: SaveInput = req;
   if (f) {
     if (!by) return { error: `${f.name} needs by: who uses it.` };
+    if (req.level !== undefined) return { error: `${f.name} is a feature, not a spell: leave level out (it spends its own use, never a spell slot).` };
+    if (req.notSheet) return { error: `${f.name} is ${by.name}'s own feature: notSheet is for a spell from an item or a second spellcasting ability.` };
     const bad = clash(f.name, req, f);
     if (bad) return bad;
     if (f.targets && req.targets.length > f.targets) return { error: `${f.name} takes ${f.targets === 1 ? "one creature" : `up to ${f.targets} creatures`}.` };
@@ -109,6 +120,7 @@ export function fixSave(s: Scene, req: SaveInput): FixedSave | { error: string }
       if ("error" in d) return d;
       const typed = (req.damageType ?? req.damage?.[0]?.type)?.trim().toLowerCase();
       const type = f.types === "breath" ? by.breath ?? typed : typed ?? f.types?.[0];
+      if (d.dice && f.types === "breath" && !by.breath && typed && !ANCESTRY.includes(typed)) return { error: `A ${f.name}'s damage is acid, cold, fire, lightning or poison (the Draconic Ancestry's): not ${typed}.` };
       if (d.dice && !type) return { error: `${f.name}'s damage type is ${by.name}'s Draconic Ancestry: put it on its sheet (breath), or give damageType.` };
       if (d.dice && f.types === "breath" && by.breath && typed && typed !== by.breath) return { error: `${by.name}'s ${f.name} is ${by.breath} (its sheet's breath): not ${typed}.` };
       if (d.dice && Array.isArray(f.types) && !f.types.includes(type!)) return { error: `${f.name}'s damage is ${f.types.join(" or ")}${f.types.length > 1 ? " (damageType)" : ""}: not ${type}.` };
@@ -142,7 +154,8 @@ export function fixSave(s: Scene, req: SaveInput): FixedSave | { error: string }
     dc = n ?? dc;
     if (dc === undefined) return { error: `${f?.name ?? def!.name}'s DC is 8 + ${by.name}'s ${own.toUpperCase()} modifier + Proficiency Bonus: its sheet has no ${by.prof === undefined ? "prof" : `checks.${own}`}. Give dc.` };
   } else if (by && (f || casting)) {
-    const x = sheetDc(s, by, dc);
+    if (req.notSheet && dc === undefined) return { error: `notSheet: "${req.notSheet}" says the DC isn't ${by.name}'s sheet's: give dc, the ${req.notSheet === "item" ? "item's" : "other ability's"} save DC.` };
+    const x = sheetDc(s, by, dc, req.notSheet);
     if (x.note) notes.push(x.note);
     dc = x.dc;
     if (dc === undefined) return { error: `${by.name} has no spell save DC on its sheet (spellDc): give dc.` };

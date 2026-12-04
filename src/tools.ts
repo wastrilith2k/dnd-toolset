@@ -28,6 +28,7 @@ import { resolveFocus } from "./focus.ts";
 import { resolveFontOfMagic } from "./slots.ts";
 import { CASTS } from "./cast.ts";
 import { BOOSTS, FEATURE_HEALS, FEATURE_SAVES } from "./fixed.ts";
+import { NOT_SHEET } from "./sheet.ts";
 import { CONDITIONS, DAMAGE_TYPES } from "./names.ts";
 import { checkScene } from "./traits.ts";
 import type { Outcome, Scene } from "./types.ts";
@@ -115,7 +116,8 @@ const saveInput = z.strictObject({
   legendaryAction: legendary,
   targets: z.array(who("A creature that saves")).min(1).describe("Every creature that makes this save (everyone in the area)"),
   ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]).optional().describe("The saving throw's ability. Leave out for a spell or feature the tool knows by name: it has its own, and another is refused"),
-  dc: z.number().int().min(1).max(40).optional().describe("The save's DC: a trap's, a monster ability's from its stat block. Leave out for a spell by cast or a feature the tool knows: the tool reads by's sheet (its spell save DC, or 8 + modifier + Proficiency Bonus), and a typed one is used only when the sheet has none"),
+  dc: z.number().int().min(1).max(40).optional().describe("The save's DC: a trap's, a monster ability's from its stat block. Leave out for a spell by cast or a feature the tool knows: the tool reads by's sheet (its spell save DC, or 8 + modifier + Proficiency Bonus), and a typed one is used only when the sheet has none, or with notSheet (an item's own DC, a second spellcasting ability's)"),
+  notSheet: z.enum(NOT_SHEET).optional().describe("The one way a typed dc is used instead of the caster's sheet's: \"item\" for a spell cast from a magic item or Spell Scroll that has its own save DC (a staff's \"save DC 15\"), \"second ability\" for a spell cast with another spellcasting ability than the sheet's (a multiclass character's other class, a species' or a feat's spell). Give that dc with it; the text says which was used. Never to change a number the sheet has right"),
   boost: z.enum(BOOSTS).optional().describe("A feature of the caster's (the trait) that adds to the damage of a spell the tool knows by name: Empowered Evocation or Elemental Affinity (its spellcasting modifier, from its sheet), Overchannel (a level 1 to 5 slot: maximum damage). Potent Spellcasting needs nothing here: the tool adds it to a cantrip by the trait"),
   source: z.string().optional().describe(`What forces the save: "Fireball", "the pit trap". A spell the tool knows by name brings its ability, dice, targets and failure (give by and level): ${known(SAVE_SPELLS)}. So does a feature it knows (give by): ${known(FEATURE_SAVES)}`),
   level: slot.optional().describe("The spell's slot level. Left out: a spell the tool knows by name is cast at its lowest. For any other leveled spell give it: a level always means a casting by by (the Magic action and the slot). A cantrip takes none: its dice grow with by's level"),
@@ -182,6 +184,7 @@ const effectInput = z.strictObject({
   level: z.number().int().min(1).max(20).optional().describe("The spell slot's level (its lowest when left out). For Rage, the Barbarian's level, only when its sheet has none: the tool reads the sheet's, and another is refused. A custom effect is a spell only with custom.spellLevel: level without it is refused"),
   dc: z.number().int().min(1).max(40).optional().describe("The caster's spell save DC, for a spell with a save (Bane, Faerie Fire, Hold Person, Hideous Laughter, Power Word Stun, Sanctuary): the tool reads it from the caster's sheet when it is there (then a typed one is not used), so leave it out unless the tool asks. For Enlarge or Reduce, give it (any value when the sheet has one) only for an unwilling target, which then makes a CON save; for Polymorph or True Polymorph, only for an unwilling target, which then makes a WIS save (left out: the target is willing)"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier (Heroism's temporary HP each turn; Aura of Protection: the Paladin's CHA): the tool reads it from the caster's sheet when it is there (then a typed one is not used). Mage Armor reads the target's own DEX: leave mod out unless the tool says the target has none, then give the target's DEX modifier"),
+  notSheet: z.enum(NOT_SHEET).optional().describe("The one way a typed dc or mod is used instead of the caster's sheet's: \"item\" for a spell cast from a magic item or Spell Scroll that has its own save DC (a staff's \"save DC 15\"), \"second ability\" for a spell cast with another spellcasting ability than the sheet's (a multiclass character's other class, a species' or a feat's spell). Give that dc or mod with it; the text says which was used. Never to change a number the sheet has right"),
   skill: z.string().optional().describe("Guidance's skill"),
   extraAction: surge,
   free,
@@ -328,6 +331,7 @@ const healInput = z.strictObject({
   spell: z.string().optional().describe('A healing spell or potion: "Cure Wounds", "Healing Word", "Mass Cure Wounds", "Mass Healing Word", "Prayer of Healing", "Heal", "Mass Heal" (split), "Power Word Heal", "Regenerate", "False Life", "Goodberry" (one berry eaten: by the eater; casting it is act\'s), "Potion of Healing" (Greater, Superior, Supreme)'),
   level: z.number().int().min(1).max(9).optional().describe("The spell slot's level (its lowest when left out). With dice or amount it is a healing spell the tool doesn't know, cast by by with this slot and the Magic action; never give it for a feature"),
   mod: z.number().int().min(-5).max(10).optional().describe("The caster's spellcasting ability modifier, for a spell that adds it: the tool reads it from the caster's sheet when it is there (then a typed one is not used)"),
+  notSheet: z.enum(NOT_SHEET).optional().describe("The one way a typed mod is used instead of the caster's sheet's: \"item\" for a spell cast from a magic item or Spell Scroll that has its own save DC (a staff's \"save DC 15\"), \"second ability\" for a spell cast with another spellcasting ability than the sheet's (a multiclass character's other class, a species' or a feat's spell). Give that mod with it; the text says which was used. Never to change a number the sheet has right"),
   dice: z.string().optional().describe(`Dice for a healing the tool doesn't know by name. Leave out (and amount too) for a feature it knows, named in source with by: ${known(FEATURE_HEALS)}. It rolls theirs from by's sheet, and typed dice are taken only when the sheet lacks what they read, in the rule's own shape`),
   amount: z.number().int().min(0).optional().describe("A fixed amount: Lay on Hands' points spent"),
   temp: z.boolean().optional().describe("true: temporary HP instead of healing (they don't stack: the higher stays, unless replaceTemp)"),
@@ -414,7 +418,7 @@ const SAVE =
   "name (source, with by and level) brings its own ability, dice at that slot or at by's level, and failure (Vicious Mockery's Disadvantage, " +
   "Hypnotic Pattern's Charmed, Spirit Guardians' concentration): never give its damage, ability, conditions or duration (typed ones that aren't the tool's are refused). " +
   "A class or species feature it knows by name (Turn Undead: Undead only; Divine Spark; a Dragonborn's Breath Weapon; Intimidating Presence; Hurl Through Hell) is the same: source and by, and the tool computes the rest from by's sheet. " +
-  "The DC of a spell by casts, and of Channel Divinity, is its sheet's spell save DC: leave dc out. The tool rolls each " +
+  "The DC of a spell by casts, and of Channel Divinity, is its sheet's spell save DC: leave dc out. A spell from a magic item or scroll with its own save DC, or cast with a second spellcasting ability, is the exception: give that dc with notSheet. The tool rolls each " +
   "save with its bonus, conditions (Paralyzed fails STR and DEX saves), traits (Evasion, Magic Resistance, Legendary Resistance), cover and " +
   "Exhaustion; rolls the damage once for all of them; applies half on a success (or none with half: false) through each one's resistances; and " +
   "gives a failure the conditions you name (with by and concentration or repeat, they last; Bane, Faerie Fire, Hold Person and the effect " +
@@ -492,7 +496,8 @@ const INITIATIVE =
 const DAMAGE =
   "Damage with no attack roll and no save: Magic Missile's darts (source and level: the tool knows their dice), Power Word Kill (source, by, one target: 100 HP or fewer dies, else 12d12), a fall (fall: its feet), a trap, a hit's extra damage the attack didn't roll. Rolled once " +
   "and dealt to each creature named (twice for two hits), through its resistances, concentration and death saves. A save's damage goes " +
-  "through save, an attack's through attack. Magic Missile cast by a creature takes by, with source and no damage: it is the Magic action and spends its slot; against a creature under Sanctuary the tool rolls the caster's WIS save, and the darts on it are lost on a failure. Damage dealt with by ends a Sanctuary on the dealer. A Warding Bond's share to its caster is the tool's. Never apply damage yourself. " + TURN_COSTS + "An {error} changed nothing.";
+  "through save, an attack's through attack: a source that names a spell or feature those tools know (Fireball, Divine Spark, a Breath Weapon, Eldritch Blast, a spell attack on its caster's sheet) is refused here, whatever dice are typed; a trap or hazard goes under its own name. " +
+  "Magic Missile cast by a creature takes by, with source and no damage: it is the Magic action and spends its slot; against a creature under Sanctuary the tool rolls the caster's WIS save, and the darts on it are lost on a failure. Damage dealt with by ends a Sanctuary on the dealer. A Warding Bond's share to its caster is the tool's. Never apply damage yourself. " + TURN_COSTS + "An {error} changed nothing.";
 
 const CONDITION =
   "Put conditions on a creature directly: a hit's Grappled or Prone (Stunning Strike goes through save, which rolls it and spends its Focus Point). Immunities " +
