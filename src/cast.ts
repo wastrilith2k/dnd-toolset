@@ -11,6 +11,8 @@ import { bearing, endConcentration, endLasting, entry, reveal } from "./lasting.
 import { heldLevel, holding, spellLevel, toolOf } from "./ready.ts";
 import { castSlot } from "./slots.ts";
 import { castQuiet, quietOf } from "./spells-more.ts";
+import { concentrate } from "./spells.ts";
+import { SRD_CONCENTRATION, concentrationOf } from "./srd-conc.ts";
 import type { Ability, Combatant, Lasting, Scene } from "./types.ts";
 
 /** a casting time: the Magic action, a Bonus Action, a Reaction, or a minute and more (no action of a turn) */
@@ -49,15 +51,23 @@ export function castAs(s: Scene, by: Combatant, name: string, level: number, tim
 /** a spell no other tool resolves, cast by by (mutates s). A name CASTS knows brings its level and casting time, whatever the call says; any
  * other is cast as asked: level (none: a cantrip) and time */
 export function castPlain(s: Scene, by: Combatant, spell: string, o: { level?: number; time: CastTime; extra?: boolean; free?: boolean; pass?: boolean }, rng: Rng): { error: string } | { name: string; how: string; text: string } {
-  const def = entry(CASTS, spell), tool = def?.name === "Goodberry" ? undefined : toolOf(by, spell), name = def?.name ?? spell.trim(), level = o.level ?? heldLevel(s, by.id, name) ?? def?.level ?? 0, time = def?.time ?? o.time;
+  // (C25) an SRD concentration spell no table resolves (Fly, Darkness, Wall of Force): its own level, and its concentration recorded below
+  const own = Object.hasOwn(SRD_CONCENTRATION, spell.trim().toLowerCase().replace(/’/g, "'")) ? SRD_CONCENTRATION[spell.trim().toLowerCase().replace(/’/g, "'")] : undefined;
+  const def = entry(CASTS, spell), tool = def?.name === "Goodberry" ? undefined : toolOf(by, spell), name = def?.name ?? spell.trim(), level = o.level ?? heldLevel(s, by.id, name) ?? def?.level ?? own ?? 0, time = def?.time ?? o.time;
   const quiet = quietOf(spell); // (C23a) an area with no save as it appears (Stinking Cloud, Spike Growth): cast here, its saves or damage come later
   if (quiet) return castQuiet(s, by, quiet, o, rng);
   if (tool) return { error: `${name} is resolved by the ${tool} tool, which casts it (its action and its slot): call ${tool}.` };
   if (def && (level < def.level || level > 9)) return { error: `${def.name} takes a level ${def.level} to 9 slot.` };
+  if (own && level < own) return { error: `${name} takes a level ${own} to 9 slot.` };
   const readied = !!holding(s, by, name); // a readied spell's release is its Reaction, whatever its casting time
-  const cast = castAs(s, by, name, level, time, rng, { extra: o.extra, free: o.free, lowest: def?.level, pass: o.pass });
+  const cast = castAs(s, by, name, level, time, rng, { extra: o.extra, free: o.free, lowest: def?.level ?? own, pass: o.pass });
   if ("error" in cast) return cast;
-  return { name, how: readied ? HOW.reaction : HOW[time], text: `${cast.text}${!def && !level ? " (No level given: cast as a cantrip, no slot.)" : ""}${time === "minute" ? " It takes 1 minute to cast (not in a fight)." : ""}` };
+  // "Some spells and other effects require Concentration to remain active": the earlier one ends as this one is cast. ponytail: the
+  // concentration is recorded and no effect on any creature (what Fly or Darkness does is narrated); a readied one's hold already is its
+  // concentration
+  let conc = "";
+  if (!readied && concentrationOf(name, level) !== undefined) { conc = concentrate(s, by, name, true).text; by.concentratingAt = { spell: name, level }; }
+  return { name, how: readied ? HOW.reaction : HOW[time], text: `${cast.text}${conc}${!def && !level && own === undefined ? " (No level given: cast as a cantrip, no slot.)" : ""}${time === "minute" ? " It takes 1 minute to cast (not in a fight)." : ""}` };
 }
 
 const levelOf = (l: Lasting) => l.level ?? spellLevel(l.name);
