@@ -224,6 +224,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     return !on ? { error: `No combatant "${t}". In the scene: ${names(s)}.` } : ons.includes(on) ? on : { error: `${on.name} isn't one of the targets: ${what} is a target's.` };
   };
   if (!input.targets.length) return { error: "Name at least one creature that saves." };
+  if (input.by && !find(s, input.by)) return { error: `No combatant "${input.by}". In the scene: ${names(s)}.` }; // (C23b review) it threw on an untracked turn
   if (input.by && s.turn?.actor === find(s, input.by)?.id && input.targets.some((t) => find(s, t)?.id !== s.turn!.actor)) s.turn!.engaged = true; // forcing a save extends a Rage
   for (const t of input.targets) {
     const on = find(s, t);

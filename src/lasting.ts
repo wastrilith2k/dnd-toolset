@@ -247,6 +247,9 @@ export function endConcentration(s: Scene, c: Combatant, why = ""): string {
  * form if you die") */
 export function release(s: Scene, c: Combatant): string {
   const held = (s.lasting ?? []).filter((l) => l.by === c.id && l.on !== c.id && has(l.conditions, "grappled"));
+  // (C23b) "If the [swallower] dies, any swallowed creature is no longer Restrained by it": what it holds with damage each turn ends with it
+  const gut = !inPlay(c) ? (s.lasting ?? []).filter((l) => l.by === c.id && l.on !== c.id && l.tick?.by) : [];
+  held.push(...gut.filter((l) => !held.includes(l)));
   return held.map((l) => ` ${c.name} lets go of ${s.combatants.find((x) => x.id === l.on)?.name ?? l.on}.`).join("") + endLasting(s, (l) => held.includes(l) || (l.on === c.id && ((!!l.was && (l.name === "Wild Shape" || !inPlay(c))) || (l.name === "Rage" && (l.lapse !== "out" || lapsed(c, l))))) || (l.by === c.id && norm(l.name) === "turn undead"));
 }
 

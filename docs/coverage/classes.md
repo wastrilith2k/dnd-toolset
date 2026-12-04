@@ -131,7 +131,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Perfect Focus | 11274 | `tool` | trait: `initiative` brings `focus.left` up to 4 when it is 3 or lower [run] |
 | Superior Defense | 11279 | `tool` | (C23b) `effect` `name: "Superior Defense"`: the trait, 3 Focus Points, Resistance to all damage but Force for 1 minute or until Incapacitated [run] |
 | Body and Mind | 11292 | `app` | the sheet |
-| Open Hand: Open Hand Technique | 11310 | `tool` | (C23b) after an Unarmed Strike hits on its turn: `save` `source: "Open Hand Technique: Topple"` (DEX, Prone) or `": Push"` (STR; the 15 feet is positions) at 8 + WIS + Proficiency Bonus, or `effect` `name: "Addle"` (no Opportunity Attacks). ponytail: any Unarmed Strike hit of the turn, not only Flurry's (Q157) [run] |
+| Open Hand: Open Hand Technique | 11310 | `tool` | (C23b) after a Flurry of Blows strike hits (`attack` `flurry: true`; `Turn.flurried`), one effect for each hit: `save` `source: "Open Hand Technique: Topple"` (DEX, Prone) or `": Push"` (STR; the 15 feet is positions) at 8 + WIS + Proficiency Bonus, or `effect` `name: "Addle"` (no Opportunity Attacks). [run] |
 | Open Hand: Wholeness of Body | 11321 | `tool` | `heal` `source: "Wholeness of Body"`, `by`: the Martial Arts die by `level` plus the WIS modifier, at least 1 (C22); a `uses` entry is spent [run]; the Bonus Action isn't taken |
 | Open Hand: Fleet Step | 11332 | `excluded` | distances |
 | Open Hand: Quivering Palm | 11337 | `tool` | trait: `focus` `use: "quivering_palm"` with `target` after an Unarmed Strike's hit spends 4 Focus Points; `save` `source: "Quivering Palm"` with `by` ends it (one attack, the Monk's DC, 10d12 Force, half on a success); `end` for a harmless end. Its days aren't counted [run] |
@@ -155,7 +155,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Devotion: Sacred Weapon | 12394 | `tool` | (C23b) `effect` `name: "Sacred Weapon"` with `weapon`: the trait, a Channel Divinity use, its CHA modifier (at least +1) on that Melee weapon's attack rolls for 10 minutes. Not applied: dealing Radiant instead of the weapon's type (the weapon's type stays: Q156) [run] |
 | Devotion: Aura of Devotion | 12409 | `tool` | (C23b) trait "Aura of Devotion": `effect` `name: "Aura of Protection"` gives its bearers immunity to Charmed too (Q150) [run] |
 | Devotion: Smite of Protection | 12416 | `tool` | (C23b) trait "Smite of Protection": `smite` with Divine Smite gives the bearers of its Aura of Protection Half Cover (+2 AC and DEX saves) until the start of its next turn [run] |
-| Devotion: Holy Nimbus | 12423 | `tool` | (C23b) `effect` `name: "Holy Nimbus"`: the trait, a Bonus Action, 10 minutes (once a Long Rest is a `uses` entry of its name; a level 5 slot to restore it is the table's), Advantage on saves forced by Fiends and Undead; `damage` `source: "Holy Nimbus"`, `by` deals CHA modifier + Proficiency Bonus Radiant to an enemy that starts its turn in the aura (who does is positions) [run] |
+| Devotion: Holy Nimbus | 12423 | `tool` | (C23b) `effect` `name: "Holy Nimbus"`: the trait, a Bonus Action, 10 minutes, once a Long Rest (a `uses` entry of its name, or `spent`; restored with a level 5 slot: `free: true`, the slot the table's), Advantage on saves forced by Fiends and Undead; `damage` `source: "Holy Nimbus"`, `by` deals CHA modifier + Proficiency Bonus Radiant to an enemy that starts its turn in the aura (who does is positions) [run] |
 
 ## Ranger
 
@@ -237,7 +237,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Invocation: Repelling Blast, Eldritch Spear | 16659 | `excluded` | distances |
 | Invocation: Pact of the Blade | 16600 | `app` | the sheet's attack entry (CHA, the damage type) |
 | Invocation: Pact of the Chain, Investment of the Chain Master | 16622 | `app` | the familiar is a combatant of the app's |
-| Invocation: Gift of the Protectors | 16502 | `tool` | (C23b) `effect` `name: "Gift of the Protectors"` with `targets` (the names in the Book): the first of them that drops to 0 HP and isn't killed has 1 HP instead, and the gift ends for all of them; at most its CHA modifier of names [run] |
+| Invocation: Gift of the Protectors | 16502 | `tool` | (C23b) `effect` `name: "Gift of the Protectors"` with `targets` (the names in the Book): the first of them that drops to 0 HP and isn't killed has 1 HP instead, the gift ends for all of them and can't be set again until its Warlock finishes a Long Rest (`spent`); at most its CHA modifier of names [run] |
 | Other invocations (Ascendant Step, Devil's Sight, Gaze of Two Minds, Gift of the Depths, Lessons of the First Ones, Mask of Many Faces, Master of Myriad Forms, One with Shadows, Otherworldly Leap, Pact of the Tome, Visions of Distant Realms, Whispers of the Grave, Witch Sight) | 16393 | `app` | senses, movement, spells at will (`free: true`), narration |
 | Fiend: Dark One's Blessing | 17257 | `tool` | `heal` `source: "Dark One's Blessing"`, `by`: CHA modifier + `level` temporary HP, at least 1 (C22) [run]; when it drops a foe is the model's |
 | Fiend: Dark One's Own Luck (1d10 on a check or save) | 17196 | `tool` | `check` `darkLuck`, `save` `darkLuck` [run] |

@@ -355,6 +355,8 @@ export interface Turn {
   leap?: { by: string; name: string; level: number; left: number; hit: string[] };
   /** the creature the actor's Unarmed Strike last hit this turn, any strike (Quivering Palm: focus.ts) */
   fist?: string;
+  /** (C23b) the creature a Flurry of Blows strike just hit, until Open Hand Technique's effect on it is used (hazards.ts openHand) */
+  flurried?: string;
   /** (C23b) who has hit whom with an attack roll this turn, "attacker:target" (Multiattack Defense) */
   hitters?: string[];
 }

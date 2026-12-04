@@ -25,7 +25,7 @@ Part of the [coverage table](index.md): the status key is there. Traits that are
 | Goliath: Giant Ancestry, Stone's Endurance (reaction: 1d12 + CON off the damage) | 19842 | `tool` | `react` `Stone's Endurance` (the trait, `checks.con`, its listed uses): 1d12 + CON off the held hit [run]; `attack` holds the hit for it by itself (C21) |
 | Goliath: Giant Ancestry, Storm's Thunder | 19842 | `tool` | (C23b) `damage` `source: "Storm's Thunder"`, `by`: 1d8 Thunder, its Reaction and a "Giant Ancestry" use spent |
 | Goliath: Giant Ancestry, Cloud's Jaunt | 19842 | `excluded` | distances |
-| Goliath: Large Form | 19872 | `tool` | (C23b) `effect` `name: "Large Form"`: the trait and character level 5, a Bonus Action, Advantage on Strength checks for 10 minutes (the size and the +10 feet of Speed are positions; once a Long Rest is a `uses` entry of its name) [run] |
+| Goliath: Large Form | 19872 | `tool` | (C23b) `effect` `name: "Large Form"`: the trait and character level 5, a Bonus Action, Advantage on Strength checks for 10 minutes (the size and the +10 feet of Speed are positions), once a Long Rest (a `uses` entry of its name, or the sheet's `spent`) [run] |
 | Goliath: Powerful Build | 19880 | `tool` | (C23b) trait "Powerful Build": Advantage on the `check` that ends Grappled, by itself [run] |
 | Halfling: Brave (Advantage on saves against Frightened) | 19891 | `tool` | as Dwarven Resilience, for Frightened [run] |
 | Halfling: Luck | 19896 | `tool` | trait "Halfling Luck" (or the SRD's "Luck": `TRAIT_ALIASES`): a natural 1 on a D20 Test is rerolled, a player's own `d20` too [run] |

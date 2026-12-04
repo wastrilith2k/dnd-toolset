@@ -105,6 +105,7 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
   }
   // Death Ward: the first drop to 0 HP leaves 1 HP instead, and the spell ends
   const ward = dropped ? (s.lasting ?? []).find((l) => l.on === on.id && l.ward) : undefined;
+  if (ward?.name === "Gift of the Protectors") { const giver = find(s, ward.by ?? ""); if (giver) giver.spent = [...(giver.spent ?? []), ward.name]; } // (C23b) "Once this magic is triggered, no creature can benefit from it until you finish a Long Rest"
   if (ward) { on.hp = 1; dropped = false; fort += ` ${ward.name}: ${on.name} drops to 1 HP instead, and it ends.${endLasting(s, (l) => l === ward || (ward.name === "Gift of the Protectors" && l.name === ward.name && l.by === ward.by))}`; } // (C23b) the gift is triggered once for every name on the page
   // at 0 HP all of it is damage taken, temporary HP's share too
   if (dropped && s.turn) s.turn.felled = [...(s.turn.felled ?? []), on.id];

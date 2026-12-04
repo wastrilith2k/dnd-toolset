@@ -13,15 +13,17 @@ const LOW = { str: -30, dex: -30, con: -30, int: -30, wis: -30, cha: -30 };
 // "Whenever you hit a creature with an attack granted by your Flurry of Blows, you can impose one of the following effects on that target.
 // Addle. The target can't make Opportunity Attacks until the start of its next turn. Push. The target must succeed on a Strength saving throw
 // or be pushed up to 15 feet away from you. Topple. The target must succeed on a Dexterity saving throw or have the Prone condition."
-test("Open Hand Technique follows an Unarmed Strike's hit: Topple's DEX save at the Monk's DC, Addle's no Opportunity Attacks", async () => {
-  const monk = () => set(set(fight(), "pc", { traits: ["Open Hand Technique", "Martial Arts"], attacksPerAction: 3 }), "orc", { saves: LOW });
+test("Open Hand Technique follows a Flurry of Blows hit: Topple's DEX save at the Monk's DC, Addle's no Opportunity Attacks", async () => {
+  const monk = () => set(set(fight(), "pc", { traits: ["Open Hand Technique", "Martial Arts"], attacksPerAction: 3, focus: { left: 5, max: 5 } }), "orc", { saves: LOW });
   const p = play(mine(monk()), seeded(3));
-  no(await p.call("save", { source: "Open Hand Technique: Topple", by: "Tomas", targets: ["Orc"] }), /hasn't just hit Orc/);
-  ok(await p.call("attack", { attacker: "Tomas", attack: "Unarmed Strike", target: "Orc", d20: [15] }));
+  no(await p.call("save", { source: "Open Hand Technique: Topple", by: "Tomas", targets: ["Orc"] }), /no such hit on Orc/);
+  ok(await p.call("focus", { who: "Tomas", use: "flurry" }));
+  ok(await p.call("attack", { attacker: "Tomas", attack: "Unarmed Strike", target: "Orc", d20: [15], flurry: true }));
   const out = ok(await p.call("save", { source: "Open Hand Technique: Topple", by: "Tomas", targets: ["Orc"], dc: 30 })); // a typed DC is replaced by the sheet's (C22)
   assert.equal(out.dc, 13); // 8 + WIS 1 + Proficiency Bonus 4
   assert.ok(c(p.m.scene, "orc").conditions?.includes("Prone"));
-  no(await p.call("save", { source: "Open Hand Technique: Topple", by: "Tomas", targets: ["Goblin"] }), /hasn't just hit Goblin/);
+  no(await p.call("save", { source: "Open Hand Technique: Topple", by: "Tomas", targets: ["Goblin"] }), /no such hit on Goblin/);
+  ok(await p.call("attack", { attacker: "Tomas", attack: "Unarmed Strike", target: "Orc", d20: [15, 15], flurry: true })); // a second Flurry hit, on a Prone Orc
   ok(await p.call("effect", { caster: "Tomas", name: "Addle", targets: ["Orc"] }));
   no(await p.call("attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas", reaction: true }), /Opportunity Attacks/);
   no(await play(mine(set(monk(), "pc", { traits: ["Martial Arts"] })), seeded(3)).call("effect", { caster: "Tomas", name: "Addle", targets: ["Orc"] }), /Open Hand Technique/);

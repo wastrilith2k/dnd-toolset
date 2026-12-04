@@ -661,6 +661,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   // Fire Shield: a melee attack roll from within 5 ft makes the shield erupt on the attacker
   const retort = (meleeRoll && near ? retaliate(s, by, on, rng) : "") + drain(s, on, l.dealt, parts.map((x) => ({ amount: x.r.total, type: x.type })), atk.lowersMax); // Fire Shield; Life Drain
   if (!off && !outside && /unarmed strike/i.test(atk.name)) turn.unarmed = on.id; // Punch and Grab can follow it
+  if (!off && input.flurry) turn.flurried = on.id; // (C23b) Open Hand Technique follows this hit, once
   if (!off && /unarmed strike/i.test(atk.name)) turn.fist = on.id; // Quivering Palm can follow any of them (focus.ts)
   if (!off && melee) turn.lastHit = { ...(great ? { great: true as const } : {}), by: by.id, on: on.id, crit, dealt: l.dealt, ...(l.conc ? { conc: l.conc } : {}), ...(input.knockOut ? { knockOut: true } : {}) }; // a smite can follow it (smite.ts)
   let mastery = followHit(s, by, on, atk, l.dealt, { ...(cunning ? { cunning: wants } : {}), ...(brutal ? { brutal } : {}), ...(input.cleave ? { cleave: true as const } : {}) }, rng) + unpaid + hitRider(s, cast.def, by, on, l.dealt, input.level) + hitRiders(s, by, on, atk, { charged: input.charged, crit }, rng); // (C22) a stat block's riders

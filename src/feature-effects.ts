@@ -6,13 +6,20 @@ import { has } from "./conditions.ts";
 import { takeMagic } from "./economy.ts";
 import { openHand } from "./hazards.ts";
 import { DAMAGE_TYPES } from "./names.ts";
-import { spendUse } from "./uses.ts";
+import { spendUse, usesOf } from "./uses.ts";
+import { once } from "./freecast.ts";
 import type { Def } from "./lasting.ts";
 import type { Ability, Combatant, Mods } from "./types.ts";
 
 const but = (...not: string[]) => DAMAGE_TYPES.filter((t) => !not.includes(t));
 const ALL: Ability[] = ["str", "dex", "con", "int", "wis", "cha"];
 const WARD = ["fire", "cold", "lightning", "poison"]; // Nature's Ward: Arid, Polar, Temperate, Tropical
+
+/** a once-a-Long-Rest feature with no uses entry (lasting.ts spends a listed one): tracked on the sheet's spent list */
+const daily = (by: Combatant, name: string, free: boolean | undefined, text: string): { error: string } | { text: string } => {
+  const used = free || usesOf(by, name) ? { text: "" } : once(by, name);
+  return "error" in used ? used : { text: `${text}${used.text}` };
+};
 
 export const FEATURE_EFFECTS: Record<string, Def> = {
   // "you can expend one use of your Channel Divinity to imbue one Melee weapon ... For 10 minutes ... you add your Charisma modifier to attack
@@ -39,7 +46,7 @@ export const FEATURE_EFFECTS: Record<string, Def> = {
   // "Starting at character level 5 ... as a Bonus Action ... For that duration, you have Advantage on Strength checks, and your Speed
   // increases by 10 feet" (10 minutes; once a Long Rest: list its use). ponytail: the size and the Speed are the table's
   "large form": { name: "Large Form", level: 0, trait: "Large Form", bonus: true, targets: "self", left: 99, mods: { advChecks: ["str"] },
-    pre: (_s, by) => (by.level !== undefined && by.level < 5 ? { error: `Large Form starts at character level 5: ${by.name} is level ${by.level}.` } : { text: "Its size is Large and its Speed 10 feet more, for 10 minutes." }) },
+    pre: (_s, by, _ons, input) => (by.level !== undefined && by.level < 5 ? { error: `Large Form starts at character level 5: ${by.name} is level ${by.level}.` } : daily(by, "Large Form", input.free, "Its size is Large and its Speed 10 feet more, for 10 minutes.")) },
   // "As a Magic action, you can expend a use of your Wild Shape and cause spectral trees and vines to appear in a 15-foot Cube ... for 1
   // minute ... You and your allies have Half Cover while in that area, and your allies gain the current Resistance of your Nature's Ward"
   "nature's sanctuary": { name: "Nature's Sanctuary", level: 0, trait: "Nature's Sanctuary", targets: "area", left: 9, lapse: "acts", pre: (s, by, _ons, input) => {
@@ -54,7 +61,7 @@ export const FEATURE_EFFECTS: Record<string, Def> = {
   // "As a Bonus Action, you can imbue your Aura of Protection with holy power ... for 10 minutes"; Holy Ward is the save tool's, its Radiant
   // damage the damage tool's (source: "Holy Nimbus")
   "holy nimbus": { name: "Holy Nimbus", level: 0, trait: "Holy Nimbus", bonus: true, targets: "self", left: 99,
-    pre: () => ({ text: "An enemy that starts its turn in the aura takes Radiant damage: damage (source: \"Holy Nimbus\", by). Advantage on saves a Fiend or an Undead forces is the tool's. A level 5 slot restores its use (no action): the table's." }) },
+    pre: (_s, by, _ons, input) => daily(by, "Holy Nimbus", input.free, "An enemy that starts its turn in the aura takes Radiant damage: damage (source: \"Holy Nimbus\", by). Advantage on saves a Fiend or an Undead forces is the tool's. Once a Long Rest; a level 5 slot restores its use (no action): free: true then, the slot the table's.") },
   // Boon of the Night Spirit: "while within Dim Light or Darkness, you can give yourself the Invisible condition as a Bonus Action. The
   // condition ends on you immediately after you take an action, a Bonus Action, or a Reaction"; "Resistance to all damage except Psychic and Radiant"
   "merge with shadows": { name: "Merge with Shadows", level: 0, trait: "Boon of the Night Spirit", bonus: true, targets: "self", conditions: ["Invisible"], attackEnds: true,
@@ -64,6 +71,7 @@ export const FEATURE_EFFECTS: Record<string, Def> = {
   // Hit Points but not killed outright, the creature magically drops to 1 Hit Point instead. Once this magic is triggered, no creature can
   // benefit from it until you finish a Long Rest"
   "gift of the protectors": { name: "Gift of the Protectors", level: 0, trait: "Gift of the Protectors", targets: "area", ward: true, pre: (_s, by, ons) => {
+    if (has(by.spent, "gift of the protectors")) return { error: `${by.name}'s Gift of the Protectors has been triggered: no creature can benefit from it until ${by.name} finishes a Long Rest.` };
     const n = Math.max(1, by.checks?.cha ?? 1);
     return ons.length > n ? { error: `Gift of the Protectors holds up to ${n} name${n === 1 ? "" : "s"} for ${by.name} (its CHA modifier, at least one).` } : { text: "The first of them reduced to 0 Hit Points drops to 1 instead, and the gift is spent for all until its Warlock finishes a Long Rest (1 hour, and a Book of Shadows, to write the names)." };
   } },

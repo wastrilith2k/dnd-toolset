@@ -75,3 +75,17 @@ Each is marked where it lives; the plan's "Done differently" lists what changed 
 - Help's row was stale (built in C14), and so was the Beast attack rider's (built in C22): both are `tool` with no new code beyond a form's grapple ending with the form.
 - Existing tests changed: none. New test files: `test/c23b-actions.test.ts`, `c23b-effects.test.ts`, `c23b-traits.test.ts`, `c23b-checks.test.ts`, `c23b-more.test.ts`.
 - The playtest plays the new routes (`playtest/moves.ts`) and insists on 15 new rule paths (`playtest/paths.ts`).
+
+## 10. Review (of 3fc413a)
+
+Fixed, each with a test in `test/c23b-review.test.ts`:
+
+1. A named payer (Divine Intervention, Natural Recovery, a `uses` entry) casts at the spell's own level, as a ritual does: no free upcast.
+2. Open Hand Technique needs a Flurry of Blows hit (`Turn.flurried`, set by `attack` `flurry: true`) and consumes it: one effect for each hit. `test/c23b-more.test.ts` (this batch's own) now makes its strikes with Flurry.
+3. A Swallow ends when its swallower dies (`release`).
+4. Gift of the Protectors, once triggered, is on its Warlock's `spent` until a Long Rest.
+5. Animal Messenger is in the Ritual list (29 spells).
+6. `check` with an empty `gear` and `save` with a `by` that isn't in the scene are refused instead of throwing.
+7. Large Form and Holy Nimbus are once a Long Rest with no `uses` entry too (`spent`).
+
+Also: the bind text says how to add Restrained. Not taken: a `uses` entry of any name still pays for any spell (the tool can't tell a wand's entry from Second Wind's: the model's to name the right one); a passive action can be repeated while its creature lives; the Hunting Trap, Nature's Veil and Spider's Sting text points.

@@ -43,11 +43,12 @@ const lifedrinker: Pay = (s, by) => {
 };
 
 /** Open Hand Technique: "Whenever you hit a creature with an attack granted by your Flurry of Blows, you can impose one of the following
- * effects on that target". ponytail: it follows any Unarmed Strike hit of the Monk's turn (turn.fist), and one effect a hit is the table's to
- * keep; a per-hit count on the Turn if a table abuses it */
+ * effects on that target": the hit is marked on the Turn (flurried) and this consumes it, one effect a hit */
 export const openHand: Pay = (s, by, o) => {
   const on = o.targets?.length === 1 ? find(s, o.targets[0]!) : undefined;
-  return s.turn?.actor === by!.id && on && s.turn.fist === on.id ? undefined : { error: `Open Hand Technique follows a hit with a Flurry of Blows strike on ${by!.name}'s turn: its Unarmed Strike hasn't just hit ${on?.name ?? "that one creature"}.` };
+  if (s.turn?.actor !== by!.id || !on || s.turn.flurried !== on.id) return { error: `Open Hand Technique follows a hit with a Flurry of Blows strike on ${by!.name}'s turn (attack, flurry: true), one effect for each hit: no such hit on ${on?.name ?? "that one creature"} is waiting.` };
+  delete s.turn.flurried;
+  return undefined;
 };
 const poison = (name: string, dc: number, more: Partial<FeatureSave>): FeatureSave => ({ name, ability: "con", dc, types: ["poison"], ...more });
 const con = ["Poisoned"];

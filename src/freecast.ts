@@ -10,7 +10,7 @@ import type { Combatant, Scene } from "./types.ts";
 
 const key = (x: string) => x.trim().toLowerCase().replace(/’/g, "'");
 /** the SRD 5.2.1 spells with the Ritual tag */
-const RITUALS = ["alarm", "augury", "commune", "commune with nature", "comprehend languages", "contact other plane", "detect magic", "detect poison and disease", "divination", "find familiar",
+const RITUALS = ["alarm", "animal messenger", "augury", "commune", "commune with nature", "comprehend languages", "contact other plane", "detect magic", "detect poison and disease", "divination", "find familiar",
   "floating disk", "forbiddance", "gentle repose", "identify", "illusory script", "instant summons", "locate animals or plants", "magic mouth", "meld into stone", "phantom steed",
   "purify food and drink", "silence", "speak with animals", "telepathic bond", "tiny hut", "unseen servant", "water breathing", "water walk"];
 /** the SRD 5.2.1 spells of the Evocation school (Empowered Evocation, Sculpt Spells) */
@@ -49,6 +49,8 @@ export function freeCast(s: Scene, by: Combatant, what: string, level: number, l
     return { text: ` ${what} is cast as a ritual: 10 minutes longer, no slot spent (${by.name} must have it prepared).` };
   }
   if (k === SCROLL) return { text: ` ${what} is cast from a Spell Scroll, which crumbles to dust: no slot spent; save DC ${scroll(level).dc} and attack bonus +${scroll(level).toHit} are the scroll's. (The spell must be on ${by.name}'s spell list; one above the level it can cast needs a DC ${10 + level} check with its spellcasting ability first: check.)` };
+  // (review) "cast that spell without expending a spell slot": with no slot there is nothing to cast it higher with
+  if (lowest !== undefined && level !== lowest) return { error: `free: "${name}" spends no slot, so ${what} is cast at its own level (${lowest}): leave level out.` };
   if (k === "divine intervention" && level > 5) return { error: `Divine Intervention casts a Cleric spell of level 5 or lower: ${what} is cast at level ${level}.` };
   if (k === "divine intervention" || k === "natural recovery") {
     const used = once(by, k === "divine intervention" ? "Divine Intervention" : "Natural Recovery");

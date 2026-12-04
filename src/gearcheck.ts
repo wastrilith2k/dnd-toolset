@@ -16,7 +16,7 @@ export const ATTITUDES = ["friendly", "indifferent", "hostile"] as const;
 export interface CheckAsk extends Omit<CheckInput, "ability" | "adv" | "dis"> { ability?: Ability; gear?: string; bound?: string; influence?: string; attitude?: (typeof ATTITUDES)[number] }
 
 interface Gear { ability: Ability; skill: string; dc: number; /** binds bound with the item: sizes it fits, what being bound does */ bind?: { sizes?: string[]; mods?: Mods; note: string }; /** a success ends the item's hold on who */ frees?: true; /** a failure deals this much Piercing to the trapped creature */ hurts?: number; note?: string }
-const LEGS = " If its legs are bound it has the Restrained condition until it escapes: condition (by its binder).";
+const LEGS = " If its legs are bound it has the Restrained condition until it escapes: condition (add Restrained, by its binder, source the item's name, so it reads as the bind's).";
 const GEAR: Record<string, Gear> = {
   "manacles: bind": { ability: "dex", skill: "Sleight of Hand", dc: 13, bind: { sizes: ["Small", "Medium"], mods: { own: "disadvantage" }, note: " While bound it has Disadvantage on attack rolls, and is Restrained if the manacles are attached to a chain or hook fixed in place (condition)." } },
   "manacles: escape": { ability: "dex", skill: "Sleight of Hand", dc: 20, frees: true },
@@ -47,8 +47,9 @@ export function checkTool(scene: Scene, ask: CheckAsk, rng: Rng = Math.random): 
   const c = find(scene, ask.who);
   if (!c) return { error: `No combatant "${ask.who}". In the scene: ${names(scene)}.` };
   if (gear !== undefined) {
-    const g = GEAR[gear.trim().toLowerCase()], item = title(gear.trim().toLowerCase().split(":")[0]!).replace(/ (\w)/g, (x) => x.toUpperCase());
+    const g = GEAR[gear.trim().toLowerCase()];
     if (!g) return { error: `"${gear.slice(0, 30)}" isn't a gear check this tool knows: ${GEAR_CHECKS.join(", ")}.` };
+    const item = title(gear.trim().toLowerCase().split(":")[0]!).replace(/ (\w)/g, (x) => x.toUpperCase());
     if (influence !== undefined || ask.ends !== undefined || ask.stabilize !== undefined) return { error: "A gear check is its own: no influence, ends or stabilize with it." };
     const wrong = typedWrong(GEAR_CHECKS.find((k) => k.toLowerCase() === gear.trim().toLowerCase())!, ask, g.ability, g.skill, g.dc);
     if (wrong) return wrong;
