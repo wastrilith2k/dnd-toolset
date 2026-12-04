@@ -33,6 +33,7 @@ import { BOOSTS, FEATURE_HEALS, FEATURE_SAVES } from "./fixed.ts";
 import { NOT_SHEET } from "./sheet.ts";
 import { CONDITIONS, DAMAGE_TYPES } from "./names.ts";
 import { checkScene } from "./traits.ts";
+import { statusText, summarize } from "./status.ts";
 import type { Outcome, Scene } from "./types.ts";
 
 /** where a tool call's Scene comes from and goes back to: the app's storage for this call (its user, its encounter) */
@@ -573,6 +574,11 @@ const MARK =
   "called while the creature is still up, it is a new casting. Hex takes ability: its creature's checks with that ability have Disadvantage. From then on each of the " +
   "caster's attack hits on that creature adds the mark's die by itself (Hunter's Mark's is a d10 with Foe Slayer): never roll it. Casting or moving it is a Bonus Action. Casting it spends the caster's slot or listed uses of it when the scene has them. " + TURN_COSTS + "An {error} changed nothing.";
 
+const statusInput = z.strictObject({ who: z.array(who("A creature to show")).max(40).optional().describe("Only these creatures, each with what its sheet leaves uncounted in full (left out: everyone, briefly)") });
+const STATUS =
+  "Read the scene's state, changing nothing: the round and order, whose turn it is, whether the turn is tracked and what of it is spent (action, attacks, Bonus Action, the one spell slot), a held hit waiting for react, readied spells, and for each creature its HP, temporary HP, AC, conditions, Exhaustion, death saves, concentration, spell slots, uses and pools, the effects on it and its Reaction. " +
+  "It also lists what the tools do not count or check for a creature because its sheet lacks the field (no slots: a casting spends nothing): keep those yourself. Call it when you are unsure of the state instead of guessing or recounting from memory. An {error} changed nothing.";
+
 /** why input isn't tool's: the keys it doesn't take (with those it does), then anything else the schema refuses */
 function refusal(tool: string, schema: z.ZodType, e: z.ZodError): string {
   const extra = e.issues.flatMap((i) => (i.code === "unrecognized_keys" ? i.keys.map((k) => [...i.path, k].join(".")) : []));
@@ -605,7 +611,17 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
       return notes.length ? { ...out.result, sceneNotes: notes } : (out.result as R & { sceneNotes?: string[] });
     },
   });
+  /** (C24) a tool that only reads: the scene is loaded and never saved */
+  const read = <S extends z.ZodType>(name: string, description: string, inputSchema: S, run: (input: z.infer<S>, scene: Scene) => { text: string } | { error: string }) => ({
+    description, inputSchema,
+    execute: async (input: z.infer<S>, ctx: C): Promise<{ text: string } | { error: string }> => {
+      const parsed = inputSchema.safeParse(input);
+      if (!parsed.success) return { error: refusal(name, inputSchema, parsed.error) };
+      return run(parsed.data, await (await getSession(ctx)).load());
+    },
+  });
   return {
+    status: read("status", STATUS, statusInput, (i, s) => { const st = summarize(s, i.who); return "error" in st ? st : { text: statusText(st, !!i.who?.length) }; }),
     attack: bind("attack", ATTACK, attackInput, (i, s, rng) => resolveAttack(s, i, rng)),
     restore: bind("restore", RESTORE, restoreInput, (i, s, rng) => resolveRestore(s, i, rng)),
     roll: bind("roll", ROLL, rollInput, (i, s, rng) => resolveRoll(s, i, rng)),

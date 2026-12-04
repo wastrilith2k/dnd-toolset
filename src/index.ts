@@ -41,4 +41,7 @@ export * from "./forms.ts";
 export * from "./cast.ts";
 export * from "./names.ts";
 export * from "./traits.ts";
+export * from "./audit.ts"; // (C24) auditScene: what a scene leaves uncounted
+export * from "./status.ts"; // (C24) summarize, statusText: the state read
+export * from "./example.ts"; // (C24) a fully switched-on PC and monster
 export * from "./tools.ts";

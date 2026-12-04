@@ -1,0 +1,89 @@
+// The scene check (C24): what the tools will not count, will pass unchecked, will roll at +0 or will ask the model for, creature by creature,
+// from the fields the handlers read. Enforcement is per creature and silent when a field is missing (a Fireball with no `slots` spends
+// nothing; a Rage with no "Rage" entry in `uses` is never refused), so an app runs this over its mapping once, and the status tool shows the
+// lines to the model. Nothing is listed for src/example.ts. The class features and the levels they come at are from the System Reference
+// Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
+// (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { distance } from "./names.ts";
+import { TRAITS, TRAIT_ALIASES } from "./traits.ts";
+import { usesOf } from "./uses.ts";
+import type { Ability, Combatant, Scene } from "./types.ts";
+
+/** who: the creature's name ("" for the scene); field: the Combatant or Scene key to set; note: what happens without it */
+export interface SceneNote { who: string; field: string; note: string }
+
+const key = (x: string) => x.trim().toLowerCase().replace(/’/g, "'");
+const ABILITIES: Ability[] = ["str", "dex", "con", "int", "wis", "cha"];
+/** the uses entries whose Short Rest return the library knows by name (uses.ts BACK), so they need no back */
+const KNOWN_BACK = ["rage", "second wind", "channel divinity", "action surge", "stroke of luck", "adrenaline rush", "bardic inspiration"];
+
+type Need = { field: string; from?: number; has: (c: Combatant) => boolean; note: string };
+const uses = (name: string, from?: number): Need => ({ field: "uses", ...(from ? { from } : {}), has: (c) => !!usesOf(c, name),
+  note: `no "${name}" entry in uses: ${name} is never counted or refused` });
+const SLOTS: Need = { field: "slots", has: (c) => c.slots !== undefined || !!c.atWill?.length, note: "no slots: a leveled spell it casts spends nothing and is never refused" };
+/** what each SRD class's sheet must carry for its features to be counted, from the level the class gets it.
+ * ponytail: the SRD's twelve classes by name; a homebrew class in levels is not checked (add a row) */
+const CLASS: Record<string, Need[]> = {
+  barbarian: [uses("Rage")],
+  bard: [uses("Bardic Inspiration"), SLOTS],
+  cleric: [uses("Channel Divinity", 2), SLOTS],
+  druid: [{ field: "wild", from: 2, has: (c) => !!c.wild, note: "no wild: Wild Shape is refused" }, SLOTS],
+  fighter: [uses("Second Wind"), uses("Action Surge", 2), { field: "indomitable", from: 9, has: (c) => c.indomitable !== undefined, note: "no indomitable: Indomitable is refused" }],
+  monk: [{ field: "focus", from: 2, has: (c) => !!c.focus, note: "no focus: Stunning Strike costs nothing, and Flurry of Blows, Patient Defense and Step of the Wind are refused" }],
+  paladin: [uses("Lay on Hands"), uses("Channel Divinity", 3), SLOTS],
+  ranger: [SLOTS],
+  rogue: [{ field: "sneak", has: (c) => !!c.sneak, note: "no sneak: Sneak Attack is never added" }],
+  sorcerer: [{ field: "sorcery", from: 2, has: (c) => !!c.sorcery, note: "no sorcery: Metamagic and Font of Magic are refused" }, SLOTS],
+  warlock: [SLOTS],
+  wizard: [{ field: "arcane", has: (c) => !!c.arcane, note: "no arcane: Arcane Recovery is refused" }, SLOTS],
+};
+/** a trait whose rule reads another field and passes silently without it */
+const TRAIT_NEEDS: Record<string, Need> = {
+  "stroke of luck": uses("Stroke of Luck"), "boon of fate": uses("Boon of Fate"), "tactical mind": uses("Second Wind"), "uncanny metabolism": uses("Uncanny Metabolism"),
+  "innate sorcery": uses("Innate Sorcery"), "cutting words": uses("Bardic Inspiration"), "peerless skill": uses("Bardic Inspiration"),
+  "indomitable might": { field: "scores", has: (c) => c.scores?.str !== undefined, note: "no scores.str: Indomitable Might is not applied" },
+  "boon of irresistible offense": { field: "scores", has: (c) => c.scores?.str !== undefined || c.scores?.dex !== undefined, note: "no scores.str or scores.dex: Overwhelming Strike adds nothing" },
+  "elemental affinity": { field: "affinity", has: (c) => !!c.affinity, note: "no affinity: Elemental Affinity's damage type is not checked" },
+  "land's aid": { field: "wild", has: (c) => !!c.wild, note: "no wild: Land's Aid spends no Wild Shape use" },
+  "nature's sanctuary": { field: "wild", has: (c) => !!c.wild, note: "no wild: Nature's Sanctuary spends no Wild Shape use" },
+};
+
+/** what isn't switched on in scene: one line a gap, none for a fully mapped scene (src/example.ts). It reads the scene and changes nothing */
+export function auditScene(scene: Scene): SceneNote[] {
+  const out: SceneNote[] = [], known = [...TRAITS.map(key), ...Object.keys(TRAIT_ALIASES)];
+  if (!scene.combatants.some((c) => c.player)) out.push({ who: "", field: "player", note: "no creature is marked player: a d20 the model types is taken for any creature, a monster too" });
+  for (const c of scene.combatants) {
+    const add = (field: string, note: string) => out.push({ who: c.name, field, note });
+    const missing = (have: Partial<Record<Ability, number>> | undefined) => ABILITIES.filter((a) => have?.[a] === undefined).map((a) => a.toUpperCase()).join(", ");
+    if (missing(c.saves)) add("saves", `no ${missing(c.saves)} save bonus: that save rolls at +0`);
+    if (missing(c.checks)) add("checks", `no ${missing(c.checks)} modifier: that check rolls at +0 (DEX: Initiative), and a DC or an Unarmed Strike built on it is refused`);
+    if (c.prof === undefined) add("prof", "no Proficiency Bonus: a DC of 8 + modifier + Proficiency Bonus (Grapple, Shove, Topple, thrown gear, a feature's save) is refused or skipped");
+    if (c.level === undefined && c.cr === undefined) add("level", "no level and no cr: a cantrip rolls the dice its sheet lists whatever its level, a class feature asks the model for the level, and Polymorph on it is refused");
+    if (c.size === undefined) add("size", "no size: a size limit (Grapple, Shove, Push, a stat block's \"Large or smaller\") passes it");
+    if (c.type === undefined) add("type", "no creature type: a rule for one type (Hold Person's Humanoid, Turn Undead's Undead, Divine Smite's Fiend or Undead) is not checked against it");
+    if (c.player && !c.deathSaves) add("deathSaves", "a player character with no deathSaves: at 0 HP it is out of the fight and makes no death saves");
+    if (c.player && !c.hitDice) add("hitDice", "no hitDice: a Short Rest can't spend Hit Point Dice for it");
+    // a caster: its sheet has a spell number, or a class that casts
+    const caster = c.spellDc !== undefined || c.spellMod !== undefined || c.spellAbility !== undefined || c.slots !== undefined;
+    const statBlock = c.cr !== undefined && !!c.uses?.length; // a stat block's spells are its X/Day uses
+    if (caster && !SLOTS.has(c) && !statBlock) add("slots", `${SLOTS.note} (set slots, [] for a caster of cantrips only; a stat block's X/Day spells go in uses, its At Will ones in atWill)`);
+    if (caster && c.spellDc === undefined) add("spellDc", "no spellDc: a spell with a save asks the model for dc");
+    if (caster && c.spellMod === undefined && (c.spellAbility === undefined || c.checks?.[c.spellAbility] === undefined)) add("spellMod", "no spellMod: a spell that adds the spellcasting modifier (a healing spell, Heroism) asks the model for mod or adds 0");
+    for (const a of c.attacks ?? []) if (a.mastery && a.mod === undefined) add("attacks", `${a.name} has a mastery and no mod: Graze and Topple are skipped`);
+    for (const u of c.uses ?? []) if (!u.back && !KNOWN_BACK.includes(key(u.name))) add("uses", `"${u.name}" has no back: it returns only on a Long Rest (say back: "long", "short" or "short-one")`);
+    // class resources, by the classes the sheet names
+    const classes = Object.entries(c.levels ?? {});
+    if (c.level !== undefined && !classes.length) add("levels", "no levels (its classes by name: { fighter: 5 }): this check can't tell which class resources are missing, and a feature with no uses entry (Rage, Second Wind, Lay on Hands, Channel Divinity, Bardic Inspiration, Action Surge) is never counted or refused");
+    const told = new Set<string>();
+    const need = (n: Need) => { if (!n.has(c) && !told.has(n.note)) { told.add(n.note); if (!(n === SLOTS && out.some((x) => x.who === c.name && x.field === "slots"))) add(n.field, n.note); } };
+    for (const [cls, lv] of classes) for (const n of CLASS[key(cls)] ?? []) if (lv >= (n.from ?? 1)) need(n);
+    for (const t of c.traits ?? []) {
+      const k = TRAIT_ALIASES[key(t)] ?? key(t);
+      if (TRAIT_NEEDS[k]) need({ ...TRAIT_NEEDS[k]!, note: `${t}: ${TRAIT_NEEDS[k]!.note}` });
+      if (known.includes(key(t))) continue;
+      const near = TRAITS.find((x) => distance(key(x), key(t)) <= (x.length >= 12 ? 2 : 1));
+      add("traits", `"${t}" is not a trait the rules read${near ? ` ("${near}" is)` : ""}: it does nothing by itself (act's feature and react can still name it; TRAITS lists the names read)`);
+    }
+  }
+  return out;
+}
