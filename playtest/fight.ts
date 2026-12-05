@@ -84,8 +84,6 @@ async function play(seed: number, steps: number): Promise<Fight> {
     // (Counterspell takes the countered caster.s action: the actor.s, by another.s Reaction)
     // C20: a creature at 0 HP that makes no death saves does nothing
     if (doing && !inPlay(doing) && !["turn", "initiative", "rest", "react", "end", "condition", "damage", "heal", "restore", "death_save", "inspire", "save"].includes(name)) problems.push(`${doing.name} is at 0 HP with no death saves, and its ${name} went through`);
-    // (C26) with no initiative order, turn naming the creature whose turn it is starts its next turn in the same round: the count starts again
-    if (name === "turn" && !error) spent = new Map();
     // one slot a turn for the actor of a tracked turn (C20: every one is counted; Font of Magic and rests move slots without casting)
     const actor = scene.turn?.tracked ? after.combatants.find((c) => c.id === scene.turn!.actor) : undefined;
     if (actor && !["font_of_magic", "regain", "rest", "turn", "initiative"].includes(name) && move.input.spell !== "Eldritch Smite") { // Eldritch Smite's Pact slot is no spell
