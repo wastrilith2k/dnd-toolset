@@ -138,7 +138,10 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): 
   if (!inPlay(who)) return { error: `${who.name} is at 0 HP and makes no death saves: it's out, and takes no turns.` };
   // a named actor at or above the last one in the initiative order is a new round
   const at = (id?: string) => (id ? (s.order ?? []).indexOf(id) : -1), was = at(s.turn?.actor), now = at(who.id);
-  if (actor !== undefined && was >= 0 && now === was && (s.order ?? []).length > 1 && s.turn?.tracked) return { error: `It is ${who.name}'s turn already: name the next creature (or leave actor out).` };
+  // (C26 review) a tracked turn named again for its own creature would hand it a fresh action, Bonus Action and slot: refused while another
+  // creature can take a turn, with an initiative order or none. The only one able to act goes on to its next turn
+  const others = s.combatants.filter((c) => c.id !== who.id && inPlay(c));
+  if (actor !== undefined && s.turn?.tracked && s.turn.actor === who.id && others.length) return { error: `It is ${who.name}'s turn already, and ${others.map((c) => c.name).join(", ")} can still take a turn: ${who.name}'s next turn comes after another creature's. Name that creature${(s.order ?? []).length ? " (or leave actor out to follow the order)" : ""}. Nothing was refreshed.` };
   if (actor !== undefined && was >= 0 && now >= 0 && now <= was) s.round = (s.round ?? 1) + 1;
   const prev = s.turn?.actor ? s.combatants.find((c) => c.id === s.turn!.actor) : undefined;
   let text = prev ? endTurn(s, prev, rng) : "";

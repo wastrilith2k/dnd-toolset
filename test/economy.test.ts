@@ -63,9 +63,11 @@ test("recharge: Fire Breath through save spends it and refuses it until a 5+ on 
   const used = ok(resolveSave(startTurn(lair(), "dragon"), breath, faces([2, 20]))).scene;
   assert.equal(c(used, "dragon").recharge?.[0]?.spent, true);
   assert.deepEqual(resolveSave(used, breath, faces()), { error: "Fire Breath hasn't recharged: it comes back on a 5+ on the d6 at the start of Dragon's turn." });
-  const no = ok(nextTurn(used, "dragon", faces([4, 6])));
+  // (C26 review) another creature's turn comes between two of the Dragon's: a turn named again for its own creature is refused
+  const between = (x: typeof used) => ok(nextTurn(x, "pc", faces())).scene;
+  const no = ok(nextTurn(between(used), "dragon", faces([4, 6])));
   assert.equal(no.result.text, "Dragon's turn. Fire Breath: recharge 1d6 = [4] = 4, not back (it needs 5+).");
-  const yes = ok(nextTurn(no.scene, "dragon", faces([5, 6])));
+  const yes = ok(nextTurn(between(no.scene), "dragon", faces([5, 6])));
   assert.equal(yes.result.text, "Dragon's turn. Fire Breath: recharge 1d6 = [5] = 5, back.");
   assert.equal(c(yes.scene, "dragon").recharge?.[0]?.spent, undefined);
 });

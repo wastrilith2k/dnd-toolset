@@ -33,3 +33,25 @@ test("a use of Wild Shape casts Find Familiar, and nothing else; the refusal nam
   no(await p.call("save", { source: "Meteor Swarm", by: "Aria", targets: ["Dire Wolf"], free: "Lay on Hands" }), /casts no spell the tools know.*casts/);
   assert.match(text(await p.call("act", { who: "Aria", action: "Magic", spell: "Find Familiar", level: 1, free: "Wild Shape" })), /Wild Shape: 1 of 2 left/);
 });
+
+// "each participant in a battle takes a turn": a creature's next turn comes after the others'
+test("turn naming the creature whose turn it is refreshes nothing while another can take a turn, order or none", async () => {
+  const of = (base: Scene, order?: string[]): Scene => { const { order: _o, ...rest } = base; return order ? { ...rest, order } : rest; };
+  for (const order of [undefined, ["aria", "wolf"]]) {
+    const p = play(startTurn(of(duo(), order), "aria", seeded(1)));
+    ok(await p.call("act", { who: "Aria", action: "Dash" }));
+    no(await p.call("turn", { actor: "Aria" }), /Aria's turn already.*Dire Wolf/);
+    no(await p.call("act", { who: "Aria", action: "Search", skill: "Perception" }), /has taken its action/);
+    // A, B, A: the other's turn between them makes it a new turn
+    ok(await p.call("turn", { actor: "Dire Wolf" }));
+    ok(await p.call("turn", { actor: "Aria" }));
+    ok(await p.call("act", { who: "Aria", action: "Search", skill: "Perception" }));
+  }
+  // the only one able to act goes on to its next turn, named or not
+  for (const order of [undefined, ["aria", "wolf"]]) {
+    const p = play(startTurn(of(duo({ hp: 0, dead: true }), order), "aria", seeded(1)));
+    ok(await p.call("act", { who: "Aria", action: "Dash" }));
+    ok(await p.call("turn", { actor: "Aria" }));
+    ok(await p.call("act", { who: "Aria", action: "Search", skill: "Perception" }));
+  }
+});

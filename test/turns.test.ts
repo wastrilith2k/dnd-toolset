@@ -52,7 +52,8 @@ test("Searing Smite with the caster's DC: at the start of the target's turns, th
   assert.match(sm.result.text, /\(The tools run it: DC 13\.\)$/);
   const burn = ok(nextTurn(sm.scene, "orc", faces([3, 6], [5, 20])));
   assert.equal(burn.result.text, "Orc's turn. Searing Smite: 1d6 = [3] = 3 fire. 3 dealt. Orc 25/40 HP. Searing Smite: Orc CON save 1d20+3 = [5] + 3 = 8 vs DC 13: fail.");
-  const out = ok(nextTurn(burn.scene, "orc", faces([3, 6], [12, 20])));
+  // (C26 review) another creature's turn comes between two of the Orc's
+  const out = ok(nextTurn(ok(nextTurn(burn.scene, "goblin", faces())).scene, "orc", faces([3, 6], [12, 20])));
   assert.match(out.result.text, /: success\. Searing Smite ends on Orc\.$/);
   assert.equal(out.scene.lasting, undefined);
   assert.match(String((resolveSmite(hit, { caster: "Tomas", spell: "Searing Smite", level: 1 }, faces([4, 6])) as { error: string }).error), /needs the caster's spell save DC/, "(C20) no dc: refused, not promised");
