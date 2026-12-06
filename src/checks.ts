@@ -176,7 +176,15 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
   // (C27 review) the tracked fight is over: by the caller's word, or with one side of its order left standing
   const up = (s.order ?? []).map((id) => s.combatants.find((c) => c.id === id)).filter((c) => c && c.hp > 0 && !c.dead);
   const won = !!s.order?.length && s.combatants.some((c) => c.player) && new Set(up.map((c) => !!c!.player)).size < 2;
-  const ended = !!s.turn?.tracked && (input.newFight || won) ? `The last fight is over (${input.newFight ? "newFight" : "no one of the other side is left standing in its order"}): a new fight, round 1. ` : "";
+  let ended = !!s.turn?.tracked && (input.newFight || won) ? `The last fight is over (${input.newFight ? "newFight" : "no one of the other side is left standing in its order"}): a new fight, round 1. ` : "";
+  // (C27 re-check) "when everyone rolls Initiative": a new fight's order is everyone still up, whoever who named (an arrival alone would be
+  // an order of one, and the party gone from it)
+  if (ended) {
+    const down = ons.filter((c) => !inPlay(c));
+    if (input.who) ended += `Everyone still up rolls, whoever who named${down.length ? ` (${down.map((c) => c.name).join(", ")}: down, not rolled)` : ""}. `;
+    ons.splice(0, ons.length, ...s.combatants.filter(inPlay));
+    if (!ons.length) return { error: "No one to roll Initiative for." };
+  }
   const going = !!s.turn?.tracked && !ended, was = going ? s.order ?? [] : [], fresh = ons.filter((c) => !was.includes(c.id)), kept = ons.filter((c) => was.includes(c.id));
   const actor = going ? s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn!.actor : "";
   if (going && !fresh.length) return { error: `A fight is being tracked (${s.round ? `round ${s.round}, ` : ""}${actor}'s turn), and everyone named is in its order already: Initiative is rolled once a fight, so nothing was rolled and no turn was refreshed. A creature that arrives joins the order: name it in who. If that fight is over (its enemies fled or surrendered, a truce) and a new one starts, say newFight: true: it ends that turn order and everyone rolls, with no rest needed.` };

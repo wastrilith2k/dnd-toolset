@@ -66,3 +66,4 @@ Findings 6 to 9 apart from the two named above (Shapechange's casting, Wholeness
 - The Vampire's Charm: `rounds: 14400` on the recharge entry. Other stat blocks checked for "the duration is": only the Night Hag's Disguise Self (narration). Other 24-hour and 1-hour stat block effects are `actions` entries whose `rounds` the app maps.
 - Tool definitions 44,993: `newFight` paid for by shorter input lines (rest's fightOver, grapple and shove's ability, heal's mod and dice, inspire's level, death_save's indomitable) and two words of initiative's and act's descriptions.
 - Guesses: Q209 updated, Q212 to Q214.
+- Re-check (of d8d8e52): a fight that starts anew (by itself or on `newFight`) rolls everyone still up whatever `who` names, and says so; `who` naming only an arrival had left an order of one.

@@ -154,3 +154,25 @@ test("a hit redirected back at its attacker that drops it: the attacker's own ri
   assert.ok(!m.scene.combatants[0]!.conditions?.includes("Grappled"), r.text);
   assert.ok(!(m.scene.lasting ?? []).some((l) => l.by === "Goblin"));
 });
+
+test("a new fight rolls everyone still up, whatever who names: an arrival, a veteran, a dead creature, a scene with no kept totals", async () => {
+  for (const [who, newFight, noRolled] of [[undefined, false, false], [["Orc 1"], false, false], [["Bryn"], false, false], [["Orc 1", "Goblin"], false, false], [["Orc 1"], false, true], [["Orc 1"], true, false]] as const) {
+    const { m, call } = await fought(true);
+    m.scene.combatants.push(mon("Orc 1"));
+    if (noRolled) delete m.scene.rolled;
+    const r = await call("initiative", { ...(who ? { who } : {}), ...(newFight ? { newFight } : {}) });
+    const why = JSON.stringify([who, newFight, noRolled]);
+    assert.match(r.text ?? r.error!, /last fight is over/, why);
+    assert.deepEqual([...m.scene.order!].sort(), ["Ada", "Bryn", "Orc 1"], why);
+    assert.deepEqual(Object.keys(m.scene.rolled!).sort(), ["Ada", "Bryn", "Orc 1"], why);
+    assert.deepEqual([m.scene.round, m.scene.turn], [1, undefined], why);
+    for (const n of ["Bryn", "Ada", "Orc 1"]) assert.match(r.text!, new RegExp(`${n} 1d20`), why);
+    if (who) assert.match(r.text!, /Everyone still up rolls/, why);
+    if (who?.includes("Goblin" as never)) assert.match(r.text!, /Goblin: down, not rolled/, why);
+    assert.ok((await call("turn", {})).text, why); // the order can be played
+  }
+  // newFight with enemies up and who naming one creature: still everyone
+  const p = await fought(false);
+  await p.call("initiative", { newFight: true, who: ["Bryn"] });
+  assert.deepEqual([...p.m.scene.order!].sort(), ["Ada", "Bryn", "Goblin"]);
+});
