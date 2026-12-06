@@ -140,3 +140,17 @@ test("the Vampire's Charm: \"the duration is 24 hours\" (the entry's rounds), so
   assert.ok(m.scene.combatants[0]!.conditions?.includes("Charmed"));
   assert.equal(m.scene.lasting!.find((l) => l.name === "Charm Person")!.left, 14399 - 600);
 });
+
+test("a hit redirected back at its attacker that drops it: the attacker's own rider can't leave it grappling at 0 HP (playtest seed 532287)", async () => {
+  const monk = pc("Ito", { level: 13, levels: { monk: 13 }, checks: { ...all, dex: 5 }, focus: { left: 5, max: 5 }, traits: ["Deflect Attacks"] });
+  const gob = mon("Goblin", { hp: 1, maxHp: 10, saves: { ...all, dex: -20 }, attacks: [{ name: "Bite", toHit: 30, damage: [{ dice: "1d4", type: "piercing" }], riders: [{ conditions: ["Grappled"], escape: 12 }] }] });
+  const { m, call } = play({ combatants: [monk, gob] });
+  await call("turn", { actor: "Goblin" });
+  const held = await call("attack", { attacker: "Goblin", attack: "Bite", target: "Ito" });
+  assert.ok(m.scene.pending, held.text ?? held.error);
+  const r = await call("react", { reaction: "Deflect Attacks", redirect: "Goblin" });
+  assert.ok(r.text, r.error);
+  assert.equal(m.scene.combatants[1]!.hp, 0);
+  assert.ok(!m.scene.combatants[0]!.conditions?.includes("Grappled"), r.text);
+  assert.ok(!(m.scene.lasting ?? []).some((l) => l.by === "Goblin"));
+});

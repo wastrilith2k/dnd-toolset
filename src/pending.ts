@@ -12,7 +12,7 @@ import type { Thrown } from "./saves.ts";
 import { roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, has } from "./conditions.ts";
-import { entry, reveal } from "./lasting.ts";
+import { entry, release, reveal } from "./lasting.ts";
 import { find, land, retaliate, drain } from "./scene.ts";
 import { castSlot } from "./slots.ts";
 import { spendUse, usesOf } from "./uses.ts";
@@ -138,6 +138,8 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   if (atk && !atk.spell && !a.cleave && !a.off && s.turn?.actor === by.id) follow += cleaveOffer(by, on, atk, s.turn) ?? "";
   const rider = follow + hitRider(s, entry(ATTACK_SPELLS, p.attack), by, on, l.dealt, p.level) + hitRiders(s, by, on, atk, { charged: p.charged, crit: p.crit }, rng); // a spell's (Chill Touch), a stat block's (C22, riders.ts)
   if (guard) { s.lasting = (s.lasting ?? []).filter((x) => x !== guard); if (!s.lasting.length) delete s.lasting; }
+  // (C27 review, playtest seed 532287) the attacker dropped by its own redirected hit holds nothing its rider just gave it (a Bite's grapple)
+  if (by.hp <= 0 || by.dead) sent += release(s, by);
   // the attacker's own turn's hit, landed: a smite or Punch and Grab follows it as it would an unheld one
   if (s.turn?.actor === by.id) {
     if (p.flurry) s.turn.flurried = [...(s.turn.flurried ?? []), on.id]; // (C23b) Open Hand Technique follows a held Flurry hit too
