@@ -78,8 +78,10 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     if (input.kind !== "short") return { error: "Arcane Recovery is a Short Rest's (a Long Rest brings back every slot)." };
     // (C23b) Natural Recovery (the trait): "recover expended spell slots ... a combined level that is equal to or less than half your Druid
     // level (round up), and none of the slots can be level 6 or higher", once a Long Rest (spent)
-    const druid = !c.arcane && has(c.traits, "natural recovery") ? c.wild?.level ?? classLevel(c, "druid") : undefined, what = druid !== undefined ? "Natural Recovery" : "Arcane Recovery";
-    const rec = c.arcane ?? (druid !== undefined ? { level: druid, used: has(c.spent, "natural recovery (slots)") } : undefined);
+    // (C27) arcane is { level, used? }: another shape (true) is no Arcane Recovery, and auditScene says so
+    const arcane = typeof c.arcane === "object" && typeof c.arcane?.level === "number" ? c.arcane : undefined;
+    const druid = !arcane && has(c.traits, "natural recovery") ? c.wild?.level ?? classLevel(c, "druid") : undefined, what = druid !== undefined ? "Natural Recovery" : "Arcane Recovery";
+    const rec = arcane ?? (druid !== undefined ? { level: druid, used: has(c.spent, "natural recovery (slots)") } : undefined);
     if (!rec || !c.slots) return { error: `${c.name} has no Arcane Recovery in the scene (arcane, with slots), nor Natural Recovery (the trait, with wild or level, and slots).` };
     if (rec.used) return { error: `${c.name} has used ${what}: once between Long Rests.` };
     const most = Math.ceil(rec.level / 2), sum = x.levels.reduce((n, l) => n + l, 0);
@@ -91,7 +93,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
       if (!slot) return { error: `${c.name} has no spent level ${level} slot to recover.` };
       slot.left += 1;
     }
-    if (c.arcane) c.arcane.used = true; else c.spent = [...(c.spent ?? []), "Natural Recovery (slots)"];
+    if (arcane) arcane.used = true; else c.spent = [...(c.spent ?? []), "Natural Recovery (slots)"];
     recovered.set(c, `${what}: ${c.name} regains ${x.levels.map((l) => `a level ${l} slot`).join(" and ")}.`);
   }
   const rested: RestResult["rested"] = [];
@@ -128,7 +130,7 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     const back = (c.slots ?? []).filter((x) => (input.kind === "long" || x.pact) && x.left !== x.max);
     for (const x of back) x.left = x.max;
     if (back.length) lines.push(`${c.name}'s ${input.kind === "long" ? "spell" : "Pact Magic"} slots are back.`);
-    if (input.kind === "long" && c.arcane) delete c.arcane.used;
+    if (input.kind === "long" && typeof c.arcane === "object") delete c.arcane.used;
     if (recovered.has(c)) lines.push(recovered.get(c)!);
     const again = restUses(c, input.kind); // limited uses by their kind, and Sorcerous Restoration (uses.ts)
     if (again) lines.push(again);

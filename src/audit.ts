@@ -78,6 +78,8 @@ export function auditScene(scene: Scene): SceneNote[] {
     // (C25) a count with no maximum never comes back on a Long Rest (Indomitable's is the Fighter's level's when the sheet has it)
     if (c.legendary !== undefined && c.legendaryMax === undefined) add("legendaryMax", "legendary (Legendary Resistance) with no legendaryMax: a Long Rest doesn't bring its uses back");
     if (c.indomitable !== undefined && c.indomitableMax === undefined && !indomitableUses(c)) add("indomitableMax", "indomitable with no indomitableMax and no Fighter level: a Long Rest doesn't bring its uses back");
+    // (C27) a field in a shape no handler reads
+    if (c.arcane !== undefined && (typeof c.arcane !== "object" || typeof (c.arcane as { level?: unknown })?.level !== "number")) add("arcane", "arcane is { level: the Wizard level }: in any other shape Arcane Recovery is refused");
     // a caster: its sheet has a spell number, or a class that casts
     const caster = c.spellDc !== undefined || c.spellMod !== undefined || c.spellAbility !== undefined || !!c.slots?.length || !!c.atWill?.length;
     if (!SLOTS.has(c)) add("slots", `${SLOTS.note} (set slots: [] for a creature with none; a stat block's X/Day spells go in uses, its At Will ones in atWill)`);

@@ -3,7 +3,7 @@
 import { resolveInitiative } from "../src/checks.ts";
 import { inPlay } from "../src/conditions.ts";
 import { seeded } from "../src/dice.ts";
-import { dndTools } from "../src/tools.ts";
+import { INTERNAL_ERROR, dndTools } from "../src/tools.ts";
 import { nextTurn } from "../src/turns.ts";
 import type { Outcome, Scene } from "../src/types.ts";
 import { broken, slotsLeft } from "./invariants.ts";
@@ -16,6 +16,8 @@ export interface Failure { seed: number; step: number; move: Move; problems: str
 /** succeeded: each tool's successes; paths: each rule path's (paths.ts); log: every call's answer and then the last scene, what a replay repeats */
 export interface Fight { failure?: Failure; succeeded: Record<string, number>; paths: Record<string, number>; refused: number; log: string[] }
 
+/** (C27) an {error} that is a handler's exception, caught by the tools: a bug, never a refusal to count */
+export const crashed = (error?: string) => !!error?.startsWith(INTERNAL_ERROR);
 const must = <R>(o: Outcome<R>) => { if ("error" in o) throw new Error(o.error); return o; };
 
 export async function fight(seed: number, steps: number): Promise<Fight> {
@@ -61,6 +63,7 @@ async function play(seed: number, steps: number): Promise<Fight> {
       return fail(`threw: ${(e as Error).stack}`);
     }
     log.push(`${step} ${name} ${error ?? String(text)}`);
+    if (crashed(error)) return fail(`a handler threw: ${error}`);
     if (error !== undefined) {
       refused++;
       if (saves !== was || kept !== before) return fail(`refused ("${error}") but the scene changed`);

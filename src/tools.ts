@@ -625,37 +625,51 @@ function refusal(tool: string, schema: z.ZodType, e: z.ZodError): string {
     wrong.length ? `${tool}'s input is wrong (${wrong.join("; ")}): nothing was done.` : "", `help with topic "${tool}" explains each input.`].filter(Boolean).join(" ");
 }
 
+/** (C27) how an {error} starts when a handler threw: a bug in the library, not the model's input. The playtest counts one as a broken rule */
+export const INTERNAL_ERROR = "Internal error";
+
 /** the tools, each loading its Scene from getSession(ctx), where ctx is execute's second argument (Mastra's context with requestContext,
  * or the AI SDK's call options: v7's context, v6's experimental_context). An {error} result is never saved. execute parses its input with the
  * (strict) schema itself, so an unknown key is an {error} whether or not the framework validated; a result carries sceneNotes when the scene
  * has a trait that looks misspelled (traits.ts checkScene). (C24) description and inputSchema are the short ones (brief.ts); status and
  * help only read */
 export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<Session>) {
+  // (C27) one call at a time: a framework runs a model step's tool calls together (the AI SDK does), and each call loads, runs and saves, so
+  // without this the last save wins and the others' damage, slots and uses are lost. A call that throws (its store) rejects to its own
+  // caller; the next one starts all the same.
+  // ponytail: one queue for this instance. An app that shares one instance across scenes serialises them all (make an instance per request
+  // or per scene: it is cheap), and two instances or two processes over one stored scene are not covered: the app serialises those, or uses
+  // its store's locking. A queue keyed by scene would need the Session to name its scene.
+  let last: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(job: () => Promise<T>): Promise<T> => { const mine = last.then(job, job); last = mine.catch(() => undefined); return mine; };
   const bind = <S extends z.ZodType, R>(name: keyof typeof FULL, _reference: string, full: S, run: (input: z.infer<S>, scene: Scene, rng: Rng) => Outcome<R>) => { const { description, inputSchema } = sent(name, full); return {
     description,
     inputSchema,
-    execute: async (input: z.infer<S>, ctx: C): Promise<(R & { sceneNotes?: string[] }) | { error: string }> => {
+    execute: (input: z.infer<S>, ctx: C): Promise<(R & { sceneNotes?: string[] }) | { error: string }> => inTurn(async () => {
       const parsed = inputSchema.safeParse(input);
       if (!parsed.success) return { error: refusal(name, inputSchema, parsed.error) };
       const session = await getSession(ctx);
       // (C23b) free as a name: it pays for the casting (freecast.ts), which must consume it; the handler's own free stays unset, so the turn's action is taken
       const data = parsed.data as z.infer<S> & { free?: unknown }, payer = typeof data.free === "string" ? data.free : undefined, loaded = await session.load();
       const session_ = payer ? { ...loaded, freeCast: payer } : loaded;
-      const out = run((payer ? { ...data, free: undefined } : data) as z.infer<S>, session_, session.rng ?? Math.random);
+      // (C27) a handler that throws is the library's bug (or a scene in a shape no handler reads): an {error} that says so, nothing saved
+      let out: Outcome<R>;
+      try { out = run((payer ? { ...data, free: undefined } : data) as z.infer<S>, session_, session.rng ?? Math.random); }
+      catch (e) { return { error: `${INTERNAL_ERROR} in ${name} (a fault in the rules library or in the stored scene's shape, not in this call's inputs): ${e instanceof Error ? e.message : String(e)}. Nothing was done and nothing was saved. Don't retry it as it is, and don't rule it by hand: tell the user.` }; }
       if ("error" in out) return { error: out.error };
       if (out.scene.freeCast) return { error: `free: "${payer}" pays for a spell's casting: this call cast none that takes a slot, so nothing was done. Leave free out.` };
       await session.save(out.scene);
       const notes = checkScene(out.scene);
       return notes.length ? { ...out.result, sceneNotes: notes } : (out.result as R & { sceneNotes?: string[] });
-    },
+    }),
   }; };
   /** (C24) a tool that only reads: the scene is loaded and never saved */
   const read = <S extends z.ZodType>(name: keyof typeof FULL, full: S, run: (input: z.infer<S>, ctx: C) => { text: string } | { error: string } | Promise<{ text: string } | { error: string }>) => { const { description, inputSchema } = sent(name, full); return {
     description, inputSchema,
-    execute: async (input: z.infer<S>, ctx: C): Promise<{ text: string } | { error: string }> => {
+    execute: (input: z.infer<S>, ctx: C): Promise<{ text: string } | { error: string }> => inTurn(async () => { // (C27) after the calls before it
       const parsed = inputSchema.safeParse(input);
       return parsed.success ? run(parsed.data, ctx) : { error: refusal(name, inputSchema, parsed.error) };
-    },
+    }),
   }; };
   return {
     status: read("status", statusInput, async (i, ctx) => { const st = summarize(await (await getSession(ctx)).load(), i.who); return "error" in st ? st : { text: statusText(st, !!i.who?.length) }; }),
