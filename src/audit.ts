@@ -9,12 +9,14 @@ import { distance } from "./names.ts";
 import { indomitableUses } from "./rest.ts";
 import { TRAITS, TRAIT_ALIASES } from "./traits.ts";
 import { usesOf } from "./uses.ts";
+import { srdLevel } from "./srd-levels.ts";
 import type { Ability, Combatant, Scene } from "./types.ts";
 
 /** who: the creature's name ("" for the scene); field: the Combatant or Scene key to set; note: what happens without it */
 export interface SceneNote { who: string; field: string; note: string }
 
 const key = (x: string) => x.trim().toLowerCase().replace(/’/g, "'");
+const title = (n: string) => n.replace(/(^|[ /-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
 const ABILITIES: Ability[] = ["str", "dex", "con", "int", "wis", "cha"];
 /** the uses entries whose Short Rest return the library knows by name (uses.ts BACK), so they need no back */
 const KNOWN_BACK = ["rage", "second wind", "channel divinity", "action surge", "stroke of luck", "adrenaline rush", "bardic inspiration"];
@@ -80,6 +82,20 @@ export function auditScene(scene: Scene): SceneNote[] {
     if (c.indomitable !== undefined && c.indomitableMax === undefined && !indomitableUses(c)) add("indomitableMax", "indomitable with no indomitableMax and no Fighter level: a Long Rest doesn't bring its uses back");
     // (C27) a field in a shape no handler reads
     if (c.arcane !== undefined && (typeof c.arcane !== "object" || typeof (c.arcane as { level?: unknown })?.level !== "number")) add("arcane", "arcane is { level: the Wizard level }: in any other shape Arcane Recovery is refused");
+    // (C27) a stat block mapping the tools would refuse, or never reach: a name its Multiattack uses or swaps in that is nothing on the sheet
+    // and no SRD spell, an attack in also, a spell cast below its own level, casts that names no spell
+    const on = (n: string) => key(n) === "spellcasting" || srdLevel(n) !== undefined || [...(c.actions ?? []), ...(c.uses ?? []), ...(c.recharge ?? [])].some((x) => key(x.name) === key(n)) || (c.atWill ?? []).some((x) => key(x) === key(n));
+    const attack = (n: string) => (c.attacks ?? []).some((a) => key(a.name) === key(n));
+    for (const n of c.also ?? []) {
+      if (attack(n)) add("also", `"${n}" is an attack: an attack roll counts in attacksPerAction (raise it by one), and also is for what the Multiattack uses besides its attacks (a stat action, a spell)`);
+      else if (!on(n)) add("also", `"${n}" is nothing on its sheet (an entry in actions, uses, recharge or atWill, an SRD spell, or "Spellcasting"): its Multiattack never uses it`);
+    }
+    if (c.alsoTimes !== undefined && !c.also?.length) add("alsoTimes", "alsoTimes with no also: it counts nothing");
+    for (const x of c.swaps ?? []) { const n = typeof x === "string" ? x : x.name; if (!on(n) && !attack(n)) add("swaps", `"${n}" is nothing on its sheet (an entry in actions, uses, recharge or atWill, an SRD spell, or "Spellcasting"): its Multiattack never swaps it in`); }
+    const low = (field: string, n: string, lv: number | undefined) => { const own = srdLevel(n); if (own !== undefined && lv !== undefined && lv < own) add(field, `${title(n)} is a level ${own} spell: at level ${lv} it is refused`); };
+    for (const [n, lv] of Object.entries(c.versions ?? {})) low("versions", n, lv);
+    for (const u of c.uses ?? []) low("uses", u.name, u.level);
+    for (const r of c.recharge ?? []) for (const n of r.casts ?? []) if (srdLevel(n) === undefined) add("recharge", `"${n}" in ${r.name}'s casts is no SRD spell: no casting is paid by it`);
     // a caster: its sheet has a spell number, or a class that casts
     const caster = c.spellDc !== undefined || c.spellMod !== undefined || c.spellAbility !== undefined || !!c.slots?.length || !!c.atWill?.length;
     if (!SLOTS.has(c)) add("slots", `${SLOTS.note} (set slots: [] for a creature with none; a stat block's X/Day spells go in uses, its At Will ones in atWill)`);

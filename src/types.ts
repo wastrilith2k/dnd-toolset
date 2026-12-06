@@ -105,7 +105,7 @@ export interface Combatant {
   /** whose turn its last legendary action followed (one after each other creature's turn) */
   legendaryTurn?: string;
   /** its Recharge abilities by name ("Fire Breath"): min, the lowest d6 that brings it back (Recharge 5-6: 5); spent, used and not yet back */
-  recharge?: { name: string; min: number; spent?: true; /** it replaces one attack of the Attack action (a dragon's Sleep Breath) */ replaces?: true }[];
+  recharge?: { name: string; min: number; spent?: true; /** (C27) the spells this part casts, by name (a Vampire's Charm: ["Charm Person"]): it pays for their casting, with no slot */ casts?: string[]; /** (C27) with casts: it casts them as a Bonus Action */ bonus?: true; /** it replaces one attack of the Attack action (a dragon's Sleep Breath) */ replaces?: true }[];
   /** Exhaustion's level: -2 per level on its d20 Tests */
   exhaustion?: number;
   /** Sneak Attack's dice ("3d6"), a Rogue's */
@@ -159,7 +159,7 @@ export interface Combatant {
   /** a Monk's Focus Points: all back on a Short or Long Rest (focus.ts) */
   focus?: { left: number; max: number };
   /** limited uses by feature, ability or spell name (a pool's left is its points); back: when they return (uses.ts). Only those listed are tracked */
-  uses?: { name: string; left: number; max: number; back?: "short" | "long" | "short-one"; /** a spell's uses: the level they cast it at (its lowest when unset) */ level?: number; /** (C26) the spells this entry casts with no slot, by name (a Wand of Fireballs: ["Fireball"]): a call's free naming it pays for these only */ casts?: string[]; /** it replaces one attack of the Attack action (a Breath Weapon), not the whole action */ replaces?: true; /** the feature is its true form's: a spell's form replaced the stat block that has it (forms.ts), so it can't be used */ away?: true }[];
+  uses?: { name: string; left: number; max: number; back?: "short" | "long" | "short-one"; /** a spell's uses: the level they cast it at (its lowest when unset) */ level?: number; /** (C26) the spells this entry casts with no slot, by name (a Wand of Fireballs: ["Fireball"]): a call's free naming it pays for these only */ casts?: string[]; /** it replaces one attack of the Attack action (a Breath Weapon), not the whole action */ replaces?: true; /** (C27) a spell's uses: this creature casts it as a Bonus Action */ bonus?: true; /** the feature is its true form's: a spell's form replaced the stat block that has it (forms.ts), so it can't be used */ away?: true }[];
   /** abilities of its uses paid as an attack or a save whose other half may still come (uses.ts spendHalf); cleared at every turn start */
   halves?: { name: string; from: "attack" | "save" }[];
   /** its spell slots by level (pact: Pact Magic's, back on a Short Rest): when set, casting spends them (slots.ts) */
@@ -195,6 +195,11 @@ export interface Combatant {
    * cast Scorching Ray"), a stat action, or "Spellcasting" for any spell. One swap a turn, counted as one of the Attack action's attacks; an
    * entry as { name, attacks: 2 } takes two, and { name, any: true } may replace every attack (economy.ts) */
   swaps?: (string | { name: string; /** the attacks it takes the place of ("replace two attacks with a use of Sleep Breath": 2) */ attacks?: number; /** "replace any attack": no one-a-turn limit (a Guardian Naga's Poisonous Spittle) */ any?: true })[];
+  /** (C27) what its Multiattack uses besides its attacks, by name ("makes two Rotting Fist attacks and uses Dreadful Glare": ["Dreadful
+   * Glare"]): a stat action, a spell, "Spellcasting" for any spell, a uses or recharge entry. On its own turn it takes no action of its own while
+   * the turn's action is the Attack action. Several names are a choice ("uses Fling, Lightning Strike, or Swallow"): one of them a turn, or
+   * alsoTimes of them ("uses Antennae twice": 2). Never an attack roll: that counts in attacksPerAction (economy.ts) */
+  also?: string[]; alsoTimes?: number;
   /** (C23b) Elemental Affinity's damage type, lower case (a Draconic Sorcerer's) */
   affinity?: string;
   /** (C23b) the once-a-Long-Rest traits it has used, by name (Relentless Endurance, Divine Intervention with no uses entry): a Long Rest clears it */
@@ -324,6 +329,8 @@ export interface Turn {
   sneak?: string[]; smite?: true; lastHit?: { great?: true; by: string; on: string; crit: boolean; dealt: number; conc?: { total?: number }; /** the hit knocked its target out: a smite after it does too */ knockOut?: boolean };
   /** the actor's Attack-action attacks this turn, the Attack actions it has taken (Action Surge: 2), its off-hand attack (attacksPerAction set) */
   attacks?: number; actions?: number; offhand?: true;
+  /** (C27) how many times the actor's Multiattack has used what it uses besides its attacks (Combatant.also), and the last one's name */
+  also?: number; alsoWhat?: string;
   /** (C25) what the actor used in place of one attack this turn (Combatant.swaps); text: its sentence for the result, said once */
   swapped?: { name: string; text: string; said?: true };
   /** (C25) a legendary action's beam spell after this turn (a dragon's Fiery Rays): the rays the one action has left */

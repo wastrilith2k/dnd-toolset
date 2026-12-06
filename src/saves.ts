@@ -27,8 +27,9 @@ import { afterSave, budgetOf, lastingMore, repeatNote, standing, stand } from ".
 import { PALM, thrown } from "./gear.ts";
 import type { Ability, Asked, Combatant, Cover, Damage, Outcome, Scene } from "./types.ts";
 import { boost, boostRefused } from "./boosts.ts";
-import { boosted, fixSave } from "./fixed.ts";
+import { boosted, fixSave, ownSave } from "./fixed.ts";
 import { sanctuary, unward } from "./wards.ts";
+import { strayCast } from "./save-names.ts";
 
 const AUTO_FAIL = ["paralyzed", "petrified", "stunned", "unconscious"];
 
@@ -196,15 +197,18 @@ function waste(s: Scene, on: Combatant, with_: "action" | "bonus" | "reaction"):
  * source naming a spell the table knows (spells.ts: Fireball, Sacred Flame) fills the rest from it, at level (its slot) */
 export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.random): Outcome<SaveResult> {
   // (C22) what the rules fix is settled first: a feature's numbers, a table spell's refusals, the DC from the sheet (fixed.ts)
-  const fixed = fixSave(scene, given);
+  // a concentration spell already running (by concentrates on it, not cast anew) is called at the level it was cast with
+  const holder = given.by ? find(scene, given.by) : undefined;
+  const again = !given.cast && ((!!holder?.concentrating && holder.concentrating.trim().toLowerCase() === given.source?.trim().toLowerCase()) || standing(scene, holder, given.source));
+  // (C27) a spell's name this tool has no row for: another tool's is sent there, an SRD spell's is a casting with its price (save-names.ts)
+  const stray = strayCast(scene, given, ownSave(holder, given.source), again);
+  if (stray && "error" in stray) return stray;
+  const fixed = fixSave(scene, stray ? { ...given, ...stray } : given);
   if ("error" in fixed) return fixed;
   const request = fixed.request;
   const s = structuredClone(scene), ons: Combatant[] = [], covers = new Map<string, Cover>(), faces = new Map<string, number[]>();
   const named = badCondition(request.conditions) ?? badDamageType(request.damage?.map((p) => p.type));
   if (named) return named;
-  // a concentration spell already running (by concentrates on it, not cast anew) is called at the level it was cast with
-  const holder = request.by ? find(scene, request.by) : undefined;
-  const again = !request.cast && ((!!holder?.concentrating && holder.concentrating.trim().toLowerCase() === request.source?.trim().toLowerCase()) || standing(scene, holder, request.source));
   const at = again ? castAt(holder, request.source) : undefined;
   if (at !== undefined && request.level !== undefined && request.level !== at) return { error: `${holder!.concentrating} was cast at level ${at}: its later calls can't be at level ${request.level} (leave level out; a new casting says cast: true).` };
   // (C25) with no level given, a spell its stat block casts at a version's level is cast at that one (Combatant.versions)

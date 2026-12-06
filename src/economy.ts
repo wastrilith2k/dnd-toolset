@@ -30,7 +30,7 @@ export function takeBonus(s: Scene, by: Combatant, what: string, pass?: boolean)
   if (off) return off;
   if (!t?.tracked || t.actor !== by.id) return undefined;
   if (t.bonus) return { error: `${by.name} has used its Bonus Action this turn (${t.bonus}): ${what} takes one too.` };
-  const one = t.attacks || t.magic || t.acted ? eitherOnly(s, by) : undefined;
+  const one = t.attacks || t.magic || t.acted || t.also ? eitherOnly(s, by) : undefined;
   if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: it has ${t.magic ? "taken the Magic action" : t.acted ? `taken its action (${t.acted})` : "attacked"}.` };
   t.bonus = what;
   return undefined;
@@ -66,14 +66,39 @@ export function takeSwap(s: Scene, t: Turn, by: Combatant, what: string, sw: { a
   return { text };
 }
 
+/** (C27) by's Multiattack uses what besides its attacks (Combatant.also; spell: "Spellcasting" there covers any spell): "The mummy makes two
+ * Rotting Fist attacks and uses Dreadful Glare" (the SRD 5.2.1's Mummy, CC-BY-4.0). Taken on by's own tracked turn (mutates s): true when it
+ * came with the Multiattack, so it takes no action of its own; undefined when it is no part of one (not named, or the turn's action is
+ * already another: then it is an action like any other).
+ * ponytail: counted, not sequenced: nothing checks that the attacks are made too, which of a choice is "available", or a second Attack action's
+ * second use (Action Surge on a monster); a per-action count on the Turn would */
+function takeAlso(s: Scene, by: Combatant, what: string, spell: boolean): { error: string } | true | undefined {
+  const t = s.turn!, k = what.trim().toLowerCase(), names = by.also ?? [];
+  if (!names.some((n) => n.trim().toLowerCase() === k || (spell && n.trim().toLowerCase() === "spellcasting")) || t.magic || t.acted) return undefined;
+  const times = Math.max(1, by.alsoTimes ?? 1);
+  if ((t.also ?? 0) >= times) return { error: `${by.name}'s Multiattack uses ${names.join(" or ")} ${times === 1 ? "once" : `${times} times`} besides its attacks, and it has this turn (${t.alsoWhat}): ${what} now would take another action.` };
+  t.also = (t.also ?? 0) + 1;
+  t.alsoWhat = what;
+  return true;
+}
+
+/** (C27) by's sheet says it casts what as a Bonus Action: a uses entry named for the spell, or a recharge entry that casts it, with bonus */
+const bonusCast = (by: Combatant, what: string): boolean => {
+  const k = what.trim().toLowerCase(), is = (x: string) => x.trim().toLowerCase() === k;
+  return !!usesOf(by, what)?.bonus || !!by.recharge?.some((r) => r.bonus && r.casts?.some(is));
+};
+
 /** the Magic action taken for what (mutates s): one a turn, as Action Surge's action can't be it. After an Attack action it needs extra: Action
  * Surge (once a turn). Off by's own tracked turn: refused unless pass (notTurn) */
 export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean, pass?: boolean): { error: string } | undefined {
   if (holding(s, by, what)) return undefined; // a readied spell's release: its Reaction, no action (ready.ts)
+  if (bonusCast(by, what)) return takeBonus(s, by, what, pass); // (C27) "Bonus Actions: Charm. The vampire casts Charm Person"
   const off = notTurn(s, by, what, "the Magic action", pass);
   if (off) return off;
   if (!counted(s, by)) return undefined;
   const t = s.turn!;
+  const also = takeAlso(s, by, what, true); // (C27) a spell its Multiattack uses besides its attacks
+  if (also) return also === true ? undefined : also;
   // (C25) a spell its Multiattack takes in place of one attack: one of the Attack action's attacks, not the Magic action. One a turn
   const sw = swapOf(by, what, true);
   if (sw && !t.acted && (!t.magic || t.attacks)) {
@@ -83,8 +108,8 @@ export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean
   if (t.magic) return { error: `${by.name} has taken its Magic action this turn (${t.magic}): Action Surge's extra action can't be the Magic action.` };
   const one = t.bonus ? eitherOnly(s, by) : undefined;
   if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${t.bonus}).` };
-  if (t.attacks || t.acted) {
-    if (!extra || t.surged) return { error: `${by.name} ${t.attacks ? "has attacked" : `has taken its action (${t.acted})`} this turn: ${what} takes the Magic action too.${t.surged ? " Action Surge is used." : hint(by, " Only Action Surge (once a turn) gives another action: extraAction: true.")}` };
+  if (t.attacks || t.acted || t.also) {
+    if (!extra || t.surged) return { error: `${by.name} ${t.attacks ? "has attacked" : t.also ? `has begun its Multiattack (${t.alsoWhat})` : `has taken its action (${t.acted})`} this turn: ${what} takes the Magic action too.${t.surged ? " Action Surge is used." : hint(by, " Only Action Surge (once a turn) gives another action: extraAction: true.")}` };
     const paid = surge(s, by);
     if (paid) return paid;
   }
@@ -158,7 +183,10 @@ export function takeAction(s: Scene, by: Combatant, what: string, extra?: boolea
   const off = notTurn(s, by, what, "its action", pass);
   if (off) return off;
   if (!counted(s, by)) return undefined;
-  const t = s.turn!, one = t.bonus ? eitherOnly(s, by) : undefined, had = t.magic ?? t.acted ?? (t.attacks ? "an attack" : undefined);
+  const t = s.turn!;
+  const also = takeAlso(s, by, what, false); // (C27) an action its Multiattack uses besides its attacks
+  if (also) return also === true ? undefined : also;
+  const one = t.bonus ? eitherOnly(s, by) : undefined, had = t.magic ?? t.acted ?? (t.attacks ? "an attack" : t.also ? `its Multiattack's ${t.alsoWhat}` : undefined);
   if (one) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${t.bonus}).` };
   if (had) {
     if (!extra && hasteOk && hasted(s, by) && !t.hasted) t.hasted = true; // Haste's extra action: Hide, Dash, Disengage, Utilize, or one attack

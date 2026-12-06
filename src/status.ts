@@ -62,7 +62,7 @@ function creature(s: Scene, c: Combatant, gaps: ReturnType<typeof auditScene>): 
 function spent(s: Scene): string[] {
   const t = s.turn!, actor = s.combatants.find((c) => c.id === t.actor), per = actor?.attacksPerAction ?? 1;
   return [
-    t.attacks && `Attack action (${t.attacks} of ${per * Math.max(1, t.actions ?? 1)} attacks made)`, t.magic && `Magic action (${t.magic})`, t.acted && `action (${t.acted})`,
+    t.attacks && `Attack action (${t.attacks} of ${per * Math.max(1, t.actions ?? 1)} attacks made)`, t.magic && `Magic action (${t.magic})`, t.acted && `action (${t.acted})`, t.also && `Multiattack's ${t.alsoWhat}${t.also > 1 ? ` (${t.also} times)` : ""}`,
     t.bonus && `Bonus Action (${t.bonus})`, t.slot && `the turn's one spell slot (${t.slot})`, t.surged && "Action Surge", t.hasted && "Haste's action", t.offhand && "off-hand attack",
     t.sneak?.length && "Sneak Attack", t.smite && "smite", t.disengaged && "Disengaged",
   ].filter((x): x is string => !!x);

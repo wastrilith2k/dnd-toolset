@@ -79,6 +79,10 @@ async function play(seed: number, steps: number): Promise<Fight> {
     const hpOf = (x: Scene, id: string) => x.combatants.find((c) => c.id === id)?.hp ?? 0;
     for (const l of after.lasting ?? []) if (l.name === "Warding Bond" && l.mods?.resist?.includes("all") && hpOf(scene, l.by) > 0 && hpOf(after, l.by) <= 0) problems.push(`Warding Bond on ${l.on} outlived its caster ${l.by}'s drop to 0 HP`);
     for (const l of scene.lasting ?? []) if (l.held && /readied, is released/.test(text) && !(after.lasting ?? []).some((x) => x.held && x.by === l.by) && slotsOf(after, after.combatants.find((c) => c.id === l.by)!) < (had.get(l.by) ?? 0)) problems.push(`${l.by} released ${l.name}, readied, and spent a slot`);
+    // C27: Initiative rolled while a turn is tracked never touches that turn or the round
+    if (name === "initiative" && scene.turn?.tracked && (JSON.stringify(after.turn) !== JSON.stringify(scene.turn) || (scene.round !== undefined && after.round !== scene.round))) problems.push("initiative changed the tracked turn or the round of a fight going on");
+    // C27: after a rest no effect is left with less than the rest's length on its clock
+    if (name === "rest") for (const l of after.lasting ?? []) if (l.left !== undefined && scene.lasting?.some((x) => x.name === l.name && x.on === l.on && x.left !== undefined && x.left < (move.input.kind === "long" ? 4800 : 600))) problems.push(`${l.name} on ${l.on} outlasted a rest longer than it`);
     for (const k of pathsOf(move, text, JSON.parse(before) as Scene, after)) paths[k] = (paths[k] ?? 0) + 1;
     // C20: off its own tracked turn a creature spends none of the turn's economy (a legendary action, a Reaction and free change no count)
     const doer = [move.input.attacker, move.input.caster, move.input.by, move.input.who, move.input.bard].find((x) => typeof x === "string"), eco = (x: Scene) => JSON.stringify([x.turn?.bonus, x.turn?.magic, x.turn?.acted, x.turn?.attacks, x.turn?.slot]);

@@ -58,7 +58,15 @@ function spend(s: Scene, by: Combatant, what: string, level: number, rng: Rng, f
   // the spell's own uses (a monster's X/Day, Paladin's Smite listed as "Divine Smite") pay before a slot, at their level only (the entry's, else
   // the spell's lowest: no upcast comes free); otherwise, or with none left, a slot if it has them. ponytail: a spell the table doesn't know
   // has no lowest, so only an entry's level holds it
-  const own = usesOf(by, what), at = own?.level ?? lowest;
+  // (C27) "Charm (Recharge 5-6). The vampire casts Charm Person": a Recharge part that lists the spell in its casts pays for it, at its own level
+  const part = by.recharge?.find((r) => r.casts?.some((x) => x.trim().toLowerCase() === what.trim().toLowerCase()));
+  if (part && (lowest === undefined || level === (versionOf(by, what) ?? lowest))) {
+    if (s.turn?.tracked && part.spent) return { error: `${part.name} hasn't recharged: it comes back on a ${part.min}+ on the d6 at the start of ${by.name}'s turn.` };
+    if (s.turn?.tracked) part.spent = true;
+    return { text: ` ${by.name} casts ${what} with ${part.name} (Recharge ${part.min}-6): no slot spent.` };
+  }
+  // (C27) "2/Day Each: Fireball (level 4 version)": an X/Day spell's uses cast it at its version's level
+  const own = usesOf(by, what), at = own?.level ?? versionOf(by, what) ?? lowest;
   const fits = at === undefined || level === at;
   if (own && fits && (own.left > 0 || !by.slots)) return spendUse(by, what);
   if (own && !fits && !by.slots) return { error: `${by.name} has no level ${level} slot for ${what}: its uses cast it at level ${at}.` };

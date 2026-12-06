@@ -124,6 +124,10 @@ export const ownAction = (by: Combatant | undefined, source: string | undefined)
 };
 const ANCESTRY = ["acid", "cold", "fire", "lightning", "poison"];
 
+/** (C27) source is the tool's own for by, never a spell looked up by that name: an action on its stat block, a listed ability, a feature */
+export const ownSave = (by: Combatant | undefined, source: string | undefined): boolean =>
+  !!source && (!!statAction(by, source) || notSpell(by, source) || ownAction(by, source) || !!entry(FEATURE_SAVES, source));
+
 export function fixSave(s: Scene, given: SaveInput): FixedSave | { error: string } {
   let req = given;
   const by = req.by ? find(s, req.by) : undefined, notes: string[] = [];

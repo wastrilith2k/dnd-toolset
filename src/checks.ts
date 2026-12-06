@@ -157,8 +157,12 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
 export interface InitiativeInput { who?: string[]; rolls?: { who: string; d20: number[] }[]; surprised?: string[] }
 
 /** Initiative for each creature, a DEX check (its initiative bonus, else checks.dex): Invisible Advantage, Incapacitated Disadvantage. The order
- * (highest first; a tie to the higher bonus, then the order named) becomes the scene's, round 1, for the turn tool */
-export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng: Rng = Math.random): Outcome<{ order: { name: string; total: number }[]; text: string }> {
+ * (highest first; a tie to the higher bonus, then the order named) becomes the scene's, round 1, for the turn tool.
+ * (C27) While a turn is tracked the fight is going: only the creatures not yet in its order roll, and they join it by their totals (after a
+ * tie); the round and the turn in progress stay, so no one's turn is refreshed. With no one new it is refused. A fight ends with rest's
+ * fightOver. ponytail: no sides, so a new fight begun without that joins the old order (the result says the fight is the same one); an
+ * order with no kept totals (a scene stored before C27) takes a newcomer at its end */
+export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng: Rng = Math.random): Outcome<{ order: { name: string; total?: number }[]; text: string }> {
   const s = structuredClone(scene), ons: Combatant[] = [];
   for (const t of input.who ?? s.combatants.filter(inPlay).map((c) => c.id)) {
     const c = find(s, t);
@@ -167,9 +171,12 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
     ons.push(c);
   }
   if (!ons.length) return { error: "No one to roll Initiative for." };
+  const going = !!s.turn?.tracked, was = going ? s.order ?? [] : [], fresh = ons.filter((c) => !was.includes(c.id)), kept = ons.filter((c) => was.includes(c.id));
+  const actor = going ? s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn!.actor : "";
+  if (going && !fresh.length) return { error: `A fight is being tracked (${s.round ? `round ${s.round}, ` : ""}${actor}'s turn), and everyone named is in its order already: Initiative is rolled once a fight, so nothing was rolled and no turn was refreshed. A creature that arrives joins the order: name it in who. If that fight is over, rest with fightOver: true ends its turn order; the next fight then rolls afresh.` };
   for (const x of input.surprised ?? []) { const c = find(s, x); if (!c || !ons.includes(c)) return { error: `"${x}" isn't among those rolling Initiative: surprised names one of them.` }; }
   const rolled: { c: Combatant; total: number; bonus: number; text: string }[] = [], regained: string[] = [];
-  for (const c of ons) {
+  for (const c of fresh) {
     const stuck = cantAct(c), surprised = (input.surprised ?? []).some((x) => find(s, x) === c);
     const extra = { adv: [...(has(c.traits, "remarkable athlete") ? ["Remarkable Athlete: Advantage"] : []), ...(has(c.conditions, "invisible") && !bearing(s, c).some((l) => l.mods?.noInvisible) ? ["Invisible: Advantage"] : []), ...(has(c.traits, "feral instinct") ? ["Feral Instinct: Advantage"] : [])], dis: [...(stuck ? [`${title(stuck)}: Disadvantage`] : []), ...(surprised ? ["Surprised: Disadvantage"] : [])] };
     const r = checkRoll(s, { ...c, checks: { ...c.checks, dex: c.initiative ?? c.checks?.dex } } as Combatant, "dex", undefined, undefined, extra);
@@ -191,8 +198,24 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
     rolled.push({ c, total: d.total, bonus: c.initiative ?? c.checks?.dex ?? 0, text: `${c.name} ${d.text}${lk.text}${r.note && ` (${r.note.replace(/no DEX check bonus/, "no Initiative bonus")})`}` });
   }
   const order = [...rolled].sort((a, b) => b.total - a.total || b.bonus - a.bonus);
-  s.order = order.map((x) => x.c.id);
-  s.round = 1;
-  delete s.turn;
-  return { scene: s, result: { order: order.map((x) => ({ name: x.c.name, total: x.total })), text: `Initiative: ${rolled.map((x) => x.text).join("; ")}. Order: ${order.map((x) => `${x.c.name} ${x.total}`).join(", ")}.${regained.map((x) => ` ${x}.`).join("")}` } };
+  if (!going) {
+    s.order = order.map((x) => x.c.id);
+    s.rolled = Object.fromEntries(order.map((x) => [x.c.id, x.total]));
+    s.round = 1;
+    delete s.turn;
+    return { scene: s, result: { order: order.map((x) => ({ name: x.c.name, total: x.total })), text: `Initiative: ${rolled.map((x) => x.text).join("; ")}. Order: ${order.map((x) => `${x.c.name} ${x.total}`).join(", ")}.${regained.map((x) => ` ${x}.`).join("")}` } };
+  }
+  // (C27) the fight goes on: each newcomer goes in before the first creature with a lower kept total
+  const ids = [...was], totals = { ...(s.rolled ?? {}) };
+  for (const x of order) {
+    const at = ids.findIndex((id) => totals[id] !== undefined && totals[id]! < x.total);
+    if (at < 0) ids.push(x.c.id); else ids.splice(at, 0, x.c.id);
+    totals[x.c.id] = x.total;
+  }
+  s.order = ids;
+  s.rolled = totals;
+  s.round ??= 1;
+  const list = ids.map((id) => ({ name: s.combatants.find((c) => c.id === id)?.name ?? id, ...(totals[id] !== undefined ? { total: totals[id] } : {}) }));
+  const called = (cs: Combatant[]) => cs.map((c) => c.name).join(", ");
+  return { scene: s, result: { order: list, text: `Initiative: ${rolled.map((x) => x.text).join("; ")}. ${called(fresh)} ${fresh.length > 1 ? "join" : "joins"} the fight${was.length ? " already going" : ""}: its round and turn stay.${kept.length ? ` ${called(kept)} ${kept.length > 1 ? "are" : "is"} already in the order: not rolled again.` : ""} Order: ${list.map((x) => `${x.name}${x.total !== undefined ? ` ${x.total}` : ""}`).join(", ")}. It is still ${actor}'s turn${s.round ? ` (round ${s.round})` : ""}.${regained.map((x) => ` ${x}.`).join("")}` } };
 }

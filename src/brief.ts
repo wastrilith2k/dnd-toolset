@@ -13,8 +13,8 @@ const more = (tool: string) => `More: help "${tool}".`;
 const FREE = 'A name pays instead of a slot ("Spell Scroll", "Ritual": help "free"); true: an untracked item. Never a way past a refusal';
 const SURGE = "true: Action Surge pays for this action";
 const LEGENDARY = "true: one of its legendary actions";
-const MODE = "Circumstances only: the tool adds conditions and traits";
-const D20 = "A player's own d20 face(s); left out, the tool rolls";
+const MODE = "Circumstances only: the tool adds conditions, traits";
+const D20 = "A player's own d20 face(s); else the tool rolls";
 const FATE = "Whose Boon of Fate answers this roll";
 const FATE_PENALTY = "With fate: a penalty on a success instead";
 const HEROIC = "true: reroll a failed d20 with Heroic Inspiration";
@@ -127,7 +127,7 @@ export const BRIEF: Record<string, { description: string; inputs: Record<string,
     },
   },
   initiative: {
-    description: `Roll Initiative for the fight; the order becomes the scene's and turn follows it. Never roll Initiative yourself. ${END}`,
+    description: `Roll Initiative for the fight: turn follows the order. In a fight, who names new arrivals: they join it. Never roll Initiative yourself. ${END}`,
     inputs: { who: "Who rolls (left out: everyone still up)", rolls: "A player's own d20 for their character", surprised: "Surprised creatures" },
   },
   damage: {
@@ -162,7 +162,7 @@ export const BRIEF: Record<string, { description: string; inputs: Record<string,
     inputs: { attacker: "Who shoves", target: "Who is shoved", prone: "true: Prone; false: pushed 5 ft", ability: "The target's pick of STR or DEX (left out: its better)", d20: D20, mode: MODE, extraAction: SURGE, flurry: "true: a Flurry of Blows strike", martialArts: "true: a Monk's Bonus Action strike" },
   },
   rest: {
-    description: `A Short or Long Rest, never in a fight (fightOver: true ends the turn order first). The tool spends Hit Point Dice and brings back HP, slots and uses. Never roll Hit Point Dice yourself. ${END} ${more("rest")}`,
+    description: `A Short or Long Rest, never in a fight (fightOver: true ends the turn order first). The tool spends Hit Point Dice, brings back HP, slots and uses, and ends effects it outlasts. Never roll Hit Point Dice yourself. ${END} ${more("rest")}`,
     inputs: { kind: "short or long", who: "Who rests", spend: "A Short Rest's Hit Point Dice, by creature", recover: "Arcane Recovery's slots", fightOver: "true: the fight is over (no enemy left)" },
   },
   hide: {

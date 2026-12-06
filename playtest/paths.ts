@@ -226,6 +226,10 @@ export const PATHS: Record<string, Seen> = {
   "Heroic Warrior at a turn's start": says(/Heroic Warrior: /),
   "cast from a Spell Scroll": says(/cast from a Spell Scroll/),
   "Open Hand Technique after a hit": (c) => /^Open Hand Technique/.test(String(c.input.source)) || (c.tool === "effect" && c.input.name === "Addle"),
+  // (C27)
+  "a rest ended an effect it outlasts": (c) => c.tool === "rest" && / ends on /.test(c.text),
+  "a Multiattack's use besides its attacks": turned((t) => t?.also, (was, now) => Number(now ?? 0) > Number(was ?? 0)),
+  "Initiative in a fight going kept its turn": (c) => c.tool === "initiative" && !!c.before.turn?.tracked,
   "dropped Prone": (c) => c.tool === "condition" && c.input.source === "Dropping Prone",
   "an item's own DC, not the sheet's": (c) => c.tool === "save" && !!c.input.notSheet && /own, not \w+'s sheet's \d+/.test(c.text),
 };
