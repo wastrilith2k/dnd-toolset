@@ -60,7 +60,7 @@ export const EFFECTS: Record<string, Def> = {
   "blur": { name: "Blur", level: 2, conc: true, mods: { against: "disadvantage" }, targets: "self" },
   // ponytail: armor put on later doesn't end Mage Armor (the app ends it), and its 8 hours run as 4800 rounds. mod: the target's DEX, only for one with no checks.dex
   "mage armor": { name: "Mage Armor", level: 1, mods: (_l, _s, dex) => ({ base: 13, ...(dex === undefined ? {} : { baseDex: dex }) }), unarmored: true, targets: 1, left: 4799 },
-  "barkskin": { name: "Barkskin", level: 2, bonus: true, mods: { acMin: 17 }, targets: 1 },
+  "barkskin": { name: "Barkskin", level: 2, bonus: true, mods: { acMin: 17 }, targets: 1, left: 599 }, // (C27) "Duration: 1 hour"
   "hold person": { name: "Hold Person", level: 2, conc: true, save: "wis", conditions: ["Paralyzed"], repeat: true, targets: 1, more: true, only: "humanoid" },
   "hold monster": { name: "Hold Monster", level: 5, conc: true, save: "wis", conditions: ["Paralyzed"], repeat: true, targets: 1, more: true },
   "hideous laughter": { name: "Hideous Laughter", level: 1, conc: true, save: "wis", conditions: ["Prone", "Incapacitated"], repeat: true, damageSave: true, targets: 1, more: true },

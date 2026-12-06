@@ -399,6 +399,8 @@ export type Form = Pick<Combatant, "name" | "ac" | "hp"> & { cr: number } & Part
 /** order: the initiative order (ids, highest first), round: the current round (the turn tool's next actor and its count); forms: the stat
  * blocks a shape-changing spell can name beyond the SRD Beasts the library holds (a dragon for Shapechange) */
 export interface Scene { combatants: Combatant[]; forms?: Form[]; marks?: Mark[]; effects?: Effect[]; lasting?: Lasting[]; turn?: Turn; pending?: PendingHit; order?: string[]; round?: number;
+  /** (C27) each creature's Initiative total in this fight, by id: a creature that arrives later is rolled into the order by it (checks.ts) */
+  rolled?: Record<string, number>;
   /** (C23b) transient: what the call's free named as paying for its casting (freecast.ts); the casting consumes it, and no saved scene has it */
   freeCast?: string }
 

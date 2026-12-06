@@ -8,6 +8,7 @@ import { endConcentration, endLasting } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import { restWild } from "./wildshape.ts";
 import { restForms } from "./forms.ts";
+import { restEnds } from "./rest-ends.ts";
 import { restUses } from "./uses.ts";
 import { SHORT_BACK } from "./freecast.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
@@ -31,8 +32,9 @@ const standing = (s: Scene, resting: Combatant[]): string => {
 /** (C25) Indomitable's uses by Fighter level (one at 9, two at 13, three at 17), when the sheet has the level */
 export const indomitableUses = (c: Combatant): number | undefined => { const lv = classLevel(c, "fighter"); return lv === undefined || lv < 9 ? undefined : lv >= 17 ? 3 : lv >= 13 ? 2 : 1; };
 
-/** the rest, for each creature in who. ponytail: features not listed in uses are the app's, as are a reduced HP maximum and effects with a
- * duration; a Long Rest ends concentration (8 hours outlast nearly every concentration spell), a Short Rest leaves it */
+/** the rest, for each creature in who. (C27) Its hour or 8 hours pass for the whole scene: the effects it outlasts end, and the result says
+ * which (rest-ends.ts). ponytail: features not listed in uses are the app's, as is a reduced HP maximum; a Long Rest ends a rester's every
+ * concentration */
 export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.random): Outcome<RestResult> {
   const s = structuredClone(scene), ons: Combatant[] = [];
   if (!input.who.length) return { error: "Name the creatures that rest." };
@@ -40,8 +42,8 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
   // fight has ended (the library has no sides to tell by): the turn, the order and the round go, and everyone's reaction is back
   const fought = s.turn?.tracked ? s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn.actor : undefined;
   if (fought && !input.fightOver) return { error: `A fight is being tracked (${s.round ? `round ${s.round}, ` : ""}${fought}'s turn): a rest can't start in one. If the fight is over, say fightOver: true: it ends the turn tracking, then the rest starts.` };
-  if (input.fightOver && s.pending) return { error: "A hit is held, waiting for its reaction: land it first (react), then the fight can be over." };
-  if (input.fightOver) { delete s.turn; delete s.order; delete s.round; for (const c of s.combatants) delete c.reacted; }
+  if (s.pending) return { error: `A hit is held, waiting for its reaction: land it first (react), then ${input.fightOver ? "the fight can be over" : "the rest can start"}.` };
+  if (input.fightOver) { delete s.turn; delete s.order; delete s.round; delete s.rolled; for (const c of s.combatants) delete c.reacted; }
   for (const w of input.who) {
     const c = find(s, w);
     if (!c) return { error: `No combatant "${w}". In the scene: ${names(s)}.` };
@@ -52,7 +54,8 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
   }
   // a Druid's form ends first (its Beast's CON mustn't pay for Hit Point Dice), and a use or all its uses come back (wildshape.ts)
   // (a spell's timed form before it, so a polymorphed Druid's Wild Shape uses are its own again: forms.ts)
-  const shed = ons.map((c) => restForms(s, c)).filter(Boolean);
+  const ended = restEnds(s, input.kind, input.kind === "long" ? ons : []); // (C27) what the rest outlasts, on anyone
+  const shed = [ended, ...ons.map((c) => restForms(s, c))].filter(Boolean);
   const wilds = new Map(ons.map((c) => [c, restWild(s, c, input.kind)] as const));
   if (input.kind === "long" && input.spend?.length) return { error: "A Long Rest brings back every Hit Point Die and all HP: spending them is a Short Rest's." };
   const spent = new Map<Combatant, number[]>(), lines: string[] = [...(fought ? [`The fight is over: its turn order ends.${standing(s, ons)}`] : []), ...shed];
