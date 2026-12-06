@@ -24,6 +24,8 @@ npm run typecheck
 
 Then read `CLAUDE.md`, `docs/design.md` and the newest plan in `docs/plans/` before changing anything.
 
+An app calls the tools through one `dndTools(...)` value per scene: that value runs a step's parallel tool calls one at a time. With several values or several processes over one scene, the app serialises them itself or uses its store's locking (README, "Parallel tool calls").
+
 ## An app that uses it (solo-adventuring)
 
 The app pins a commit in its `package.json`:

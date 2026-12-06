@@ -53,7 +53,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Initiative: a DEX check, highest first | 1754 | `tool` | `initiative`; `Combatant.initiative` when it isn't `checks.dex` [run] |
+| Initiative: a DEX check, highest first | 1754 | `tool` | `initiative`; `Combatant.initiative` when it isn't `checks.dex`; (C27) a creature arriving mid-fight rolls and joins the order, round and turn kept; rolled again with no one new it is refused [run] |
 | Surprise: Disadvantage on Initiative | 1754 | `tool` | `initiative` with `surprised` [run] |
 | Initiative ties | 1754 | `app` | the tool's order stands; the DM or players may reorder `Scene.order` |
 | Turns in order, rounds counted | 1784 | `tool` | `turn`: next in `order`, skipping the dead and those out at 0 HP [run] |
@@ -98,8 +98,8 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Short Rest: spend Hit Point Dice | 34154 | `tool` | `rest` `kind: "short"` with `spend`: each die + CON, at least 1 [run] |
-| Long Rest: all HP and Hit Point Dice, Exhaustion -1 | 33796 | `tool` | `rest` `kind: "long"`; temporary HP and concentration end; slots, uses, HP maximum loss back [run] |
+| Short Rest: spend Hit Point Dice | 34154 | `tool` | `rest` `kind: "short"` with `spend`: each die + CON, at least 1; (C27) effects with less than an hour left, and concentration of an hour or less, end [run] |
+| Long Rest: all HP and Hit Point Dice, Exhaustion -1 | 33796 | `tool` | `rest` `kind: "long"`; temporary HP and concentration end; slots, uses, HP maximum loss back; (C27) effects with less than 8 hours left end, and the result names them [run] |
 | A rest needs 1 HP | 33796 | `tool` | `rest` refuses a creature at 0 HP |
 | Interrupting a rest; one Long Rest in 24 hours | 33796 | `app` | time and interruptions are the app's; `rest` refuses to start on a tracked turn unless `fightOver: true`, which ends the turn order (C20) |
 | Hit Point Dice | 33583 | `tool` | `hitDice` by size; all back on a Long Rest [run] |

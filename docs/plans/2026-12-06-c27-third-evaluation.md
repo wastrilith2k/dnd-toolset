@@ -46,3 +46,13 @@ Findings 6 to 9 apart from the two named above (Shapechange's casting, Wholeness
 - An attack roll never goes in `also`: it counts in `attacksPerAction`.
 - A Multiattack that is "three attacks or X twice" (Planetar) is not modelled.
 - A newcomer whose order has no kept totals (a scene stored before C27) joins at the end.
+
+## As built (2026-12-06)
+
+- Existing tests changed: none. New files: `test/c27-serial.test.ts`, `c27-rest.test.ts`, `c27-statblock.test.ts`, `c27-save-names.test.ts`, `c27-initiative.test.ts`.
+- The Vampire's Charm is `recharge: [{ name: "Charm", min: 5, casts: ["Charm Person"], bonus: true }]`, not an entry named for the spell: a recharge entry's name is the creature's own action, never a spell.
+- `save` for an unknown SRD spell needs `by`; `free: true` is the way for a spell cast earlier that holds no concentration and acts again. A later save of a spell `by` concentrates on costs nothing.
+- `initiative`: a tracked turn with no order (turns named by hand) gets its order and keeps the turn.
+- The tool definitions stay under 45,000 characters (44,987): `MODE` and `D20` lost a word each to pay for the `initiative` and `rest` lines; the detail is in help (`save`, `initiative`, `economy`).
+- Playtest: the Troll has `also`; three paths and two invariants (initiative never touches a tracked turn or the round; no effect with less time than a rest outlasts it).
+- Guesses: Q201 to Q211 in `docs/completion.md`.

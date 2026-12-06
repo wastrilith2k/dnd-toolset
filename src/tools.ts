@@ -574,7 +574,7 @@ const SHOVE =
 const REST =
   "A Short or Long Rest for the creatures named (each needs at least 1 HP), never in a fight: on a tracked turn it is refused unless fightOver: true, which ends the turn order. A Short Rest spends the Hit Point Dice you list: each die rolled + " +
   "the CON modifier, at least 1 HP a die. A Long Rest brings back all HP and all Hit Point Dice, ends temporary HP and concentration, and takes a " +
-  "level of Exhaustion off. Spell slots in the scene come back (all on a Long Rest, Pact Magic's on a Short Rest too; recover is Arcane Recovery); features listed in uses come back by their kind; others stay yours to restore. Never roll Hit Point Dice yourself. An {error} changed nothing.";
+  "level of Exhaustion off. Spell slots in the scene come back (all on a Long Rest, Pact Magic's on a Short Rest too; recover is Arcane Recovery); features listed in uses come back by their kind; others stay yours to restore. The hour (or eight) passes for the whole scene: an effect with less time left ends, a longer one loses that much, concentration of an hour or less ends on a Short Rest and every rester's on a Long Rest, Rage, a readied spell and until-next-turn effects end, and the result names what ended; an effect with no clock stays. Refused while a hit is held. Never roll Hit Point Dice yourself. An {error} changed nothing.";
 const HIDE =
   "The Hide action: a DC 15 DEX (Stealth) check, when the creature is out of sight (Heavily Obscured, or behind three-quarters or total cover). A " +
   "success makes it Invisible (Advantage on its attacks, Disadvantage on attacks at it) until its next attack roll or spell, or until it's found: a " +
