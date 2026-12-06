@@ -154,14 +154,16 @@ export function resolveCheck(scene: Scene, input: CheckInput, rng: Rng = Math.ra
 }
 
 /** who: the creatures rolling (everyone not dead or out, by default); rolls: a player's own faces, by creature; surprised: Disadvantage on theirs */
-export interface InitiativeInput { who?: string[]; rolls?: { who: string; d20: number[] }[]; surprised?: string[] }
+export interface InitiativeInput { /** (C27 review) the fight being tracked is over (the caller's word): its order ends and a new fight is rolled */ newFight?: boolean; who?: string[]; rolls?: { who: string; d20: number[] }[]; surprised?: string[] }
 
 /** Initiative for each creature, a DEX check (its initiative bonus, else checks.dex): Invisible Advantage, Incapacitated Disadvantage. The order
  * (highest first; a tie to the higher bonus, then the order named) becomes the scene's, round 1, for the turn tool.
  * (C27) While a turn is tracked the fight is going: only the creatures not yet in its order roll, and they join it by their totals (after a
  * tie); the round and the turn in progress stay, so no one's turn is refreshed. With no one new it is refused. A fight ends with rest's
- * fightOver. ponytail: no sides, so a new fight begun without that joins the old order (the result says the fight is the same one); an
- * order with no kept totals (a scene stored before C27) takes a newcomer at its end */
+ * fightOver, or here (C27 review; "The order of turns is determined at the beginning of combat when everyone rolls Initiative"): with newFight,
+ * the caller's word, or by itself once the creatures of its order still up are all player characters or all not (a scene with a player
+ * marker: the tool knows no other sides), and then everyone rolls as for any fight's start. ponytail: an ally with no player marker still up
+ * keeps the old fight going until newFight says otherwise; an order with no kept totals (a scene stored before C27) takes a newcomer at its end */
 export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng: Rng = Math.random): Outcome<{ order: { name: string; total?: number }[]; text: string }> {
   const s = structuredClone(scene), ons: Combatant[] = [];
   for (const t of input.who ?? s.combatants.filter(inPlay).map((c) => c.id)) {
@@ -171,9 +173,13 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
     ons.push(c);
   }
   if (!ons.length) return { error: "No one to roll Initiative for." };
-  const going = !!s.turn?.tracked, was = going ? s.order ?? [] : [], fresh = ons.filter((c) => !was.includes(c.id)), kept = ons.filter((c) => was.includes(c.id));
+  // (C27 review) the tracked fight is over: by the caller's word, or with one side of its order left standing
+  const up = (s.order ?? []).map((id) => s.combatants.find((c) => c.id === id)).filter((c) => c && c.hp > 0 && !c.dead);
+  const won = !!s.order?.length && s.combatants.some((c) => c.player) && new Set(up.map((c) => !!c!.player)).size < 2;
+  const ended = !!s.turn?.tracked && (input.newFight || won) ? `The last fight is over (${input.newFight ? "newFight" : "no one of the other side is left standing in its order"}): a new fight, round 1. ` : "";
+  const going = !!s.turn?.tracked && !ended, was = going ? s.order ?? [] : [], fresh = ons.filter((c) => !was.includes(c.id)), kept = ons.filter((c) => was.includes(c.id));
   const actor = going ? s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn!.actor : "";
-  if (going && !fresh.length) return { error: `A fight is being tracked (${s.round ? `round ${s.round}, ` : ""}${actor}'s turn), and everyone named is in its order already: Initiative is rolled once a fight, so nothing was rolled and no turn was refreshed. A creature that arrives joins the order: name it in who. If that fight is over, rest with fightOver: true ends its turn order; the next fight then rolls afresh.` };
+  if (going && !fresh.length) return { error: `A fight is being tracked (${s.round ? `round ${s.round}, ` : ""}${actor}'s turn), and everyone named is in its order already: Initiative is rolled once a fight, so nothing was rolled and no turn was refreshed. A creature that arrives joins the order: name it in who. If that fight is over (its enemies fled or surrendered, a truce) and a new one starts, say newFight: true: it ends that turn order and everyone rolls, with no rest needed.` };
   for (const x of input.surprised ?? []) { const c = find(s, x); if (!c || !ons.includes(c)) return { error: `"${x}" isn't among those rolling Initiative: surprised names one of them.` }; }
   const rolled: { c: Combatant; total: number; bonus: number; text: string }[] = [], regained: string[] = [];
   for (const c of fresh) {
@@ -203,7 +209,7 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
     s.rolled = Object.fromEntries(order.map((x) => [x.c.id, x.total]));
     s.round = 1;
     delete s.turn;
-    return { scene: s, result: { order: order.map((x) => ({ name: x.c.name, total: x.total })), text: `Initiative: ${rolled.map((x) => x.text).join("; ")}. Order: ${order.map((x) => `${x.c.name} ${x.total}`).join(", ")}.${regained.map((x) => ` ${x}.`).join("")}` } };
+    return { scene: s, result: { order: order.map((x) => ({ name: x.c.name, total: x.total })), text: `${ended}Initiative: ${rolled.map((x) => x.text).join("; ")}. Order: ${order.map((x) => `${x.c.name} ${x.total}`).join(", ")}.${regained.map((x) => ` ${x}.`).join("")}` } };
   }
   // (C27) the fight goes on: each newcomer goes in before the first creature with a lower kept total
   const ids = [...was], totals = { ...(s.rolled ?? {}) };
@@ -217,5 +223,5 @@ export function resolveInitiative(scene: Scene, input: InitiativeInput = {}, rng
   s.round ??= 1;
   const list = ids.map((id) => ({ name: s.combatants.find((c) => c.id === id)?.name ?? id, ...(totals[id] !== undefined ? { total: totals[id] } : {}) }));
   const called = (cs: Combatant[]) => cs.map((c) => c.name).join(", ");
-  return { scene: s, result: { order: list, text: `Initiative: ${rolled.map((x) => x.text).join("; ")}. ${called(fresh)} ${fresh.length > 1 ? "join" : "joins"} the fight${was.length ? " already going" : ""}: its round and turn stay.${kept.length ? ` ${called(kept)} ${kept.length > 1 ? "are" : "is"} already in the order: not rolled again.` : ""} Order: ${list.map((x) => `${x.name}${x.total !== undefined ? ` ${x.total}` : ""}`).join(", ")}. It is still ${actor}'s turn${s.round ? ` (round ${s.round})` : ""}.${regained.map((x) => ` ${x}.`).join("")}` } };
+  return { scene: s, result: { order: list, text: `Initiative: ${rolled.map((x) => x.text).join("; ")}. ${called(fresh)} ${fresh.length > 1 ? "join" : "joins"} the fight${was.length ? " already going" : ""}: its round and turn stay.${kept.length ? ` ${called(kept)} ${kept.length > 1 ? "are" : "is"} already in the order: not rolled again.` : ""} Order: ${list.map((x) => `${x.name}${x.total !== undefined ? ` ${x.total}` : ""}`).join(", ")}. It is still ${actor}'s turn${s.round ? ` (round ${s.round})` : ""}.${was.length ? " (If the earlier fight had ended and this is a new one, say newFight: true instead: everyone rolls.)" : ""}${regained.map((x) => ` ${x}.`).join("")}` } };
 }

@@ -90,7 +90,7 @@ export const BRIEF: Record<string, { description: string; inputs: Record<string,
     inputs: { who: "Who uses it", feature: "The feature", level: "The slot spent (Font of Inspiration, Wild Resurgence)", toSlot: "Wild Resurgence: a Wild Shape use for a level 1 slot" },
   },
   act: {
-    description: `An action no other tool takes: Dash, Disengage, Help, Ready (with spell: cast now, released later by its own tool), Search, Study, Utilize, Influence, Magic; a trait's Bonus Action or Reaction; a spell no other tool resolves (Misty Step, Dispel Magic). Call it for every such action so the turn's count stays true. ${TURN} ${END} ${more("act")}`,
+    description: `An action no other tool takes: Dash, Disengage, Help, Ready (with spell: cast now, released later by its own tool), Search, Study, Utilize, Influence, Magic; a trait's Bonus Action or Reaction; a spell no other tool resolves (Misty Step, Dispel Magic). Call it for each, so the turn's count stays true. ${TURN} ${END} ${more("act")}`,
     inputs: {
       who: "Who acts", action: "An action named above, or Bonus Action or Reaction (with feature or spell)", bonus: "true: as a Bonus Action (Cunning Action, a Bonus Action spell)", feature: "The trait or uses entry that gives the Bonus Action or Reaction",
       spell: "The spell readied (Ready), or one no other tool resolves, cast now", level: "With spell: its slot level (none: a cantrip, unless the tool knows the spell)", target: "Help: the enemy distracted. Dispel Magic: the creature", ally: "Help: the ally whose next check has Advantage",
@@ -127,8 +127,8 @@ export const BRIEF: Record<string, { description: string; inputs: Record<string,
     },
   },
   initiative: {
-    description: `Roll Initiative for the fight: turn follows the order. In a fight, who names new arrivals: they join it. Never roll Initiative yourself. ${END}`,
-    inputs: { who: "Who rolls (left out: everyone still up)", rolls: "A player's own d20 for their character", surprised: "Surprised creatures" },
+    description: `Roll Initiative for the fight: turn follows the order. In a fight, who names arrivals: they join. Never roll Initiative yourself. ${END}`,
+    inputs: { newFight: "true: that fight is over; a new one", who: "Who rolls (left out: everyone still up)", rolls: "A player's own d20 for their character", surprised: "Surprised creatures" },
   },
   damage: {
     description: `Damage with no attack roll and no save: Magic Missile (source, by, level: the dice are the tool's), a fall, a trap, a stat block's unsaved action or a running spell's damage by name. A save's damage is save's, an attack's is attack's. For a leveled spell the tools don't know, give level with by or nothing is spent. Never apply damage yourself. ${TURN} ${END} ${more("damage")}`,
@@ -143,27 +143,27 @@ export const BRIEF: Record<string, { description: string; inputs: Record<string,
   },
   death_save: {
     description: `A dying creature's death save, at the start of its turn (turn says when one is due). The tool rolls and counts successes and failures. Never roll or count death saves yourself. ${END}`,
-    inputs: { who: "The dying creature", d20: D20, mode: MODE, inspired: INSPIRED, heroic: HEROIC, indomitable: "true: a Fighter rerolls a failure (Indomitable)", strokeOfLuck: LUCK, fate: FATE, fatePenalty: FATE_PENALTY },
+    inputs: { who: "The dying creature", d20: D20, mode: MODE, inspired: INSPIRED, heroic: HEROIC, indomitable: "true: Indomitable rerolls a failure", strokeOfLuck: LUCK, fate: FATE, fatePenalty: FATE_PENALTY },
   },
   heal: {
     description: `Healing or temporary HP: a healing spell or potion by name (spell), a feature by name (source), or dice for anything else. Give by, or nothing of the healer's is spent; for a healing spell the tool doesn't know give level too. Never roll healing yourself. ${TURN} ${END} ${more("heal")}`,
     inputs: {
       targets: "Who is healed", by: "Who casts, uses the feature or gives the potion", spell: 'A healing spell or potion by name: "Cure Wounds", "Potion of Healing"', source: 'A feature: "Second Wind", "Lay on Hands"', level: SLOT,
-      dice: "Dice, only for a healing the tool doesn't know by name", amount: "A fixed amount: Lay on Hands' points", temp: "true: temporary HP", replaceTemp: "true: take the new temporary HP even if fewer", mod: "The spellcasting modifier, only when the sheet has none",
+      dice: "Dice, for a healing the tool doesn't know by name", amount: "A fixed amount: Lay on Hands' points", temp: "true: temporary HP", replaceTemp: "true: take the new temporary HP even if fewer", mod: "The spellcasting modifier, when the sheet has none",
       notSheet: NOT_SHEET, cure: "Lay on Hands: conditions ended, 5 points each", split: "Preserve Life, Mass Heal: each target's share", legendaryAction: LEGENDARY, extraAction: SURGE, free: FREE,
     },
   },
   grapple: {
     description: `Grapple a creature: one of the Attack action's attacks. The tool rolls the target's save against the attacker's DC and applies Grappled. Never roll it yourself. ${TURN} ${END}`,
-    inputs: { attacker: "Who grapples", target: "Who is grabbed", ability: "The target's pick of STR or DEX (left out: its better)", d20: D20, mode: MODE, extraAction: SURGE, flurry: "true: a Flurry of Blows strike", martialArts: "true: a Monk's Bonus Action strike", punch: "Grappler: with the Unarmed Strike that just hit" },
+    inputs: { attacker: "Who grapples", target: "Who is grabbed", ability: "The target's pick: STR or DEX (else its better)", d20: D20, mode: MODE, extraAction: SURGE, flurry: "true: a Flurry of Blows strike", martialArts: "true: a Monk's Bonus Action strike", punch: "Grappler: with the Unarmed Strike that just hit" },
   },
   shove: {
     description: `Shove a creature Prone or 5 ft away: one of the Attack action's attacks. The tool rolls the target's save. Never roll it yourself. ${TURN} ${END}`,
-    inputs: { attacker: "Who shoves", target: "Who is shoved", prone: "true: Prone; false: pushed 5 ft", ability: "The target's pick of STR or DEX (left out: its better)", d20: D20, mode: MODE, extraAction: SURGE, flurry: "true: a Flurry of Blows strike", martialArts: "true: a Monk's Bonus Action strike" },
+    inputs: { attacker: "Who shoves", target: "Who is shoved", prone: "true: Prone; false: pushed 5 ft", ability: "The target's pick: STR or DEX (else its better)", d20: D20, mode: MODE, extraAction: SURGE, flurry: "true: a Flurry of Blows strike", martialArts: "true: a Monk's Bonus Action strike" },
   },
   rest: {
     description: `A Short or Long Rest, never in a fight (fightOver: true ends the turn order first). The tool spends Hit Point Dice, brings back HP, slots and uses, and ends effects it outlasts. Never roll Hit Point Dice yourself. ${END} ${more("rest")}`,
-    inputs: { kind: "short or long", who: "Who rests", spend: "A Short Rest's Hit Point Dice, by creature", recover: "Arcane Recovery's slots", fightOver: "true: the fight is over (no enemy left)" },
+    inputs: { kind: "short or long", who: "Who rests", spend: "A Short Rest's Hit Point Dice, by creature", recover: "Arcane Recovery's slots", fightOver: "true: the fight is over" },
   },
   hide: {
     description: `The Hide action: the tool rolls the DC 15 Stealth check and makes the creature Invisible until it is found or attacks. Never roll it yourself. ${TURN} ${END}`,
@@ -187,7 +187,7 @@ export const BRIEF: Record<string, { description: string; inputs: Record<string,
   },
   inspire: {
     description: `Give a Bardic Inspiration die (the Bard's Bonus Action), or Heroic Inspiration (heroic: true). Later a roll's inspired or heroic spends it: never roll either yourself. ${TURN} ${END}`,
-    inputs: { bard: "The Bard", target: "Who gets it", level: "The Bard's level, only when its sheet has none", heroic: "true: Heroic Inspiration instead (no bard)" },
+    inputs: { bard: "The Bard", target: "Who gets it", level: "The Bard's level, when its sheet has none", heroic: "true: Heroic Inspiration instead (no bard)" },
   },
 };
 

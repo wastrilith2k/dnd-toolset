@@ -39,6 +39,12 @@ export function restEnds(s: Scene, kind: "short" | "long", sleepers: Combatant[]
   for (const l of over) if (s.lasting?.includes(l)) text += ` ${l.name} ends on ${s.combatants.find((c) => c.id === l.on)?.name ?? l.on}.${endLasting(s, (x) => x === l)}`;
   for (const l of s.lasting ?? []) if (l.left !== undefined) l.left -= rest;
   delete s.effects;
-  for (const c of s.combatants) { delete c.reacted; delete c.legendarySpent; delete c.legendaryTurn; delete c.prowess; }
+  // (C27 review) what is timed outside lasting. "Once within the next hour ... the creature can roll the Bardic Inspiration die": gone by either
+  // rest's end. Regeneration switched off "on its next turn" and a half-paid use are a turn's. Not timed, so kept: Heroic Inspiration,
+  // temporary HP at a Short Rest (rest.ts ends them at a Long Rest), a condition given no duration, Hide's Invisible (until found)
+  for (const c of s.combatants) {
+    if (c.inspiration) { text += ` ${c.name}'s Bardic Inspiration die is gone (it lasts an hour).`; delete c.inspiration; }
+    delete c.reacted; delete c.legendarySpent; delete c.legendaryTurn; delete c.prowess; delete c.regenOff; delete c.halves;
+  }
   return text.trim();
 }

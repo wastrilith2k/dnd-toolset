@@ -105,7 +105,7 @@ export interface Combatant {
   /** whose turn its last legendary action followed (one after each other creature's turn) */
   legendaryTurn?: string;
   /** its Recharge abilities by name ("Fire Breath"): min, the lowest d6 that brings it back (Recharge 5-6: 5); spent, used and not yet back */
-  recharge?: { name: string; min: number; spent?: true; /** (C27) the spells this part casts, by name (a Vampire's Charm: ["Charm Person"]): it pays for their casting, with no slot */ casts?: string[]; /** (C27) with casts: it casts them as a Bonus Action */ bonus?: true; /** it replaces one attack of the Attack action (a dragon's Sleep Breath) */ replaces?: true }[];
+  recharge?: { name: string; min: number; spent?: true; /** (C27) the spells this part casts, by name (a Vampire's Charm: ["Charm Person"]): it pays for their casting, with no slot */ casts?: string[]; /** (C27 review) how long those spells last when its stat block says ("the duration is 24 hours": 14400), in rounds */ rounds?: number; /** (C27) with casts: it casts them as a Bonus Action */ bonus?: true; /** it replaces one attack of the Attack action (a dragon's Sleep Breath) */ replaces?: true }[];
   /** Exhaustion's level: -2 per level on its d20 Tests */
   exhaustion?: number;
   /** Sneak Attack's dice ("3d6"), a Rogue's */

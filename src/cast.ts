@@ -13,6 +13,7 @@ import { castSlot } from "./slots.ts";
 import { castQuiet, quietOf } from "./spells-more.ts";
 import { concentrate } from "./spells.ts";
 import { SRD_CONCENTRATION, concentrationOf } from "./srd-conc.ts";
+import { srdLevel } from "./srd-levels.ts";
 import type { Ability, Combatant, Lasting, Scene } from "./types.ts";
 
 /** a casting time: the Magic action, a Bonus Action, a Reaction, or a minute and more (no action of a turn) */
@@ -53,7 +54,9 @@ export function castAs(s: Scene, by: Combatant, name: string, level: number, tim
 export function castPlain(s: Scene, by: Combatant, spell: string, o: { level?: number; time: CastTime; extra?: boolean; free?: boolean; pass?: boolean }, rng: Rng): { error: string } | { name: string; how: string; text: string } {
   // (C25) an SRD concentration spell no table resolves (Fly, Darkness, Wall of Force): its own level, and its concentration recorded below
   const own = Object.hasOwn(SRD_CONCENTRATION, spell.trim().toLowerCase().replace(/’/g, "'")) ? SRD_CONCENTRATION[spell.trim().toLowerCase().replace(/’/g, "'")] : undefined;
-  const def = entry(CASTS, spell), tool = def?.name === "Goodberry" ? undefined : toolOf(by, spell), name = def?.name ?? spell.trim(), level = o.level ?? heldLevel(s, by.id, name) ?? def?.level ?? own ?? 0, time = def?.time ?? o.time;
+  // (C27 review) any other leveled SRD spell (Wish, Plane Shift): its own level too, so it is never cast as a cantrip
+  const srd = own ?? (srdLevel(spell) || undefined);
+  const def = entry(CASTS, spell), tool = def?.name === "Goodberry" ? undefined : toolOf(by, spell), name = def?.name ?? spell.trim(), level = o.level ?? heldLevel(s, by.id, name) ?? def?.level ?? srd ?? 0, time = def?.time ?? o.time;
   const quiet = quietOf(spell); // (C23a) an area with no save as it appears (Stinking Cloud, Spike Growth): cast here, its saves or damage come later
   if (quiet) return castQuiet(s, by, quiet, o, rng);
   // (C26) a spell of two halves that a tool resolves under each half's name ("Enlarge/Reduce": effect's Enlarge and Reduce)
@@ -61,16 +64,16 @@ export function castPlain(s: Scene, by: Combatant, spell: string, o: { level?: n
   if (halves.length) return { error: `${name} is resolved by the ${toolOf(by, halves[0]!)} tool, which casts it (its action and its slot), under the name of the half that is cast: ${halves.map((x) => `"${x}"`).join(" or ")}.` };
   if (tool) return { error: `${name} is resolved by the ${tool} tool, which casts it (its action and its slot): call ${tool}.` };
   if (def && (level < def.level || level > 9)) return { error: `${def.name} takes a level ${def.level} to 9 slot.` };
-  if (own && level < own) return { error: `${name} takes a level ${own} to 9 slot.` };
+  if (srd && level < srd) return { error: `${name} takes a level ${srd}${srd < 9 ? " to 9" : ""} slot.` };
   const readied = !!holding(s, by, name); // a readied spell's release is its Reaction, whatever its casting time
-  const cast = castAs(s, by, name, level, time, rng, { extra: o.extra, free: o.free, lowest: def?.level ?? own, pass: o.pass });
+  const cast = castAs(s, by, name, level, time, rng, { extra: o.extra, free: o.free, lowest: def?.level ?? srd, pass: o.pass });
   if ("error" in cast) return cast;
   // "Some spells and other effects require Concentration to remain active": the earlier one ends as this one is cast. ponytail: the
   // concentration is recorded and no effect on any creature (what Fly or Darkness does is narrated). (C25 review) A readied one's hold is
   // concentration on the held spell, and that ends at its release: the spell's own begins then, here
   let conc = "";
   if (concentrationOf(name, level) !== undefined) { conc = concentrate(s, by, name, true).text; by.concentratingAt = { spell: name, level }; }
-  return { name, how: readied ? HOW.reaction : HOW[time], text: `${cast.text}${conc}${!def && !level && own === undefined ? " (No level given: cast as a cantrip, no slot.)" : ""}${time === "minute" ? " It takes 1 minute to cast (not in a fight)." : ""}` };
+  return { name, how: readied ? HOW.reaction : HOW[time], text: `${cast.text}${conc}${!def && !level && !srd ? " (No level given: cast as a cantrip, no slot.)" : ""}${time === "minute" ? " It takes 1 minute to cast (not in a fight)." : ""}` };
 }
 
 const levelOf = (l: Lasting) => l.level ?? spellLevel(l.name);

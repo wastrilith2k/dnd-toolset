@@ -56,7 +56,7 @@ test("rolled again with no one new, it is refused: no fresh turn for the creatur
   for (const input of [{}, { who: ["Tomas"] }, { who: ["Tomas", "Goblin", "Orc"] }]) {
     const e = err(resolveInitiative(s, input, d(20, 20, 20)));
     assert.match(e, /fight is being tracked \(round 1, Tomas's turn\)/);
-    assert.match(e, /fightOver/);
+    assert.match(e, /newFight: true/); // (review: a fight ends without a rest)
   }
   // a creature already in the order is not rolled again when another joins
   s.combatants.push(gob2());

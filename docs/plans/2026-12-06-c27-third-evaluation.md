@@ -56,3 +56,13 @@ Findings 6 to 9 apart from the two named above (Shapechange's casting, Wholeness
 - The tool definitions stay under 45,000 characters (44,987): `MODE` and `D20` lost a word each to pay for the `initiative` and `rest` lines; the detail is in help (`save`, `initiative`, `economy`).
 - Playtest: the Troll has `also`; three paths and two invariants (initiative never touches a tracked turn or the round; no effect with less time than a rest outlasts it).
 - Guesses: Q201 to Q211 in `docs/completion.md`.
+
+## Review (2026-12-06, of 8f52932)
+
+- A new fight with no rest: `initiative` starts one by itself when the creatures of the tracked order still up are all `player` or all not, and on `newFight: true`; the refusal and the join text name `newFight`. With both sides up and no `newFight`, still no fresh turn. Own test changed: `test/c27-initiative.test.ts` (the refusal now names `newFight`, not `rest` `fightOver`).
+- `SRD_LEVELS`: Prestidigitation 0 (was 9). `scripts/srd-levels.py` now refuses a pairing whose level line names another school than the class spell lists give the spell, or whose name sits under another spell's name (four: Blight, Flaming Sphere, Guards and Wards, Prestidigitation, all in `BY_HAND`), and stops unless the cantrips are exactly its hand-checked 27. All 339 regenerated: only Prestidigitation differed. `test/c27-review.test.ts` also holds every spell of the save tables to `srdLevel`.
+- Rests and timed state outside `lasting` (sweep of `Combatant` and `Scene`): `inspiration` ends (an hour), `regenOff` and `halves` cleared; `reacted`, `prowess`, legendary counts, mastery `effects` were already. Kept, no clock: `heroic`, `tempHp` (a Long Rest ends it), plain conditions, Hide's Invisible, `relentless` (rest.ts resets it), a recharge's `spent` (rest.ts).
+- `act` (Magic, Bonus Action, Reaction, Ready): a leveled SRD spell with no `level` is cast at its own level and spends the slot (Q212: not refused, as `act` does for its other spells).
+- The Vampire's Charm: `rounds: 14400` on the recharge entry. Other stat blocks checked for "the duration is": only the Night Hag's Disguise Self (narration). Other 24-hour and 1-hour stat block effects are `actions` entries whose `rounds` the app maps.
+- Tool definitions 44,993: `newFight` paid for by shorter input lines (rest's fightOver, grapple and shove's ability, heal's mod and dice, inspire's level, death_save's indomitable) and two words of initiative's and act's descriptions.
+- Guesses: Q209 updated, Q212 to Q214.

@@ -31,7 +31,7 @@ export const SRD_LEVELS: Record<string, number> = {
   "mending": 0, "message": 0, "meteor swarm": 9, "mind blank": 8, "mind spike": 2, "minor illusion": 0, "mirage arcane": 7, "mirror image": 2, "mislead": 5,
   "misty step": 2, "modify memory": 5, "moonbeam": 2, "move earth": 6, "nondetection": 3, "pass without trace": 2, "passwall": 5, "phantasmal force": 2,
   "phantasmal killer": 4, "phantom steed": 3, "planar ally": 6, "planar binding": 5, "plane shift": 7, "plant growth": 3, "poison spray": 0, "polymorph": 4,
-  "power word heal": 9, "power word kill": 9, "power word stun": 8, "prayer of healing": 2, "prestidigitation": 9, "prismatic spray": 7, "prismatic wall": 9,
+  "power word heal": 9, "power word kill": 9, "power word stun": 8, "prayer of healing": 2, "prestidigitation": 0, "prismatic spray": 7, "prismatic wall": 9,
   "private sanctum": 4, "produce flame": 0, "programmed illusion": 6, "project image": 7, "protection from energy": 3, "protection from evil and good": 1,
   "protection from poison": 2, "purify food and drink": 1, "raise dead": 5, "ray of enfeeblement": 2, "ray of frost": 0, "ray of sickness": 1, "regenerate": 7,
   "reincarnate": 5, "remove curse": 3, "resilient sphere": 4, "resistance": 0, "resurrection": 7, "reverse gravity": 7, "revivify": 3, "rope trick": 2,

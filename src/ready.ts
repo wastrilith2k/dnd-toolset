@@ -9,6 +9,7 @@ import { MARK_SPELLS } from "./marks.ts";
 import { RESTORES } from "./restore.ts";
 import { beginTurn, find } from "./scene.ts";
 import { castSlot } from "./slots.ts";
+import { srdLevel } from "./srd-levels.ts";
 import { SMITES } from "./smite.ts";
 import { ATTACK_SPELLS, SAVE_SPELLS, saveSpell } from "./spells.ts";
 import { RUNS } from "./spells-more.ts";
@@ -75,7 +76,9 @@ export function dropHeld(s: Scene, by: Combatant, l: Lasting): void {
  * the tables don't know keeps no level (repeat level at release) */
 export function readySpell(s: Scene, c: Combatant, spell: string, asked: number | undefined, free: boolean | undefined, rng: Rng, plain?: { name: string; level: number }): { error: string } | { text: string } {
   // plain: a spell act's own table knows (cast.ts CASTS: Dispel Magic, Dimension Door), held at its level and released by act
-  const k0 = known(c, spell), k = plain && k0.level === undefined && !k0.why ? { ...k0, ...plain } : k0, level = asked ?? k.level ?? 0;
+  // (C27 review) a leveled SRD spell no table knows is held at its own level, never as a cantrip
+  const k00 = known(c, spell), k0 = !plain && k00.level === undefined && !k00.why && srdLevel(spell) ? { ...k00, level: srdLevel(spell) } : k00;
+  const k = plain && k0.level === undefined && !k0.why ? { ...k0, ...plain } : k0, level = asked ?? k.level ?? 0;
   if (k.why) return { error: `${k.name} ${k.why}: only a spell with a casting time of an action can be readied.` };
   if (c.untrained) return { error: `${c.name} wears armor without training: it can't cast spells.` };
   const mute = (s.lasting ?? []).find((l) => l.on === c.id && l.noSpells);

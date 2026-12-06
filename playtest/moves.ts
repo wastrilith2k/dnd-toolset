@@ -423,7 +423,7 @@ export function mover(random: () => number) {
     }
     if (slice(2)) { const who = all.find((c) => c.dying) ?? any(); return { tool: "death_save", input: { who: who.name, ...flag(has(who, "Stroke of Luck") ? 0.4 : 0.02, "strokeOfLuck"), ...fated(0.15) } }; }
     if (slice(1.5)) return { tool: "inspire", input: chance(0.3) ? { target: any().name, heroic: true } : { bard: holding((c) => c.uses?.some((u) => u.name === "Bardic Inspiration")).name, target: any().name, ...maybe(0.15, "level", () => int(1, 20)) } }; // (C22) the level is the sheet's: one that differs is refused
-    if (slice(0.5) || (s.turn?.tracked && !s.order && chance(0.2))) return { tool: "initiative", input: {} }; // (C27) a fight begun by named turns gets its order, its turn kept
+    if (slice(0.5) || (s.turn?.tracked && !s.order && chance(0.2))) return { tool: "initiative", input: flag(0.3, "newFight") }; // (C27) a fight begun by named turns gets its order, its turn kept
     if (slice(2)) {
       const who = targets(), short = chance(0.6);
       return { tool: "rest", input: { kind: short ? "short" : "long", who, ...flag(0.6, "fightOver"), ...(short ? { ...maybe(0.3, "spend", () => [{ who: who[0], count: 1 }]), ...maybe(0.2, "recover", () => [{ who: who[0], levels: [int(1, 3)] }]) } : {}) } };

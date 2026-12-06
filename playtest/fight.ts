@@ -80,7 +80,10 @@ async function play(seed: number, steps: number): Promise<Fight> {
     for (const l of after.lasting ?? []) if (l.name === "Warding Bond" && l.mods?.resist?.includes("all") && hpOf(scene, l.by) > 0 && hpOf(after, l.by) <= 0) problems.push(`Warding Bond on ${l.on} outlived its caster ${l.by}'s drop to 0 HP`);
     for (const l of scene.lasting ?? []) if (l.held && /readied, is released/.test(text) && !(after.lasting ?? []).some((x) => x.held && x.by === l.by) && slotsOf(after, after.combatants.find((c) => c.id === l.by)!) < (had.get(l.by) ?? 0)) problems.push(`${l.by} released ${l.name}, readied, and spent a slot`);
     // C27: Initiative rolled while a turn is tracked never touches that turn or the round
-    if (name === "initiative" && scene.turn?.tracked && (JSON.stringify(after.turn) !== JSON.stringify(scene.turn) || (scene.round !== undefined && after.round !== scene.round))) problems.push("initiative changed the tracked turn or the round of a fight going on");
+    if (name === "initiative" && scene.turn?.tracked && !/^The last fight is over/.test(text) && (JSON.stringify(after.turn) !== JSON.stringify(scene.turn) || (scene.round !== undefined && after.round !== scene.round))) problems.push("initiative changed the tracked turn or the round of a fight going on");
+    // C27 review: a fight restarts by itself only when one side of its order (player or not) has no one standing
+    if (name === "initiative" && scene.turn?.tracked && !move.input.newFight && !after.turn) { const up = (scene.order ?? []).map((id) => scene.combatants.find((c) => c.id === id)).filter((c) => c && c.hp > 0 && !c.dead);
+      if (new Set(up.map((c) => !!c!.player)).size > 1) problems.push("initiative restarted a fight with both sides still standing"); }
     // C27: after a rest no effect is left with less than the rest's length on its clock
     if (name === "rest") for (const l of after.lasting ?? []) if (l.left !== undefined && scene.lasting?.some((x) => x.name === l.name && x.on === l.on && x.left !== undefined && x.left < (move.input.kind === "long" ? 4800 : 600))) problems.push(`${l.name} on ${l.on} outlasted a rest longer than it`);
     for (const k of pathsOf(move, text, JSON.parse(before) as Scene, after)) paths[k] = (paths[k] ?? 0) + 1;

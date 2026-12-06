@@ -303,6 +303,7 @@ const checkInput = z.strictObject({
 });
 
 const initiativeInput = z.strictObject({
+  newFight: z.boolean().optional().describe("true: the fight being tracked is over (its enemies fled or surrendered, a truce broke) and a new one starts. Its turn order ends and everyone rolls; no rest is needed. Never to refresh a turn in a fight still going"),
   who: z.array(who("A creature in the fight")).optional().describe("Who rolls (everyone in the scene still up when left out)"),
   rolls: z.array(z.strictObject({ who: who("A player's character"), d20: d20("Initiative") })).optional(),
   surprised: z.array(who("A surprised creature")).optional().describe("Creatures taken by surprise: Disadvantage on their Initiative"),
@@ -526,7 +527,7 @@ const REGAIN =
   "The tool checks and spends what it costs; never edit uses, slots or points yourself. An {error} changed nothing.";
 
 const INITIATIVE =
-  "In a fight already going (a turn is tracked) it adds to the order and never restarts it: the creatures named that are not in the order roll and join it by their totals, the round and the turn in progress stay, and those already in it are not rolled again; with no one new it is refused. A fight ends with rest's fightOver: true, and the next call then rolls a new one. " +
+  "In a fight already going (a turn is tracked) it adds to the order and never restarts it: the creatures named that are not in the order roll and join it by their totals, the round and the turn in progress stay, and those already in it are not rolled again; with no one new it is refused. A fight ends, and the next is rolled with everyone, round 1: by itself once the creatures of its order still up are all player characters or all not (scenes with a player marker), with newFight: true on your word (the enemies fled or surrendered), or with rest's fightOver: true. No rest is needed between fights. " +
   "Roll Initiative for the fight: each creature's DEX check (Invisible: Advantage, Incapacitated: Disadvantage). The order becomes the " +
   "scene's, and the turn tool with no actor follows it. What a trait returns on rolling Initiative is the tool's (Superior Inspiration, Perfect Focus, Evergreen Wild Shape). Never roll Initiative yourself. An {error} changed nothing.";
 

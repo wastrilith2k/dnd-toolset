@@ -205,6 +205,8 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   if (stray && "error" in stray) return stray;
   const fixed = fixSave(scene, stray ? { ...given, ...stray } : given);
   if ("error" in fixed) return fixed;
+  // (C27 review) "The vampire casts Charm Person ... and the duration is 24 hours": the Recharge part's own duration for the spell it casts
+  const longer = holder?.recharge?.find((r) => r.rounds && r.casts?.some((x) => x.trim().toLowerCase() === given.source?.trim().toLowerCase()));
   const request = fixed.request;
   const s = structuredClone(scene), ons: Combatant[] = [], covers = new Map<string, Cover>(), faces = new Map<string, number[]>();
   const named = badCondition(request.conditions) ?? badDamageType(request.damage?.map((p) => p.type));
@@ -218,7 +220,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   const cast: ReturnType<typeof castSave> = !fixed.own ? castSave(s, asked) : asked.ability ? { input: asked as SaveInput & { ability: Ability }, text: "" }
     : { error: `${asked.source} is ${asked.by}'s own action (its Recharge part), not the spell: give its save's ability, DC and what a failure does as its stat block has them, or put it in the creature's actions.` };
   if ("error" in cast) return cast;
-  const { def } = cast, input = { ...cast.input, dc: request.dc, ...(fixed.plus || fixed.max ? { damage: boosted(cast.input.damage, fixed) } : {}) };
+  const { def } = cast, input = { ...cast.input, ...(longer && cast.input.rounds ? { rounds: longer.rounds } : {}), dc: request.dc, ...(fixed.plus || fixed.max ? { damage: boosted(cast.input.damage, fixed) } : {}) };
   // Flaming Sphere moved and rammed again: a later call of the spell its caster already concentrates on takes the Bonus Action
   const caster = asked.by ? find(scene, asked.by) : undefined;
   // (C20 review) off its caster's turn a running spell with a save on other turns (Moonbeam, Flaming Sphere: enters) spends nothing
