@@ -1,4 +1,4 @@
-// Ability checks and Initiative (2024). A check's bonus is its skill's (proficient: Combatant.skills) or its ability's (checks); Poisoned and
+// Ability checks and Initiative (2024). A check's bonus is its skill's (proficient: Combatant.skills) or its ability's (checks, plus Jack of All Trades for a skill it lacks: C28); Poisoned and
 // Frightened give Disadvantage, Exhaustion -2 per level, effects their Advantage (Rage, Enlarge: STR) and dice (Guidance), Reliable Talent
 // floors a proficient skill's d20 at 10. Initiative is a DEX check: Invisible gives Advantage, Incapacitated Disadvantage. Ported from
 // obvious_mimic_runner src/play/conditions.ts' checkSources and initiativeSources and rollmods.ts' checkMods. Rules paraphrased from the System
@@ -9,6 +9,7 @@ import { SKILL_ABILITY } from "./names.ts";
 import { cantAct, exhaustion, fold, has, inPlay, ownRow, title } from "./conditions.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { takeAction } from "./economy.ts";
+import { owns } from "./owns.ts";
 import { spendUse, usesOf } from "./uses.ts";
 import { bearing, endLasting, d20Dis } from "./lasting.ts";
 import { find, names, notPlayer } from "./scene.ts";
@@ -32,9 +33,12 @@ export interface CheckResult { who: string; ability: Ability; skill?: string; d2
 export function checkRoll(s: Scene, c: Combatant, ability: Ability, skill: string | undefined, mode: Asked | undefined, extra: { adv: string[]; dis: string[] } = { adv: [], dis: [] }) {
   const key = skill && Object.keys(c.skills ?? {}).find((k) => k.trim().toLowerCase() === skill.trim().toLowerCase());
   // a proficient skill with another ability than its own (Primal Knowledge's Strength (Stealth), a GM's Intelligence (Athletics)): the skill's
-  // proficiency part (its bonus less its own ability's check bonus: Expertise stays in, Jack of All Trades cancels out) on the ability asked for
+  // proficiency part (its bonus less its own ability's modifier: Expertise stays in) on the ability asked for
   const own = key ? ownRow(SKILL_ABILITY, key.trim().toLowerCase()) : undefined, moved = !!own && own !== ability;
-  const bonus = key ? (moved ? c.skills![key]! - (c.checks?.[own!] ?? 0) + (c.checks?.[ability] ?? 0) : c.skills![key]!) : c.checks?.[ability], adv = [...extra.adv], dis = [...extra.dis];
+  // (C28) Jack of All Trades: "half your Proficiency Bonus (round down) to any ability check you make that uses a skill proficiency you lack"
+  // (checks is the plain modifier: not Initiative, which uses no skill)
+  const jack = skill && !key && c.prof && owns(c, "Jack of All Trades") ? Math.floor(c.prof / 2) : 0;
+  const bonus = key ? (moved ? c.skills![key]! - (c.checks?.[own!] ?? 0) + (c.checks?.[ability] ?? 0) : c.skills![key]!) : c.checks?.[ability] === undefined && !jack ? undefined : (c.checks?.[ability] ?? 0) + jack, adv = [...extra.adv], dis = [...extra.dis];
   for (const k of ["poisoned", "frightened"]) if (has(c.conditions, k)) dis.push(`${title(k)}: Disadvantage`);
   if (ability === "str" && skill?.trim().toLowerCase() === "athletics" && has(c.traits, "remarkable athlete")) adv.push("Remarkable Athlete: Advantage");
   dis.push(...d20Dis(s, c));
@@ -45,8 +49,8 @@ export function checkRoll(s: Scene, c: Combatant, ability: Ability, skill: strin
   if (s.marks?.some((m) => m.on === c.id && m.ability === ability)) dis.push("Hex: Disadvantage");
   const dice = fx.filter((l) => l.mods?.check && (!l.mods.check.skill || (!!skill && l.mods.check.skill.toLowerCase() === skill.trim().toLowerCase())));
   const m = fold(adv, dis, mode), exh = exhaustion(c), reliable = !!key && has(c.traits, "reliable talent");
-  const note = [m.note, ...dice.map((l) => `${l.name} ${l.mods!.check!.dice}`), exh && `Exhaustion ${exh}: -${2 * exh}`, reliable && "Reliable Talent: at least 10",
-    bonus === undefined && `no ${skill ? `${skill} or ` : ""}${ability.toUpperCase()} check bonus in the scene: +0`].filter(Boolean).join("; ");
+  const note = [m.note, jack && `Jack of All Trades +${jack}`, ...dice.map((l) => `${l.name} ${l.mods!.check!.dice}`), exh && `Exhaustion ${exh}: -${2 * exh}`, reliable && "Reliable Talent: at least 10",
+    (bonus === undefined || (jack && c.checks?.[ability] === undefined)) && `no ${skill ? `${skill} or ` : ""}${ability.toUpperCase()} check bonus in the scene: +0`].filter(Boolean).join("; ");
   return { m, note, expr: `1d20${reliable ? "min10" : ""}${sgn((bonus ?? 0) - 2 * exh)}${dice.map((l) => l.mods!.check!.dice).join("")}${suffix(m.mode)}` };
 }
 

@@ -9,7 +9,7 @@ import type { Scene } from "./types.ts";
 export const TRAITS = [
   // (C25) the class and species features a tool runs by name, held by the trait when no uses entry or class level says so (owns.ts)
   "Action Surge", "Adrenaline Rush", "Aura of Protection", "Bardic Inspiration", "Breath Weapon", "Channel Divinity", "Dark One's Blessing", "Divine Spark", "Hurl Through Hell", "Intimidating Presence",
-  "Lay on Hands", "Rage", "Reckless Attack", "Second Wind", "Stunning Strike", "Turn Undead", "Wholeness of Body",
+  "Lay on Hands", "Rage", "Reckless Attack", "Second Wind", "Stunning Strike", "Turn Undead", "Wholeness of Body", "Jack of All Trades",
   // (C23b)
   "Abjure Foes", "Aura of Courage", "Aura of Devotion", "Blessed Healer", "Boon of the Night Spirit", "Divine Intervention", "Divine Strike", "Escape the Horde", "Fast Hands", "Fiendish Vigor", "Fire's Burn", "Frenzy",
   "Frost's Chill", "Gift of the Protectors", "Gnomish Cunning", "Heroic Warrior", "Hill's Tumble", "Holy Nimbus", "Improved Blessed Strikes", "Improved Elemental Fury", "Land's Aid", "Large Form", "Lifedrinker",

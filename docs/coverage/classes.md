@@ -36,7 +36,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Rule | SRD line | Status | How |
 |---|---|---|---|
 | Bardic Inspiration | 5274 | `tool` | `inspire` (die by Bard level, a use, the Bonus Action); `inspired` on a failed roll adds it [run] |
-| Expertise, Jack of All Trades | 5854 | `app` | the sheet's `skills` and `checks` |
+| Expertise, Jack of All Trades | 5854 | `tool` | Expertise: the sheet's `skills`. (C28) Jack of All Trades: `check` adds half `prof` to a check with a skill the creature lacks (the trait, or Bard level 2); `checks` is the plain modifier, so DCs, Initiative and the counts built on it (Bardic Inspiration's uses) leave it out [run] |
 | Font of Inspiration: uses back on a Short Rest | 5887 | `tool` | `uses` entry with `back: "short"` |
 | Font of Inspiration: a spell slot for a use | 5887 | `tool` | `regain` `Font of Inspiration` with `level` [run] (C26) its by the trait, a `uses` entry or Bard level 5 |
 | Countercharm (reaction: reroll a failed save against Charmed or Frightened with Advantage) | 5894 | `tool` | `save` `countercharm` (the Bard) with `conditions` naming Charmed or Frightened: the first failure is rerolled with Advantage, one a call [run] |

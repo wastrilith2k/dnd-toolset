@@ -18,7 +18,7 @@ const cap = (x: string) => x[0]!.toUpperCase() + x.slice(1);
 export const GRANTS: Record<string, [cls: string, level: number][]> = {
   "action surge": [["fighter", 2]], "second wind": [["fighter", 1]],
   "rage": [["barbarian", 1]], "reckless attack": [["barbarian", 2]], "intimidating presence": [["barbarian", 14]],
-  "bardic inspiration": [["bard", 1]],
+  "bardic inspiration": [["bard", 1]], "jack of all trades": [["bard", 2]],
   "channel divinity": [["cleric", 2], ["paladin", 3]], "turn undead": [["cleric", 2]], "divine spark": [["cleric", 2]],
   "lay on hands": [["paladin", 1]], "aura of protection": [["paladin", 6]],
   "stunning strike": [["monk", 5]], "wholeness of body": [["monk", 6]],

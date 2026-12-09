@@ -87,7 +87,9 @@ export interface Combatant {
   /** the skills it's proficient in, by name, any case, with their check bonus (Expertise included): "Athletics": 5. Any other skill rolls its
    * ability's check (checks) */
   skills?: Record<string, number>;
-  /** ability check bonuses (the ability modifier, Jack of All Trades included) */
+  /** the six ability modifiers, plain (C28: Jack of All Trades not included; the check tool adds it). Read as such by more than checks: a
+   * spellcasting modifier without spellMod (sheet.ts), Initiative's DEX, Aura of Protection's CHA, Bardic Inspiration's uses, Mage Armor's DEX,
+   * a Hit Point Die's CON, and the DCs built on one (an Unarmed Strike's, a thrown flask's) */
   checks?: Partial<Record<Ability, number>>;
   /** its Initiative bonus, when it isn't checks.dex (Alert) */
   initiative?: number;
