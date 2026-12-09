@@ -7,6 +7,7 @@ import { cantAct, has, title } from "./conditions.ts";
 import { takeBonus } from "./economy.ts";
 import { resolveEffect } from "./lasting.ts";
 import { beginTurn, find, names } from "./scene.ts";
+import { classLevel } from "./sheet.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
 export type FocusUse = "flurry" | "patient_defense" | "step_of_the_wind" | "quivering_palm";
@@ -61,8 +62,9 @@ export function resolveFocus(scene: Scene, input: FocusInput, rng: Rng = Math.ra
   const pays = input.use === "flurry" || !!input.spend, paid = pays ? spendFocus(c, name) : { text: "" };
   if ("error" in paid) return paid;
   let text = "";
+  const monk = classLevel(c, "monk") ?? 0; // (C28) its Monk level (Heightened Focus at 10), not its character level
   if (input.use === "flurry") {
-    const strikes = (c.level ?? 0) >= 10 ? 3 : 2;
+    const strikes = monk >= 10 ? 3 : 2;
     s.turn.flurry = strikes;
     text = `${name}: ${c.name} makes ${strikes} Unarmed Strikes (attack with flurry: true).`;
   } else if (input.use === "patient_defense") {
@@ -74,8 +76,8 @@ export function resolveFocus(scene: Scene, input: FocusInput, rng: Rng = Math.ra
       s = dodge.scene;
       c = find(s, c.id)!;
       text += ` ${dodge.result.text}`;
-      if ((c.level ?? 0) >= 10) { // Heightened Focus: temporary HP of two Martial Arts dice (they don't stack: the higher stays)
-        const r = roll(`2d${c.level! >= 17 ? 12 : c.level! >= 11 ? 10 : 8}`, rng);
+      if (monk >= 10) { // Heightened Focus: temporary HP of two Martial Arts dice (they don't stack: the higher stays)
+        const r = roll(`2d${monk >= 17 ? 12 : monk >= 11 ? 10 : 8}`, rng);
         c.tempHp = Math.max(c.tempHp ?? 0, r.total);
         text += ` Heightened Focus: ${r.text}; ${c.name} has ${c.tempHp} temporary HP.`;
       }

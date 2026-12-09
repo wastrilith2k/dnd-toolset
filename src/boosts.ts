@@ -6,13 +6,14 @@ import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { inspirationDie } from "./inspiration.ts";
 import { find, names } from "./scene.ts";
+import { classLevel } from "./sheet.ts";
 import { spendUse, usesOf } from "./uses.ts";
 import type { Combatant, Scene } from "./types.ts";
 
 export type Boost = "tacticalMind" | "peerless" | "darkLuck";
 const BOOSTS: Record<Boost, { name: string; use: string; die: (c: Combatant) => string; /** spent only when it turns the failure */ keep?: true }> = {
   tacticalMind: { name: "Tactical Mind", use: "Second Wind", die: () => "1d10", keep: true },
-  peerless: { name: "Peerless Skill", use: "Bardic Inspiration", die: (c) => inspirationDie(c.level ?? 1), keep: true },
+  peerless: { name: "Peerless Skill", use: "Bardic Inspiration", die: (c) => inspirationDie(classLevel(c, "bard") ?? 1), keep: true }, // (C28) the Bard level's die
   darkLuck: { name: "Dark One's Own Luck", use: "Dark One's Own Luck", die: () => "1d10" },
 };
 const left = (c: Combatant, use: string) => { const u = usesOf(c, use); return !u || u.left > 0; };
@@ -55,7 +56,7 @@ export function cutter(s: Scene, name: string, target: Combatant): Combatant | {
 
 /** bard's Cutting Words die rolled, its Reaction and a use spent (mutates s and bard). ponytail: that it sees the creature within 60 ft is the app's */
 export function cut(s: Scene, bard: Combatant, rng: Rng): { off: number; text: string } {
-  const r = roll(inspirationDie(bard.level ?? 1), rng);
+  const r = roll(inspirationDie(classLevel(bard, "bard") ?? 1), rng); // (C28) the Bard level's die
   if (s.turn?.tracked) bard.reacted = true;
   const spent = spendUse(bard, "Bardic Inspiration");
   return { off: r.total, text: `; ${bard.name}'s Cutting Words -${r.text}${"text" in spent && spent.text ? ` (${spent.text.trim().replace(/\.$/, "")})` : ""}` };

@@ -7,6 +7,7 @@ import { takeMagic } from "./economy.ts";
 import type { HealInput, HealResult } from "./heal.ts";
 import { bearing, endLasting } from "./lasting.ts";
 import { find, names } from "./scene.ts";
+import { classLevel } from "./sheet.ts";
 import { spendUse } from "./uses.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
@@ -14,12 +15,13 @@ import type { Combatant, Outcome, Scene } from "./types.ts";
 export function preserveLife(scene: Scene, input: HealInput): Outcome<HealResult> {
   const s = structuredClone(scene), by = input.by ? find(s, input.by) : undefined, split = input.split ?? [];
   if (!by) return { error: input.by ? `No combatant "${input.by}". In the scene: ${names(s)}.` : "Preserve Life names the Cleric (by)." };
-  if (!has(by.traits, "preserve life") || !by.level) return { error: `${by.name} needs the Preserve Life trait and its level in the scene.` };
+  const cleric = classLevel(by, "cleric"); // (C28) its Cleric level, not its character level
+  if (!has(by.traits, "preserve life") || !cleric) return { error: `${by.name} needs the Preserve Life trait and its ${by.levels ? "cleric entry in levels" : "level"} in the scene.` };
   const stuck = cantAct(by);
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
   if (split.length !== input.targets.length || !split.length) return { error: "Preserve Life shares Hit Points: give split, one number for each target, in order." };
-  const pool = 5 * by.level, sum = split.reduce((n, x) => n + x, 0);
-  if (sum > pool) return { error: `Preserve Life shares ${pool} HP (5 x level ${by.level}), not ${sum}.` };
+  const pool = 5 * cleric, sum = split.reduce((n, x) => n + x, 0);
+  if (sum > pool) return { error: `Preserve Life shares ${pool} HP (5 x Cleric level ${cleric}), not ${sum}.` };
   const ons: Combatant[] = [];
   for (const t of input.targets) {
     const on = find(s, t);

@@ -14,6 +14,7 @@ import type { Rng } from "./dice.ts";
 import { cantAct, has } from "./conditions.ts";
 import { entry, release, reveal } from "./lasting.ts";
 import { find, land, retaliate, drain } from "./scene.ts";
+import { classLevel } from "./sheet.ts";
 import { castSlot } from "./slots.ts";
 import { spendUse, usesOf } from "./uses.ts";
 import { ATTACK_SPELLS, hitRider } from "./spells.ts";
@@ -104,10 +105,11 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
       if (typeof dc === "object") return dc;
     }
     if (!has(on.traits, "deflect attacks")) return { error: `${on.name} has no Deflect Attacks (the trait).` };
-    if (on.level === undefined || on.checks?.dex === undefined) return { error: `Deflect Attacks adds ${on.name}'s Monk level and DEX modifier: it has no ${on.level === undefined ? "level" : "DEX (checks.dex)"} in the scene.` };
+    const monk = classLevel(on, "monk"); // (C28) its Monk level, not its character level
+    if (monk === undefined || on.checks?.dex === undefined) return { error: `Deflect Attacks adds ${on.name}'s Monk level and DEX modifier: it has no ${monk === undefined ? (on.levels ? "monk entry in levels" : "level") : "DEX (checks.dex)"} in the scene.` };
     // the attack qualifies when its damage includes Bludgeoning, Piercing or Slashing (any type from level 13: Deflect Energy); the cut is off its total
-    if (on.level < 13 && !p.parts.some((x) => ["bludgeoning", "piercing", "slashing"].includes(x.type.trim().toLowerCase()))) return { error: `Deflect Attacks needs an attack whose damage includes Bludgeoning, Piercing or Slashing (any damage from level 13): this one's is ${p.parts.map((x) => x.type).join(", ")}.` };
-    const d = roll("1d10", rng), cut = d.total + on.checks.dex + on.level;
+    if (monk < 13 && !p.parts.some((x) => ["bludgeoning", "piercing", "slashing"].includes(x.type.trim().toLowerCase()))) return { error: `Deflect Attacks needs an attack whose damage includes Bludgeoning, Piercing or Slashing (any damage from level 13): this one's is ${p.parts.map((x) => x.type).join(", ")}.` };
+    const d = roll("1d10", rng), cut = d.total + on.checks.dex + monk;
     let left = cut;
     parts = p.parts.map((x) => {
       const took = Math.min(left, x.amount);
@@ -115,11 +117,11 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
       return { ...x, amount: x.amount - took };
     });
     const none = parts.every((x) => x.amount === 0);
-    deflected = `Deflect Attacks: ${d.text} + DEX ${on.checks.dex} + level ${on.level} = ${cut} off${none ? `: no damage gets through${to ? "" : " (the Monk may spend 1 Focus Point to redirect it at another creature: react's redirect, asked with the reaction)"}` : ""}. `;
+    deflected = `Deflect Attacks: ${d.text} + DEX ${on.checks.dex} + level ${monk} = ${cut} off${none ? `: no damage gets through${to ? "" : " (the Monk may spend 1 Focus Point to redirect it at another creature: react's redirect, asked with the reaction)"}` : ""}. `;
     if (to && !none) sent = ` The damage isn't reduced to 0: no redirect, and no Focus Point spent.`;
     else if (to) {
       const paid = on.focus ? spendFocus(on, "redirect") : { text: "(No Focus Points in the scene: the app spends the point.)" }, dc = ownDc(on, "wis", "Deflect Attacks") as number;
-      const t = saveThrow(s, to, "dex", dc, rng) as Thrown, die = on.level >= 17 ? 12 : on.level >= 11 ? 10 : on.level >= 5 ? 8 : 6, type = p.parts[0]?.type ?? "bludgeoning";
+      const t = saveThrow(s, to, "dex", dc, rng) as Thrown, die = monk >= 17 ? 12 : monk >= 11 ? 10 : monk >= 5 ? 8 : 6, type = p.parts[0]?.type ?? "bludgeoning";
       sent = ` Redirected at ${to.name}: ${t.text}.`;
       if (!t.saved) {
         const r = rollPart(`2d${die}${on.checks.dex < 0 ? on.checks.dex : `+${on.checks.dex}`}`, rng), hit = land(s, to, [{ amount: Math.max(0, r.total), type }], rng, { by: on });

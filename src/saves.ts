@@ -6,6 +6,7 @@
 import { d20Expr, d20s, playerFaces, roll, rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import type { NotSheet } from "./sheet.ts";
+import { classLevel } from "./sheet.ts";
 import { COVER, cantAct, exhaustion, fold, has, inPlay, title } from "./conditions.ts";
 import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollDice, endLasting, weakened } from "./lasting.ts";
@@ -111,10 +112,11 @@ export function saveThrow(s: Scene, on: Combatant, ability: Ability, dc: number,
     };
     // Indomitable: the failed save rerolled with its Fighter level added, and the new roll stands
     // ponytail: the tool rolls the new d20, even for a player who rolled their own
-    if (!saved && o.indomitable && !o.moot && (on.indomitable ?? 0) > 0 && on.level) {
+    const fighter = classLevel(on, "fighter"); // (C28) its Fighter level, not its character level
+    if (!saved && o.indomitable && !o.moot && (on.indomitable ?? 0) > 0 && fighter) {
       spendCounter(on, "indomitable");
-      const again = reroll(on.level);
-      r = { ...again, text: `${r.text}; Indomitable (+${on.level}, ${on.indomitable} left): ${again.text}` };
+      const again = reroll(fighter);
+      r = { ...again, text: `${r.text}; Indomitable (+${fighter}, ${on.indomitable} left): ${again.text}` };
     }
     else if (!saved && o.indomitable && !o.moot) r = { ...r, text: `${r.text}; Indomitable: no use left, no reroll` }; // (C21) said, not passed over
   }
@@ -254,7 +256,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
     const on = pick(x, "Indomitable");
     if ("error" in on) return on;
     if (on.indomitable === undefined) return { error: `${on.name} has no Indomitable (indomitable, its uses, in the scene): leave it out of indomitable.` };
-    if (!on.level) return { error: `Indomitable adds ${on.name}'s Fighter level to the new roll: it has no level in the scene.` };
+    if (!classLevel(on, "fighter")) return { error: `Indomitable adds ${on.name}'s Fighter level to the new roll: it has no ${on.levels ? "fighter entry in levels" : "level"} in the scene.` };
   }
   const keepers: Combatant[] = [];
   for (const x of input.keepLegendary ?? []) { const on = pick(x, "keepLegendary"); if ("error" in on) return on; keepers.push(on); }

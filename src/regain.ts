@@ -8,6 +8,7 @@ import { bearing } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import { once as onceUse } from "./freecast.ts";
 import { lacks } from "./owns.ts";
+import { classLevel } from "./sheet.ts";
 import { usesOf } from "./uses.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
@@ -95,11 +96,12 @@ export function resolveRegain(scene: Scene, input: RegainInput, rng: Rng = Math.
     const paid = once();
     return "error" in paid ? paid : done(`every use of Rage back (${got.text});${paid.text}`);
   }
-  if (!c.focus || !c.level) return { error: `Uncanny Metabolism needs ${c.name}'s Focus Points (focus) and level.` };
+  const monk = classLevel(c, "monk"); // (C28) its Monk level, not its character level
+  if (!c.focus || !monk) return { error: `Uncanny Metabolism needs ${c.name}'s Focus Points (focus) and ${c.levels ? "monk entry in levels" : "level"}.` };
   const paid = once();
   if ("error" in paid) return paid;
   c.focus.left = c.focus.max;
-  const r = roll(martial(c.level), rng), barred = bearing(s, c).find((l) => l.noHeal), was = c.hp;
-  if (!barred && c.hp > 0) c.hp = Math.min(c.maxHp, c.hp + c.level + r.total);
-  return done(`Focus Points ${c.focus.left}/${c.focus.max}; ${r.text} + ${c.level}: ${barred ? `no HP regained (${barred.name})` : `${c.hp - was} HP regained, ${c.hp}/${c.maxHp}`};${paid.text}`);
+  const r = roll(martial(monk), rng), barred = bearing(s, c).find((l) => l.noHeal), was = c.hp;
+  if (!barred && c.hp > 0) c.hp = Math.min(c.maxHp, c.hp + monk + r.total);
+  return done(`Focus Points ${c.focus.left}/${c.focus.max}; ${r.text} + ${monk}: ${barred ? `no HP regained (${barred.name})` : `${c.hp - was} HP regained, ${c.hp}/${c.maxHp}`};${paid.text}`);
 }

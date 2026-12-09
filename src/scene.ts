@@ -11,6 +11,7 @@ import { has } from "./conditions.ts";
 import { pierces } from "./boons.ts";
 import { rally } from "./capstones.ts";
 import { resolvePending } from "./pending.ts";
+import { classLevel } from "./sheet.ts";
 import { bonded } from "./wards.ts";
 import { afterHurt } from "./forms.ts";
 import { touchParts } from "./actions.ts";
@@ -88,14 +89,15 @@ export function land(s: Scene, on: Combatant, parts: { amount: number; type: str
     if (t.saved) { on.hp = 1; dropped = false; }
   }
   // Relentless Rage: a raging creature dropped to 0 (not killed outright) makes a CON save, DC 10 and 5 more for each use since its last rest,
-  // and stays up at twice its level. ponytail: its level is the character's (a multiclass Barbarian's is lower)
+  // and stays up at twice its Barbarian level (C28: classLevel, not the character's)
   const outright = !!on.deathSaves && lost - before >= on.maxHp, raging = bearing(s, on).some((l) => l.name === "Rage") // not while it lapses (Incapacitated)
     || !!s.lasting?.some((l) => l.on === on.id && l.name === "Rage" && l.lapse === "out"); // Persistent Rage lapses at 0 HP itself: it was running when the blow landed
-  if (dropped && !outright && raging && on.level && has(on.traits, "relentless rage")) {
+  const barb = classLevel(on, "barbarian");
+  if (dropped && !outright && raging && barb && has(on.traits, "relentless rage")) {
     const dc = 10 + 5 * (on.relentless ?? 0), t = saveThrow(s, on, "con", dc, rng) as Thrown;
     on.relentless = (on.relentless ?? 0) + 1;
-    fort += ` Relentless Rage: ${t.text}${t.saved ? `, ${on.name} stays up at ${Math.min(on.maxHp, 2 * on.level)} HP` : ""}.`;
-    if (t.saved) { on.hp = Math.min(on.maxHp, 2 * on.level); dropped = false; }
+    fort += ` Relentless Rage: ${t.text}${t.saved ? `, ${on.name} stays up at ${Math.min(on.maxHp, 2 * barb)} HP` : ""}.`;
+    if (t.saved) { on.hp = Math.min(on.maxHp, 2 * barb); dropped = false; }
   }
   // (C23b) Relentless Endurance: "reduced to 0 Hit Points but not killed outright, you can drop to 1 Hit Point instead. Once you use this
   // trait, you can't do so again until you finish a Long Rest". ponytail: always taken at the first drop; a decline input if a player wants to save it

@@ -2,6 +2,7 @@
 // reaction isn't lost because nobody asked. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { cantAct, has } from "./conditions.ts";
+import { classLevel } from "./sheet.ts";
 import { usesOf } from "./uses.ts";
 import type { Combatant, Scene } from "./types.ts";
 
@@ -16,7 +17,8 @@ export function reactionsOf(s: Scene, on: Combatant, hit: { melee: boolean; type
   const out: string[] = [];
   if (has(on.traits, "uncanny dodge")) out.push("Uncanny Dodge");
   const blunt = hit.types.some((t) => ["bludgeoning", "piercing", "slashing"].includes(t.trim().toLowerCase()));
-  if (has(on.traits, "deflect attacks") && on.level !== undefined && on.checks?.dex !== undefined && (on.level >= 13 || blunt)) out.push("Deflect Attacks");
+  const monk = classLevel(on, "monk"); // (C28) its Monk level (Deflect Energy at 13)
+  if (has(on.traits, "deflect attacks") && monk !== undefined && on.checks?.dex !== undefined && (monk >= 13 || blunt)) out.push("Deflect Attacks");
   if (has(on.traits, "parry") && hit.melee) out.push("Parry");
   if (has(on.traits, "stone's endurance") && on.checks?.con !== undefined && left("Stone's Endurance")) out.push("Stone's Endurance");
   if (has(on.traits, "superior hunter's defense") && left("Superior Hunter's Defense")) out.push("Superior Hunter's Defense");

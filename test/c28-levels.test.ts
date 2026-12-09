@@ -6,7 +6,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { faces } from "./helpers.ts";
-import { fight, play, set } from "./features-helpers.ts";
+import { c, fight, mine, play, set } from "./features-helpers.ts";
+import { brutalDice } from "../src/brutal.ts";
+import { resolveFocus } from "../src/focus.ts";
+import { reactionsOf } from "../src/reactions.ts";
+import { classLevel } from "../src/sheet.ts";
 import type { Combatant } from "../src/types.ts";
 
 const ok = (out: Record<string, unknown>) => { assert.equal(out.error, undefined, String(out.error)); return out; };
@@ -25,4 +29,26 @@ test("Jack of All Trades adds half prof to a skill check without proficiency: no
   assert.equal(ok(await not.call("check", { who: "Tomas", ability: "str", skill: "Athletics" })).total, 13, "no Bard level, no trait");
   const trait = play(set(fight(), "pc", { traits: ["Jack of All Trades"], prof: 3 }), faces([10, 20]));
   assert.equal(ok(await trait.call("check", { who: "Tomas", ability: "str", skill: "Athletics" })).total, 14, "the trait: half of 3, rounded down");
+});
+
+// Indomitable "with a bonus equal to your Fighter level"; Deflect Attacks "1d10 plus your Dexterity modifier and Monk level", any damage
+// type from Monk 13 (Deflect Energy); Flurry of Blows' three strikes at Monk 10 (Heightened Focus); Brutal Strike's 2d10 at Barbarian 17
+test("classLevel: a sheet with levels reads its class's entry, none in that class is no level; a sheet without levels, its level", () => {
+  const multi = { id: "x", name: "X", ac: 10, hp: 1, maxHp: 1, level: 12, levels: { Fighter: 9, wizard: 3 } } as Combatant;
+  assert.deepEqual([classLevel(multi, "fighter"), classLevel(multi, "wizard"), classLevel(multi, "monk")], [9, 3, undefined]);
+  assert.equal(classLevel({ ...multi, levels: undefined }, "monk"), 12, "a single-class sheet lists only level");
+  assert.equal(brutalDice({ ...multi, level: 17, levels: { barbarian: 9, fighter: 8 } }), "1d10");
+  assert.equal(brutalDice({ ...multi, level: 17, levels: undefined }), "2d10");
+});
+
+test("a multiclass sheet: Indomitable adds the Fighter level, Flurry of Blows counts the Monk level, Deflect Energy needs Monk 13", async () => {
+  const p = play(set(fight(), "pc", { level: 12, levels: { fighter: 9, wizard: 3 }, indomitable: 1 }), faces([5, 20], [5, 20]));
+  const out = ok(await p.call("save", { targets: ["Tomas"], ability: "wis", dc: 20, indomitable: ["Tomas"] }));
+  assert.match(String(out.text), /Indomitable \(\+9, 0 left\)/);
+  const monk = mine(set(fight(), "pc", { level: 10, levels: { monk: 9, fighter: 1 }, focus: { left: 2, max: 9 } }));
+  const flurry = resolveFocus(monk, { who: "pc", use: "flurry" });
+  assert.ok("scene" in flurry, "error" in flurry ? flurry.error : "");
+  assert.equal(flurry.scene.turn!.flurry, 2, "Monk 9: two strikes, whatever the character level");
+  const deflect = (levels: Record<string, number>) => reactionsOf(fight(), { ...c(fight(), "pc"), level: 13, levels, traits: ["Deflect Attacks"] }, { melee: true, types: ["fire"] });
+  assert.deepEqual([deflect({ monk: 5, fighter: 8 }), deflect({ monk: 13 })], [[], ["Deflect Attacks"]]);
 });

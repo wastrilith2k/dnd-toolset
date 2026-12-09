@@ -3,6 +3,7 @@
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { has } from "./conditions.ts";
 import { bearing } from "./lasting.ts";
+import { classLevel } from "./sheet.ts";
 import type { Ability, Combatant, Scene, Turn } from "./types.ts";
 
 export const BLOWS = ["forceful", "hamstring", "staggering", "sundering"] as const;
@@ -17,11 +18,12 @@ export function brutalRefused(s: Scene, by: Combatant, asked: Blow[], strong: bo
   if (turn.brutal) return { error: "Brutal Strike is once a turn." };
   const improved = has(by.traits, "improved brutal strike");
   if (!improved && asked.some((b) => b === "staggering" || b === "sundering")) return { error: "Staggering and Sundering Blow are Improved Brutal Strike's (the trait, level 13)." };
-  if (new Set(asked).size !== asked.length || asked.length > ((by.level ?? 0) >= 17 && improved ? 2 : 1)) return { error: "One Brutal Strike effect (two different ones from level 17: level on the combatant)." };
+  if (new Set(asked).size !== asked.length || asked.length > ((classLevel(by, "barbarian") ?? 0) >= 17 && improved ? 2 : 1)) return { error: "One Brutal Strike effect (two different ones from Barbarian level 17: level, or levels' barbarian, on the combatant)." };
   return undefined;
 }
 
-export const brutalDice = (by: Combatant) => `${(by.level ?? 0) >= 17 ? 2 : 1}d10`;
+/** (C28) by its Barbarian level, not its character level */
+export const brutalDice = (by: Combatant) => `${(classLevel(by, "barbarian") ?? 0) >= 17 ? 2 : 1}d10`;
 
 /** the chosen effects on a hit target (mutates s). ponytail: the push, the Speed cut and "no Opportunity Attacks" are said, the app's to move */
 export function blows(s: Scene, by: Combatant, on: Combatant, asked: Blow[]): string {

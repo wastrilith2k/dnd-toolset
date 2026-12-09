@@ -10,7 +10,7 @@ import { d20s, roll } from "./dice.ts";
 import type { RollResult, Rng } from "./dice.ts";
 import { cantAct, has, title } from "./conditions.ts";
 import { find, names } from "./scene.ts";
-import { sheetLevel } from "./sheet.ts";
+import { classLevel, sheetLevel } from "./sheet.ts";
 import type { Combatant, Outcome, Scene } from "./types.ts";
 
 /** the Bardic Inspiration die at a Bard level */
@@ -71,15 +71,15 @@ export function resolveInspire(scene: Scene, input: { bard?: string; target: str
   }
   const by = input.bard ? find(s, input.bard) : undefined;
   if (!by) return { error: input.bard ? `No combatant "${input.bard}". In the scene: ${names(s)}.` : "Name the Bard (bard), or give heroic: true for Heroic Inspiration." };
-  const lv = sheetLevel(by, input.level, "its Bardic Inspiration"); // (C22) the sheet's level wins; the call's only when the sheet has none
-  const level = "error" in lv ? by.level : lv.level; // a claimed level the sheet contradicts is refused below, after every other refusal
+  const stranger = lacks(by, "Bardic Inspiration"); // (C25) owns.ts. (C28) first: a sheet with levels and no Bard among them has no Bard level either
+  if (stranger) return stranger;
+  const lv = sheetLevel(by, input.level, "its Bardic Inspiration", "bard"); // (C22) the sheet's level wins; the call's only when the sheet has none. (C28) its Bard level
+  const level = "error" in lv ? classLevel(by, "bard") : lv.level; // a claimed level the sheet contradicts is refused below, after every other refusal
   if (level === undefined) return { error: `${by.name} has no level on its sheet: give level, the Bard's level, 1 to 20.` };
   if (by === on) return { error: "Bardic Inspiration goes to another creature, not the Bard." };
   if (!Number.isInteger(level) || level < 1 || level > 20) return { error: "level is the Bard's level, 1 to 20." };
   const stuck = cantAct(by);
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
-  const stranger = lacks(by, "Bardic Inspiration"); // (C25) owns.ts
-  if (stranger) return stranger;
   const taken = takeBonus(s, by, "Bardic Inspiration");
   if (taken) return taken;
   const paid = spendUse(by, "Bardic Inspiration");

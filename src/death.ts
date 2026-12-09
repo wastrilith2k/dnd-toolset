@@ -11,6 +11,7 @@ import { fate, fateHolder } from "./boons.ts";
 import { stroke, strokeRefused } from "./capstones.ts";
 import { bearing, d20Dis, endConcentration, endLasting, release, rollDice } from "./lasting.ts";
 import { find, names, notPlayer } from "./scene.ts";
+import { classLevel } from "./sheet.ts";
 import { unbond } from "./wards.ts";
 import type { Asked, Combatant, Outcome, Scene } from "./types.ts";
 
@@ -114,14 +115,15 @@ export function resolveDeathSave(scene: Scene, input: DeathSaveInput, rng: Rng =
   const bi = block || nat === 1 || d.total >= 10 ? { total: d.total, text: "" } : inspired(c, input.inspired, d.total, rng), was = c.deathSaves;
   let ok = !!block || (nat !== 1 && bi.total >= 10), total = bi.total;
   head += bi.text;
-  // Indomitable: the failed save rerolled with the Fighter level added, and the new roll stands
-  if (!ok && input.indomitable && (c.indomitable ?? 0) > 0 && c.level) {
+  // Indomitable: the failed save rerolled with the Fighter level added (C28: its Fighter level, not its character level), and the new roll stands
+  const fighter = classLevel(c, "fighter");
+  if (!ok && input.indomitable && (c.indomitable ?? 0) > 0 && fighter) {
     spendCounter(c, "indomitable");
-    d = roll(d20Expr(plus - 2 * exh + c.level, m.mode, fx.dice), rng);
+    d = roll(d20Expr(plus - 2 * exh + fighter, m.mode, fx.dice), rng);
     nat = d.kept[0]!;
     total = d.total;
     ok = nat !== 1 && d.total >= 10;
-    head += `; Indomitable (+${c.level}, ${c.indomitable} left): ${d.text}`;
+    head += `; Indomitable (+${fighter}, ${c.indomitable} left): ${d.text}`;
     Object.assign(base, { d20: d20s(d), total: d.total }); // the new roll stands
     if (nat >= top && noHeal) { ok = true; head += `, ${twenty(nat)} (${noHeal.name}: no HP regained)`; }
     else if (nat >= top) return wakes(twenty(nat));

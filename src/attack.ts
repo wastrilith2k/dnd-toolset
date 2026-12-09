@@ -242,10 +242,11 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   const wants = [input.cunning, input.cunningAlso].filter((k) => k !== undefined);
   if (input.cunningAlso && !input.cunning) return { error: "cunningAlso goes with cunning: it is the second Cunning Strike." };
   if (input.cunningAlso && input.cunningAlso === input.cunning) return { error: "Improved Cunning Strike takes two different options." };
-  if (input.cunningAlso && (by.level ?? 0) < 11) return { error: `A second Cunning Strike is Improved Cunning Strike: Rogue level 11 (${by.name}'s level is ${by.level ?? "not in the scene"}).` };
-  if (wants.length && by.level !== undefined && by.level < 5) return { error: `Cunning Strike needs Rogue level 5: ${by.name} is level ${by.level}.` };
+  const rogue = classLevel(by, "rogue"); // (C28) its Rogue level, not its character level
+  if (input.cunningAlso && (rogue ?? 0) < 11) return { error: `A second Cunning Strike is Improved Cunning Strike: Rogue level 11 (${by.name}'s Rogue level is ${rogue ?? "not in the scene"}).` };
+  if (wants.length && (by.levels ? (rogue ?? 0) < 5 : rogue !== undefined && rogue < 5)) return { error: `Cunning Strike needs Rogue level 5: ${by.name}'s Rogue level is ${rogue ?? 0}.` };
   const devious = wants.find((k) => CUNNING[k]!.devious);
-  if (devious && (by.level ?? 0) < 14) return { error: `${CUNNING[devious]!.name} is a Devious Strike: Rogue level 14 (${by.name}'s level is ${by.level ?? "not in the scene"}).` };
+  if (devious && (rogue ?? 0) < 14) return { error: `${CUNNING[devious]!.name} is a Devious Strike: Rogue level 14 (${by.name}'s Rogue level is ${rogue ?? "not in the scene"}).` };
   const stealth = wants.includes("stealth");
   if (stealth && !has(by.traits, "supreme sneak")) return { error: `Stealth Attack is Supreme Sneak's Cunning Strike: ${by.name} has no Supreme Sneak (the trait).` };
   if (stealth && !(s.lasting ?? []).some((l) => l.on === by.id && l.name === "Hidden")) return { error: `Stealth Attack keeps the Hide action's Invisible: ${by.name} isn't hidden.` };

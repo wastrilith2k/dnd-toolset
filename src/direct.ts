@@ -13,6 +13,7 @@ import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, reveal, endLasting } from "./lasting.ts";
 import { usesOf } from "./uses.ts";
 import { find, land, names } from "./scene.ts";
+import { classLevel } from "./sheet.ts";
 import { ATTACK_SPELLS, darts, saveSpell } from "./spells.ts";
 import { RUNS, runDamage } from "./spells-more.ts";
 import { FEATURE_SAVES, ownAction } from "./fixed.ts";
@@ -142,7 +143,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   for (const x of input.slowFall ?? []) {
     const on = find(s, x);
     if (!fallen || !on || !ons.includes(on)) return { error: `slowFall names a target of a fall: ${x} isn't one.` };
-    if (!has(on.traits, "slow fall") || !on.level) return { error: `${on.name} needs the Slow Fall trait and its level in the scene.` };
+    if (!has(on.traits, "slow fall") || !classLevel(on, "monk")) return { error: `${on.name} needs the Slow Fall trait and its ${on.levels ? "monk entry in levels" : "level"} in the scene.` };
     const stuck = cantAct(on) ?? (s.turn?.tracked && on.reacted ? "out of its reaction" : (s.lasting ?? []).some((l) => l.on === on.id && l.noReact) ? "unable to take reactions" : undefined);
     if (stuck) return { error: `${on.name} is ${stuck}: no Slow Fall.` };
     if (s.turn?.tracked) on.reacted = true;
@@ -160,7 +161,7 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     }
     if (turned.get(on.id)) continue;
     if (darted && bearing(s, on).some((l) => l.name.trim().toLowerCase() === "shield")) { lines.push(`${on.name}'s Shield: no damage from Magic Missile.`); continue; }
-    const eased = soft.includes(on) ? 5 * on.level! : 0;
+    const eased = soft.includes(on) ? 5 * classLevel(on, "monk")! : 0; // (C28) "five times your Monk level"
     if (eased) lines.push(`${on.name}'s Slow Fall: ${Math.min(eased, parts[0]!.amount)} less.`);
     const l = land(s, on, eased ? parts.map((p) => ({ ...p, amount: Math.max(0, p.amount - eased) })) : parts, rng, { by: dealer }); // (by: Overcome Defenses)
     hits.push({ target: on.name, dealt: l.dealt, hp: on.hp, dropped: l.dropped });
