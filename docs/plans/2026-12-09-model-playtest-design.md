@@ -1,6 +1,6 @@
 # Design: a real-model playtest
 
-Date: 2026-12-09. Status: awaiting the owner's approval. Nothing here is built.
+Date: 2026-12-09. Status: approved by the owner 2026-12-09. Build plan: 2026-12-09-model-playtest-plan.md.
 
 ## Why
 
