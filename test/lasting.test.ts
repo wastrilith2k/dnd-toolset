@@ -302,7 +302,7 @@ test("review: Hideous Laughter upcasts; Barkskin twice stays on both; Hold Perso
   assert.match(r.result.text, /Orc can't be Paralyzed \(immune\)\. Hold Monster takes hold on no one\.$/);
 });
 
-test("review: casting ends Invisibility; Rage refuses a concentration save spell and Shield; Shield already up adds nothing again; Heroism ends Frightened", () => {
+test("review: casting ends Invisibility; Rage refuses a concentration save spell and Shield; Shield already up adds nothing again; Heroism suppresses Frightened (C28)", () => {
   const inv = fx(party(), "Tomas", "Invisibility");
   assert.match(ok(resolveEffect(inv, { caster: "Tomas", name: "Barkskin", targets: ["Brann"] }, faces())).result.text,
     /^Invisibility ends on Tomas\. Tomas is no longer Invisible\. Tomas's concentration on Invisibility ends\. Barkskin on Brann/);
@@ -322,5 +322,6 @@ test("review: casting ends Invisibility; Rage refuses a concentration save spell
   c(s, "pc").conditions = ["Frightened"];
   const h = ok(resolveEffect(s, { caster: "Brann", name: "Heroism", targets: ["Tomas"] }, faces()));
   assert.equal(c(h.scene, "pc").conditions, undefined);
-  assert.match(h.result.text, /Tomas is no longer Frightened\./);
+  assert.match(h.result.text, /Tomas's Frightened is suppressed while Heroism lasts\./); // (C28) suppressed, not ended: back when Heroism ends
+  assert.deepEqual(c(ok(resolveEnd(h.scene, { who: "Brann", what: "Heroism" })).scene, "pc").conditions, ["Frightened"]);
 });

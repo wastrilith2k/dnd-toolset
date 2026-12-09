@@ -66,7 +66,9 @@ export function broken(s: Scene, at: Scene = home): string[] {
     if (l.images !== undefined && !between(l.images, 1, 3)) bad.push(`${l.name} on ${on.name} with ${l.images} duplicates`);
     if (l.name === "Warding Bond" && l.mods?.resist?.includes("all") && (on === caster || caster.dead)) bad.push(`Warding Bond on ${on.name} by ${caster.name}, who is ${on === caster ? "its own target" : "dead"}`);
     if (l.held && (on !== caster || !l.conc || l.left === undefined || !between(l.held.level, 0, 9))) bad.push(`${l.name} held by ${caster.name}: on ${on.name}, conc ${l.conc}, left ${l.left}, level ${l.held.level}`);
-    for (const k of l.conditions ?? []) if (!(on.conditions ?? []).some((x) => x.toLowerCase() === k.toLowerCase())) bad.push(`${l.name} holds ${k} on ${on.name}, who doesn't have it`);
+    // (C28) unless an immunity on it suppresses it
+    const hushed = (k: string) => (s.lasting ?? []).some((x) => x.on === l.on && x.suppressed?.some((y) => y.name.toLowerCase() === k.toLowerCase()));
+    for (const k of l.conditions ?? []) if (!(on.conditions ?? []).some((x) => x.toLowerCase() === k.toLowerCase()) && !hushed(k)) bad.push(`${l.name} holds ${k} on ${on.name}, who doesn't have it`);
   }
   for (const m of s.marks ?? []) if (by.get(m.by)?.concentrating !== m.spell) bad.push(`${m.spell} on ${m.on} without ${m.by}'s concentration`);
   // Foe Slayer: Hunter's Mark's die is a d10 for its holder, a d6 for anyone else

@@ -248,7 +248,10 @@ export interface Mods {
  * tick: damage it takes at the start of each of its turns (Searing Smite), before a repeat save made then (repeat.start). endOf: it ends at the end of
  * by's turn once left is below 0 (until the end of by's next turn), not at a turn's start */
 export interface Lasting {
-  name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true; /** a spell's or another magical effect's save (Magic Resistance); Heightened Spell's target: Disadvantage */ magic?: true; dis?: true;
+  name: string; by: string; on: string; conc?: true; mods?: Mods; conditions?: string[];
+  /** (C28) conditions this effect's immunity suppresses (Calm Emotions, an aura): off the bearer while it lasts, back when it ends if their
+   * source still holds them (another effect lists them) or they had none (plain) */
+  suppressed?: { name: string; plain?: true }[]; repeat?: { ability: Ability; dc: number; damage?: true; start?: true; /** a spell's or another magical effect's save (Magic Resistance); Heightened Spell's target: Disadvantage */ magic?: true; dis?: true;
     /** (C23a) hurt: a failed repeat deals this (Phantasmal Killer); tally: the repeats stop at need successes (it ends) or need failures (its conditions become then, or it stays with no more saves); hurtOnly: repeated only when it takes damage, not at its turn's end; plain: that one has no Advantage (Dominate Person) */
     hurt?: { dice: string; type: string }; tally?: { need: number; wins: number; fails: number; then?: string[] }; hurtOnly?: true; plain?: true };
   left?: number; lapse?: "acts" | "moves" | "out"; attackEnds?: true; noSpells?: true; temp?: number; tick?: { dice: string; type: string; /** (C23b) dealt at the start of each of by's turns, not its bearer's (a Swallow's acid) */ by?: true; /** dealt once, when the effect ends at the end of its bearer's turn (Acid Arrow's later acid: later.ts), not at each turn's start */ end?: true }; endOf?: true;

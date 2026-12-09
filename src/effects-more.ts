@@ -13,7 +13,7 @@ const OUTSIDERS = ["celestial", "elemental", "fey", "fiend", "undead"];
 export const MORE_EFFECTS: Record<string, Def> = {
   "aid": { name: "Aid", level: 2, targets: 3, left: 4799, maxHp: 5, maxHpPer: 5 },
   "calm emotions": { name: "Calm Emotions", level: 2, conc: true, save: "cha", targets: "area", only: "humanoid", mods: { immune: ["charmed", "frightened"] },
-    says: "This is its first effect (the tool lifts Charmed and Frightened: the SRD suppresses them until the spell ends). The other, chosen for each creature, makes it Indifferent to creatures it is Hostile toward until it takes damage or sees its allies take it: narrate that, and end the effect on it." },
+    says: "This is its first effect (the tool suppresses Charmed and Frightened until the spell ends on the creature, then puts back what still holds them). The other, chosen for each creature, makes it Indifferent to creatures it is Hostile toward until it takes damage or sees its allies take it: narrate that, and end the effect on it." },
   // ponytail: Dragon's Breath's exhale (the bearer's own Magic action against the caster's DC) is a save call with typed dice: no call has both a user and another's DC
   "dragon's breath": { name: "Dragon's Breath", level: 2, bonus: true, conc: true, targets: 1, picks: ["acid", "cold", "fire", "lightning", "poison"],
     says: "The bearer can take a Magic action to exhale a 15-foot Cone: each creature in it makes a DEX save against the caster's spell save DC, 3d6 of the chosen type (1d6 more a slot level above 2), half on a success." },

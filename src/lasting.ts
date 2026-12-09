@@ -177,6 +177,7 @@ export function endLasting(s: Scene, pred: (l: Lasting) => boolean): string {
     if (l.maxHp) { on.maxHp = Math.max(1, on.maxHp - l.maxHp); on.hp = Math.min(on.hp, on.maxHp); text += ` ${on.name}'s HP maximum is back to ${on.maxHp}.`; }
     if (l.choke) { on.exhaustion = Math.max(0, (on.exhaustion ?? 0) - l.choke); if (!on.exhaustion) delete on.exhaustion; text += ` ${on.name} can breathe again: the ${l.choke} Exhaustion level${l.choke === 1 ? "" : "s"} from suffocating ${l.choke === 1 ? "is" : "are"} gone.`; } // (C23b)
     if (l.lethargy && inPlay(on) && on.hp > 0) tired.push(on);
+    if (l.suppressed) text += unsuppress(s, on, l);
     if (l.was && l.form) { // a spell's form: its whole stat block is back, and the form's temporary HP are gone (forms.ts)
       unshift(on, l);
       text += ` ${on.name} leaves its ${l.form} form: its own statistics are back, and the form's temporary HP are gone.`;
@@ -228,6 +229,31 @@ export function cureConditions(s: Scene, on: Combatant, conditions: string[]): s
   on.conditions = (on.conditions ?? []).filter((k) => !gone(k));
   if (!on.conditions.length) delete on.conditions;
   return ` ${on.name} is no longer ${cured.join(" or ")}.${endLasting(s, (l) => over.includes(l))}`;
+}
+
+/** (C28) the conditions on on that an immunity suppresses ("those conditions are suppressed for the duration"), taken off it (mutates on);
+ * each plain when no effect on it holds it. ponytail: a suppressed condition is out of a cure's reach (Lesser Restoration finds none); the
+ * table ends its source instead */
+function suppress(s: Scene, on: Combatant, conditions: string[]): { name: string; plain?: true }[] {
+  const off = conditions.filter((k) => has(on.conditions, k.toLowerCase())), low = off.map((k) => k.toLowerCase());
+  if (!off.length) return [];
+  on.conditions = on.conditions!.filter((k) => !low.includes(k.trim().toLowerCase()));
+  if (!on.conditions.length) delete on.conditions;
+  return off.map((k) => ({ name: k, ...((s.lasting ?? []).some((l) => l.on === on.id && has(l.conditions, k.toLowerCase())) ? {} : { plain: true as const }) }));
+}
+
+/** (C28) l's suppressed conditions back on on as l ends (mutates s): each one its source still holds (or a plain one), unless another immunity
+ * on it still suppresses it (that effect keeps it now). text: " Goblin is Frightened again (Calm Emotions ended)." */
+function unsuppress(s: Scene, on: Combatant, l: Lasting): string {
+  const back: string[] = [];
+  for (const k of l.suppressed ?? []) {
+    const low = k.name.toLowerCase();
+    if (has(on.conditions, low) || (!k.plain && !(s.lasting ?? []).some((x) => x.on === on.id && has(x.conditions, low)))) continue; // its source ended
+    const still = bearing(s, on).find((x) => has(x.mods?.immune, low));
+    if (still) still.suppressed = [...(still.suppressed ?? []), k];
+    else { on.conditions = [...(on.conditions ?? []), k.name]; back.push(k.name); }
+  }
+  return back.length ? ` ${on.name} is ${back.join(" and ")} again (${l.name} ended).` : "";
 }
 
 /** c's effects that end once it attacks, casts a spell or deals damage (Invisibility) ended (mutates s): text. ponytail: the tools end it on c's
@@ -386,12 +412,12 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
   const s = structuredClone(scene), by = find(s, typed.caster), known = effectDef(typed.name) ?? entry(FEATURE_EFFECTS, typed.name);
   if (!by) return { error: `No combatant "${typed.caster}". In the scene: ${names(s)}.` };
   // (C22) the caster's sheet's numbers win (sheet.ts): its spell save DC where the effect needs one (or one was typed: an unwilling target's
-  // save), its spellcasting modifier (Heroism; Aura of Protection: its CHA), its level (Rage)
+  // save), its spellcasting modifier (Heroism), its CHA modifier (Aura of Protection), its level (Rage)
   const sheet: string[] = [], needsDc = !!known && (!!known.save || !!known.wards || !!known.repeatSave);
   if (typed.notSheet && typed.dc === undefined && typed.mod === undefined) return { error: `notSheet: "${typed.notSheet}" says a number isn't ${by.name}'s sheet's: give that dc or mod.` };
   const dcx = scrolled(s) && needsDc ? { dc: scroll(typed.level ?? known!.level).dc, note: "" } // (C23b) a Spell Scroll's own DC, by its spell's level
     : typed.dc !== undefined || needsDc ? sheetDc(s, by, typed.dc, typed.notSheet) : { dc: undefined, note: "" };
-  const cha = sheetMod(by).mod ?? by.checks?.cha; // Aura of Protection: the Paladin's CHA
+  const cha = by.checks?.cha; // (C28) Aura of Protection: "your Charisma modifier", not the spellcasting one (a Paladin may cast with another)
   const modx = known?.temp ? sheetMod(by, typed.mod, typed.notSheet) : known?.name === "Aura of Protection"
     ? { mod: cha ?? typed.mod, note: cha !== undefined && typed.mod !== undefined && typed.mod !== cha ? `${by.name}'s CHA modifier is ${cha} on its sheet: the ${typed.mod} given is not used.` : "" } : { mod: typed.mod, note: "" };
   const lvx = known?.rage ? sheetLevel(by, typed.level, "its Rage", "barbarian") : { level: typed.level };
@@ -524,8 +550,10 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
     const held = want.filter((k) => !immune(k)), given = held.filter((k) => !has(on.conditions, k.toLowerCase()));
     for (const k of want.filter(immune)) lines.push(`${on.name} can't be ${k} (immune).`);
     if (none) continue;
-    const lifted = cureConditions(s, on, (mods?.immune ?? []).map(title)); // an immunity ends the condition it's immune to (Heroism's Frightened)
+    // (C28) Mindless Rage: "the condition ends on you"; any other immunity suppresses it while it lasts (Calm Emotions, an aura, Heroism)
+    const immuneTo = (mods?.immune ?? []).map(title), lifted = def.rage ? cureConditions(s, on, immuneTo) : "", hushed = def.rage ? [] : suppress(s, on, immuneTo);
     if (lifted) lines.push(lifted.trim());
+    if (hushed.length) lines.push(`${on.name}'s ${hushed.map((k) => k.name).join(" and ")} ${hushed.length > 1 ? "are" : "is"} suppressed while ${def.name} lasts.`);
     if (def.cures) { const c = cureConditions(s, on, def.cures); if (c) lines.push(c.trim()); }
     const shaped = forms ? shift(s, on, forms.get(on)!, def.name, lines) : {}; // its own statement: it ends an earlier form, which rewrites s.lasting
     s.lasting = [...(s.lasting ?? []), {
@@ -534,7 +562,7 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
       ...(def.left !== undefined ? { left: meta?.has("extended") ? Math.min(2 * def.left + 1, 14399) : def.left } : {}), ...(def.next ? { next: def.next } : {}), ...(def.thisTurn ? { thisTurn: true as const } : {}), ...(def.rage && has(by.traits, "persistent rage") ? { lapse: "out" as const, left: 99 } : def.lapse ? { lapse: def.lapse } : {}), ...(def.attackEnds ? { attackEnds: true as const } : {}), ...(def.noSpells ? { noSpells: true as const } : {}),
       ...(def.temp && (input.mod ?? 0) > 0 ? { temp: input.mod! } : {}), ...(def.noReact ? { noReact: true as const } : {}),
       ...(def.images ? { images: def.images } : {}), ...(def.wards ? { sanctuary: input.dc! } : {}),
-      ...(hpUp ? { maxHp: hpUp } : {}), ...(def.ward ? { ward: true as const } : {}), ...(back ? { retaliate: back } : {}), ...(mods?.haste ? { lethargy: true as const } : {}),
+      ...(hpUp ? { maxHp: hpUp } : {}), ...(hushed.length ? { suppressed: hushed } : {}), ...(def.ward ? { ward: true as const } : {}), ...(back ? { retaliate: back } : {}), ...(mods?.haste ? { lethargy: true as const } : {}),
       ...(def.rage && !has(by.traits, "persistent rage") ? { rage: { fresh: true as const, left: 100 } } : {}), // Persistent Rage needs no extending
       ...(def.reducing ? { reduce: { dice: def.reducing, type: input.damageType!.trim().toLowerCase() } } : {}), ...(def.repeatSave ? { repeat: { ability: def.repeatSave, dc: input.dc!, magic: true as const } } : {}),
       ...(def.each ? { each: def.each } : {}), ...(def.revive ? { mend: 1, at0: true as const } : {}),

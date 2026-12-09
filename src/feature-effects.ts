@@ -97,8 +97,8 @@ export const FEATURE_EFFECTS: Record<string, Def> = {
 
 /** def's mods with what by's traits add: "You have Immunity to the Charmed and Frightened conditions while your Rage is active"; "You and
  * your allies have Immunity to the Frightened [Aura of Courage] / Charmed [Aura of Devotion] condition while in your Aura of Protection".
- * ponytail: an immunity here ends the condition (as Heroism's does), where the aura's only suspends it while inside: put it back with
- * condition when the creature leaves still under its source */
+ * (C28) the aura's suppresses a condition already there ("that condition has no effect on that ally while there": back when the aura ends
+ * on it, lasting.ts unsuppress); Mindless Rage's ends it ("the condition ends on you") */
 export function traitMods(by: Combatant, name: string, mods: Mods | undefined): Mods | undefined {
   const immune = name === "Rage" && has(by.traits, "mindless rage") ? ["charmed", "frightened"]
     : name === "Aura of Protection" ? [...(has(by.traits, "aura of courage") ? ["frightened"] : []), ...(has(by.traits, "aura of devotion") ? ["charmed"] : [])] : [];

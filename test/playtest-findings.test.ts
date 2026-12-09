@@ -53,14 +53,14 @@ test("a creature that can't act holds no grapple", () => {
   assert.match(err(resolveCondition(s, { who: "Goblin", add: ["Grappled"], by: "orc" })), /can't hold a grapple/);
 });
 
-test("Heal and an immunity cure a condition out of the effect that holds it too", () => {
+test("Heal cures a condition out of the effect that holds it too; an immunity suppresses it (C28)", () => {
   const s = scene();
   Object.assign(c(s, "goblin"), { conditions: ["Blinded", "Frightened"], hp: 3 });
   s.lasting = [{ name: "Fear", by: "orc", on: "goblin", conditions: ["Blinded"] }, { name: "Dread", by: "orc", on: "goblin", conditions: ["Frightened"] }];
   const healed = ok(resolveHeal(s, { targets: ["Goblin"], spell: "Heal" }, faces())).scene;
   assert.deepEqual(healed.lasting!.map((l) => l.name), ["Dread"]);
   const brave = ok(resolveEffect(healed, { caster: "pc", name: "Heroism", targets: ["Goblin"], mod: 3 })).scene;
-  assert.deepEqual(brave.lasting!.map((l) => l.name), ["Heroism"]);
+  assert.deepEqual(brave.lasting!.map((l) => l.name), ["Dread", "Heroism"]); // (C28) an immunity suppresses: Dread's Frightened waits
   assert.equal(c(brave, "goblin").conditions, undefined);
 });
 
