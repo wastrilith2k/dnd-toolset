@@ -2,6 +2,7 @@
 // Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { faces } from "./helpers.ts";
 import { c, fight, mine, play, set } from "./features-helpers.ts";
 import type { Scene } from "../src/types.ts";
 
@@ -17,4 +18,42 @@ test("Aura of Protection is the Paladin's CHA modifier, not its spellcasting mod
   ok(await low.call("effect", { caster: "Tomas", name: "Aura of Protection", targets: ["Goblin"] }));
   assert.equal(aura(low.m.scene, "goblin"), 1, "at least +1");
   assert.equal(c(low.m.scene, "pc").spellMod, 4);
+});
+
+// Q128: Conjure Minor Elementals "any attack you make deals an extra 2d8 damage ... Acid, Cold, Fire, or Lightning (your choice when you make
+// the attack)"; Magic Weapon "You touch a nonmagical weapon ... The spell ends early if you cast it again"
+test("Conjure Minor Elementals' 2d8 rides a spell attack too, its type chosen at each attack (strikeType), the casting's otherwise", async () => {
+  const p = play(fight(), faces([15, 20], [3, 10], [3, 10], [4, 8], [4, 8], [15, 20], [3, 6], [3, 6], [4, 8], [4, 8], [15, 20], [3, 6], [3, 6], [4, 8], [4, 8], [15, 20], [3, 6], [3, 6]));
+  ok(await p.call("effect", { caster: "Tomas", name: "Conjure Minor Elementals", targets: ["Tomas"], damageType: "fire" }));
+  const bolt = ok(await p.call("attack", { attacker: "Tomas", attack: "Fire Bolt", target: "Orc", strikeType: "cold" }));
+  assert.match(String(bolt.text), /Conjure Minor Elementals 2d8 = \[4, 4\] = 8 cold/);
+  const sword = ok(await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc", strikeType: "acid" }));
+  assert.match(String(sword.text), /Conjure Minor Elementals 2d8 = \[4, 4\] = 8 acid/);
+  const plain = ok(await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" }));
+  assert.match(String(plain.text), /Conjure Minor Elementals 2d8 = \[4, 4\] = 8 fire/);
+  assert.match(String((await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc", strikeType: "thunder" })).error), /Conjure Minor Elementals/);
+});
+
+// Q130: Beacon of Hope "each target ... regains the maximum number of Hit Points possible from any healing"
+test("Beacon of Hope with a heal on several: its bearer gets the dice's maximum, the others the roll", async () => {
+  const s = set(set(fight(), "goblin", { hp: 1 }), "orc", { hp: 1 });
+  set(s, "pc", { concentrating: "Beacon of Hope" });
+  s.lasting = [{ name: "Beacon of Hope", by: "pc", on: "goblin", conc: true, mods: { advSaves: ["wis"], maxHeal: true } }];
+  const p = play(s, faces([1, 4], [2, 4]));
+  const out = ok(await p.call("heal", { by: "Tomas", targets: ["Goblin", "Orc"], spell: "Mass Healing Word", mod: 3 }));
+  assert.deepEqual([c(p.m.scene, "goblin").hp, c(p.m.scene, "orc").hp], [1 + 8 + 3, 1 + 3 + 3]);
+  assert.match(String(out.text), /Goblin regains 11 HP \(Beacon of Hope: the dice's maximum\)/);
+});
+
+test("Magic Weapon names the weapon touched: only its attacks get the bonus; casting it again ends the first", async () => {
+  const p = play(fight(), faces([10, 20], [3, 4], [10, 20], [3, 6], [3, 6], [10, 20], [3, 6], [3, 6]));
+  assert.match(String((await p.call("effect", { caster: "Tomas", name: "Magic Weapon", targets: ["Tomas"] })).error), /weapon.*Greatsword, Dagger/);
+  assert.match(String((await p.call("effect", { caster: "Tomas", name: "Magic Weapon", targets: ["Tomas"], weapon: "Fire Bolt" })).error), /Fire Bolt isn't a weapon/);
+  ok(await p.call("effect", { caster: "Tomas", name: "Magic Weapon", targets: ["Tomas"], weapon: "Dagger" }));
+  assert.match(String(ok(await p.call("attack", { attacker: "Tomas", attack: "Dagger", target: "Orc" })).text), /^Hit: 16 vs AC 5.*Magic Weapon \+1/);
+  assert.doesNotMatch(String(ok(await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" })).text), /Magic Weapon/);
+  ok(await p.call("effect", { caster: "Tomas", name: "Magic Weapon", targets: ["Tomas"], weapon: "Greatsword", level: 3 }));
+  const fx = (p.m.scene.lasting ?? []).filter((l) => l.name === "Magic Weapon");
+  assert.deepEqual(fx.map((l) => [l.mods?.with, l.mods?.attack]), [["Greatsword", "+2"]]);
+  assert.match(String(ok(await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" })).text), /^Hit: 17 vs AC 5.*Magic Weapon \+2/);
 });

@@ -39,7 +39,7 @@ test("Stoneskin, Protection from Energy and Fire Shield: Resistance, the caster'
 test("Magic Weapon: a Bonus Action, +1, +2 with a level 3 slot, +3 with a level 6", async () => {
   for (const [level, n] of [[2, 1], [3, 2], [6, 3]] as const) {
     const p = play(mine(caster()), seeded(3));
-    ok(await p.call("effect", { caster: "Tomas", name: "Magic Weapon", targets: ["Tomas"], level }));
+    ok(await p.call("effect", { caster: "Tomas", name: "Magic Weapon", targets: ["Tomas"], level, weapon: "Greatsword" })); // (C28) the weapon touched
     assert.deepEqual([on(p, "Magic Weapon").mods?.attack, p.m.scene.turn!.bonus, p.m.scene.turn!.magic, on(p, "Magic Weapon").left], [`+${n}`, "Magic Weapon", undefined, 599]);
   }
 });

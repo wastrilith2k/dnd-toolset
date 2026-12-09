@@ -536,12 +536,15 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   // Cleave's attack and the off-hand attack add no ability modifier unless it is negative: the first part's dice carry it, so take it back off
   const lose = (input.cleave || (input.offhand && !has(by.traits, "two-weapon fighting"))) && (atk.mod ?? 0) > 0 ? sgn(-atk.mod!) : ""; // Two-Weapon Fighting keeps it
   const bare = /unarmed strike/i.test(atk.name) || (s.lasting ?? []).some((l) => l.on === by.id && l.was); // no weapon: not Divine Favor's. ponytail: a monster's natural attacks still count
-  const extra = atk.spell ? [] : bearing(s, by).filter((l) => l.mods?.damage && (l.mods.damage.strength ? strong : melee || !l.mods.damage.melee) && !(l.mods.damage.weapon && bare))
-    .map((l) => ({ dice: l.mods!.damage!.dice, type: l.mods!.damage!.type ?? atk.damage[0]!.type, label: l.name })); // Rage, Enlarge, Divine Favor
+  // (C28) a choose mod rides spell attacks too, of the strikeType given when it allows it (Conjure Minor Elementals); a with mod, its weapon's only (Magic Weapon)
+  const typed = input.strikeType?.trim().toLowerCase(), extra = bearing(s, by).filter((l) => l.mods?.damage && (!atk.spell || l.mods.damage.choose) && (l.mods.damage.strength ? strong : melee || !l.mods.damage.melee)
+    && !(l.mods.damage.weapon && bare) && (!l.mods.with || l.mods.with.toLowerCase() === atk.name.toLowerCase()))
+    .map((l) => ({ dice: l.mods!.damage!.dice, type: (typed && l.mods!.damage!.choose?.includes(typed) ? typed : l.mods!.damage!.type) ?? atk.damage[0]!.type, label: l.name })); // Rage, Enlarge, Divine Favor
+  const typeTaken = !!typed && bearing(s, by).some((l) => l.mods?.damage?.choose?.includes(typed));
   if (brutal) extra.push({ dice: brutalDice(by), type: atk.damage[0]!.type, label: "Brutal Strike" });
   const strong20 = overwhelm(by, nat, atk.damage[0]!.type); // Overwhelming Strike: a 20 on the d20 (Stroke of Luck's too), a spell attack's as well
   if (strong20.part) extra.push(strong20.part);
-  const struck = strikeParts(s, by, atk, turn, { melee, bare, strong, off, type: input.strikeType }); // (C23b) Frenzy, Divine Strike, Primal Strike, Radiant Strikes, Lifedrinker, Basic Poison
+  const struck = strikeParts(s, by, atk, turn, { melee, bare, strong, off, type: input.strikeType, taken: typeTaken }); // (C23b) Frenzy, Divine Strike, Primal Strike, Radiant Strikes, Lifedrinker, Basic Poison
   if ("error" in struck) return struck;
   extra.push(...struck);
   // extra dice a creature deals once a turn on a weapon hit (Colossus Slayer: when the target is missing HP)

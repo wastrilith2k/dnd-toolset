@@ -167,8 +167,11 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
   const expr = h ? `${scale(h.dice, h.per, level - h.level)}${mod ? (mod < 0 ? mod : `+${mod}`) : ""}` : dice ?? `${amount}`;
   // Supreme Healing: a spell's or Channel Divinity's healing dice at their maximum
   const spelled = !!h && h.level > 0 && !h.temp, divine = feature === "divine spark" || feature === "channel divinity";
-  const hoped = ons.length > 0 && ons.every((o) => bearing(s, o).some((l) => l.mods?.maxHeal)); // (C23a) Beacon of Hope. ponytail: when every target bears it (one roll serves them all): split the call otherwise
-  const best = hoped || (by && has(by.traits, "supreme healing") && (spelled || divine)) ? expr.replace(/(\d*)d(\d+)/gi, "$1d$2min$2") : expr;
+  // (C23a) Beacon of Hope: its bearers regain the dice's maximum. (C28) per target: one roll for the rest, the maximum of the same expression for them
+  const bears = ons.map((o) => bearing(s, o).some((l) => l.mods?.maxHeal)), hoped = bears.length > 0 && bears.every(Boolean), maxed = expr.replace(/(\d*)d(\d+)/gi, "$1d$2min$2");
+  const best = hoped || (by && has(by.traits, "supreme healing") && (spelled || divine)) ? maxed : expr;
+  let top: number | undefined;
+  try { top = !hoped && bears.some(Boolean) ? Math.max(0, rollPart(maxed, () => 0).total) : undefined; } catch { top = undefined; } // (the roll below reports a bad expression)
   const paid = !!by && !input.free && (/slot spent/.test(slot.text) || (!by.slots && !usesOf(by, h?.name ?? ""))); // not paid by the spell's own uses
   const life = by && paid && spelled && has(by.traits, "disciple of life") ? 2 + level : 0; // Disciple of Life: a spell cast with a slot
   let r: { total: number; text: string };
@@ -177,7 +180,8 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
   const rolled = Math.max(0, r.total), temp = !!(h?.temp || input.temp), source = input.source ?? h?.name ?? (temp ? "Temporary HP" : "Healing");
   const healed: HealResult["healed"] = [], lines: string[] = [];
   for (const [i, on] of ons.entries()) {
-    const amount = h?.pool ? input.split![i]! : h?.full ? on.maxHp : fx?.min1 ? Math.max(1, rolled) : rolled;
+    const mine = bears[i] && top !== undefined ? top : rolled, amount = h?.pool ? input.split![i]! : h?.full ? on.maxHp : fx?.min1 ? Math.max(1, mine) : mine;
+    const beacon = mine !== rolled && !h?.pool && !h?.full ? " (Beacon of Hope: the dice's maximum)" : "";
     const swarm = has(on.traits, "swarm");
     if (temp && swarm) { healed.push({ target: on.name, amount: 0, hp: on.hp }); lines.push(`${on.name} is a swarm: it can't gain temporary HP.`); continue; }
     if (temp) {
@@ -199,7 +203,7 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
     if (up) revive(on);
     const woke = on.hp > was ? endLasting(s, (l) => l.on === on.id && l.name === "Knocked Out") : ""; // any healing ends a knock-out
     healed.push({ target: on.name, amount: on.hp - was, hp: on.hp, ...(up ? { up: true as const } : {}) });
-    lines.push(`${on.name} regains ${on.hp - was} HP${life ? ` (Disciple of Life +${life})` : ""}: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended}${woke}`);
+    lines.push(`${on.name} regains ${on.hp - was} HP${beacon}${life ? ` (Disciple of Life +${life})` : ""}: ${on.hp}/${on.maxHp}${up ? ", and wakes" : ""}.${ended}${woke}`);
     if (h?.mend) { // Regenerate: 1 HP at the start of each of its turns for 1 hour (turns.ts)
       s.lasting = [...(s.lasting ?? []).filter((l) => !(l.name === h.name && l.on === on.id)), { name: h.name, by: by?.id ?? on.id, on: on.id, left: 599, mend: h.mend }];
       lines.push(`For 1 hour ${on.name} regains ${h.mend} HP at the start of each of its turns (the turn tool does it).`);

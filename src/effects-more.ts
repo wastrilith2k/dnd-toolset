@@ -2,6 +2,7 @@
 // (MORE_EFFECTS, read by effect through effectDef). Kept out of lasting.ts so the tool descriptions don't list them. Rules paraphrased from
 // the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
+import { endLasting } from "./lasting.ts";
 import type { Def } from "./lasting.ts";
 import type { Ability } from "./types.ts";
 
@@ -19,9 +20,15 @@ export const MORE_EFFECTS: Record<string, Def> = {
     says: "The bearer can take a Magic action to exhale a 15-foot Cone: each creature in it makes a DEX save against the caster's spell save DC, 3d6 of the chosen type (1d6 more a slot level above 2), half on a success." },
   // ponytail: one ability a call (the SRD lets each target of an upcast have its own)
   "enhance ability": { name: "Enhance Ability", level: 2, conc: true, targets: 1, more: true, picks: ["str", "dex", "int", "wis", "cha"], mods: (_l, _s, _m, pick) => ({ advChecks: [pick as Ability] }) },
-  // ponytail: the bonus is on all the bearer's weapon attacks, not the one weapon touched
-  "magic weapon": { name: "Magic Weapon", level: 2, bonus: true, targets: 1, left: 599, mods: (l) => { const n = l >= 6 ? 3 : l >= 3 ? 2 : 1; return { attack: `+${n}`, damage: { dice: `+${n}`, weapon: true } }; },
-    says: "The bonus is the touched weapon's: the tool adds it to the bearer's weapon attacks." },
+  // (C28) "You touch a nonmagical weapon ... The spell ends early if you cast it again": the weapon named (one of the target's attacks), and a
+  // second casting ends the first. ponytail: that the weapon is nonmagical is the model's
+  "magic weapon": { name: "Magic Weapon", level: 2, bonus: true, targets: 1, left: 599, pre: (s, by, ons, input) => {
+    const on = ons[0]!, atk = on.attacks?.find((a) => a.name.trim().toLowerCase() === input.weapon?.trim().toLowerCase());
+    if (!atk) return { error: `Magic Weapon touches one weapon: name it (weapon), one of ${on.name}'s attacks (${on.attacks?.filter((a) => !a.spell).map((a) => a.name).join(", ") || "none"}).` };
+    if (atk.spell || /unarmed strike/i.test(atk.name)) return { error: `Magic Weapon touches a weapon: ${atk.name} isn't a weapon.` };
+    const n = (input.level ?? 2) >= 6 ? 3 : (input.level ?? 2) >= 3 ? 2 : 1, again = endLasting(s, (l) => l.by === by.id && l.name === "Magic Weapon");
+    return { text: `${again ? `The first Magic Weapon ends.${again}` : ""}`, mods: { attack: `+${n}`, damage: { dice: `+${n}`, weapon: true }, with: atk.name } };
+  }, says: "The bonus is on that weapon's attacks only." },
   "protection from poison": { name: "Protection from Poison", level: 2, targets: 1, left: 599, cures: ["Poisoned"], mods: { resist: ["poison"], advVs: ["poisoned"] } },
   "ray of enfeeblement": { name: "Ray of Enfeeblement", level: 2, conc: true, save: "con", repeat: true, targets: 1, mods: { disSaves: ["str"], disChecks: ["str"], weaken: "1d8" },
     says: "A creature that failed also has Disadvantage on attack rolls that use Strength (mode on those attacks), and the tool takes 1d8 off every damage roll it makes (attack, save and damage with it as by). One that succeeded has Disadvantage on its next attack roll before the start of the caster's next turn (mode)." },
@@ -30,9 +37,11 @@ export const MORE_EFFECTS: Record<string, Def> = {
   "protection from energy": { name: "Protection from Energy", level: 3, conc: true, targets: 1, picks: ["acid", "cold", "fire", "lightning", "thunder"], mods: (_l, _s, _m, pick) => ({ resist: [pick!] }) },
   "aura of life": { name: "Aura of Life", level: 4, conc: true, targets: "area", mods: { resist: ["necrotic"] }, revive: true,
     says: "targets are the caster and its allies in the 30-foot Emanation (end it on one that leaves). Their HP maximums can't be reduced while in it (don't apply a reduction), and one at 0 HP regains 1 HP at the start of its turn (the turn tool's)." },
-  // ponytail: the damage type is chosen at the casting, not at each attack, and it rides the caster's weapon hits (mods.damage), not its spell attacks
-  "conjure minor elementals": { name: "Conjure Minor Elementals", level: 4, conc: true, targets: "self", picks: ["acid", "cold", "fire", "lightning"], mods: (l, _s, _m, pick) => ({ damage: { dice: `${l - 2}d8`, type: pick } }),
-    says: "The extra damage is for a hit on a creature in the 15-foot Emanation; the ground there is Difficult Terrain for the caster's enemies." },
+  // (C28) on any attack of the caster's, a spell attack's too, of the type each attack's strikeType chooses (the casting's damageType when it
+  // gives none). ponytail: the target being in the 15-foot Emanation is the model's (a hit outside it: end the spell first, or narrate)
+  "conjure minor elementals": { name: "Conjure Minor Elementals", level: 4, conc: true, targets: "self", picks: ["acid", "cold", "fire", "lightning"],
+    mods: (l, _s, _m, pick) => ({ damage: { dice: `${l - 2}d8`, type: pick, choose: ["acid", "cold", "fire", "lightning"] } }),
+    says: "The extra damage is for a hit on a creature in the 15-foot Emanation, of the type each attack's strikeType chooses (else this one); the ground there is Difficult Terrain for the caster's enemies." },
   "death ward": { name: "Death Ward", level: 4, targets: 1, left: 4799, ward: true },
   "fire shield": { name: "Fire Shield", level: 4, targets: "self", left: 99, picks: ["warm", "chill"], mods: (_l, _s, _m, pick) => ({ resist: [pick === "warm" ? "cold" : "fire"] }), retaliate: (pick) => ({ dice: "2d8", type: pick === "warm" ? "fire" : "cold" }) },
   "freedom of movement": { name: "Freedom of Movement", level: 4, targets: 1, more: true, left: 599, mods: { immune: ["paralyzed", "restrained"] },

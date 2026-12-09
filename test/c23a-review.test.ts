@@ -56,7 +56,7 @@ test("Heat Metal's damage again is a Bonus Action on its caster's later turns, n
 
 test("Magic Weapon's bonus is on weapon attacks, not spell attacks", async () => {
   const p = P();
-  ok(await p.call("effect", { caster: "Tomas", name: "Magic Weapon", targets: ["Tomas"], level: 6 }));
+  ok(await p.call("effect", { caster: "Tomas", name: "Magic Weapon", targets: ["Tomas"], level: 6, weapon: "Greatsword" })); // (C28) the weapon touched
   assert.doesNotMatch(ok(await p.call("attack", { attacker: "Tomas", target: "Orc", attack: "Fire Bolt" })), /Magic Weapon/);
   await round(p);
   assert.match(ok(await p.call("attack", { attacker: "Tomas", target: "Orc", attack: "Greatsword" })), /Magic Weapon \+3/);

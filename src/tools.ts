@@ -103,7 +103,7 @@ const attackInput = z.strictObject({
   prowess: z.boolean().optional().describe("Boon of Combat Prowess (the trait): Peerless Aim, a miss becomes a hit, once until the start of the attacker's next turn"),
   fate: z.string().optional().describe("The creature whose Boon of Fate answers this roll (within 60 ft): 2d4 added if it fails, spent only when it can change the result"),
   fatePenalty: z.boolean().optional().describe("With fate: the 2d4 is a penalty if the roll succeeds, instead of a bonus if it fails"),
-  strikeType: z.enum(DAMAGE_TYPES).optional().describe("The type of a weapon hit's extra damage where its trait gives a choice: Divine Strike (necrotic or radiant), Primal Strike (cold, fire, lightning or thunder), Lifedrinker (necrotic, psychic or radiant). The dice are the tool's"),
+  strikeType: z.enum(DAMAGE_TYPES).optional().describe("The type of a weapon hit's extra damage where its trait gives a choice: Divine Strike (necrotic or radiant), Primal Strike (cold, fire, lightning or thunder), Lifedrinker (necrotic, psychic or radiant); and Conjure Minor Elementals' extra damage on any attack, a spell attack's too (acid, cold, fire or lightning; left out: the casting's type). The dice are the tool's"),
   ally: z.boolean().optional().describe("true: an ally of the attacker (not Incapacitated) is within 5 ft of the target (Sneak Attack)"),
   d20: z.array(z.number().int().min(1).max(20)).min(1).max(2).optional()
     .describe("The player's own d20 roll for their character's attack: the die's face before any bonus, both faces with Advantage or Disadvantage. Leave out and the tool rolls"),
@@ -188,7 +188,7 @@ const customInput = z.strictObject({
 
 const effectInput = z.strictObject({
   damageType: z.string().optional().describe("Resistance (the cantrip): the damage type it is against. Nature's Sanctuary: its Nature's Ward's type"),
-  weapon: z.string().optional().describe("Sacred Weapon: the Melee weapon imbued, one of the caster's attacks"),
+  weapon: z.string().optional().describe("Sacred Weapon: the Melee weapon imbued, one of the caster's attacks; Magic Weapon: the weapon touched, one of the target's attacks"),
   legendaryAction: legendary,
   custom: customInput.optional().describe("For a spell or feature the tool doesn't know by name (an item's, a monster's): its mods. name is then its own name; the tool records and applies them as for the table's effects, and spends the slot, concentration and Bonus Action as the SRD spell costs (you say which). Not for a name the table knows"),
   caster: who("Who casts the spell or uses the feature"),

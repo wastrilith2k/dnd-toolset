@@ -9,16 +9,16 @@ import type { Attack, Combatant, Scene, Turn } from "./types.ts";
 
 interface Part { dice: string; type: string; label: string }
 /** the hit as attack.ts knows it. melee: a melee weapon or Unarmed Strike; bare: an Unarmed Strike or a form's attack (no weapon); strong: it
- * uses Strength; off: made off the attacker's turn */
-interface Hit { melee: boolean; bare: boolean; strong: boolean; off: boolean; type?: string }
+ * uses Strength; off: made off the attacker's turn; taken: (C28) an effect's damage took type (Conjure Minor Elementals) */
+interface Hit { melee: boolean; bare: boolean; strong: boolean; off: boolean; type?: string; taken?: boolean }
 
 /** the extra damage parts of by's hit with atk (mutates turn: the once-a-turn ones; s: a spent Basic Poison). ponytail: each "you can" is
  * always taken (the extra damage is never worse); one strikeType serves every strike with a choice, so a creature with two of them (a
  * multiclass) gets a type both allow or the first of each: an input per strike if that table turns up */
 export function strikes(s: Scene, by: Combatant, atk: Attack, turn: Turn, h: Hit): Part[] | { error: string } {
-  if (atk.spell) return h.type ? { error: "strikeType chooses a weapon hit's extra damage type (Divine Strike, Primal Strike, Lifedrinker): a spell attack has none." } : [];
+  if (atk.spell) return h.type && !h.taken ? { error: "strikeType chooses a hit's extra damage type (Divine Strike, Primal Strike, Lifedrinker; Conjure Minor Elementals' on any attack): this spell attack has none." } : [];
   const out: Part[] = [], asked = h.type?.trim().toLowerCase(), wild = (s.lasting ?? []).some((l) => l.on === by.id && l.name === "Wild Shape");
-  let chose = false;
+  let chose = !!h.taken;
   const once = (name: string) => { const k = `${by.id}:${name}`; if (turn.once?.includes(k)) return false; turn.once = [...(turn.once ?? []), k]; return true; };
   const pick = (name: string, types: string[], usual = types[0]!): string | { error: string } => {
     if (asked && !types.includes(asked) && !chose) return { error: `${name}'s extra damage is ${types.slice(0, -1).join(", ")} or ${types.at(-1)} (strikeType): not ${asked}.` };
@@ -57,7 +57,7 @@ export function strikes(s: Scene, by: Combatant, atk: Attack, turn: Turn, h: Hit
     real.once = [...(real.once ?? []), `${by.id}:Lifedrinker`]; // on the turn it is made on, an Opportunity Attack's too: heal (source: "Lifedrinker") follows it
     out.push({ dice: "1d6", type, label: "Lifedrinker" });
   }
-  if (asked && !chose) return { error: `strikeType chooses the extra damage type of Divine Strike, Primal Strike or Lifedrinker: ${by.name}'s ${atk.name} hit has none of them here.` };
+  if (asked && !chose) return { error: `strikeType chooses the extra damage type of Divine Strike, Primal Strike, Lifedrinker or Conjure Minor Elementals (acid, cold, fire or lightning): ${by.name}'s ${atk.name} hit has none of them here.` };
   // Basic Poison: "A creature that takes Piercing or Slashing damage from the poisoned weapon or ammunition takes an extra 1d4 Poison damage",
   // once. ponytail: the coat is on whichever weapon hits next, not one named weapon; a weapon input on its effect if a table needs it
   const coat = weapon ? (s.lasting ?? []).find((l) => l.on === by.id && l.name === "Basic Poison") : undefined;

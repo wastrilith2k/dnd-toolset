@@ -220,7 +220,8 @@ export interface Effect { mastery: "Vex" | "Sap" | "Slow"; by: string; on: strin
 export interface Mods {
   /** a number added to an attack roll on the bearer (Sundering Blow); Advantage on its spell attacks (Innate Sorcery) */
   plus?: number; advSpell?: true;
-  attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true; /** weapons only: not an Unarmed Strike or a Beast form's attacks */ weapon?: true; /** attacks using Strength (Rage) */ strength?: true };
+  attack?: string; save?: string; damage?: { dice: string; type?: string; melee?: true; /** weapons only: not an Unarmed Strike or a Beast form's attacks */ weapon?: true; /** attacks using Strength (Rage) */ strength?: true;
+    /** (C28) on any attack, a spell attack's too, of the attack's strikeType when it is one of these (Conjure Minor Elementals) */ choose?: string[] };
   /** Haste: one more action each turn (one attack, Hide, ...) and lethargy when it ends; Faerie Fire's glow: nothing from the Invisible condition */
   haste?: true; noInvisible?: true; /** it sees the Invisible; Disadvantage on those saves and checks; its weapon damage falls by this die (Reduce) */ seesInvisible?: true; disSaves?: Ability[]; disChecks?: Ability[]; shrink?: string; /** (C26) every damage roll of its own falls by this die (Ray of Enfeeblement) */ weaken?: string; /** Disadvantage on all its D20 Tests (Resurrection's toll on its caster) */ d20dis?: true; ac?: number; acMin?: number; base?: number; baseDex?: number;
   against?: "advantage" | "disadvantage"; advSaves?: Ability[]; advMelee?: true; resist?: string[]; immune?: string[];
