@@ -62,3 +62,13 @@ test("Mindless Rage still ends Charmed and Frightened: they don't come back when
   const off = ok(resolveEnd(raged.scene, { who: "Goblin", what: "Rage" }));
   assert.equal(c(off.scene, "goblin").conditions, undefined);
 });
+
+// (C28 review) the Rage begun while Calm Emotions suppresses the Frightened: "the condition ends on you" ends that one too
+test("Mindless Rage ends a condition another effect suppresses: it doesn't come back when the Rage or Calm Emotions ends", () => {
+  const s = set(calm(scared()).scene, "goblin", { level: 6, levels: { barbarian: 6 }, traits: ["Mindless Rage"], uses: [{ name: "Rage", left: 2, max: 2 }] });
+  const raged = ok(resolveEffect(s, { caster: "Goblin", name: "Rage", targets: ["Goblin"] }));
+  assert.match(raged.result.text, /no longer/);
+  assert.equal(raged.scene.lasting!.find((l) => l.name === "Calm Emotions")!.suppressed, undefined);
+  const off = ok(resolveEnd(ok(resolveEnd(raged.scene, { who: "Goblin", what: "Rage" })).scene, { who: "Tomas", what: "Calm Emotions" }));
+  assert.equal(c(off.scene, "goblin").conditions, undefined);
+});

@@ -107,7 +107,9 @@ export function auditScene(scene: Scene): SceneNote[] {
     for (const u of c.uses ?? []) if (c.cr === undefined && !u.back && !KNOWN_BACK.includes(key(u.name))) add("uses", `"${u.name}" has no back: it returns only on a Long Rest (say back: "long", "short" or "short-one")`);
     // class resources, by the classes the sheet names
     const classes = Object.entries(c.levels ?? {});
-    if (c.level !== undefined && !classes.length) add("levels", "no levels (its classes by name: { fighter: 5 }): this check can't tell which class resources are missing, and a class feature (Rage, Second Wind, Lay on Hands, Channel Divinity, Bardic Inspiration, Action Surge) is refused unless its uses entry or trait is mapped");
+    if (c.level !== undefined && !classes.length) add("levels", "no levels (its classes by name: { fighter: 5 }): this check can't tell which class resources are missing, and a class feature (Rage, Second Wind, Lay on Hands, Channel Divinity, Bardic Inspiration, Action Surge) is refused unless its uses entry or trait is mapped, and Jack of All Trades isn't added without its trait");
+    // (C28 review) a class feature reads its class's levels entry by the bare class name
+    for (const [cls] of classes) if (!Object.hasOwn(CLASS, key(cls))) add("levels", `"${cls}" is no class name: no class feature reads a level from it (the bare name: { fighter: 5 }; a subclass is a trait)`);
     const told = new Set<string>();
     const need = (n: Need) => { if (!n.has(c) && !told.has(n.note)) { told.add(n.note); if (!(n === SLOTS && out.some((x) => x.who === c.name && x.field === "slots"))) add(n.field, n.note); } };
     for (const [cls, lv] of classes) for (const n of ownRow(CLASS, key(cls)) ?? []) if (lv >= (n.from ?? 1)) need(n);

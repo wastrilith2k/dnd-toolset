@@ -24,7 +24,9 @@ const notTurn = (s: Scene, by: Combatant, what: string, kind: string, pass?: boo
   !offTurn(s, by) || pass ? undefined : { error: `It's not ${by.name}'s turn (it is ${s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn!.actor}'s): ${what} takes ${kind}, on its own turn. Off its turn a creature has its Reaction (a reaction spell, a readied spell's release, an Opportunity Attack) and a legendary action if it has them. Call turn when its turn starts.` };
 
 /** (C28) the call's casting is Divine Intervention's (free: "Divine Intervention", tools.ts): "As a Magic action, choose any Cleric spell ... As
- * part of the same action, you cast that spell", so it takes the Magic action whatever the spell's own casting time (Healing Word's Bonus Action) */
+ * part of the same action, you cast that spell", so it takes the Magic action whatever the spell's own casting time (Healing Word's Bonus Action).
+ * ponytail: that the spell is a Cleric spell and isn't a Reaction is the model's (freecast.ts says so; no class spell list here), and a 1-minute
+ * spell's text still says its own casting time; upgrade: a class column and a casting-time column on the spell tables */
 const divine = (s: Scene) => (s.freeCast ?? "").trim().toLowerCase() === "divine intervention";
 
 /** by's Bonus Action taken for what (mutates s), or why it can't be: one a turn, on by's own tracked turn (off it: refused, unless pass, and

@@ -49,6 +49,30 @@ test("off-turn: the attack readied (Ready) may be ranged; a spell attack readied
   assert.match(String((await marker.call("attack", at("Fire Bolt", { reaction: true }))).error), /act.*Ready.*spell/);
 });
 
+// (C28 review) free is a spell cast earlier that acts again (a Glyph, Symbol): it never let a weapon attack past the refusals, and its later
+// spell attack isn't the caster's Reaction
+test("off-turn with free: a Greatsword or a Longbow is still refused; a free spell attack passes and spends no Reaction", async () => {
+  const p = play(orcs(), faces([15, 20], [3, 10], [3, 10]));
+  assert.match(String((await p.call("attack", at("Greatsword", { free: true }))).error), /It's not Tomas's turn/);
+  assert.match(String((await p.call("attack", at("Longbow", { free: true }))).error), /It's not Tomas's turn/);
+  assert.match(String((await p.call("attack", at("Longbow", { free: true, reaction: true }))).error), /melee attack with a weapon or an Unarmed Strike/);
+  assert.equal(c(p.m.scene, "pc").reacted, undefined);
+  ok(await p.call("attack", at("Fire Bolt", { free: true })));
+  assert.equal(c(p.m.scene, "pc").reacted, undefined, "a later spell isn't the caster's Reaction");
+});
+
+// (C28 review) a held beam spell's release was refused off its turn, so its slot was lost: a beam spell isn't readied, and the error says so
+test("a beam spell (Scorching Ray, Eldritch Blast of two beams) can't be readied, and the off-turn refusal doesn't point at Ready for it", async () => {
+  const p = play(mine(set(fight(), "pc", { spellMod: 3, slots: [{ level: 2, left: 1, max: 1 }] }), "pc"), faces());
+  assert.match(String((await p.call("act", { who: "Tomas", action: "Ready", spell: "Scorching Ray", level: 2 })).error), /beam|ray/i);
+  assert.match(String((await p.call("act", { who: "Tomas", action: "Ready", spell: "Eldritch Blast" })).error), /beam|ray/i);
+  assert.deepEqual([c(p.m.scene, "pc").slots![0]!.left, c(p.m.scene, "pc").concentrating], [1, undefined]);
+  ok(await p.call("turn", { actor: "Orc" }));
+  const out = String((await p.call("attack", at("Eldritch Blast", { reaction: true }))).error);
+  assert.match(out, /melee attack with a weapon/);
+  assert.doesNotMatch(out, /Ready/);
+});
+
 test("off-turn: a legendary action may be a spell or ranged attack", async () => {
   const s = orcs();
   set(s, "goblin", { legendaryActions: 3, attacks: [LONGBOW, { name: "Fire Bolt", toHit: 5, spell: true, ranged: true, damage: [{ dice: "1d10", type: "fire" }] }] });

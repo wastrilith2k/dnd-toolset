@@ -11,10 +11,19 @@ import { brutalDice } from "../src/brutal.ts";
 import { resolveFocus } from "../src/focus.ts";
 import { reactionsOf } from "../src/reactions.ts";
 import { classLevel } from "../src/sheet.ts";
+import { auditScene } from "../src/audit.ts";
 import type { Combatant } from "../src/types.ts";
 
 const ok = (out: Record<string, unknown>) => { assert.equal(out.error, undefined, String(out.error)); return out; };
 const bard = (more: Partial<Combatant> = {}) => set(fight(), "pc", { level: 9, levels: { bard: 9 }, prof: 4, ...more });
+
+// (C28 review) what a mapping loses silently: a levels key that is no class name, and Jack of All Trades on a sheet with level alone
+test("auditScene: a levels key that isn't a bare class name reads as no level; level alone gives no Jack of All Trades", () => {
+  const notes = (more: Partial<Combatant>) => auditScene(set(fight(), "pc", more)).filter((n) => n.who === "Tomas" && n.field === "levels").map((n) => n.note).join(" | ");
+  assert.match(notes({ level: 5, levels: { "Fighter (Champion)": 5 } }), /"Fighter \(Champion\)" is no class name/);
+  assert.match(notes({ level: 5 }), /Jack of All Trades/);
+  assert.equal(notes({ level: 5, levels: { fighter: 5 } }), "");
+});
 
 test("Jack of All Trades adds half prof to a skill check without proficiency: not to a proficient one, a plain check or Initiative", async () => {
   const p = play(bard({ skills: { Stealth: 7 } }), faces([10, 20], [10, 20], [10, 20], [10, 20]));

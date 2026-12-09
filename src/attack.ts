@@ -297,17 +297,19 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   // (C23b) the Ready action's marker (act.ts): this off-turn attack is the readied one, not an Opportunity Attack
   const ready = off && !legendary ? (s.lasting ?? []).find((l) => l.name === "Ready" && l.by === by.id && l.on === by.id && !l.held) : undefined, readied = !!hold || !!ready;
   // (C28) another creature's tracked turn: an attack is a Reaction or a legendary action only when the call says so (a model that sent a
-  // monster's attack on a player's turn as the monster's own got a free attack, and its real Reaction spent); a held spell's release and free
-  // (a spell cast earlier that acts again) still pass
-  if (off && tracked && !legendary && !input.reaction && !hold && !input.free) return { error: `It's not ${by.name}'s turn (it is ${s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn!.actor}'s): off its turn an attack is its Reaction (reaction: true: an Opportunity Attack, or the attack it readied) or a legendary action (legendaryAction: true). If ${by.name}'s turn has come, call turn first. Nothing was done.` };
+  // monster's attack on a player's turn as the monster's own got a free attack, and its real Reaction spent); a held spell's release and a
+  // later spell (free on a spell attack: a spell cast earlier that acts again, a Glyph's, not the caster's Reaction) still pass
+  const later = !!input.free && !!atk.spell;
+  if (off && tracked && !legendary && !input.reaction && !hold && !later) return { error: `It's not ${by.name}'s turn (it is ${s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn!.actor}'s): off its turn an attack is its Reaction (reaction: true: an Opportunity Attack, or the attack it readied) or a legendary action (legendaryAction: true). If ${by.name}'s turn has come, call turn first. Nothing was done.` };
   // (C28) "take a Reaction to make one melee attack with a weapon or an Unarmed Strike": a spell attack off the turn is a spell readied by
-  // casting it (act Ready with spell, held), a ranged one the attack readied (Ready), unless a legendary action or free makes it
-  if (off && !legendary && !input.free && (atk.spell ? !hold : atk.ranged && !readied)) return { error: `${by.name}'s Reaction attack off its turn (an Opportunity Attack) is one melee attack with a weapon or an Unarmed Strike: ${atk.name} is a ${atk.spell ? "spell" : "ranged"} attack. ${atk.spell ? `A spell attack off its turn is one it readied by casting it (act with action "Ready" and spell: "${atk.name}" on its turn)` : "A ranged attack off its turn is the attack it readied (act Ready on its turn)"}, or a legendary action. Nothing was done.` };
+  // casting it (act Ready with spell, held; never a beam spell: ready.ts), a ranged one the attack readied (Ready), unless a legendary action
+  // or a later spell makes it
+  if (off && !legendary && !later && (atk.spell ? !hold : atk.ranged && !readied)) return { error: `${by.name}'s Reaction attack off its turn (an Opportunity Attack) is one melee attack with a weapon or an Unarmed Strike: ${atk.name} is a ${atk.spell ? "spell" : "ranged"} attack. ${atk.spell ? ((atk.beams ?? 1) > 1 ? `A spell of several beams is cast on ${by.name}'s own turn` : `A spell attack off its turn is one it readied by casting it (act with action "Ready" and spell: "${atk.name}" on its turn)`) : "A ranged attack off its turn is the attack it readied (act Ready on its turn)"}, or a legendary action. Nothing was done.` };
   if (ready) endLasting(s, (l) => l === ready); // a readied spell's release isn't an Opportunity Attack
   // (the second half of a readied Ice Knife is the same Reaction as its first)
-  if (off && !legendary && tracked && by.reacted && !(hold?.held!.half && hold.held!.half !== "both")) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
-  if (off && !legendary && !readied && s.turn?.disengaged && s.turn.actor === on.id) return { error: `${on.name} took the Disengage action: its movement provokes no Opportunity Attacks for the rest of this turn.` };
-  const noOA = off && !legendary ? bearing(s, by).find((l) => (l.noOA && !readied) || l.noReact) : undefined; // ponytail: every reaction attack counts as an opportunity attack
+  if (off && !legendary && !later && tracked && by.reacted && !(hold?.held!.half && hold.held!.half !== "both")) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
+  if (off && !legendary && !readied && !later && s.turn?.disengaged && s.turn.actor === on.id) return { error: `${on.name} took the Disengage action: its movement provokes no Opportunity Attacks for the rest of this turn.` };
+  const noOA = off && !legendary && !later ? bearing(s, by).find((l) => (l.noOA && !readied) || l.noReact) : undefined; // ponytail: every reaction attack counts as an opportunity attack
   if (noOA?.noReact) return { error: `${by.name} can't take reactions (${noOA.name}).` };
   if (noOA) return { error: `${by.name} can't make Opportunity Attacks until the start of its next turn (${noOA.name}).` };
   const charge = tracked ? by.recharge?.find((r) => r.name.trim().toLowerCase() === atk.name.toLowerCase()) : undefined;
@@ -391,7 +393,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
     by.legendarySpent = (by.legendarySpent ?? 0) + 1; by.legendaryTurn = s.turn!.actor;
     if ((atk.beams ?? 1) > 1) s.turn!.rays = { by: by.id, name: atk.name, left: atk.beams! - 1, of: atk.beams!, ...(input.level !== undefined ? { level: input.level } : {}) };
   }
-  else if (off && !legendary && tracked) by.reacted = true;
+  else if (off && !legendary && !later && tracked) by.reacted = true;
   if (charge) charge.spent = true;
   const spent = rays ? ` ${atk.name}'s ray ${rays.of - rays.left} of ${rays.of}: the same legendary action.` : legendary && tracked ? ` Legendary action: ${by.legendarySpent} of ${by.legendaryActions} spent this round.` : off && !legendary && tracked ? ` ${by.name}'s reaction is spent.` : "";
   if (!off) delete turn.lastHit; // a smite follows only the attack just made

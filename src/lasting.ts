@@ -105,7 +105,9 @@ export const effectDef = (name: string): Def | undefined => entry(EFFECTS, name)
 const sgn = (n: number) => (n < 0 ? `${n}` : `+${n}`);
 const lapsed = (c: Combatant, l: Lasting) => l.lapse === "out" ? c.hp <= 0 || has(c.conditions, "unconscious") : !!l.lapse && (!!cantAct(c) || (l.lapse === "moves" && (has(c.conditions, "grappled") || has(c.conditions, "restrained"))));
 
-/** an Aura of Protection is inactive while its Paladin can't act, or is out */
+/** an Aura of Protection is inactive while its Paladin can't act, or is out. ponytail: (C28) a condition its Aura of Courage or Devotion
+ * suppressed (Lasting.suppressed) stays off while the Paladin is Incapacitated, though "the aura is inactive" then; upgrade: re-check the
+ * suppressed conditions when the Paladin's state changes (condition, damage, turn) */
 const dormant = (s: Scene, l: Lasting) => {
   const by = l.name === "Aura of Protection" ? s.combatants.find((c) => c.id === l.by) : undefined;
   return !!by && (!inPlay(by) || !!cantAct(by));
@@ -240,6 +242,19 @@ function suppress(s: Scene, on: Combatant, conditions: string[]): { name: string
   on.conditions = on.conditions!.filter((k) => !low.includes(k.trim().toLowerCase()));
   if (!on.conditions.length) delete on.conditions;
   return off.map((k) => ({ name: k, ...((s.lasting ?? []).some((l) => l.on === on.id && has(l.conditions, k.toLowerCase())) ? {} : { plain: true as const }) }));
+}
+
+/** (C28 review) the conditions named that effects on on suppress, back on it (mutates s) when their source still holds them (or they are plain),
+ * so a cure then ends them for good: Mindless Rage's "the condition ends on you" reaches a suppressed one */
+function unhush(s: Scene, on: Combatant, names: string[]): void {
+  const low = names.map((k) => k.toLowerCase()), held = (k: string) => (s.lasting ?? []).some((x) => x.on === on.id && has(x.conditions, k));
+  for (const l of s.lasting ?? []) {
+    if (l.on !== on.id || !l.suppressed) continue;
+    const back = l.suppressed.filter((k) => low.includes(k.name.toLowerCase()));
+    l.suppressed = l.suppressed.filter((k) => !back.includes(k));
+    if (!l.suppressed.length) delete l.suppressed;
+    for (const k of back) if ((k.plain || held(k.name.toLowerCase())) && !has(on.conditions, k.name.toLowerCase())) on.conditions = [...(on.conditions ?? []), k.name];
+  }
 }
 
 /** (C28) l's suppressed conditions back on on as l ends (mutates s): each one its source still holds (or a plain one), unless another immunity
@@ -551,7 +566,9 @@ export function resolveEffect(scene: Scene, typed: EffectInput, rng: Rng = Math.
     for (const k of want.filter(immune)) lines.push(`${on.name} can't be ${k} (immune).`);
     if (none) continue;
     // (C28) Mindless Rage: "the condition ends on you"; any other immunity suppresses it while it lasts (Calm Emotions, an aura, Heroism)
-    const immuneTo = (mods?.immune ?? []).map(title), lifted = def.rage ? cureConditions(s, on, immuneTo) : "", hushed = def.rage ? [] : suppress(s, on, immuneTo);
+    const immuneTo = (mods?.immune ?? []).map(title);
+    if (def.rage) unhush(s, on, immuneTo);
+    const lifted = def.rage ? cureConditions(s, on, immuneTo) : "", hushed = def.rage ? [] : suppress(s, on, immuneTo);
     if (lifted) lines.push(lifted.trim());
     if (hushed.length) lines.push(`${on.name}'s ${hushed.map((k) => k.name).join(" and ")} ${hushed.length > 1 ? "are" : "is"} suppressed while ${def.name} lasts.`);
     if (def.cures) { const c = cureConditions(s, on, def.cures); if (c) lines.push(c.trim()); }

@@ -11,7 +11,7 @@ import { beginTurn, find } from "./scene.ts";
 import { castSlot } from "./slots.ts";
 import { srdLevel } from "./srd-levels.ts";
 import { SMITES } from "./smite.ts";
-import { ATTACK_SPELLS, SAVE_SPELLS, saveSpell } from "./spells.ts";
+import { ATTACK_SPELLS, SAVE_SPELLS, castAttack, saveSpell } from "./spells.ts";
 import { RUNS } from "./spells-more.ts";
 import type { Combatant, Lasting, Scene } from "./types.ts";
 
@@ -80,6 +80,11 @@ export function readySpell(s: Scene, c: Combatant, spell: string, asked: number 
   const k00 = known(c, spell), k0 = !plain && k00.level === undefined && !k00.why && srdLevel(spell) ? { ...k00, level: srdLevel(spell) } : k00;
   const k = plain && k0.level === undefined && !k0.why ? { ...k0, ...plain } : k0, level = asked ?? k.level ?? 0;
   if (k.why) return { error: `${k.name} ${k.why}: only a spell with a casting time of an action can be readied.` };
+  // (C28 review) ponytail: a spell of several beams or rays isn't readied (attack refuses beams off the caster's turn, so its slot was lost):
+  // cast it on its own turn. Upgrade: let a held beam spell's release make all its beams, which needs an off-turn beam count
+  const base = c.attacks?.find((a) => norm(a.name) === norm(k.name)) ?? (entry(ATTACK_SPELLS, k.name) ? { name: k.name, toHit: 0, damage: [], spell: true } : undefined);
+  const beams = base ? castAttack(base, c, asked) : undefined;
+  if (beams && "atk" in beams && (beams.atk.beams ?? 1) > 1) return { error: `${k.name} makes ${beams.atk.beams} beams or rays, and they can't be made off ${c.name}'s turn: it can't be readied. Cast it on ${c.name}'s own turn. Nothing was done.` };
   if (c.untrained) return { error: `${c.name} wears armor without training: it can't cast spells.` };
   const mute = (s.lasting ?? []).find((l) => l.on === c.id && l.noSpells);
   if (mute) return { error: `${c.name} is in a ${mute.name}: it can't cast spells.` };
