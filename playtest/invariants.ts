@@ -15,11 +15,11 @@ const BEAST_STATS = new Set(Object.values(ALL_BEASTS).map((b) => `${b.ac} ${JSON
 const COMES_AND_GOES = new Set(["regenOff", "legendarySpent", "legendaryTurn", "legendaryMax", "indomitableMax"]);
 const statKeys = (c: Combatant) => Object.keys(c).filter((k) => !KEPT.has(k) && !COMES_AND_GOES.has(k) && (c as unknown as Record<string, unknown>)[k] !== undefined).sort().join(" ");
 /** a creature's traits, and under a spell's form those it has at home: the form takes them away for a while, and what it did with one before (a mark's die, Peerless Aim) stands */
-const traitsOf = (s: Scene, id: string) => ((s.lasting ?? []).some((l) => l.on === id && !!l.form) ? home.combatants : s.combatants).find((x) => x.id === id)?.traits ?? [];
+const traitsOf = (s: Scene, id: string, at: Scene) => ((s.lasting ?? []).some((l) => l.on === id && !!l.form) ? at.combatants : s.combatants).find((x) => x.id === id)?.traits ?? [];
 const between = (x: number, lo: number, hi: number) => Number.isFinite(x) && x >= lo && x <= hi;
 
-/** the broken rules in s, [] when none */
-export function broken(s: Scene): string[] {
+/** the broken rules in s, [] when none; at: the same creatures as they started (the random playtest's table, or a scenario's own sheets) */
+export function broken(s: Scene, at: Scene = home): string[] {
   const bad: string[] = [], by = new Map(s.combatants.map((c) => [c.id, c]));
   const say = (c: Combatant, what: string) => bad.push(`${c.name}: ${what}`);
   for (const c of s.combatants) {
@@ -32,7 +32,7 @@ export function broken(s: Scene): string[] {
     if (c.wild && !between(c.wild.left, 0, wildUses(c.wild.level))) say(c, `Wild Shape uses ${c.wild.left}`);
     if (c.exhaustion !== undefined && !between(c.exhaustion, 0, 6)) say(c, `Exhaustion ${c.exhaustion}`);
     if ((c.legendarySpent ?? 0) > (c.legendaryActions ?? 0)) say(c, "more legendary actions spent than it has");
-    if (c.prowess && !traitsOf(s, c.id).includes("Boon of Combat Prowess")) say(c, "Peerless Aim used without the boon");
+    if (c.prowess && !traitsOf(s, c.id, at).includes("Boon of Combat Prowess")) say(c, "Peerless Aim used without the boon");
     const conditions = (c.conditions ?? []).map((k) => k.toLowerCase());
     if (c.deathSaves && c.hp === 0 && !c.dead && !conditions.includes("unconscious") && !(c.immune ?? []).includes("unconscious")) say(c, "at 0 HP and not Unconscious");
     if (new Set(conditions).size !== conditions.length) say(c, `a condition twice: ${c.conditions}`);
@@ -44,7 +44,7 @@ export function broken(s: Scene): string[] {
     if (stuck && (s.lasting ?? []).some((l) => l.by === c.id && l.on !== c.id && l.conditions?.some((k) => k.toLowerCase() === "grappled"))) say(c, `${stuck}, still grappling`);
     if (stuck && (s.lasting ?? []).some((l) => l.on === c.id && l.was && l.name === "Wild Shape")) say(c, `${stuck}, still in a Beast form`); // (a spell's form stays: forms.ts)
     // Wild Shape: in the form, the Beast's AC; out of it, its own statistics
-    const form = (s.lasting ?? []).find((l) => l.on === c.id && l.was), own = home.combatants.find((x) => x.id === c.id)!;
+    const form = (s.lasting ?? []).find((l) => l.on === c.id && l.was), own = at.combatants.find((x) => x.id === c.id)!;
     // (a spell's form: its Beast's AC and attacks, then the spell attacks Shapechange keeps)
     const beast = form?.form ? ALL_BEASTS[form.form] : undefined;
     if (form && !(beast ? c.ac === beast.ac && JSON.stringify((c.attacks ?? []).slice(0, beast.attacks.length)) === JSON.stringify(beast.attacks) : BEAST_STATS.has(`${c.ac} ${JSON.stringify(c.attacks)}`))) say(c, "in a form without a Beast's statistics");
@@ -70,7 +70,7 @@ export function broken(s: Scene): string[] {
   }
   for (const m of s.marks ?? []) if (by.get(m.by)?.concentrating !== m.spell) bad.push(`${m.spell} on ${m.on} without ${m.by}'s concentration`);
   // Foe Slayer: Hunter's Mark's die is a d10 for its holder, a d6 for anyone else
-  for (const m of s.marks ?? []) if (m.spell === "Hunter's Mark" && (m.die === "1d10") !== traitsOf(s, m.by).includes("Foe Slayer")) bad.push(`Hunter's Mark by ${m.by} with a ${m.die}`);
+  for (const m of s.marks ?? []) if (m.spell === "Hunter's Mark" && (m.die === "1d10") !== traitsOf(s, m.by, at).includes("Foe Slayer")) bad.push(`Hunter's Mark by ${m.by} with a ${m.die}`);
   // Beast Spells: a Wild Shape bars spells below Druid level 18 only
   for (const l of s.lasting ?? []) if (l.was && l.name === "Wild Shape" && !!l.noSpells !== ((by.get(l.on)?.wild?.level ?? 0) < 18)) bad.push(`Wild Shape on ${l.on}: noSpells ${!!l.noSpells} at Druid level ${by.get(l.on)?.wild?.level}`);
   const t = s.turn, actor = t && by.get(t.actor);
