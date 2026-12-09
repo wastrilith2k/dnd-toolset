@@ -40,7 +40,7 @@ export const rogue = (): Combatant => pc("vesh", "Vesh", {
 export const wizard = (): Combatant => pc("orla", "Orla", {
   ac: 12, hp: 32, levels: { wizard: 5 }, arcane: { level: 5 },
   saves: six(-1, 2, 2, 7, 4, 0), checks: six(-1, 2, 2, 4, 1, 0), skills: { Arcana: 7 }, hitDice: [{ die: 6, left: 5, max: 5 }],
-  spellAbility: "int", spellDc: 15, spellMod: 4, slots: [{ level: 1, left: 4, max: 4 }, { level: 2, left: 3, max: 3 }, { level: 3, left: 2, max: 2 }],
+  spellAbility: "int", spellDc: 15, spellMod: 4, traits: ["Shield"], slots: [{ level: 1, left: 4, max: 4 }, { level: 2, left: 3, max: 3 }, { level: 3, left: 2, max: 2 }],
   attacks: [{ name: "Fire Bolt", toHit: 7, damage: [{ dice: "1d10", type: "fire" }], spell: true, ranged: true }],
 });
 
@@ -70,15 +70,15 @@ export const ogre = (): Combatant => ({
   ],
 });
 
-/** the Adult White Dragon, already wounded (110 of its 200 Hit Points) so that a level 5 party sees several rounds */
+/** the Adult White Dragon, already wounded (110 of its 200 Hit Points) and weakened (two Rends, a smaller breath) so that a level 5 party sees several rounds */
 export const dragon = (): Combatant => ({
   id: "dragon", name: "White Dragon", cr: 13, size: "Huge", type: "dragon", ac: 18, hp: 110, maxHp: 200, prof: 5,
   saves: six(6, 5, 6, -1, 6, 1), checks: six(6, 0, 6, -1, 1, 1), skills: { Perception: 11, Stealth: 5 }, immune: ["cold"],
-  attacksPerAction: 3, slots: [], legendary: 3, legendaryMax: 3, legendaryActions: 3,
+  attacksPerAction: 2, slots: [], legendary: 3, legendaryMax: 3, legendaryActions: 3,
   attacks: [{ name: "Rend", toHit: 11, damage: [{ dice: "2d6+6", type: "slashing" }, { dice: "1d8", type: "cold" }], mod: 6 }],
   recharge: [{ name: "Cold Breath", min: 5 }],
   actions: [
-    { name: "Cold Breath", ability: "con", dc: 19, damage: [{ dice: "12d8", type: "cold" }] },
+    { name: "Cold Breath", ability: "con", dc: 16, damage: [{ dice: "6d8", type: "cold" }] },
     { name: "Freezing Burst", ability: "con", dc: 14, damage: [{ dice: "2d6", type: "cold" }], half: false },
   ],
 });

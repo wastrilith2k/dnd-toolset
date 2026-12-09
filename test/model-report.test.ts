@@ -23,6 +23,12 @@ test("a transcript shows the message, each call with its refusal, the narration 
   for (const part of ["I attack.", 'attack {"attacker":"Brann"}', "REFUSED: No such target", "status {}", "The goblin takes 50 damage.", "error", "401 no auth"]) assert.ok(t.includes(part), part);
 });
 
+test("a transcript shows a long result whole: the outcomes are what is being read for", () => {
+  const long = "x".repeat(3000);
+  const t = transcript({ name: "m", ended: "won", turns: [{ message: "m", text: "", capped: false, broken: [], calls: [{ tool: "save", input: {}, output: { text: long } }] }] });
+  assert.ok(t.includes(long));
+});
+
 test("a summary counts each kind of finding and the money spent", () => {
   const budget = new Budget(2);
   budget.add({ openrouter: { usage: { cost: 0.1234 } } });

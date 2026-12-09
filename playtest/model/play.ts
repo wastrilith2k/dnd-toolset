@@ -6,16 +6,17 @@ import { dndTools } from "../../src/tools.ts";
 import type { Combatant, Scene } from "../../src/types.ts";
 import { broken } from "../invariants.ts";
 import type { Budget } from "./budget.ts";
-import type { ScenarioLog, TurnLog } from "./log.ts";
+import type { Call, ScenarioLog, TurnLog } from "./log.ts";
 import type { Scenario } from "./scenarios.ts";
-import { playTurn } from "./turn.ts";
+import { playTurn, type Sink } from "./turn.ts";
 
 const HISTORY = 4; // earlier turns sent with each message
 const MONSTERS = "Run the monsters' turns until a player character is up.";
 const NUDGE = "Run the next turns until another player character is up.";
 const down = (c: Combatant) => c.hp <= 0 || !!c.dead;
 
-export async function playScenario(s: Scenario, o: { model: LanguageModel; seed: number; budget: Budget }): Promise<ScenarioLog> {
+/** onTurn: told after every message with the log so far (ended "running"), so a run that is interrupted has written what it paid for */
+export async function playScenario(s: Scenario, o: { model: LanguageModel; seed: number; budget: Budget; onTurn?: (log: ScenarioLog) => void }): Promise<ScenarioLog> {
   // the scene is kept as JSON between calls, as an app's store would
   let stored = JSON.stringify(s.scene());
   const load = (): Scene => JSON.parse(stored);
@@ -34,7 +35,7 @@ export async function playScenario(s: Scenario, o: { model: LanguageModel; seed:
     if (o.budget.stop) return end("budget");
     let line: string, player: string | undefined, script: TurnLog["script"], before = "";
     if (stage === "rest") { line = s.second!.rest; stage = "open"; }
-    else if (stage === "open") { add(s.second!.who()); line = s.second!.open; stage = "second"; }
+    else if (stage === "open") { add(s.second!.who()); for (const k of Object.keys(said)) delete said[k]; line = s.second!.open; stage = "second"; }
     else if (!turns.length) line = s.open;
     else {
       let news = "";
@@ -47,8 +48,10 @@ export async function playScenario(s: Scenario, o: { model: LanguageModel; seed:
         return end("won");
       }
       const actor = scene.combatants.find((c) => c.id === scene.turn?.actor);
+      const held = scene.pending && scene.combatants.find((c) => c.id === scene.pending!.on);
       before = whose(scene);
-      if (!actor) line = "Start the first turn.";
+      if (held?.player && !down(held)) { player = held.id; line = s.reactions?.[held.id] ?? "No reaction."; } // a hit held for a player's reaction: the player answers
+      else if (!actor) line = "Start the first turn.";
       else if (stuck) { line = NUDGE; script = "left-open"; }
       else if (!actor.player || actor.dead) line = actor.player ? NUDGE : MONSTERS;
       else {
@@ -63,16 +66,30 @@ export async function playScenario(s: Scenario, o: { model: LanguageModel; seed:
     const state = summarize(load());
     const message = `${"error" in state ? state.error : statusText(state)}\n\n${line}`;
     breaks = new Set();
+    const sink: Sink = { calls: [], text: [] };
     let r: Awaited<ReturnType<typeof playTurn>>;
-    try { r = await playTurn({ model: o.model, tools: tools as ToolSet, history: history.slice(-HISTORY), message, budget: o.budget }); }
-    catch (e) { return end("error", e instanceof Error ? e.message : String(e)); }
+    try { r = await playTurn({ model: o.model, tools: tools as ToolSet, history: history.slice(-HISTORY), message, budget: o.budget, into: sink }); }
+    catch (e) {
+      // what the failed message had already done (and been charged for) stays in the transcript
+      turns.push({ message, text: sink.text.join("\n"), calls: sink.calls, capped: false, ...(player ? { player } : {}), ...(script ? { script } : {}), broken: [...breaks] });
+      const log = end("error", e instanceof Error ? e.message : String(e));
+      o.onTurn?.(log);
+      return log;
+    }
     history.push(r.messages);
 
-    // the same creature still up in the same round: nudge once, then move the turn on ourselves
-    const same = !!before && whose(load()) === before && !load().combatants.every((c) => c.player || down(c));
-    if (same && stuck) { await tools.turn.execute({}, {}); script = "forced"; stuck = false; }
-    else stuck = same;
+    // the same creature still up in the same round: nudge once, then move the turn on ourselves. (Not while a hit is held: that waits for a reaction)
+    const after = load();
+    const same = !!before && whose(after) === before && !after.pending && !after.combatants.every((c) => c.player || down(c));
+    if (same && stuck) {
+      const out = await tools.turn.execute({}, {}) as { error?: string };
+      const call: Call = { tool: "turn", input: {}, output: out, ...(out.error ? { refused: out.error } : {}) };
+      r.calls.push(call);
+      if (whose(load()) !== before) script = "forced"; // only a turn that moved is a forced one
+      stuck = false;
+    } else stuck = same;
     turns.push({ message, text: r.text, calls: r.calls, capped: r.capped, ...(player ? { player } : {}), ...(script ? { script } : {}), broken: [...breaks] });
+    o.onTurn?.(end("running"));
   }
   return end(o.budget.stop ? "budget" : "message-cap");
 }

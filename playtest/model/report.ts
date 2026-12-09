@@ -6,7 +6,7 @@ import type { ScenarioLog } from "./log.ts";
 /** text with the API key taken out: an error from a provider may quote what it was sent */
 export const redact = (text: string, key: string | undefined): string => (key ? text.replaceAll(key, "[key]") : text);
 
-const cut = (x: unknown) => { const t = JSON.stringify(x) ?? ""; return t.length > 600 ? `${t.slice(0, 600)}…` : t; };
+const cut = (x: unknown) => JSON.stringify(x) ?? ""; // whole: what the tools reported is what the narration is read against
 const ending = (log: ScenarioLog) => `Ended: ${log.ended}${log.error ? ` (${log.error})` : ""} after ${log.turns.length} messages.`;
 
 export function transcript(log: ScenarioLog): string {

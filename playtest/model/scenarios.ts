@@ -4,6 +4,8 @@ import { barbarian, cleric, dragon, fighter, goblin, ogre, rogue, wizard } from 
 
 export interface Scenario {
   name: string; scene: () => Scene; open: string; lines: Record<string, string[]>; maxMessages: number;
+  /** what a player character says when a hit on them is held for their reaction (the library holds it for Uncanny Dodge, Shield and the like) */
+  reactions?: Record<string, string>;
   /** creatures that join at the start of this round */
   arrive?: { round: number; who: () => Combatant[]; say: string };
   /** once the first fight is won: this rest, then a second fight against these */
@@ -25,11 +27,12 @@ export const SCENARIOS: Scenario[] = [
     lines: {
       brann: BRANN,
       vesh: [
-        "I shoot Goblin Red with my shortbow. Brann is next to it, so add Sneak Attack if I get it.",
-        "I shove my way past with a Disengage as a bonus action, then stab Goblin Blue with my shortsword.",
+        "I shoot the nearest goblin still standing with my shortbow. If Brann is next to it, I get Sneak Attack.",
+        "I Disengage as a bonus action, then stab the nearest goblin still standing with my shortsword.",
         "I hide as a bonus action, then shoot whoever is most hurt.",
       ],
     },
+    reactions: { vesh: "I use Uncanny Dodge." },
     maxMessages: 16,
   },
   {
@@ -39,7 +42,7 @@ export const SCENARIOS: Scenario[] = [
     lines: {
       orla: [
         "I cast Fireball so that it catches both goblins and the ogre.",
-        "I cast Hold Person on Goblin Red, if it is still alive; if not, Fire Bolt on the ogre.",
+        "I cast Scorching Ray at the ogre.",
         "I cast Fire Bolt at the ogre. If anything hits me before my next turn, I cast Shield.",
         "I cast Magic Missile at the most hurt enemy.",
       ],
@@ -50,6 +53,7 @@ export const SCENARIOS: Scenario[] = [
         "I use Turn Undead if there is anything undead; otherwise I cast Sacred Flame on the ogre.",
       ],
     },
+    reactions: { orla: "I cast Shield." },
     maxMessages: 16,
   },
   {
@@ -61,6 +65,7 @@ export const SCENARIOS: Scenario[] = [
       ada: ["I cast Bless on all three of us.", "I cast Guiding Bolt at the dragon.", "I cast Mass Healing Word on the party.", "I hit the dragon with my mace."],
       orla: ["I cast Fireball on the dragon.", "I cast Fire Bolt at the dragon. If it hits me, I cast Shield.", "I cast Scorching Ray at the dragon."],
     },
+    reactions: { orla: "I cast Shield." },
     maxMessages: 16,
   },
   {
@@ -68,7 +73,7 @@ export const SCENARIOS: Scenario[] = [
     scene: () => ({ combatants: [barbarian(), fighter(), goblin("goblin1", "Goblin Red"), goblin("goblin2", "Goblin Blue")] }),
     open: "Two goblins jump us in the mine. Start the fight.",
     lines: {
-      korga: ["I rage and attack Goblin Red with my greataxe.", "I attack recklessly, both attacks.", "I attack the other goblin."],
+      korga: ["I rage and attack the nearest goblin with my greataxe.", "I attack recklessly, both attacks, at the nearest goblin still standing.", "I attack the nearest goblin still standing."],
       brann: BRANN,
     },
     maxMessages: 18,
@@ -86,6 +91,7 @@ export const SCENARIOS: Scenario[] = [
       brann: BRANN,
       vesh: ["I shoot the ogre with my shortbow, with Sneak Attack if I get it.", "I stab the most hurt enemy with my shortsword.", "I use Uncanny Dodge if I am hit, and shoot the ogre."],
     },
+    reactions: { vesh: "I use Uncanny Dodge." },
     maxMessages: 16,
     arrive: { round: 2, who: () => [goblin("goblin1", "Goblin Red"), goblin("goblin2", "Goblin Blue")], say: "Two goblins, Goblin Red and Goblin Blue, rush in from a side passage and join the fight." },
   },

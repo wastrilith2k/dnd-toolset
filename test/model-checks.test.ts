@@ -58,6 +58,11 @@ test("findings: refusals, a repeated refusal once, and a player's line that led 
   assert.deepEqual(kinds(turn({ calls: [{ tool: "x", input: {}, output: "e", refused: "e", unrun: true }] })), ["1 unrun"]);
 });
 
+test("findings: a library crash is not an ordinary refusal", () => {
+  const crash = { tool: "attack", input: {}, output: { error: "x" }, refused: "Internal error in attack (a fault in the rules library): boom" };
+  assert.deepEqual(kinds(turn({ calls: [crash] })), ["1 crash"]);
+});
+
 test("findings: the step cap, a broken rule, a turn the script had to move, an unsupported number", () => {
   assert.deepEqual(kinds(turn({}), turn({ capped: true, broken: ["Orc: HP -1 of 15"], script: "left-open" }), turn({ script: "forced", text: "It takes 50 damage." })),
     ["2 capped", "2 rule", "2 left-open", "3 number", "3 forced"]);

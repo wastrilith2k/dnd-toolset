@@ -134,11 +134,46 @@ test("an error from the model ends the fight and keeps the turns before it", asy
   const log = await play(duel(), new MockLanguageModelV4({ doGenerate: async () => { if (n++) throw new Error("429 rate limited"); return say(); } }));
   assert.equal(log.ended, "error");
   assert.match(log.error!, /rate limited/);
-  assert.equal(log.turns.length, 1);
+  assert.equal(log.turns.length, 2, "the message that failed is kept too");
+  assert.deepEqual(log.turns[1]!.calls, []);
 });
 
-test("a real scenario opens through the tools without a broken rule", async () => {
-  const log = await play({ ...SCENARIOS[0]!, maxMessages: 1 }, model(use("initiative", {}), use("turn", {})));
-  assert.deepEqual(log.turns[0]!.calls.map((c) => c.refused), [undefined, undefined]);
-  assert.deepEqual(log.turns[0]!.broken, []);
+test("an error in a later step keeps that message, the calls it paid for and the text it wrote", async () => {
+  const noted = { content: [{ type: "text" as const, text: "Brann swings: 99 damage!" }, { type: "tool-call" as const, toolCallId: "n1", toolName: "status", input: "{}" }], finishReason: { unified: "tool-calls" as const, raw: undefined }, usage, warnings: [], providerMetadata: paid };
+  let n = 0;
+  const budget = new Budget(2);
+  const log = await play(duel(), new MockLanguageModelV4({ doGenerate: async () => { if (n++) throw new Error("429 rate limited"); return noted; } }), budget);
+  assert.equal(log.ended, "error");
+  assert.equal(log.turns.length, 1);
+  assert.deepEqual(log.turns[0]!.calls.map((c) => c.tool), ["status"]);
+  assert.match(log.turns[0]!.text, /99 damage/);
+  assert.equal(budget.spent, 0.01);
+});
+
+test("the text a model writes beside its tool calls is kept, every step's", async () => {
+  const noted = { content: [{ type: "text" as const, text: "First note." }, { type: "tool-call" as const, toolCallId: "n2", toolName: "status", input: "{}" }], finishReason: { unified: "tool-calls" as const, raw: undefined }, usage, warnings: [], providerMetadata: paid };
+  const r = await turnOnce(model(noted, say("Final words.")));
+  assert.match(r.text, /First note\.[\s\S]*Final words\./);
+});
+
+test("the turn the script forces is a call in the log, with its result", async () => {
+  const log = await play(duel(), model(use("initiative", {}), use("turn", {}), say()));
+  const forced = log.turns.find((t) => t.script === "forced")!;
+  assert.ok(forced.calls.some((c) => c.tool === "turn" && !c.refused && c.output), "the forced turn's result is in the transcript");
+});
+
+test("a hit held on a player gets that player's scripted answer, 'No reaction.' when the scenario has none", async () => {
+  const held = (reactions?: Record<string, string>) => duel({ maxMessages: 2, ...(reactions ? { reactions } : {}), scene: () => ({ combatants: [fighter(), goblin("g", "Goblin")], turn: { actor: "g", tracked: true }, pending: { by: "g", on: "brann", attack: "Scimitar", parts: [{ amount: 5, type: "slashing" }] } as never }) });
+  const plain = await play(held(), model());
+  assert.match(plain.turns[1]!.message, /No reaction\.$/);
+  assert.equal(plain.turns[1]!.player, "brann");
+  const said = await play(held({ brann: "I cast Shield." }), model());
+  assert.match(said.turns[1]!.message, /I cast Shield\.$/);
+});
+
+test("each message is reported as it ends", async () => {
+  const seen: number[] = [];
+  const log = await playScenario(duel({ maxMessages: 3 }), { model: model(), seed: 1, budget: new Budget(2), onTurn: (l) => seen.push(l.turns.length) });
+  assert.deepEqual(seen, [1, 2, 3]);
+  assert.equal(log.turns.length, 3);
 });

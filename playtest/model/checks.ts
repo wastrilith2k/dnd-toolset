@@ -1,7 +1,8 @@
 // What counts as a problem in a run. Everything here is a pointer into the transcript, to be read, not a verdict.
+import { INTERNAL_ERROR } from "../../src/tools.ts";
 import type { ScenarioLog } from "./log.ts";
 
-export interface Finding { kind: "refused" | "unrun" | "repeat" | "capped" | "no-call" | "number" | "rule" | "left-open" | "forced"; turn: number; detail: string }
+export interface Finding { kind: "refused" | "crash" | "unrun" | "repeat" | "capped" | "no-call" | "number" | "rule" | "left-open" | "forced"; turn: number; detail: string }
 
 const TYPES = "acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder|more|extra|total|temporary";
 // "9 slashing damage", "6 HP"; then "HP drops to 4". Not the "3" of "1d6+3 damage".
@@ -25,7 +26,7 @@ export function findings(log: ScenarioLog): Finding[] {
     const refused = new Map<string, number>();
     for (const c of t.calls) {
       if (!c.refused) continue;
-      say(c.unrun ? "unrun" : "refused", `${c.tool}: ${c.refused}`);
+      say(c.refused.startsWith(INTERNAL_ERROR) ? "crash" : c.unrun ? "unrun" : "refused", `${c.tool}: ${c.refused}`); // a crash is the library's own fault: the first thing to read
       const key = `${c.tool} ${JSON.stringify(c.input)}`;
       refused.set(key, (refused.get(key) ?? 0) + 1);
     }

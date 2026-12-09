@@ -4,7 +4,7 @@
 export interface Call { tool: string; input: unknown; output: unknown; refused?: string; unrun?: true }
 /** one message to the model and what came of it; player: whose scripted line it carried; script: the script had to move the turn on */
 export interface TurnLog { message: string; text: string; calls: Call[]; capped: boolean; player?: string; script?: "left-open" | "forced"; broken: string[] }
-export interface ScenarioLog { name: string; turns: TurnLog[]; ended: "won" | "lost" | "message-cap" | "budget" | "error"; error?: string }
+export interface ScenarioLog { name: string; turns: TurnLog[]; ended: "won" | "lost" | "message-cap" | "budget" | "error" | "running"; error?: string }
 
 /** the calls in a step's content parts */
 export function callsOf(content: readonly unknown[]): Call[] {

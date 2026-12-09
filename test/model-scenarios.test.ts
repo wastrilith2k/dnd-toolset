@@ -28,6 +28,17 @@ test("the rule checks read a fight's own sheets, not only the random playtest's 
   for (const s of SCENARIOS) assert.deepEqual(broken(everyone(s), everyone(s)), [], s.name);
 });
 
+test("a character with a reaction the library holds a hit for has an answer ready, and Orla's Shield is on her sheet", () => {
+  for (const s of SCENARIOS) for (const c of everyone(s).combatants) {
+    if (c.player && (c.traits ?? []).some((t) => t === "Uncanny Dodge" || t === "Shield")) assert.ok(s.reactions?.[c.id], `${s.name}: ${c.name}`);
+  }
+  assert.ok(SCENARIOS.find((s) => s.name === "casters")!.scene().combatants.find((c) => c.id === "orla")!.traits?.includes("Shield"));
+});
+
+test("no line names a goblin that may already be dead", () => {
+  for (const s of SCENARIOS) for (const line of Object.values(s.lines).flat()) assert.doesNotMatch(line, /Goblin (Red|Blue|Green)/, `${s.name}: ${line}`);
+});
+
 test("the casters can cast an area, a concentration and a reaction spell; the dragon has legendary actions and a breath to recharge", () => {
   const casters = SCENARIOS.find((s) => s.name === "casters")!, said = Object.values(casters.lines).flat().join(" ");
   assert.match(said, /Fireball/);

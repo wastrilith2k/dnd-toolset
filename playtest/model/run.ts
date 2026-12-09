@@ -35,11 +35,14 @@ const logs: ScenarioLog[] = [];
 for (const s of SCENARIOS.filter((x) => !positionals.length || positionals.includes(x.name))) {
   if (budget.stop) break;
   const before = budget.spent;
-  const log = await playScenario(s, { model, seed, budget });
+  // after every message: an interrupted or hung run keeps what it paid for
+  const save = (log: ScenarioLog) => { write(`${s.name}.md`, transcript(log)); write("summary.md", summary([...logs, log], budget, values.model)); };
+  const log = await playScenario(s, { model, seed, budget, onTurn: save });
   logs.push(log);
-  write(`${s.name}.md`, transcript(log));
-  write("summary.md", summary(logs, budget, values.model)); // after each fight: an interrupted run keeps what it paid for
+  save(log);
   console.log(redact(`${s.name}: ${log.ended}${log.error ? ` (${log.error})` : ""}, ${log.turns.length} messages, ${findings(log).length} findings, $${(budget.spent - before).toFixed(4)}`, key));
+  // a failed request may have been charged without a cost to read: go no further than the one fight
+  if (log.ended === "error") break;
 }
 console.log(`Spent $${budget.spent.toFixed(4)} of $${cap}${budget.blind ? " (stopped: a step reported no cost)" : ""}. Written to ${dir.pathname}`);
 if (logs.some((l) => l.ended === "error") || budget.blind) process.exitCode = 1;
