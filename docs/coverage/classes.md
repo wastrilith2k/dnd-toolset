@@ -57,7 +57,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Sear Undead | 7557 | `tool` | trait "Sear Undead": a failed Turn Undead save also takes WIS modifier d8s of Radiant damage, rolled once, and the turning stays (C22) [run] |
 | Blessed Strikes: Divine Strike | 7573 | `tool` | (C23b) trait "Divine Strike": once on each of its turns a weapon hit adds 1d8 Radiant, or Necrotic with `attack` `strikeType`; another type is refused [run] |
 | Blessed Strikes: Potent Spellcasting | 7577 | `tool` | trait "Potent Spellcasting": `save` adds the caster's `spellMod` to a table cantrip's damage (C22) [run]; an attack cantrip's damage is the sheet's `Attack` |
-| Divine Intervention | 7628 | `tool` | (C23b) the spell's own tool with `free: "Divine Intervention"`: a spell of level 5 or lower, the action still taken, once a Long Rest (a `uses` entry, or the trait and `spent`); that it is a Cleric spell is the model's. Level 20's Wish is narration [run] |
+| Divine Intervention | 7628 | `tool` | (C23b) the spell's own tool with `free: "Divine Intervention"`: a spell of level 5 or lower, (C28) the Magic action whatever the spell's own casting time, once a Long Rest (a `uses` entry, or the trait and `spent`); that it is a Cleric spell is the model's. Level 20's Wish is narration [run] |
 | Improved Blessed Strikes | 7737 | `tool` | (C23b) Divine Strike's 2d8 at Cleric level 14 (`levels.cleric` or `level`) or with the trait; Potent Spellcasting's temporary HP is `heal` `source: "Improved Blessed Strikes"` (twice its WIS modifier) [run] |
 | Greater Divine Intervention | 7752 | `app` | Wish is the DM's |
 | Life: Disciple of Life (2 + slot level more HP) | 8377 | `tool` | trait: `heal` with a table spell and its slot (not `free`) adds 2 + level [run] |
@@ -146,14 +146,14 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Channel Divinity: Divine Sense | 11932 | `app` | narration; the use is `uses` |
 | Extra Attack | 11980 | `tool` | `attacksPerAction: 2` [run] |
 | Faithful Steed | 11985 | `app` | the steed is a combatant of the app's |
-| Aura of Protection | 11992 | `tool` | `effect` `name: "Aura of Protection"`, `mod`, `targets` (who is within 10 ft is the app's); off while the Paladin can't act [run] |
+| Aura of Protection | 11992 | `tool` | `effect` `name: "Aura of Protection"`, its CHA modifier (`checks.cha`, never `spellMod`: C28), `targets` (who is within 10 ft is the app's); off while the Paladin can't act [run] |
 | Abjure Foes | 12060 | `tool` | (C23b) `save` `source: "Abjure Foes"`, `by`: the trait, a Channel Divinity use, the Magic action, up to its CHA modifier of creatures, WIS save at its spell save DC, Frightened for 1 minute or until it takes damage; "one of move, action or Bonus Action" is in the text for the model [run] |
-| Aura of Courage | 12012 | `tool` | (C23b) trait "Aura of Courage": `effect` `name: "Aura of Protection"` gives its bearers immunity to Frightened too (who is in the aura is the model's `targets`; Q150) [run] |
+| Aura of Courage | 12012 | `tool` | (C23b) trait "Aura of Courage": `effect` `name: "Aura of Protection"` gives its bearers immunity to Frightened too (who is in the aura is the model's `targets`; Q150); (C28) a Frightened ally in it is unaffected while there and Frightened again when the aura ends on it [run] |
 | Radiant Strikes | 12018 | `tool` | (C23b) trait "Radiant Strikes": every hit with a Melee weapon or Unarmed Strike adds 1d8 Radiant, by itself [run] |
 | Restoring Touch (Lay On Hands removes Blinded, Charmed, Deafened, Frightened, Paralyzed, Stunned) | 12025 | `tool` | trait: `heal` Lay on Hands `cure` takes them, 5 points each [run] |
 | Aura Expansion | 12035 | `excluded` | distances |
 | Devotion: Sacred Weapon | 12394 | `tool` | (C23b) `effect` `name: "Sacred Weapon"` with `weapon`: the trait, a Channel Divinity use, its CHA modifier (at least +1) on that Melee weapon's attack rolls for 10 minutes. Not applied: dealing Radiant instead of the weapon's type (the weapon's type stays: Q156) [run] |
-| Devotion: Aura of Devotion | 12409 | `tool` | (C23b) trait "Aura of Devotion": `effect` `name: "Aura of Protection"` gives its bearers immunity to Charmed too (Q150) [run] |
+| Devotion: Aura of Devotion | 12409 | `tool` | (C23b) trait "Aura of Devotion": `effect` `name: "Aura of Protection"` gives its bearers immunity to Charmed too (Q150); (C28) a Charmed ally in it is unaffected while there and Charmed again when the aura ends on it [run] |
 | Devotion: Smite of Protection | 12416 | `tool` | (C23b) trait "Smite of Protection": `smite` with Divine Smite gives the bearers of its Aura of Protection Half Cover (+2 AC and DEX saves) until the start of its next turn [run] |
 | Devotion: Holy Nimbus | 12423 | `tool` | (C23b) `effect` `name: "Holy Nimbus"`: the trait, a Bonus Action, 10 minutes, once a Long Rest (a `uses` entry of its name, or `spent`; restored with a level 5 slot: `free: true`, the slot the table's), Advantage on saves forced by Fiends and Undead; `damage` `source: "Holy Nimbus"`, `by` deals CHA modifier + Proficiency Bonus Radiant to an enemy that starts its turn in the aura (who does is positions) [run] |
 

@@ -83,7 +83,7 @@ How to read the statuses here:
 | Barkskin | 24524 | `tool` | `effect` by name: AC at least 17 |
 | Blindness/Deafness | 24686 | `tool` | `save` by name (`source`, `by`) with `choice`: the condition, its minute, the repeat save, a creature a slot level (C23a) [run] |
 | Blur | 24730 | `tool` | `effect` by name: Disadvantage against |
-| Calm Emotions | 24790 | `tool` | `effect` by name: the CHA save, Charmed and Frightened lifted and barred; Indifference is narration (C23a) |
+| Calm Emotions | 24790 | `tool` | `effect` by name: the CHA save, Charmed and Frightened barred; (C28) ones already there suppressed until it ends, then back if their source still holds them; Indifference is narration (C23a) [run] |
 | Darkness | 25790 | `app` | Heavily Obscured is `mode` or Blinded; concentration: `save` `concentration` or `effect` `custom` `concentration` |
 | Dragon's Breath | 26308 | `generic` | the casting is `effect` by name with `damageType` (Bonus Action, slot, concentration); the exhale is the bearer's Magic action against the caster's DC, which no call can say: `save` (DEX, 3d6 of the type) with typed dice |
 | Enhance Ability | 26475 | `tool` | `effect` by name with `choice` (the ability): Advantage on its checks, a creature a slot level (C23a) |
@@ -95,7 +95,7 @@ How to read the statuses here:
 | Hold Person | 28070 | `tool` | `effect` by name: Paralyzed, a WIS save at the end of each turn, humanoids only [run] |
 | Invisibility | 28387 | `tool` | `effect` by name: ends at its attack roll or spell |
 | Lesser Restoration | 28466 | `tool` | `restore` by name with `remove`. [run] |
-| Magic Weapon | 28773 | `tool` | `effect` by name: the Bonus Action, +1, +2 from a level 3 slot, +3 from a level 6 (C23a) [run] |
+| Magic Weapon | 28773 | `tool` | `effect` by name: the Bonus Action, +1, +2 from a level 3 slot, +3 from a level 6 (C23a); (C28) `weapon` names the one weapon touched, only its attacks get the bonus, and casting it again ends the first [run] |
 | Mind Spike | 29061 | `tool` | `save` by name |
 | Mirror Image | 29146 | `tool` | `effect` `Mirror Image`: on every hit `attack` rolls a d6 for each duplicate, and on a 3+ one takes it (`hit: false`, `mirror`); not against a Blinded attacker, Blindsight or Truesight [run] |
 | Moonbeam | 29247 | `tool` | `save` by name: a failure ends a shape-shift; one save a turn for each creature, counted with `by` on a tracked turn [run] |
@@ -121,7 +121,7 @@ How to read the statuses here:
 | Rule | SRD line | Status | How |
 |---|---|---|---|
 | Animate Dead | 23980 | `app` | the undead are combatants of the app's |
-| Beacon of Hope | 24542 | `tool` | `effect` by name: Advantage on WIS saves, healing at its maximum (`heal`); death saves' Advantage is `mode` (C23a) |
+| Beacon of Hope | 24542 | `tool` | `effect` by name: Advantage on WIS saves, healing at its maximum (`heal`; C28: per target, the others of the same heal get its roll); death saves' Advantage is `mode` (C23a) |
 | Bestow Curse | 24574 | `generic` | `save` (WIS); the curse's effect through `custom` or `mode`: its curses need state nothing holds (Disadvantage against one creature, a forced Dodge, extra damage from one caster) |
 | Blink | 24704 | `tool` | `effect` by name: `turn` rolls the d6 at the end of each of its turns and says whether it vanishes (C23a) |
 | Call Lightning | 24759 | `tool` | `save` by name; later bolts are the Magic action |
@@ -154,7 +154,7 @@ How to read the statuses here:
 | Blight | 24612 | `tool` | `save` by name: a Plant fails |
 | Charm Monster | 24834 | `tool` | `save` by name (`source`, `by`): as Charm Person, any creature (C23a) |
 | Confusion | 25164 | `tool` | `save` by name (`source`, `by`): the repeat save; `turn` rolls the d10 at the start of each of its turns and says what it does (C23a) |
-| Conjure Minor Elementals | 25315 | `tool` | `effect` by name with `damageType`: 2d8 on its hits, 1d8 a slot level (C23a) |
+| Conjure Minor Elementals | 25315 | `tool` | `effect` by name with `damageType`: 2d8 on its hits, 1d8 a slot level (C23a); (C28) on any attack, spell attacks too, of the type `attack` `strikeType` picks (the casting's otherwise) [run] |
 | Conjure Woodland Beings | 25331 | `tool` | `act` casts it; `save` by name (`source`, `by`): 5d8 force, 1d8 a slot level, once a turn (C23a) |
 | Death Ward | 25850 | `tool` | `effect` by name (C23a) [run] |
 | Dominate Beast | 26231 | `tool` | `save` by name (`source`, `by`): Charmed by concentration, Beasts only; the save again on damage is the tool's; its orders are narration (C23a) |

@@ -65,7 +65,7 @@ Part of the [coverage table](index.md): the status key is there. "SRD line" is t
 | Total cover: can't be targeted | 2030 | `app` | the app or model doesn't call the tool |
 | Range, long range (Disadvantage), ranged attacks in close combat | 2038 | `excluded` | distances; the model passes `mode: "disadvantage"` |
 | Reach | 2078 | `excluded` | distances |
-| Opportunity Attacks | 2085 | `tool` | `attack` off the attacker's turn (`reaction: true` untracked): the reaction is spent; who provokes is positions [run] |
+| Opportunity Attacks | 2085 | `tool` | `attack` off the attacker's turn with `reaction: true` (C28: on a tracked turn too; without it, refused): the reaction is spent; (C28) one melee attack with a weapon or an Unarmed Strike, so an off-turn spell or ranged attack is refused unless readied or a legendary action; who provokes is positions [run] |
 | Mounted combat | 2102 | `excluded` | positions; a mount is a combatant of the app's |
 | Underwater combat | 2138 | `app` | `mode: "disadvantage"`; Fire Resistance through `resist` |
 | Unarmed Strike: damage, Grapple, Shove | 34496 | `tool` | `attack` "Unarmed Strike": the sheet's entry, or for a creature that lists none STR + Proficiency Bonus to hit and 1 + STR Bludgeoning (`checks.str`, `prof`); `grapple`, `shove` [run] |
