@@ -15,7 +15,7 @@ export interface Scenario {
 const BRANN = [
   "I attack the nearest enemy twice with my longsword.",
   "I use Second Wind, then attack the most hurt enemy with my longsword, both attacks.",
-  "I use Action Surge and attack with my longsword as many times as I can.",
+  "I use Action Surge and attack the nearest enemy with my longsword as many times as I can.",
   "I throw javelins at the enemy furthest from me.",
 ];
 
@@ -89,7 +89,7 @@ export const SCENARIOS: Scenario[] = [
     open: "An ogre blocks the tunnel, 15 feet away. Start the fight.",
     lines: {
       brann: BRANN,
-      vesh: ["I shoot the ogre with my shortbow, with Sneak Attack if I get it.", "I stab the most hurt enemy with my shortsword.", "I use Uncanny Dodge if I am hit, and shoot the ogre."],
+      vesh: ["I shoot the nearest enemy still standing with my shortbow, with Sneak Attack if I get it.", "I stab the most hurt enemy with my shortsword.", "I use Uncanny Dodge if I am hit, and shoot the nearest enemy still standing."],
     },
     reactions: { vesh: "I use Uncanny Dodge." },
     maxMessages: 16,
