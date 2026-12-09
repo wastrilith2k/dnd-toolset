@@ -81,7 +81,7 @@ export function freeCast(s: Scene, by: Combatant, what: string, level: number, l
   if (k === "divine intervention" && level > 5) return { error: `Divine Intervention casts a Cleric spell of level 5 or lower: ${what} is cast at level ${level}.` };
   if (k === "divine intervention" || k === "natural recovery") {
     const used = once(by, k === "divine intervention" ? "Divine Intervention" : "Natural Recovery");
-    return "error" in used ? used : { text: `${used.text} No slot spent${k === "divine intervention" ? " (a Cleric spell that isn't a Reaction; no Material components needed)" : " (a spell prepared from its Circle Spells)"}.` };
+    return "error" in used ? used : { text: `${used.text} No slot spent${k === "divine intervention" ? " (a Cleric spell that isn't a Reaction, cast as part of its Magic action; no Material components needed)" : " (a spell prepared from its Circle Spells)"}.` };
   }
   if (!usesOf(by, name)) return { error: `free: "${name}" names what pays for the casting: Ritual, Spell Scroll, Divine Intervention, Natural Recovery, or an entry in ${by.name}'s uses (it lists ${by.uses?.map((u) => u.name).join(", ") || "none"}). free: true when nothing the scene tracks pays.` };
   const used = cantPay(by, name, what) ?? spendUse(by, name);

@@ -23,9 +23,14 @@ export const offTurn = (s: Scene, by: Combatant) => !!s.turn?.tracked && s.turn.
 const notTurn = (s: Scene, by: Combatant, what: string, kind: string, pass?: boolean): { error: string } | undefined =>
   !offTurn(s, by) || pass ? undefined : { error: `It's not ${by.name}'s turn (it is ${s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn!.actor}'s): ${what} takes ${kind}, on its own turn. Off its turn a creature has its Reaction (a reaction spell, a readied spell's release, an Opportunity Attack) and a legendary action if it has them. Call turn when its turn starts.` };
 
+/** (C28) the call's casting is Divine Intervention's (free: "Divine Intervention", tools.ts): "As a Magic action, choose any Cleric spell ... As
+ * part of the same action, you cast that spell", so it takes the Magic action whatever the spell's own casting time (Healing Word's Bonus Action) */
+const divine = (s: Scene) => (s.freeCast ?? "").trim().toLowerCase() === "divine intervention";
+
 /** by's Bonus Action taken for what (mutates s), or why it can't be: one a turn, on by's own tracked turn (off it: refused, unless pass, and
  * then nothing is counted). Slowed or Dazed, not with an action that turn too. Untracked play counts nothing */
 export function takeBonus(s: Scene, by: Combatant, what: string, pass?: boolean): { error: string } | undefined {
+  if (divine(s)) return takeMagic(s, by, what, undefined, pass);
   const t = s.turn, off = notTurn(s, by, what, "a Bonus Action", pass);
   if (off) return off;
   if (!t?.tracked || t.actor !== by.id) return undefined;
@@ -92,7 +97,7 @@ const bonusCast = (by: Combatant, what: string): boolean => {
  * Surge (once a turn). Off by's own tracked turn: refused unless pass (notTurn) */
 export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean, pass?: boolean): { error: string } | undefined {
   if (holding(s, by, what)) return undefined; // a readied spell's release: its Reaction, no action (ready.ts)
-  if (bonusCast(by, what)) return takeBonus(s, by, what, pass); // (C27) "Bonus Actions: Charm. The vampire casts Charm Person"
+  if (bonusCast(by, what) && !divine(s)) return takeBonus(s, by, what, pass); // (C27) "Bonus Actions: Charm. The vampire casts Charm Person"
   const off = notTurn(s, by, what, "the Magic action", pass);
   if (off) return off;
   if (!counted(s, by)) return undefined;

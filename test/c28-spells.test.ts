@@ -45,6 +45,18 @@ test("Beacon of Hope with a heal on several: its bearer gets the dice's maximum,
   assert.match(String(out.text), /Goblin regains 11 HP \(Beacon of Hope: the dice's maximum\)/);
 });
 
+// Q154: Divine Intervention "As a Magic action, choose any Cleric spell ... As part of the same action, you cast that spell"
+test("Divine Intervention is the Magic action: Healing Word through it spends the Magic action, not the Bonus Action", async () => {
+  const s = set(fight(), "pc", { traits: ["Divine Intervention"], spellMod: 3, hp: 1, slots: [{ level: 1, left: 2, max: 2 }] });
+  const p = play(mine(s), faces([2, 4], [2, 4]));
+  ok(await p.call("heal", { by: "Tomas", targets: ["Tomas"], spell: "Healing Word", free: "Divine Intervention" }));
+  assert.deepEqual([p.m.scene.turn?.magic, p.m.scene.turn?.bonus], ["Healing Word", undefined]);
+  assert.match(String((await p.call("heal", { by: "Tomas", targets: ["Tomas"], spell: "Cure Wounds" })).error), /Magic action/);
+  const late = play(mine(s), faces([2, 8], [2, 8]));
+  ok(await late.call("heal", { by: "Tomas", targets: ["Tomas"], spell: "Cure Wounds" }));
+  assert.match(String((await late.call("heal", { by: "Tomas", targets: ["Tomas"], spell: "Healing Word", free: "Divine Intervention" })).error), /Magic action/);
+});
+
 test("Magic Weapon names the weapon touched: only its attacks get the bonus; casting it again ends the first", async () => {
   const p = play(fight(), faces([10, 20], [3, 4], [10, 20], [3, 6], [3, 6], [10, 20], [3, 6], [3, 6]));
   assert.match(String((await p.call("effect", { caster: "Tomas", name: "Magic Weapon", targets: ["Tomas"] })).error), /weapon.*Greatsword, Dagger/);
