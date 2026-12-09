@@ -36,10 +36,10 @@ for (const s of SCENARIOS.filter((x) => !positionals.length || positionals.inclu
   if (budget.stop) break;
   const before = budget.spent;
   // after every message: an interrupted or hung run keeps what it paid for
-  const save = (log: ScenarioLog) => { write(`${s.name}.md`, transcript(log)); write("summary.md", summary([...logs, log], budget, values.model)); };
+  const save = (log: ScenarioLog, done = false) => { write(`${s.name}.md`, transcript(log)); write("summary.md", summary(done ? logs : [...logs, log], budget, values.model)); };
   const log = await playScenario(s, { model, seed, budget, onTurn: save });
   logs.push(log);
-  save(log);
+  save(log, true); // (the finished fight is in logs now: not listed twice)
   console.log(redact(`${s.name}: ${log.ended}${log.error ? ` (${log.error})` : ""}, ${log.turns.length} messages, ${findings(log).length} findings, $${(budget.spent - before).toFixed(4)}`, key));
   // a failed request may have been charged without a cost to read: go no further than the one fight
   if (log.ended === "error") break;
