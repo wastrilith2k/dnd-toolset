@@ -26,10 +26,10 @@ const oa = { attacker: "goblin", attack: "Scimitar", target: "pc" };
 
 test("reactions: an opportunity attack spends it, a second is refused, it comes back at the start of the creature's turn", () => {
   const s = startTurn(lair(), "pc");
-  const first = ok(resolveAttack(s, oa, faces([2, 20])));
+  const first = ok(resolveAttack(s, { ...oa, reaction: true }, faces([2, 20]))); // (C28) off its turn the call says reaction
   assert.equal(c(first.scene, "goblin").reacted, true);
   assert.match(first.result.text, /Goblin's reaction is spent\.$/);
-  assert.deepEqual(resolveAttack(first.scene, oa, faces()), { error: "Goblin has used its reaction this round: no attack off its turn until its next turn." });
+  assert.deepEqual(resolveAttack(first.scene, { ...oa, reaction: true }, faces()), { error: "Goblin has used its reaction this round: no attack off its turn until its next turn." });
   assert.equal(c(startTurn(first.scene, "goblin"), "goblin").reacted, undefined);
 });
 

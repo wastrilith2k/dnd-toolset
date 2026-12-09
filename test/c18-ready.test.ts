@@ -82,7 +82,7 @@ test("A readied cantrip: no slot; its attack off the caster's turn is no Opportu
   assert.deepEqual([held(p.m.scene)[0]!.held, slots().map((x) => left(p.m.scene, x.level))], [{ level: 0 }, [2, 2, 2, 1]]);
   ok(await p.call("turn", { actor: "Orc" }));
   ok(await p.call("act", { who: "Orc", action: "Disengage" }));
-  assert.match(String((await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" })).error), /Disengage/);
+  assert.match(String((await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc", reaction: true })).error), /Disengage/);
   const out = ok(await p.call("attack", { attacker: "Tomas", attack: "Fire Bolt", target: "Orc" }));
   assert.deepEqual([out.hit, c(p.m.scene, "orc").hp, c(p.m.scene, "pc").reacted, held(p.m.scene).length], [true, 194, true, 0]);
   assert.match(String(out.text), /readied, is released/);

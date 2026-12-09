@@ -321,7 +321,7 @@ export function mover(random: () => number) {
       const by = actor(), weapons = by.attacks ?? [];
       const input = {
         attacker: by.name, attack: weapons.length ? pick(weapons).name : "Nothing", target: other(by).name,
-        ...maybe(0.2, "mode", () => pick(["advantage", "disadvantage", "both"])), ...flag(0.07, "cleave"), ...flag(0.1, "reaction"), ...flag(0.12, "offhand"),
+        ...maybe(0.2, "mode", () => pick(["advantage", "disadvantage", "both"])), ...flag(0.07, "cleave"), ...flag(turn && by !== turn ? 0.8 : 0.1, "reaction"), ...flag(0.12, "offhand"), // (C28) off its turn an unflagged attack is refused
         ...flag(0.07, "flurry"), ...flag(0.07, "martialArts"), ...flag(0.15, "extraAction"), ...flag(0.3, "ally"), ...maybe(0.1, "cunning", () => pick(Object.keys(CUNNING))),
         ...maybe(0.04, "cunningAlso", () => pick(Object.keys(CUNNING))), ...(by.metamagic ? meta(0.25) : {}), ...maybe(0.15, "level", () => int(1, 5)), ...flag(0.05, "free"),
         ...flag(0.08, "legendaryAction"), ...flag(0.1, "heroicDamage"), ...flag(0.1, "knockOut"), ...flag(0.2, "charged"), ...flag(0.1, "within5"), ...flag(0.1, "inspired"), ...flag(0.1, "heroic"), ...maybe(0.08, "cover", () => pick(["half", "three-quarters"])), ...answers(by), ...maybe(0.04, "instead", () => any().name),

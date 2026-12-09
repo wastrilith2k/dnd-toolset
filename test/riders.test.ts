@@ -70,10 +70,10 @@ test("Sneak Attack: once per turn, back on the next turn", () => {
 
 test("Sneak Attack on another creature's turn (an opportunity attack) is that turn's; Vesh's own turn has it back", () => {
   const s = startTurn(party(), "orc");
-  const opp = ok(resolveAttack(s, stab({ mode: "advantage" }), faces([15, 20], [3, 20], [2, 8], [1, 6], [1, 6], [1, 6])));
+  const opp = ok(resolveAttack(s, stab({ mode: "advantage", reaction: true }), faces([15, 20], [3, 20], [2, 8], [1, 6], [1, 6], [1, 6])));
   assert.deepEqual(opp.scene.turn, { actor: "orc", tracked: true, sneak: ["vesh"] });
   delete c(opp.scene, "vesh").reacted; // a second reaction this turn (one a round is the rule: this stands in for a creature with two)
-  assert.equal(ok(resolveAttack(opp.scene, stab({ mode: "advantage" }), faces([15, 20], [3, 20], [2, 8]))).result.damage!.parts.length, 1, "not twice on the Orc's turn");
+  assert.equal(ok(resolveAttack(opp.scene, stab({ mode: "advantage", reaction: true }), faces([15, 20], [3, 20], [2, 8]))).result.damage!.parts.length, 1, "not twice on the Orc's turn");
   assert.equal(ok(resolveAttack(startTurn(opp.scene, "vesh"), stab({ mode: "advantage" }), faces([15, 20], [3, 20], [2, 8], [1, 6], [1, 6], [1, 6]))).result.damage!.parts.length, 2);
 });
 
@@ -121,7 +121,7 @@ test("a smite is refused, nothing changed, unless the caster's last attack this 
   assert.deepEqual(smite(dead), { error: "Zombie is at 0 HP: no smite needed." });
   assert.deepEqual(smite(hitZombie(), { spell: "Shining Smite" }), { error: "Shining Smite takes a level 2 or higher slot." });
   assert.deepEqual(smite(hitZombie(), { spell: "Thunder Smite" }), { error: "Thunder Smite isn't a smite this tool knows: Divine Smite, Searing Smite, Shining Smite." });
-  const off = ok(resolveAttack(startTurn(party(), "orc"), { attacker: "ada", attack: "Longsword", target: "zombie" }, faces([15, 20], [2, 8]))).scene;
+  const off = ok(resolveAttack(startTurn(party(), "orc"), { attacker: "ada", attack: "Longsword", target: "zombie", reaction: true }, faces([15, 20], [2, 8]))).scene;
   assert.ok("error" in smite(off), "on the Orc's turn: a Bonus Action is Ada's own turn's");
 });
 

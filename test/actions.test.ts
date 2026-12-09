@@ -46,7 +46,7 @@ test("the off-hand attack: after an Attack action's attack, once a turn; it's no
 test("not counted: a spell attack, an attack off its turn; C20: a creature without attacksPerAction has one attack an Attack action", () => {
   const s = ok(resolveAttack(fighter(), { attacker: "pc", attack: "Eldritch Blast", target: "orc" }, miss())).scene;
   assert.equal(s.turn?.attacks, undefined);
-  const theirs = ok(resolveAttack(startTurn(fighter(), "orc"), stab, miss())).scene;
+  const theirs = ok(resolveAttack(startTurn(fighter(), "orc"), { ...stab, reaction: true }, miss())).scene; // (C28) flagged: unflagged is refused
   assert.equal(c(theirs, "pc").reacted, true);
   let free = startTurn(scene(), "pc");
   free = ok(resolveAttack(free, stab, miss())).scene;

@@ -115,7 +115,7 @@ test("Shocking Grasp: no opportunity attack until the start of the target's next
   const s = startTurn(casting(), "pc");
   const hit = ok(resolveAttack(s, { attacker: "Tomas", attack: "Shocking Grasp", target: "Orc" }, faces([15, 20], [1, 8], [1, 8])));
   assert.match(hit.result.text, /Orc can't make Opportunity Attacks until the start of its next turn\.$/);
-  assert.equal(err(resolveAttack(hit.scene, { attacker: "Orc", attack: "Scimitar", target: "Tomas" })), "Orc can't make Opportunity Attacks until the start of its next turn (Shocking Grasp).");
+  assert.equal(err(resolveAttack(hit.scene, { attacker: "Orc", attack: "Scimitar", target: "Tomas", reaction: true })), "Orc can't make Opportunity Attacks until the start of its next turn (Shocking Grasp).");
   const its = ok(nextTurn(hit.scene, "orc", faces()));
   assert.equal(ok(resolveAttack(its.scene, { attacker: "Orc", attack: "Scimitar", target: "Tomas" }, faces([1, 20]))).result.hit, false);
 });

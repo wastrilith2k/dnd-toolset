@@ -81,11 +81,14 @@ test("Off its turn free: true lets an effect nothing pays for through, and spend
   assert.deepEqual([total(p.m.scene), c(p.m.scene, "pc").reacted, p.m.scene.turn?.magic], [9, undefined, undefined]);
 });
 
-test("Off its turn a spell attack is the caster's Reaction, spent and checked", async () => {
+// (C28) Q67: an Opportunity Attack is a melee weapon attack or an Unarmed Strike; off its turn a spell attack is a readied one
+test("Off its turn a spell attack is refused unless readied; a Reaction attack is spent and checked", async () => {
   const p = play(mine(caster(), "orc"), seeded(3));
-  ok(await p.call("attack", { attacker: "Tomas", attack: "Fire Bolt", target: "Orc" }));
+  no(await p.call("attack", { attacker: "Tomas", attack: "Fire Bolt", target: "Orc", reaction: true }), /melee attack with a weapon or an Unarmed Strike/);
+  assert.equal(c(p.m.scene, "pc").reacted, undefined);
+  ok(await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc", reaction: true }));
   assert.equal(c(p.m.scene, "pc").reacted, true);
-  no(await p.call("attack", { attacker: "Tomas", attack: "Fire Bolt", target: "Orc" }), /reaction/);
+  no(await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc", reaction: true }), /reaction/);
 });
 
 test("Font of Magic's slot into points takes no action: off the Sorcerer's turn too", async () => {

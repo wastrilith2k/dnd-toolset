@@ -295,6 +295,13 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   const hold = atk.spell ? holding(s, by, atk.name) : undefined;
   // (C23b) the Ready action's marker (act.ts): this off-turn attack is the readied one, not an Opportunity Attack
   const ready = off && !legendary ? (s.lasting ?? []).find((l) => l.name === "Ready" && l.by === by.id && l.on === by.id && !l.held) : undefined, readied = !!hold || !!ready;
+  // (C28) another creature's tracked turn: an attack is a Reaction or a legendary action only when the call says so (a model that sent a
+  // monster's attack on a player's turn as the monster's own got a free attack, and its real Reaction spent); a held spell's release and free
+  // (a spell cast earlier that acts again) still pass
+  if (off && tracked && !legendary && !input.reaction && !hold && !input.free) return { error: `It's not ${by.name}'s turn (it is ${s.combatants.find((c) => c.id === s.turn!.actor)?.name ?? s.turn!.actor}'s): off its turn an attack is its Reaction (reaction: true: an Opportunity Attack, or the attack it readied) or a legendary action (legendaryAction: true). If ${by.name}'s turn has come, call turn first. Nothing was done.` };
+  // (C28) "take a Reaction to make one melee attack with a weapon or an Unarmed Strike": a spell attack off the turn is a spell readied by
+  // casting it (act Ready with spell, held), a ranged one the attack readied (Ready), unless a legendary action or free makes it
+  if (off && !legendary && !input.free && (atk.spell ? !hold : atk.ranged && !readied)) return { error: `${by.name}'s Reaction attack off its turn (an Opportunity Attack) is one melee attack with a weapon or an Unarmed Strike: ${atk.name} is a ${atk.spell ? "spell" : "ranged"} attack. ${atk.spell ? `A spell attack off its turn is one it readied by casting it (act with action "Ready" and spell: "${atk.name}" on its turn)` : "A ranged attack off its turn is the attack it readied (act Ready on its turn)"}, or a legendary action. Nothing was done.` };
   if (ready) endLasting(s, (l) => l === ready); // a readied spell's release isn't an Opportunity Attack
   // (the second half of a readied Ice Knife is the same Reaction as its first)
   if (off && !legendary && tracked && by.reacted && !(hold?.held!.half && hold.held!.half !== "both")) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };

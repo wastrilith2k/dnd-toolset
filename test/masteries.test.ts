@@ -193,7 +193,7 @@ test("reaction on the attacker's own turn is that turn's attack: the beams are s
   assert.deepEqual(resolveAttack(s, eb, faces([3, 20])), { error: "No beams left this turn (Eldritch Blast: 2 of 2 used)." });
 });
 
-test("a turn the app started: another's attack is off-turn without reaction, so Brann's Cleave and Sap stay; no beam attack off-turn", () => {
+test("a turn the app started: another's attack is off-turn (C28: said with reaction), so Brann's Cleave and Sap stay; no beam attack off-turn", () => {
   let s = startTurn(fight(), "brann");
   c(s, "brann").attacksPerAction = 3; // (C20) the three attacks below are the sheet's to give
   c(s, "goblin").attacks = [{ name: "Scimitar", toHit: 4, damage: [{ dice: "1d6+2", type: "slashing" }] }];
@@ -201,11 +201,11 @@ test("a turn the app started: another's attack is off-turn without reaction, so 
   s = ok(resolveAttack(s, at("Greataxe", "goblin"), faces([15, 20], [1, 12]))).scene;
   s = ok(resolveAttack(s, at("Greataxe", "orc", { cleave: true }), faces([15, 20], [1, 12]))).scene;
   const turn = structuredClone(s.turn), effects = structuredClone(s.effects);
-  s = ok(resolveAttack(s, { attacker: "goblin", attack: "Scimitar", target: "brann" }, faces([3, 20]))).scene; // its opportunity attack, unflagged
+  s = ok(resolveAttack(s, { attacker: "goblin", attack: "Scimitar", target: "brann", reaction: true }, faces([3, 20]))).scene; // its opportunity attack
   assert.deepEqual(s.turn, turn);
   assert.deepEqual(s.effects, effects);
   assert.doesNotMatch(ok(resolveAttack(s, at("Greataxe"), faces([15, 20], [1, 12]))).result.text, /Cleave/, "still used");
-  assert.deepEqual(resolveAttack(s, { attacker: "pc", attack: "Eldritch Blast", target: "orc" }, faces()), { error: "Eldritch Blast can't be made off Tomas's turn." });
+  assert.match((resolveAttack(s, { attacker: "pc", attack: "Eldritch Blast", target: "orc", reaction: true }, faces()) as { error: string }).error, /one melee attack with a weapon or an Unarmed Strike: Eldritch Blast is a spell attack/);
 });
 
 test("mode both: the model's own Advantage and Disadvantage cancel, whatever Vex adds; Vex is spent", () => {

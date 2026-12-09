@@ -207,9 +207,12 @@ test("Arcane Apotheosis is one option a turn, on its own turn, and only with Inn
   const cold = play(mine(sorcerer(false)));
   await cold.call("attack", { ...bolt, metamagic: ["quickened"] });
   assert.equal(points(cold.m.scene), 3);
-  const off = play(mine(sorcerer(), "orc"));
-  await off.call("attack", { ...bolt, metamagic: ["quickened"] });
-  assert.equal(points(off.m.scene), 3, "off its turn it pays");
+  // (C28) off its turn a spell attack is a readied one: Empowered on its release pays
+  const off = play(mine(sorcerer()));
+  await off.call("act", { who: "Tomas", action: "Ready", spell: "Fire Bolt" });
+  await off.call("turn", { actor: "Orc" });
+  assert.equal((await off.call("attack", { ...bolt, metamagic: ["empowered"] })).error, undefined);
+  assert.equal(points(off.m.scene), 4, "off its turn it pays");
   // the costliest of two is the free one
   const both = play(mine(set(sorcerer(), "pc", { traits: ["Arcane Apotheosis", "Innate Sorcery", "Sorcery Incarnate"] })), faces([15, 20], [15, 20], [9, 10], [9, 10]));
   await both.call("attack", { ...bolt, metamagic: ["quickened", "empowered"] });
