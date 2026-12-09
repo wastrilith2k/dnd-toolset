@@ -7,7 +7,7 @@ import type { Rng } from "./dice.ts";
 import { endConcentration, endLasting } from "./lasting.ts";
 import { find, names } from "./scene.ts";
 import { restWild } from "./wildshape.ts";
-import { restForms } from "./forms.ts";
+import { formOf } from "./forms.ts";
 import { restEnds } from "./rest-ends.ts";
 import { restUses } from "./uses.ts";
 import { SHORT_BACK } from "./freecast.ts";
@@ -32,6 +32,28 @@ const standing = (s: Scene, resting: Combatant[]): string => {
 /** (C25) Indomitable's uses by Fighter level (one at 9, two at 13, three at 17), when the sheet has the level */
 export const indomitableUses = (c: Combatant): number | undefined => { const lv = classLevel(c, "fighter"); return lv === undefined || lv < 9 ? undefined : lv >= 17 ? 3 : lv >= 13 ? 2 : 1; };
 
+/** c's pools a rest refills (mutates c's pools): a Recharge, Legendary Resistance and Indomitable (Long), spell slots (Pact Magic's on a Short
+ * Rest), Arcane Recovery's use, limited uses and Sorcerous Restoration, Focus Points, Sorcery Points (Long). (C28) Run on a form's kept stat
+ * block too. lines: what came back */
+function refill(c: Combatant, kind: "short" | "long"): string[] {
+  const lines: string[] = [];
+  for (const r of c.recharge ?? []) delete r.spent; // a Recharge part comes back on either rest
+  // Legendary Resistance and Indomitable: their counts back on a Long Rest
+  if (kind === "long") for (const k of ["legendary", "indomitable"] as const) if (c[`${k}Max`] !== undefined) c[k] = c[`${k}Max`]!;
+  // (C25) a sheet with its Indomitable count and no maximum: the Fighter's level says how many come back
+  if (kind === "long" && c.indomitable !== undefined && c.indomitableMax === undefined && indomitableUses(c)) c.indomitable = indomitableUses(c)!;
+  // spell slots: every one on a Long Rest (a created one goes), Pact Magic's on a Short Rest too
+  const back = (c.slots ?? []).filter((x) => (kind === "long" || x.pact) && x.left !== x.max);
+  for (const x of back) x.left = x.max;
+  if (back.length) lines.push(`${c.name}'s ${kind === "long" ? "spell" : "Pact Magic"} slots are back.`);
+  if (kind === "long" && typeof c.arcane === "object") delete c.arcane.used;
+  const again = restUses(c, kind); // limited uses by their kind, and Sorcerous Restoration (uses.ts)
+  if (again) lines.push(again);
+  if (c.focus && c.focus.left < c.focus.max) { c.focus.left = c.focus.max; lines.push(`${c.name}'s Focus Points: ${c.focus.max}/${c.focus.max}.`); } // either rest
+  if (kind === "long" && c.sorcery) { c.sorcery.left = c.sorcery.max; lines.push(`${c.name}'s Sorcery Points ${c.sorcery.max}/${c.sorcery.max}.`); }
+  return lines;
+}
+
 /** the rest, for each creature in who. (C27) Its hour or 8 hours pass for the whole scene: the effects it outlasts end, and the result says
  * which (rest-ends.ts). ponytail: features not listed in uses are the app's, as is a reduced HP maximum; a Long Rest ends a rester's every
  * concentration */
@@ -52,10 +74,10 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     if (c.hp < 1) return { error: `${c.name} has 0 HP: a rest needs at least 1 HP to start (heal it, or stabilize it and wait).` };
     ons.push(c);
   }
-  // a Druid's form ends first (its Beast's CON mustn't pay for Hit Point Dice), and a use or all its uses come back (wildshape.ts)
-  // (a spell's timed form before it, so a polymorphed Druid's Wild Shape uses are its own again: forms.ts)
-  const ended = restEnds(s, input.kind, input.kind === "long" ? ons : []); // (C27) what the rest outlasts, on anyone
-  const shed = [ended, ...ons.map((c) => restForms(s, c))].filter(Boolean);
+  // (C27) what the rest outlasts ends, on anyone. (C28) A form too, only when its own time runs out (Animal Shapes' 24 hours, Polymorph's
+  // concentration hour, a Wild Shape's hours); a Long Rest's sleep ends a resting Druid's Wild Shape, whose uses come back (wildshape.ts)
+  const ended = restEnds(s, input.kind, input.kind === "long" ? ons : []);
+  const shed = [ended].filter(Boolean);
   const wilds = new Map(ons.map((c) => [c, restWild(s, c, input.kind)] as const));
   if (input.kind === "long" && input.spend?.length) return { error: "A Long Rest brings back every Hit Point Die and all HP: spending them is a Short Rest's." };
   const spent = new Map<Combatant, number[]>(), lines: string[] = [...(fought ? [`The fight is over: its turn order ends.${standing(s, ons)}`] : []), ...shed];
@@ -123,28 +145,23 @@ export function resolveRest(scene: Scene, input: RestInput, rng: Rng = Math.rand
     else if (c.spent) { c.spent = c.spent.filter((x) => !SHORT_BACK.includes(x.trim().toLowerCase())); if (!c.spent.length) delete c.spent; } // (C25)
     // (C23b) Resourceful: "You gain Heroic Inspiration whenever you finish a Long Rest"
     if (input.kind === "long" && has(c.traits, "resourceful") && !c.heroic) { c.heroic = true; lines.push(`Resourceful: ${c.name} has Heroic Inspiration.`); }
-    for (const r of c.recharge ?? []) delete r.spent; // a Recharge part comes back on either rest
-    // Legendary Resistance and Indomitable: their counts back on a Long Rest
-    if (input.kind === "long") for (const k of ["legendary", "indomitable"] as const) if (c[`${k}Max`] !== undefined) c[k] = c[`${k}Max`]!;
-    // (C25) a sheet with its Indomitable count and no maximum: the Fighter's level says how many come back
-    if (input.kind === "long" && c.indomitable !== undefined && c.indomitableMax === undefined && indomitableUses(c)) c.indomitable = indomitableUses(c)!;
     const wild = wilds.get(c);
-    // spell slots: every one on a Long Rest (a created one goes), Pact Magic's on a Short Rest too
-    const back = (c.slots ?? []).filter((x) => (input.kind === "long" || x.pact) && x.left !== x.max);
-    for (const x of back) x.left = x.max;
-    if (back.length) lines.push(`${c.name}'s ${input.kind === "long" ? "spell" : "Pact Magic"} slots are back.`);
-    if (input.kind === "long" && typeof c.arcane === "object") delete c.arcane.used;
+    lines.push(...refill(c, input.kind));
     if (recovered.has(c)) lines.push(recovered.get(c)!);
-    const again = restUses(c, input.kind); // limited uses by their kind, and Sorcerous Restoration (uses.ts)
-    if (again) lines.push(again);
-    if (c.focus && c.focus.left < c.focus.max) { c.focus.left = c.focus.max; lines.push(`${c.name}'s Focus Points: ${c.focus.max}/${c.focus.max}.`); } // either rest
+    // (C28) a rester still in a form: the stat block the form keeps for its end (was: its own slots, uses, Focus, Sorcery Points, Recharge,
+    // Legendary Resistance) is refilled too. Its HP and Hit Point Dice are its own throughout ("retains ... Hit Points; Hit Point Dice")
+    const form = formOf(s, c), own = form?.was;
+    if (own) {
+      const view = { ...own, name: c.name, level: c.level, levels: c.levels } as Combatant, more = refill(view, input.kind); // nested pools shared with own
+      for (const k of ["legendary", "indomitable"] as const) if (view[k] !== undefined) own[k] = view[k];
+      if (more.length) lines.push(`For when ${c.name}'s ${form!.form ?? "Beast"} form ends: ${more.join(" ")}`);
+    }
     if (input.kind === "long") {
       c.hp = c.maxHp;
       for (const h of c.hitDice ?? []) h.left = h.max;
       const parts = [`${c.name} regains all HP: ${c.hp}/${c.maxHp}`];
       if (c.hitDice?.length) parts.push("and all its Hit Point Dice");
       let more = "";
-      if (c.sorcery) { c.sorcery.left = c.sorcery.max; more += ` Sorcery Points ${c.sorcery.max}/${c.sorcery.max}.`; }
       if (c.tempHp) { delete c.tempHp; more += ` Its temporary HP end.`; }
       if (c.exhaustion) { c.exhaustion -= 1; if (!c.exhaustion) delete c.exhaustion; more += ` Exhaustion ${c.exhaustion ?? 0}.`; }
       if (c.deathSaves) c.deathSaves = { success: 0, fail: 0 };

@@ -109,11 +109,11 @@ test("the form ends when its Druid can't act (a condition)", () => {
   assert.equal(c(stunned.scene, "pc").ac, 15);
 });
 
-test("rests: a Short Rest gives one use back and ends the form, a Long Rest all", () => {
+test("rests: a Short Rest gives one use back (C28: the 4-hour form stays), a Long Rest all", () => {
   const o = ok(resolveWildShape(druid(), { who: "Tomas", beast: "Wolf" }));
   const short = ok(resolveRest(o.scene, { kind: "short", who: ["Tomas"] }));
   assert.equal(c(short.scene, "pc").wild!.left, 3);
-  assert.equal(c(short.scene, "pc").ac, 15);
+  assert.equal(c(short.scene, "pc").ac, BEASTS["Wolf"]!.ac);
   const two = ok(resolveWildShape(short.scene, { who: "Tomas", beast: "Wolf" }));
   const three = ok(resolveWildShape(two.scene, { who: "Tomas", beast: "Wolf" }));
   assert.equal(c(three.scene, "pc").wild!.left, 1);
@@ -128,13 +128,13 @@ test("the wild_shape tool", async () => {
   assert.equal(c(m.scene, "pc").ac, BEASTS["Wolf"]!.ac);
 });
 
-test("a Short Rest while shaped spends Hit Point Dice on the Druid's own CON, not the Beast's; a missing CON is an error", () => {
+test("a Short Rest while shaped spends Hit Point Dice on the Beast's CON (C28: its statistics are the Beast's); a missing CON is an error", () => {
   const s = druid();
   Object.assign(c(s, "pc"), { hp: 10, hitDice: [{ die: 8, left: 2, max: 8 }], checks: { str: 0, dex: 1, con: 2 } });
   const o = ok(resolveWildShape(s, { who: "Tomas", beast: "Wolf" }));
   const rest = ok(resolveRest(o.scene, { kind: "short", who: ["Tomas"], spend: [{ who: "Tomas", count: 1 }] }, faces([4, 8])));
-  assert.equal(c(rest.scene, "pc").hp, 16, "d8 4 + the Druid's CON 2");
-  const bare = druid();
+  assert.equal(c(rest.scene, "pc").hp, 15, "d8 4 + the Wolf's CON 1");
+  const bare = druid(2); // a 1-hour form: over by the rest's end, so the Druid's own (missing) CON pays
   c(bare, "pc").hitDice = [{ die: 8, left: 2, max: 8 }];
   delete c(bare, "pc").checks;
   const shaped = ok(resolveWildShape(bare, { who: "Tomas", beast: "Wolf" }));

@@ -6,8 +6,10 @@
 // Points equal to your Druid level"; "You can't cast spells, but shapeshifting doesn't break your Concentration"; max CR 1/4 at Druid level 2,
 // 1/2 at 4, 1 at 8, a Fly Speed from level 8; uses 2, 3 at 6, 4 at 17, a Short Rest giving one back and a Long Rest all.
 // ponytail: leaving the form (end) takes no Bonus Action; its skills, saves' proficiency and on-hit effects (a Wolf's Prone) stay the app's
-// (a save keeps the higher of the Druid's total and the Beast's), a Beast's HP aren't used (the Druid's HP are kept); any rest ends the form
-// (a Short Rest would outlast a 1-hour form), and the hours run as 600 rounds each on its own turn starts.
+// (a save keeps the higher of the Druid's total and the Beast's), a Beast's HP aren't used (the Druid's HP are kept), and the hours run as 600
+// rounds each on its own turn starts. (C28) A rest ends the form only when its hours run out (rest-ends.ts), or a Long Rest's sleep ("During
+// sleep, you have the Unconscious condition": Incapacitated) for a resting Druid; ponytail: an Elf's Trance, which keeps it conscious, still
+// ends it (a sleepless trait read here would keep it).
 import { BEASTS } from "./beasts.ts";
 import type { Beast } from "./beasts.ts";
 import { cantAct, title } from "./conditions.ts";
@@ -67,14 +69,15 @@ export function resolveWildShape(scene: Scene, input: WildShapeInput): Outcome<W
   const casts = level >= 18;
   s.lasting = [...(s.lasting ?? []), { name: "Wild Shape", by: c.id, on: c.id, ...(casts ? {} : { noSpells: true as const }), left: hours * 600 - 1, was: structuredClone(was) }];
   const text = `${left ? left + " " : ""}${c.name} takes the form of a ${describe(name!, b)} for up to ${hours} hour${hours > 1 ? "s" : ""}: ${c.tempHp} temporary HP, ${casts ? "spells allowed (Beast Spells; not one with a costly or consumed Material component)" : "no spells (Concentration holds)"}, ` +
-    `its own HP, Hit Point Dice and class features kept. It ends when ${c.name} can't act, drops to 0 HP or dies, at a rest, or with end. ${c.wild.left} use${c.wild.left === 1 ? "" : "s"} left.`;
+    `its own HP, Hit Point Dice and class features kept. It ends when ${c.name} can't act, drops to 0 HP or dies, sleeps (a Long Rest), its hours run out, or with end. ${c.wild.left} use${c.wild.left === 1 ? "" : "s"} left.`;
   return { scene: s, result: { who: c.name, beast: name!, hours, tempHp: c.tempHp, text } };
 }
 
-/** c's Wild Shape ended and its uses back for a rest (mutates s): a Short Rest one use, a Long Rest all. text, "" when it has none */
+/** c's uses back for a rest (mutates s): a Short Rest one use, a Long Rest all; a Long Rest's sleep ends its Wild Shape (a Short Rest's hour
+ * ends it only when its hours run out: rest-ends.ts). text, "" when it has none */
 export function restWild(s: Scene, c: Combatant, kind: "short" | "long"): string {
   if (!c.wild) return "";
-  const ended = endLasting(s, (l) => l.on === c.id && !!l.was).trim(), max = wildUses(c.wild.level), was = c.wild.left;
+  const ended = kind === "long" ? endLasting(s, (l) => l.on === c.id && !!l.was && !l.form).trim() : "", max = wildUses(c.wild.level), was = c.wild.left;
   c.wild.left = Math.min(max, kind === "long" ? max : was + 1);
   return `${ended ? ended + " " : ""}${c.wild.left > was ? `Wild Shape: ${c.wild.left} of ${max} uses.` : ""}`.trim();
 }

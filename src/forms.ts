@@ -2,7 +2,7 @@
 // it back when they end. The four are rows of EFFECTS, cast with the effect tool (form: the form's name); this file is what they share: which
 // Combatant keys are the creature's own (KEPT) and which are stat block, what each spell keeps on top (SHAPES), the swap (shift) and the swap
 // back (unshift, from endLasting), transforming again, True Polymorph's "until dispelled", and the ends a form has beyond its Lasting's
-// (afterHurt, restForms). "In a form" is one predicate for every form, Wild Shape's too: formOf. Rules paraphrased from the System Reference
+// (afterHurt; a rest ends one only when its time runs out: rest-ends.ts, C28). "In a form" is one predicate for every form, Wild Shape's too: formOf. Rules paraphrased from the System Reference
 // Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode):
 // "The target's game statistics are replaced by the stat block of the chosen Beast, but the target retains its alignment, personality, creature
 // type, Hit Points, and Hit Point Dice"; "The target gains a number of Temporary Hit Points equal to the Hit Points of the Beast form. These
@@ -214,8 +214,3 @@ export function afterHurt(s: Scene, on: Combatant): string {
   if (on.hp <= 0 && !on.dead && !on.deathSaves && on.regenerate?.zero && !has(on.conditions, "unconscious")) on.conditions = [...(on.conditions ?? []), "Unconscious"];
   return text;
 }
-
-/** a rest ends c's timed forms first (mutates s), so its own Constitution pays for its Hit Point Dice. ponytail: Animal Shapes' 24 hours don't
- * outlast a rest (Wild Shape's precedent), and under a permanent True Polymorph (not ended here) the original's pools inside was don't refresh;
- * rest walking was would fix both */
-export const restForms = (s: Scene, c: Combatant): string => endLasting(s, (l) => l.on === c.id && !!l.form && (!!l.conc || l.left !== undefined)).trim();

@@ -164,7 +164,7 @@ How to read the statuses here:
 | Greater Invisibility | 27651 | `tool` | `effect` by name |
 | Ice Storm | 28166 | `tool` | `save` by name |
 | Phantasmal Killer | 29388 | `tool` | `save` by name (`source`, `by`): 4d10 psychic, 1d10 a slot level, Disadvantage on checks and attacks, the damage again on each failed repeat (`turn`), over on a success (C23a) |
-| Polymorph | 29580 | `tool` | `effect` `form` (a Beast's name; `dc` for an unwilling target's WIS save): the Beast's whole stat block for the target's, its HP as temporary HP, the form limited by the target's `cr` or `level`; it ends at 0 temporary HP, with concentration, on death or at a rest, and the original comes back; in the form its own limited uses and traits are refused [run] |
+| Polymorph | 29580 | `tool` | `effect` `form` (a Beast's name; `dc` for an unwilling target's WIS save): the Beast's whole stat block for the target's, its HP as temporary HP, the form limited by the target's `cr` or `level`; it ends at 0 temporary HP, with concentration (its hour: a Short Rest outlasts it), or on death, and the original comes back; in the form its own limited uses and traits are refused [run] |
 | Stoneskin | 31089 | `tool` | `effect` by name (C23a) [run] |
 | Vitriolic Sphere | 31974 | `tool` | `save` by name: a failure takes 5d4 more at the end of its next turn, dealt by `turn` [run] |
 | Wall of Fire | 31992 | `tool` | `save` by name (`source`, `by`): 5d8 fire, 1d8 a slot level; its side's damage with no save is `damage` by name (C23a) [run] (C26) the side's `damage` is at most twice a turn on one creature (entering it, and ending its turn there) |
@@ -234,7 +234,7 @@ How to read the statuses here:
 
 | Rule | SRD line | Status | How |
 |---|---|---|---|
-| Animal Shapes | 24014 | `tool` | `effect` `form` (one name, or one for each target): willing creatures only (a `dc` is refused), a Large or smaller Beast of CR 4 or lower, INT, WIS and CHA kept, no concentration; the same call again transforms the targets again (a Magic action, no slot); `end` on a target leaves it [run] |
+| Animal Shapes | 24014 | `tool` | `effect` `form` (one name, or one for each target): willing creatures only (a `dc` is refused), a Large or smaller Beast of CR 4 or lower, INT, WIS and CHA kept, no concentration; the same call again transforms the targets again (a Magic action, no slot); `end` on a target leaves it; (C28) its 24 hours outlast a Short and two Long Rests, which refill the creature's own pools for when it ends [run] |
 | Befuddlement | 24556 | `tool` | `save` by name (`source`, `by`): 10d12 psychic and no spells; the 30-day save is the app's (C23a) |
 | Dominate Monster | 26256 | `tool` | as Dominate Beast, any creature (C23a) |
 | Earthquake | 26381 | `tool` | `save` by name (`source`, `by`) with `choice` (tremor, collapse): Prone and concentration lost, or 12d6 and Prone; fissures are the model's (C23a) |

@@ -72,7 +72,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Druidic, Primal Order, Wild Companion | 9081 | `app` | narration and the sheet |
 | Wild Shape | 9110 | `tool` | `wild_shape`: SRD Beasts to CR 1 by level, uses, temporary HP, the Beast's AC and attacks, no spells; `end` or 0 HP ends it [run] |
 | Wild Shape: a Beast attack's rider (a Wolf's Prone, a Constrictor Snake's grapple) | 9110 | `tool` | (C23b) the Beast tables carry each attack's rider and `attack` applies it on a hit (built in C22; the row was stale). (C23b) a grapple the form made ends with the form [run] |
-| Wild Shape: uses back (one on a Short Rest, all on a Long Rest) | 9110 | `tool` | `rest` |
+| Wild Shape: uses back (one on a Short Rest, all on a Long Rest) | 9110 | `tool` | `rest`; (C28) the form itself ends at a rest only when its hours (half the Druid level) run out, or at the Druid's Long Rest (asleep: Unconscious, so Incapacitated) |
 | Wild Resurgence (a slot for a use; a use for a level 1 slot) | 9235 | `tool` | `regain` `Wild Resurgence` (`level`, or `toSlot`) [run] (C26) its by the trait, a `uses` entry or Druid level 5 |
 | Elemental Fury: Primal Strike | 9249 | `tool` | (C23b) trait "Primal Strike": once on each of its turns a weapon hit, or a Beast form's in Wild Shape, adds 1d8 (2d8 at Druid level 15) Cold, or Fire, Lightning or Thunder with `strikeType` [run] |
 | Elemental Fury: Potent Spellcasting | 9247 | `tool` | trait "Potent Spellcasting", as the Cleric's (C22) |
