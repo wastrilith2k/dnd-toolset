@@ -2,7 +2,7 @@
 status: active
 runs: library only (no service); not adopted further until complete (owner's call, 2026-12-01). solo-adventuring's branch dnd-toolset-attack pins 4564858 and is unmerged; om_runner doesn't use it
 prod: none
-dev: npm ci && npm test (Node 22.18+); npm run typecheck; npm run playtest
+dev: npm ci && npm test (Node 22.18+); npm run typecheck; npm run playtest; npm run playtest:model (costs money; key in .env)
 ---
 # dnd-toolset
 
@@ -12,6 +12,7 @@ Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the 
 - The completion run (`docs/completion.md`, C1 to C24; nothing left `deferred` or `gap`) is on main: rules gaps, the turn's actions, spell slots, limited uses, a seeded playtest in `npm test`, a docs audit, the built rules checked against the SRD 5.2.1 text (`docs/srd-audit.md`), and the independent evaluation's findings (`docs/evaluation-2026-12-02.md`): reactions as tools, a generic lasting effect, Haste/Rage/Faerie Fire, crit range and reroll traits, legendary saves, knock-out, a `restore` tool, a `player` marker. `docs/coverage/` says rule by rule what is a tool, generic, the app's, excluded or still a gap.
 
 ## Next
+- Model playtest (`playtest/model/`, plan `docs/plans/2026-12-09-model-playtest-plan.md`) built 2026-12-09, not yet run with a real model: it needs the owner's OpenRouter key in `.env`. One fight first, to measure cost.
 - Independent evaluation of 24edeb0 (2026-12-04, `docs/evaluation-2026-12-04.md`): not complete. C20 (merged 2026-12-04; plan `docs/plans/2026-12-04-c20-economy-and-nonsense.md`) fixes findings 1, 2, 3, 5, 6 and 8: off-turn actions refused, `act` casts Misty Step and the like and Dispel Magic, a `level` always spends, a creature at 0 HP can't act, one attack an action by default, strict inputs and known names. Its 15 guesses are Q60 to Q74. C21 (merged 2026-12-04; plan `docs/plans/2026-12-04-c21-remembered-rules.md`) does findings 7 and 10: a hit held by itself, the redirect, once-a-turn saves, later acid, the Orb's leap, cantrip dice, Quivering Palm, thrown gear, `keepLegendary`; its 15 guesses are Q75 to Q89. C23a and C23b (the `generic` rows) are merged. C24 is merged. The second evaluation of c6a2f89 (`docs/evaluation-2026-12-04-second.md`) says not complete, close. C25 (its findings) is merged. C26 (what C25's review left: `slots` on every sheet, what a named `free` pays for, the leftovers; plan `docs/plans/2026-12-04-c26-review-notes.md`) merged 2026-12-05, its guesses Q189 to Q200. Third independent evaluation (`docs/evaluation-2026-12-05.md`): not complete, close; its findings 1 to 5 are fixed by C27. An app can adopt now if the owner agrees; the rest (6 to 9) are fix-as-found.
 - C22 (finding 4 apart from the generic spell rows: sheet spell numbers and level, fixed dice refused, computed features, hit riders and the Beast tables' riders, four healing spells; plan `docs/plans/2026-12-04-c22-fixed-numbers.md`) merged 2026-12-04; its guesses are Q100 to Q114.
 - C27 (the third evaluation's findings 1 to 5 and the `rest` crash; plan `docs/plans/2026-12-06-c27-third-evaluation.md`) merged 2026-12-06: calls run one at a time per `dndTools` value, rests end what they outlast, Multiattack "and uses", `save` no longer casts free, `initiative` mid-fight joins newcomers. Its guesses are Q201 to Q212. Left from that evaluation: findings 6 to 9 (Shapechange's casting, Wholeness of Body's action, the Wild Shape pools).
@@ -23,7 +24,7 @@ Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the 
 - C18's 9 guesses are Q39 to Q47 in `docs/completion.md`.
 - C19 (the shape-changing spells: Polymorph, Animal Shapes, Shapechange, True Polymorph through `effect` `form`; `Scene.forms`, `Combatant.cr`, `HIGH_BEASTS`): its 10 guesses are Q50 to Q59.
 - The owner reviews the questions and guesses in `docs/completion.md` (Q26 answered 2026-12-03).
-- Left out on purpose (say if wanted): distances and positions (so Repelling Blast), magic items beyond healing potions, narration and judgement features, a model-driven playtest of adventures.
+- Left out on purpose (say if wanted): distances and positions (so Repelling Blast), magic items beyond healing potions, narration and judgement features, a model-driven playtest of whole adventures.
 - Adoption (parked): solo-adventuring's `dnd-toolset-attack` needs its pin moved past 4564858 and its combat tested against the action and Bonus Action limits; its first deploy is not a plain pull (`docs/deploy-dnd-toolset.md` on that branch).
 
 ## Notes

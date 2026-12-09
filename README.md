@@ -302,11 +302,14 @@ npm test          # node --test, TypeScript run directly (Node 22.18+)
 npm run typecheck
 npm run build     # dist/: .js and .d.ts
 npm run playtest  # seeded random fights through the tools: [fights] [steps] [first seed]
+npm run playtest:model  # a real model runs five fights (costs money): [fight...] [--model id] [--cap dollars] [--seed n]
 ```
 
 `test/ai-sdk.test.ts` runs the tools through `generateText` with a mock model (the AI SDK contract).
 
 The playtest (`playtest/`, not shipped) plays random fights through `dndTools` with schema-checked inputs and the scene kept as JSON between calls, and checks after every call that the state still obeys what the library promises (resource bounds, concentration matching its effects, nothing held by a creature that can't act, and so on). `npm test` plays fights as a gate, from seed 1 (at least 60) until every tool and every rule path in `playtest/paths.ts` has been played, and fails if 400 fights aren't enough; a failure names the seed and step that replay it.
+
+The model playtest (`playtest/model/`) has `openai/gpt-5-mini`, through OpenRouter, play Dungeon Master for five scripted fights (melee, casters, a dragon, two fights with a Short Rest between, reinforcements). It needs `OPENROUTER_API_KEY` in `.env` (ignored by git), stops at $2 unless `--cap` says otherwise, and is never part of `npm test`. Each run writes a transcript a fight and a `summary.md` of refused calls, retry loops, turns left open, damage numbers no tool reported and broken rules to `playtest/model/runs/`. The findings are pointers to read, not verdicts.
 
 ## Roadmap
 
