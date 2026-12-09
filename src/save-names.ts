@@ -24,8 +24,9 @@ type Ask = { source?: string; by?: string; level?: number; spell?: boolean; free
 export function strayCast(scene: Scene, req: Ask, own: boolean, again: boolean): { error: string } | { spell?: true; level?: number; concentration?: true } | undefined {
   const source = req.source?.trim();
   if (!source || own || saveSpell(source)) return undefined;
+  // (C28) True Polymorph is effect's (creature into creature) and save's (creature into object: the effect tool sends it here, Q56)
   const tool = toolOf({} as Combatant, source);
-  if (tool && tool !== "save") return { error: `${source} is resolved by the ${tool} tool, which casts it (its action, its slot, its concentration) and applies what it does: call ${tool}. Nothing was done. A trap or a creature's own action of that name goes on the creature's sheet (actions), or takes a name of its own.` };
+  if (tool && tool !== "save" && source.toLowerCase() !== "true polymorph") return { error: `${source} is resolved by the ${tool} tool, which casts it (its action, its slot, its concentration) and applies what it does: call ${tool}. Nothing was done. A trap or a creature's own action of that name goes on the creature's sheet (actions), or takes a name of its own.` };
   const own_ = srdLevel(source);
   if (own_ === undefined) return undefined;
   if (again) return { spell: true }; // a later save of the running spell: nothing more to pay, and its DC is still the caster's

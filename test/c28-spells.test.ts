@@ -57,6 +57,16 @@ test("Divine Intervention is the Magic action: Healing Word through it spends th
   assert.match(String((await late.call("heal", { by: "Tomas", targets: ["Tomas"], spell: "Healing Word", free: "Divine Intervention" })).error), /Magic action/);
 });
 
+// Q56: True Polymorph's creature into object ("Creature into Object. If you turn a creature into a nonmagical object, it transforms along
+// with whatever it is wearing and carrying ... The creature's statistics become those of the object") is a save call, as the effect tool says
+test("True Polymorph's creature into object goes through save: a level 9 casting, concentration, Incapacitated; permanent after the hour", async () => {
+  const p = play(set(fight(), "pc", { slots: [{ level: 9, left: 1, max: 1 }] }), faces([2, 20]));
+  const out = ok(await p.call("save", { targets: ["Orc"], ability: "wis", dc: 15, source: "True Polymorph", by: "Tomas", level: 9, conditions: ["Incapacitated"] }));
+  assert.deepEqual([c(p.m.scene, "orc").conditions, c(p.m.scene, "pc").concentrating, c(p.m.scene, "pc").slots![0]!.left], [["Incapacitated"], "True Polymorph", 0], String(out.text));
+  ok(await p.call("effect", { caster: "Tomas", name: "True Polymorph", targets: ["Orc"], permanent: true }));
+  assert.deepEqual([c(p.m.scene, "pc").concentrating, c(p.m.scene, "orc").conditions], [undefined, ["Incapacitated"]]);
+});
+
 test("Magic Weapon names the weapon touched: only its attacks get the bonus; casting it again ends the first", async () => {
   const p = play(fight(), faces([10, 20], [3, 4], [10, 20], [3, 6], [3, 6], [10, 20], [3, 6], [3, 6]));
   assert.match(String((await p.call("effect", { caster: "Tomas", name: "Magic Weapon", targets: ["Tomas"] })).error), /weapon.*Greatsword, Dagger/);

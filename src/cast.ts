@@ -85,8 +85,8 @@ export const dispelChecks = (s: Scene, on: Combatant, slot: number) => spellsOn(
 
 /** Dispel Magic at slot on on (mutates s): each ongoing spell of that level or lower ends; each higher one ends on the caster's ability check
  * (its spellcasting ability) against DC 10 + the spell's level. A spell ended on on stays on its other creatures; its caster's concentration
- * ends once it holds the spell on no one. ponytail: a spell on no creature (a wall, an area) isn't in the scene: end it with the end tool; the
- * spellcasting ability is the call's (Combatant has none yet) */
+ * ends once it holds the spell on no one. ponytail: a spell on no creature (a wall, an area) isn't in the scene: end it with the end tool.
+ * ability: the caster's sheet's spellAbility, else the call's (act.ts) */
 export function dispel(s: Scene, by: Combatant, on: Combatant, slot: number, ability: Ability | undefined, rng: Rng): string {
   const lines: string[] = [];
   const beats = (name: string, level: number): boolean => {
