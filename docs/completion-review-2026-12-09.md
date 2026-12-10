@@ -4,6 +4,8 @@ By an independent Opus subagent, reading each entry against the SRD 5.2.1 text a
 
 ## The owner decides (ranked by cost of being wrong; all recommended: keep)
 
+**Answered 2026-12-10: keep, all eleven.** The alternatives below stay unbuilt.
+
 1. **Q169** a class feature needs an owner (a `uses` entry, the trait, or the class level in `levels`). Reverses the opt-in answers of Q7, Q8, Q32 for sheets without `levels`. Alternative: a scene flag for the old free-for-all. A mapping requirement for every adopting app.
 2. **Q75** `attack` holds a hit itself when the target has a usable Reaction. Alternative: hold only on `hold: true`. Touches `Scene.pending` and every prompt. (The real-model playtest: the model answered every held hit itself with one `react` call; the scripted answers never fired.)
 3. **Q210** one call queue per `dndTools` value; several values or processes over one scene are the app's to serialise. Alternative: a per-scene lock (needs `Session` to name the scene).
