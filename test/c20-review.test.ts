@@ -79,7 +79,7 @@ test("turn out of order before any turn was taken names those passed over", asyn
   const p = play(fight());
   ok(await p.call("initiative", {}));
   const order = p.m.scene.order!.map((id) => c(p.m.scene, id).name), last = order[order.length - 1]!;
-  const out = ok(await p.call("turn", { actor: last }));
+  const out = ok(await p.call("turn", { actor: last, skip: true })); // C29: without skip: true it is refused (test/c29-turn-skip.test.ts)
   assert.deepEqual(out.skipped, order.slice(0, -1));
   assert.match(String(out.text), /Skipped/);
   const first = play(fight());

@@ -72,7 +72,7 @@ test("the first tracked turn after an untracked attack names who it skipped", as
   const p = play(s, seeded(2));
   ok(await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" }));
   assert.equal(p.m.scene.turn!.tracked, undefined);
-  const out = ok(await p.call("turn", { actor: "Orc" }));
+  const out = ok(await p.call("turn", { actor: "Orc", skip: true })); // C29: refused without skip: true
   assert.deepEqual(out.skipped, ["Tomas", "Goblin"]);
 });
 

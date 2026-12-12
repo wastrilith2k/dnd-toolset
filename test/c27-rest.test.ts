@@ -127,7 +127,7 @@ test("a readied spell isn't held through a rest, and a hit that waits for its re
 
 test("fightOver: the fight's turn, order and kept Initiative go, and its effects end with the rest", () => {
   let s = ok(resolveInitiative(party(), {}, faces([10, 20], [12, 20], [3, 20]))).scene;
-  s = ok(nextTurn(s, "krag")).scene;
+  s = ok(nextTurn(s, "krag", Math.random, true)).scene;
   s = ok(resolveEffect(s, { caster: "krag", name: "Rage" })).scene;
   const r = ok(resolveRest(s, { kind: "long", who: ["krag", "mira"], fightOver: true }));
   assert.deepEqual([r.scene.turn, r.scene.order, r.scene.round, r.scene.rolled, r.scene.lasting], [undefined, undefined, undefined, undefined, undefined]);

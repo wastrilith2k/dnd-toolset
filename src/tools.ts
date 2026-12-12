@@ -272,7 +272,7 @@ const smiteInput = z.strictObject({
   free,
 });
 
-const turnInput = z.strictObject({ actor: who("Whose turn starts; left out, the next in the initiative order").optional() });
+const turnInput = z.strictObject({ actor: who("Whose turn starts; left out, the next in the initiative order").optional(), skip: z.boolean().optional() });
 const d20 = (what: string) => z.array(z.number().int().min(1).max(20)).min(1).max(2).describe(`The player's own d20 for their character's ${what}: the face before any bonus, both with Advantage or Disadvantage`);
 
 const checkInput = z.strictObject({
@@ -488,7 +488,7 @@ const END =
 const TURN =
   "Start the next creature's turn, in initiative order (left out: the next in the order initiative rolled), every turn, one with no attack too. The tool ends the last turn first: its " +
   "creature's repeat saves (Hold Person, Hideous Laughter). Then the new turn's effects: Dodge and Shield end, Heroism's temporary HP, " +
-  "Searing Smite's burn and save. A creature at 0 HP that makes no death saves is out: it takes no turn and can't act. Naming an actor out of the order is allowed, and the result names the creatures skipped (skipped): they get no turn this round. Never roll these yourself: narrate from the result's text. An {error} changed nothing.";
+  "Searing Smite's burn and save. A creature at 0 HP that makes no death saves is out: it takes no turn and can't act. Naming an actor out of the order would pass over the creatures in play between (no turn this round: no death save, no start or end of turn effects): that is refused and says who, and only skip: true (with actor) does it, the result then naming them (skipped). Leave actor out to follow the order. Never roll these yourself: narrate from the result's text. An {error} changed nothing.";
 
 const CHECK =
   "An ability check, with a skill or not: the tool adds the creature's bonus, its conditions (Poisoned, Frightened), Exhaustion, Rage and " +
@@ -691,7 +691,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     save: bind("save", SAVE, saveInput, (i, s, rng) => nearName("save", i.source, i.by ? find(s, i.by) : undefined) ?? resolveSave(s, i, rng)),
     effect: bind("effect", EFFECT, effectInput, (i, s, rng) => resolveEffect(s, i, rng)),
     end: bind("end", END, endInput, (i, s) => resolveEnd(s, i)),
-    turn: bind("turn", TURN, turnInput, (i, s, rng) => nextTurn(s, i.actor, rng)),
+    turn: bind("turn", TURN, turnInput, (i, s, rng) => nextTurn(s, i.actor, rng, i.skip)),
     death_save: bind("death_save", DEATH_SAVE, deathInput, (i, s, rng) => resolveDeathSave(s, i, rng)),
     check: bind("check", CHECK, checkInput, (i, s, rng) => checkTool(s, i, rng)),
     inspire: bind("inspire", INSPIRE, inspireInput, (i, s) => resolveInspire(s, i)),

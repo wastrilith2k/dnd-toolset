@@ -6,7 +6,7 @@
 import type { z } from "zod";
 
 /** said by every tool that can spend part of a turn (test/docs.test.ts) */
-const TURN = "A refusal for a turn's cost is final: don't work around it.";
+const TURN = "A turn-cost refusal is final: don't work around it.";
 const END = "An {error} changed nothing.";
 const more = (tool: string) => `More: help "${tool}".`;
 
@@ -114,7 +114,7 @@ export const BRIEF: Record<string, { description: string; inputs: Record<string,
   },
   turn: {
     description: `Start the next creature's turn, at every turn, one with no attack too. The tool ends the last turn (repeat saves) and starts the new one (effects ending, burns, a death save due); from then the turn's action, Bonus Action and slot are counted. Never roll these yourself. ${END}`,
-    inputs: { actor: "Whose turn starts (left out: the next in initiative order)" },
+    inputs: { actor: "Whose turn starts (default: next in order)", skip: "With actor: pass over those between" },
   },
   check: {
     description: `An ability check: the tool adds the bonus, conditions and effects, and against a dc says success or failure. Also escaping a grapple (ends), stabilizing, a check gear fixes and the Influence action (the DC is then the tool's). Never roll a check yourself. ${TURN} ${END} ${more("check")}`,

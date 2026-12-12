@@ -127,7 +127,7 @@ function upNext(s: Scene): Combatant | { error: string } {
 
 /** the current turn ends (its creature's end-of-turn saves) and actor's starts (unset: the next in the initiative order), tracked (startTurn's: an
  * attack by anyone else until the next call is off-turn): its expiries, then its start-of-turn effects. Call it at every turn */
-export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): Outcome<{ actor: string; round?: number; /** the creatures in play a named actor jumped over */ skipped?: string[]; text: string }> {
+export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random, skip = false): Outcome<{ actor: string; round?: number; /** the creatures in play a named actor jumped over */ skipped?: string[]; text: string }> {
   const wait = scene.pending && find(scene, scene.pending.by) && find(scene, scene.pending.on) ? scene.pending : undefined; // (a hit whose creature is gone blocks nothing)
   if (wait) return { error: `A hit on ${find(scene, wait.on)!.name} is waiting for its reaction: call react (none lands it as it is) before the next turn.` };
   const s = structuredClone(scene), round = s.round, next = actor === undefined ? upNext(s) : find(s, actor);
@@ -144,10 +144,9 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): 
   if (actor !== undefined && s.turn?.tracked && s.turn.actor === who.id && others.length) return { error: `It is ${who.name}'s turn already, and ${others.map((c) => c.name).join(", ")} can still take a turn: ${who.name}'s next turn comes after another creature's. Name that creature${(s.order ?? []).length ? " (or leave actor out to follow the order)" : ""}. Nothing was refreshed.` };
   if (actor !== undefined && was >= 0 && now >= 0 && now <= was) s.round = (s.round ?? 1) + 1;
   const prev = s.turn?.actor ? s.combatants.find((c) => c.id === s.turn!.actor) : undefined;
-  let text = prev ? endTurn(s, prev, rng) : "";
-  // those out of play (dead, or at 0 HP with no death saves: upNext skips them) take no turn when their places in the order pass, but what lasts
-  // to their turns still runs out, what lasts to a turn's end too. The same actor again is a round only on a tracked turn
-  // (C20) a named actor out of order: the creatures still in play whose places are passed over get no turn, and the result says who
+  // (C20) a named actor out of order: the creatures still in play whose places are passed over would get no turn. (C29) That is refused unless
+  // skip: true, before anything rolls (the ending turn's saves are the table's dice): the real model skipped creatures 8 times in 10 fights and
+  // never read the notice
   const order = s.order ?? [], from = prev ? order.indexOf(prev.id) : -1, to = order.indexOf(who.id), skipped: string[] = [];
   // (C20 review) the fight's first turn, named: everyone before it in the order is passed over
   // (C21) so is everyone before it when the only turn so far was an untracked attack's: no tracked turn has been taken yet
@@ -155,6 +154,13 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random): 
   if (from >= 0 && to >= 0 && (from !== to || s.turn?.tracked)) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) {
     const gone = find(s, order[i]!);
     if (gone && inPlay(gone) && s.turn?.tracked) skipped.push(gone.name);
+  }
+  if (skipped.length && !skip) return { error: `Naming ${who.name} now would skip ${skipped.join(", ")}: still in play, and getting no turn this round (no death save, no start or end of turn effects). Name ${skipped[0]} (or leave actor out to follow the order). Only if the table really passes ${skipped.length > 1 ? "them" : "it"} over, repeat with skip: true. Nothing was done.` };
+  let text = prev ? endTurn(s, prev, rng) : "";
+  // those out of play (dead, or at 0 HP with no death saves: upNext skips them) take no turn when their places in the order pass, but what lasts
+  // to their turns still runs out, what lasts to a turn's end too. The same actor again is a round only on a tracked turn
+  if (from >= 0 && to >= 0 && (from !== to || s.turn?.tracked)) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) {
+    const gone = find(s, order[i]!);
     if (!gone || inPlay(gone)) continue;
     text += countDown(s, gone.id);
     const over = (s.lasting ?? []).filter((l) => l.by === gone.id && l.endOf && (l.left ?? 0) < 0);

@@ -316,7 +316,10 @@ export function mover(random: () => number) {
     const roll = random() * TOTAL;
     let upTo = 0;
     const slice = (width: number) => (upTo += width) > roll;
-    if (slice(13)) return { tool: "turn", input: maybe(0.1, "actor", () => any().name) };
+    if (slice(13)) { // a named actor says skip: true (no extra draw: the seeds keep their moves); the refusal is test/c29-turn-skip.test.ts's
+      const named = maybe(0.1, "actor", () => any().name);
+      return { tool: "turn", input: "actor" in named ? { ...named, skip: true } : named };
+    }
     if (slice(26)) {
       const by = actor(), weapons = by.attacks ?? [];
       const input = {

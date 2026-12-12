@@ -54,7 +54,8 @@ test("A creature can't attack, grapple or shove itself", async () => {
 
 test("turn with an actor out of order says who was skipped; in order it says nothing", async () => {
   const p = play({ ...mine(), order: ["pc", "goblin", "orc"], round: 1 }, seeded(3));
-  const out = ok(await p.call("turn", { actor: "Orc" }));
+  no(await p.call("turn", { actor: "Orc" }), /would skip Goblin/); // C29: refused without skip: true
+  const out = ok(await p.call("turn", { actor: "Orc", skip: true }));
   assert.deepEqual(out.skipped, ["Goblin"]);
   assert.match(String(out.text), /Skipped.*Goblin/);
   const next = ok(await p.call("turn", {}));
