@@ -272,7 +272,7 @@ const smiteInput = z.strictObject({
   free,
 });
 
-const turnInput = z.strictObject({ actor: who("Whose turn starts; left out, the next in the initiative order").optional(), skip: z.boolean().optional() });
+const turnInput = z.strictObject({ actor: who("Whose turn starts; left out, the next in the initiative order").optional(), skip: z.boolean().optional().describe("With actor: pass over the creatures in play between, which get no turn") });
 const d20 = (what: string) => z.array(z.number().int().min(1).max(20)).min(1).max(2).describe(`The player's own d20 for their character's ${what}: the face before any bonus, both with Advantage or Disadvantage`);
 
 const checkInput = z.strictObject({

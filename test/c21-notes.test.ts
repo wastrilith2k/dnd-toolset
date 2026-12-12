@@ -73,7 +73,7 @@ test("the first tracked turn after an untracked attack names who it skipped", as
   ok(await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" }));
   assert.equal(p.m.scene.turn!.tracked, undefined);
   const out = ok(await p.call("turn", { actor: "Orc", skip: true })); // C29: refused without skip: true
-  assert.deepEqual(out.skipped, ["Tomas", "Goblin"]);
+  assert.deepEqual(out.skipped, ["Goblin"]); // Tomas acted (the untracked attack): not skipped
 });
 
 test("the descriptions: no free in the shared turn text, and a level asked for a spell the tools don't know", () => {

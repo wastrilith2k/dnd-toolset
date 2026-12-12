@@ -114,7 +114,7 @@ export const BRIEF: Record<string, { description: string; inputs: Record<string,
   },
   turn: {
     description: `Start the next creature's turn, at every turn, one with no attack too. The tool ends the last turn (repeat saves) and starts the new one (effects ending, burns, a death save due); from then the turn's action, Bonus Action and slot are counted. Never roll these yourself. ${END}`,
-    inputs: { actor: "Whose turn starts (default: next in order)", skip: "With actor: pass over those between" },
+    inputs: { actor: "Whose turn starts (default: next in order)", skip: "Only if the table passes over those between" },
   },
   check: {
     description: `An ability check: the tool adds the bonus, conditions and effects, and against a dc says success or failure. Also escaping a grapple (ends), stabilizing, a check gear fixes and the Influence action (the DC is then the tool's). Never roll a check yourself. ${TURN} ${END} ${more("check")}`,

@@ -69,13 +69,36 @@ test("the fight's first turn, named out of order: refused for the creatures befo
   assert.equal(ok(await first.call("turn", { actor: order[0]! })).skipped, undefined);
 });
 
-test("after an untracked attack, the first named turn is refused for the creatures before it", async () => {
+test("after an untracked attack, naming a later creature is refused for the ones between, not for the attacker, who has acted", async () => {
   const s = fight();
   s.order = ["pc", "goblin", "orc"];
   const p = play(s, seeded(2));
   ok(await p.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" }));
-  no(await p.call("turn", { actor: "Orc" }), /Tomas, Goblin/);
-  assert.deepEqual(ok(await p.call("turn", { actor: "Orc", skip: true })).skipped, ["Tomas", "Goblin"]);
+  const out = await p.call("turn", { actor: "Orc" });
+  no(out, /would skip Goblin\b/);
+  assert.doesNotMatch(String(out.error), /Tomas/);
+  assert.deepEqual(ok(await p.call("turn", { actor: "Orc", skip: true })).skipped, ["Goblin"]);
+});
+
+test("after an untracked attack, turn with no actor goes on to the next creature, and so does naming it: nothing is refused", async () => {
+  const s = fight();
+  s.order = ["pc", "goblin", "orc"];
+  const one = play(s, seeded(2));
+  ok(await one.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" }));
+  const out = ok(await one.call("turn", {}));
+  assert.deepEqual([out.actor, out.skipped], ["Goblin", undefined]);
+  const two = play(s, seeded(2));
+  ok(await two.call("attack", { attacker: "Tomas", attack: "Greatsword", target: "Orc" }));
+  const named = ok(await two.call("turn", { actor: "Goblin" }));
+  assert.deepEqual([named.actor, named.skipped], ["Goblin", undefined]);
+});
+
+test("turn with no actor is never refused, whatever the scene's turn was before", async () => {
+  for (const act of [{ tool: "attack", input: { attacker: "Goblin", attack: "Scimitar", target: "Tomas" } }, { tool: "act", input: { who: "Orc", action: "Dash" } }]) {
+    const p = play(three(), seeded(4));
+    await p.call(act.tool, act.input); // an untracked turn (a refusal here leaves none: the next turn is the first)
+    assert.equal((await p.call("turn", {})).error, undefined);
+  }
 });
 
 test("skip: true with no actor, or on a turn that skips no one, is harmless", async () => {
@@ -84,7 +107,7 @@ test("skip: true with no actor, or on a turn that skips no one, is harmless", as
   assert.equal(ok(await p.call("turn", { actor: "Goblin", skip: true })).skipped, undefined);
 });
 
-test("a skipped creature's own end-of-turn clock still does not run: refusing is the safe default", async () => {
+test("a refusal leaves the turn where it was", async () => {
   const p = play(three(), seeded(3));
   ok(await p.call("turn", { actor: "Tomas" }));
   const out = await p.call("turn", { actor: "Orc" });

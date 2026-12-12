@@ -150,11 +150,13 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random, s
   const order = s.order ?? [], from = prev ? order.indexOf(prev.id) : -1, to = order.indexOf(who.id), skipped: string[] = [];
   // (C20 review) the fight's first turn, named: everyone before it in the order is passed over
   // (C21) so is everyone before it when the only turn so far was an untracked attack's: no tracked turn has been taken yet
-  if ((!prev || !s.turn?.tracked) && to > 0) for (const id of order.slice(0, to)) { const gone = find(s, id); if (gone && inPlay(gone)) skipped.push(gone.name); }
+  // (C29 review) only a named actor skips anyone (the order's next never does), and the creature whose untracked action it was has acted
+  if (actor !== undefined && (!prev || !s.turn?.tracked) && to > 0) for (const id of order.slice(0, to)) { const gone = find(s, id); if (gone && inPlay(gone) && gone !== prev) skipped.push(gone.name); }
   if (from >= 0 && to >= 0 && (from !== to || s.turn?.tracked)) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) {
     const gone = find(s, order[i]!);
     if (gone && inPlay(gone) && s.turn?.tracked) skipped.push(gone.name);
   }
+  // ponytail: decided before the ending turn's dice, as upNext is: a creature that turn drops (a Warding Bond's share) still counts. Re-filter by inPlay after endTurn if it matters
   if (skipped.length && !skip) return { error: `Naming ${who.name} now would skip ${skipped.join(", ")}: still in play, and getting no turn this round (no death save, no start or end of turn effects). Name ${skipped[0]} (or leave actor out to follow the order). Only if the table really passes ${skipped.length > 1 ? "them" : "it"} over, repeat with skip: true. Nothing was done.` };
   let text = prev ? endTurn(s, prev, rng) : "";
   // those out of play (dead, or at 0 HP with no death saves: upNext skips them) take no turn when their places in the order pass, but what lasts
