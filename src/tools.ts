@@ -26,6 +26,7 @@ import { resolveSave } from "./saves.ts";
 import { resolveSmite } from "./smite.ts";
 import { ATTACK_SPELLS, SAVE_SPELLS } from "./spells.ts";
 import { nextTurn } from "./turns.ts";
+import { ownRow } from "./conditions.ts";
 import { resolveGrapple } from "./unarmed.ts";
 import { resolveWildShape } from "./wildshape.ts";
 import { resolveFocus } from "./focus.ts";
@@ -617,16 +618,31 @@ const FULL = {
 /** each tool's reference text, as the help tool gives it: the full description and the JSON Schema with every input's full line */
 export const TOOL_REFERENCE: Record<string, ToolDoc> = Object.fromEntries(Object.entries(FULL).map(([k, [description, schema]]) => [k, { description, schema: z.toJSONSchema(schema) }]));
 const TOPICS = { economy: ECONOMY, free: `free, on a call that casts a spell. ${FREE_TEXT}.` };
-/** what is sent for name: the reference schema's shape with brief.ts's lines */
-const sent = <S extends z.ZodType>(name: keyof typeof FULL, schema: S): { description: string; inputSchema: S } => ({ description: BRIEF[name]!.description, inputSchema: slim(schema, BRIEF[name]!.inputs) });
+/** (C30) what to send instead of a key a tool doesn't take, for the mix-ups the real-model playtests saw */
+const RESULT = "Those are a result's: send attacker, attack and target (d20 only for a player's own die).";
+const TIMED = "Leave them out: the tool sets concentration and how long it lasts itself.";
+const HINTS: Record<string, Record<string, string>> = {
+  heal: { who: "No who here: the healer is by, the healed are targets." },
+  react: { who: "No who here: the held hit's target is the one reacting." },
+  effect: { concentration: TIMED, rounds: TIMED, until: TIMED, bonusAction: "The tool takes the action or Bonus Action itself." },
+  attack: { total: RESULT, hit: RESULT, ac: RESULT, crit: RESULT, damage: RESULT, hp: RESULT, dropped: RESULT, text: RESULT, held: "Leave held out: the tool holds a hit itself (hold is its input)." },
+};
+const helpLine = (tool: string) => `help with topic "${tool}" explains each input.`;
+/** the whole refusal of keys tool (or the object at path in its input) doesn't take */
+function notTaken(tool: string, path: string, takes: string[], keys: string[]): string {
+  const hints = [...new Set(path ? [] : keys.map((k) => ownRow(HINTS[tool] ?? {}, k)).filter(Boolean))];
+  return [`${tool} doesn't take ${keys.map((k) => `"${path ? `${path}.${k}` : k}"`).join(", ")}: nothing was done (an unknown input is never ignored). It takes: ${takes.join(", ")}.`, ...hints, helpLine(tool)].join(" ");
+}
+/** what is sent for name: the reference schema's shape with brief.ts's lines. (C30) a key it doesn't take is refused in the library's words,
+ * which a framework that checks the input itself (the AI SDK) then hands the model */
+const sent = <S extends z.ZodType>(name: keyof typeof FULL, schema: S): { description: string; inputSchema: S } =>
+  ({ description: BRIEF[name]!.description, inputSchema: slim(schema, BRIEF[name]!.inputs, "", (path, takes, keys) => notTaken(name, path, takes, keys)) });
 
-/** why input isn't tool's: the keys it doesn't take (with those it does), then anything else the schema refuses */
-function refusal(tool: string, schema: z.ZodType, e: z.ZodError): string {
-  const extra = e.issues.flatMap((i) => (i.code === "unrecognized_keys" ? i.keys.map((k) => [...i.path, k].join(".")) : []));
+/** why input isn't tool's: the keys it doesn't take (each such issue carries notTaken's sentence), then anything else the schema refuses */
+function refusal(tool: string, e: z.ZodError): string {
+  const extra = e.issues.filter((i) => i.code === "unrecognized_keys").map((i) => i.message);
   const wrong = e.issues.filter((i) => i.code !== "unrecognized_keys").map((i) => `${i.path.join(".") || "input"}: ${i.message}`);
-  const takes = schema instanceof z.ZodObject ? Object.keys(schema.shape).join(", ") : "";
-  return [extra.length ? `${tool} doesn't take ${extra.map((k) => `"${k}"`).join(", ")}: nothing was done (an unknown input is never ignored). It takes: ${takes}.` : "",
-    wrong.length ? `${tool}'s input is wrong (${wrong.join("; ")}): nothing was done.` : "", `help with topic "${tool}" explains each input.`].filter(Boolean).join(" ");
+  return [...extra, wrong.length ? `${tool}'s input is wrong (${wrong.join("; ")}): nothing was done.` : "", extra.length ? "" : helpLine(tool)].filter(Boolean).join(" ");
 }
 
 /** (C27) how an {error} starts when a handler threw: a bug in the library, not the model's input. The playtest counts one as a broken rule */
@@ -651,7 +667,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     inputSchema,
     execute: (input: z.infer<S>, ctx: C): Promise<(R & { sceneNotes?: string[] }) | { error: string }> => inTurn(async () => {
       const parsed = inputSchema.safeParse(input);
-      if (!parsed.success) return { error: refusal(name, inputSchema, parsed.error) };
+      if (!parsed.success) return { error: refusal(name, parsed.error) };
       const session = await getSession(ctx);
       // (C23b) free as a name: it pays for the casting (freecast.ts), which must consume it; the handler's own free stays unset, so the turn's action is taken
       const data = parsed.data as z.infer<S> & { free?: unknown }, payer = typeof data.free === "string" ? data.free : undefined, loaded = await session.load();
@@ -672,7 +688,7 @@ export function dndTools<C = unknown>(getSession: (ctx: C) => Session | Promise<
     description, inputSchema,
     execute: (input: z.infer<S>, ctx: C): Promise<{ text: string } | { error: string }> => inTurn(async () => { // (C27) after the calls before it
       const parsed = inputSchema.safeParse(input);
-      return parsed.success ? run(parsed.data, ctx) : { error: refusal(name, inputSchema, parsed.error) };
+      return parsed.success ? run(parsed.data, ctx) : { error: refusal(name, parsed.error) };
     }),
   }; };
   return {

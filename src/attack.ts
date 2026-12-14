@@ -8,7 +8,7 @@ import { COVER, cantAct, conditionSources, exhaustion, has, inPlay } from "./con
 import { acOf, againstOf, armored, bearing, checkActs, d20Dis, endLasting, entry, reveal, rollDice, seesInvisible } from "./lasting.ts";
 import { graze, onHit, rollMode, study } from "./masteries.ts";
 import { FREE, metaName, payMeta, rerollLowest, rollEmpowered, spendMeta, transmuted, incarnate, apotheosis } from "./metamagic.ts";
-import { bonusStrike, countAttack, eitherOnly, hasted, pair, paired, takeBonus, takeMagic } from "./economy.ts";
+import { barredBy, bonusStrike, countAttack, eitherOnly, hasted, pair, paired, takeBonus, takeMagic } from "./economy.ts";
 import { owns } from "./owns.ts";
 import { castSlot, versionOf } from "./slots.ts";
 import { spendHalf, spendUse } from "./uses.ts";
@@ -309,8 +309,9 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
   // (the second half of a readied Ice Knife is the same Reaction as its first)
   if (off && !legendary && !later && tracked && by.reacted && !(hold?.held!.half && hold.held!.half !== "both")) return { error: `${by.name} has used its reaction this round: no attack off its turn until its next turn.` };
   if (off && !legendary && !readied && !later && s.turn?.disengaged && s.turn.actor === on.id) return { error: `${on.name} took the Disengage action: its movement provokes no Opportunity Attacks for the rest of this turn.` };
-  const noOA = off && !legendary && !later ? bearing(s, by).find((l) => (l.noOA && !readied) || l.noReact) : undefined; // ponytail: every reaction attack counts as an opportunity attack
-  if (noOA?.noReact) return { error: `${by.name} can't take reactions (${noOA.name}).` };
+  const reaction = off && !legendary && !later, barred = reaction ? barredBy(s, by, "reaction") : undefined;
+  if (barred !== undefined) return { error: `${by.name} can't take reactions (${barred}).` };
+  const noOA = reaction && !readied ? bearing(s, by).find((l) => l.noOA) : undefined; // ponytail: every reaction attack counts as an opportunity attack
   if (noOA) return { error: `${by.name} can't make Opportunity Attacks until the start of its next turn (${noOA.name}).` };
   const charge = tracked ? by.recharge?.find((r) => r.name.trim().toLowerCase() === atk.name.toLowerCase()) : undefined;
   if (charge?.spent) return { error: `${atk.name} hasn't recharged: it comes back on a ${charge.min}+ on the d6 at the start of ${by.name}'s turn.` };
@@ -385,7 +386,7 @@ export function resolveAttack(scene: Scene, request: AttackInput, rng: Rng = Mat
     slotted += own.text;
     theSaveActed = !!own.paid && turn.acted === atk.name;
   }
-  const counted = counts && !theSaveActed ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by), hasted(s, by)) : { text: "" };
+  const counted = counts && !theSaveActed ? countAttack(turn, by, per!, input.extraAction, eitherOnly(s, by), hasted(s, by), barredBy(s, by, "action")) : { text: "" };
   if ("error" in counted) return counted;
   const count = counted.text + nick + slotted + (lp ? ` ${atk.name}'s leap: no action, no slot.` : "");
   if (rays) rays.left -= 1;

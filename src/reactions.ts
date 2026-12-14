@@ -5,6 +5,7 @@ import { cantAct, has } from "./conditions.ts";
 import { classLevel } from "./sheet.ts";
 import { usesOf } from "./uses.ts";
 import type { Combatant, Scene } from "./types.ts";
+import { barredBy } from "./economy.ts";
 
 /** the reactions on can answer this hit with, by react's names; [] when it has none, has spent its Reaction, or can't take one. melee: a melee
  * attack roll (Parry); types: the hit's damage types (Deflect Attacks before level 13). Each needs its trait (Shield: the trait or a uses
@@ -12,7 +13,7 @@ import type { Combatant, Scene } from "./types.ts";
  * ponytail: six reactions; any other trait's own (react's "a reaction the target has as a trait") still needs hold: true, because a trait's
  * name doesn't say it answers a hit: a `reactions` list on Combatant would */
 export function reactionsOf(s: Scene, on: Combatant, hit: { melee: boolean; types: string[] }): string[] {
-  if (on.reacted || cantAct(on) || (s.lasting ?? []).some((l) => l.on === on.id && l.noReact)) return [];
+  if (on.reacted || cantAct(on) || barredBy(s, on, "reaction") !== undefined) return [];
   const left = (name: string) => { const u = usesOf(on, name); return !u || (u.left > 0 && !u.away); };
   const out: string[] = [];
   if (has(on.traits, "uncanny dodge")) out.push("Uncanny Dodge");

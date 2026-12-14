@@ -173,13 +173,17 @@ test("review: a monster killed by damage (0 HP, never marked dead) counts too, a
   assert.equal(c(t, "pc").conditions, undefined);
 });
 
-test("review: naming the current actor on an untracked turn doesn't count a round of skipped places", () => {
+// (C30) the first creature's untracked action was its turn: naming it again is the next round, which passes the Orc over (refused), and the
+// places that pass do count (before C30 this was allowed, bumped the round and counted no place)
+test("naming the first creature again after its untracked action is a new round: refused without skip", () => {
   const s = scene();
   s.order = ["pc", "goblin", "orc"];
   s.turn = { actor: "pc" };
   c(s, "goblin").hp = 0;
   s.lasting = [{ name: "Long", by: "goblin", on: "orc", left: 5 }];
-  assert.equal(ok(nextTurn(s, "pc", faces())).scene.lasting![0]!.left, 5);
+  const refused = nextTurn(s, "pc", faces());
+  assert.ok("error" in refused && /would skip Orc/.test(refused.error));
+  assert.equal(ok(nextTurn(s, "pc", faces(), true)).scene.lasting![0]!.left, 4);
 });
 
 test("review: two Cunning Strikes may take every Sneak Attack die; too many say what they cost; Knock Out is rolled last", () => {

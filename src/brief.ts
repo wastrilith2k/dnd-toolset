@@ -191,15 +191,17 @@ export const BRIEF: Record<string, { description: string; inputs: Record<string,
   },
 };
 
-type Node = z.ZodType & { def: { type: string; shape?: Record<string, z.ZodType>; innerType?: z.ZodType; element?: z.ZodType; options?: z.ZodType[] }; clone(def?: unknown): Node };
+type Node = z.ZodType & { def: { type: string; error?: unknown; shape?: Record<string, z.ZodType>; innerType?: z.ZodType; element?: z.ZodType; options?: z.ZodType[] }; clone(def?: unknown): Node };
 
 /** schema with the same shape and checks and only these descriptions (by input, "custom.rounds" for a nested one): a clone carries no
- * description, so every reference line is dropped and the short one, when there is one, is set */
-export function slim<S extends z.ZodType>(schema: S, texts: Record<string, string>, path = ""): S {
+ * description, so every reference line is dropped and the short one, when there is one, is set. refuse (C30): each object's own words for a key
+ * it doesn't take (its error, which JSON Schema doesn't show) */
+export function slim<S extends z.ZodType>(schema: S, texts: Record<string, string>, path = "", refuse?: (path: string, takes: string[], keys: string[]) => string): S {
   const s = schema as unknown as Node, d = s.def;
-  if (d.type === "optional") return s.clone({ ...d, innerType: slim(d.innerType!, texts, path) }) as unknown as S;
-  const out = d.type === "object" ? s.clone({ ...d, shape: Object.fromEntries(Object.entries(d.shape!).map(([k, v]) => [k, slim(v, texts, path ? `${path}.${k}` : k)])) })
-    : d.type === "array" ? s.clone({ ...d, element: slim(d.element!, texts, `${path}[]`) })
-    : d.type === "union" ? s.clone({ ...d, options: d.options!.map((o) => slim(o, texts, `${path}|`)) }) : s.clone(d);
+  if (d.type === "optional") return s.clone({ ...d, innerType: slim(d.innerType!, texts, path, refuse) }) as unknown as S;
+  const error = refuse && ((i: { code?: string; keys?: unknown }) => (i.code === "unrecognized_keys" ? refuse(path, Object.keys(d.shape!), i.keys as string[]) : undefined));
+  const out = d.type === "object" ? s.clone({ ...d, ...(error ? { error } : {}), shape: Object.fromEntries(Object.entries(d.shape!).map(([k, v]) => [k, slim(v, texts, path ? `${path}.${k}` : k, refuse)])) })
+    : d.type === "array" ? s.clone({ ...d, element: slim(d.element!, texts, `${path}[]`, refuse) })
+    : d.type === "union" ? s.clone({ ...d, options: d.options!.map((o) => slim(o, texts, `${path}|`, refuse)) }) : s.clone(d);
   return (texts[path] ? out.describe(texts[path]!) : out) as unknown as S;
 }

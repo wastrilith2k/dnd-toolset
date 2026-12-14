@@ -21,6 +21,7 @@ import { ATTACK_SPELLS, hitRider } from "./spells.ts";
 import { hitRiders } from "./riders.ts";
 import type { Outcome, Scene } from "./types.ts";
 import { graze, study } from "./masteries.ts";
+import { barredBy } from "./economy.ts";
 
 /** ac: more AC against it; name: the reaction's (Shield), which keeps the AC on the target until the start of its next turn */
 export type Reacted = { kind: "none" } | { kind: "halve" } | { kind: "resist"; why: string } | { kind: "reduce"; dice: string; why: string } | { kind: "ac"; ac: number; name?: string; free?: boolean } | { kind: "deflect"; /** the creature the Monk sends a hit it reduced to 0 at, for 1 Focus Point */ redirect?: string };
@@ -33,8 +34,8 @@ export function resolvePending(scene: Scene, react: Reacted, rng: Rng = Math.ran
   delete s.pending;
   if (!by || !on) return { error: "The held hit's attacker or target is gone from the scene." };
   const base = { attacker: by.name, attack: p.attack, target: on.name, d20: p.d20, total: p.total, ac: p.ac, hit: true, crit: p.crit };
-  const slow = react.kind !== "none" ? (s.lasting ?? []).find((l) => l.on === on.id && l.noReact) : undefined;
-  if (slow) return { error: `${on.name} can't take reactions (${slow.name}): the hit lands as it is (react with reaction "none").` };
+  const barred = react.kind !== "none" ? barredBy(s, on, "reaction") : undefined;
+  if (barred !== undefined) return { error: `${on.name} can't take reactions (${barred}): the hit lands as it is (react with reaction "none").` };
   const stuck = react.kind !== "none" ? cantAct(on) : undefined;
   if (stuck) return { error: `${on.name} is ${stuck[0]!.toUpperCase()}${stuck.slice(1)}: it can't take a reaction (the hit lands as it is: react with reaction "none").` };
   if (react.kind !== "none" && on.reacted) return { error: `${on.name} has used its reaction this round: the hit lands as it is (kind: none).` };

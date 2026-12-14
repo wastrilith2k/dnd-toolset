@@ -9,6 +9,7 @@ import { find, names } from "./scene.ts";
 import { classLevel } from "./sheet.ts";
 import { spendUse, usesOf } from "./uses.ts";
 import type { Combatant, Scene } from "./types.ts";
+import { barredBy } from "./economy.ts";
 
 export type Boost = "tacticalMind" | "peerless" | "darkLuck";
 const BOOSTS: Record<Boost, { name: string; use: string; die: (c: Combatant) => string; /** spent only when it turns the failure */ keep?: true }> = {
@@ -49,7 +50,8 @@ export function cutter(s: Scene, name: string, target: Combatant): Combatant | {
   if (bard === target) return { error: "Cutting Words is used on another creature's roll." };
   const stuck = cantAct(bard);
   if (stuck) return { error: `${bard.name} is ${title(stuck)}: it can't take a Reaction.` };
-  if ((s.turn?.tracked && bard.reacted) || (s.lasting ?? []).some((l) => l.on === bard.id && l.noReact)) return { error: `${bard.name} can't take a Reaction now.` };
+  const barred = barredBy(s, bard, "reaction");
+  if ((s.turn?.tracked && bard.reacted) || barred !== undefined) return { error: `${bard.name} can't take a Reaction now${barred === undefined ? "" : ` (${barred})`}.` };
   if (!left(bard, "Bardic Inspiration")) return { error: `${bard.name} has no Bardic Inspiration left.` };
   return bard;
 }

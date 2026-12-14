@@ -243,6 +243,8 @@ export interface Mods {
   advVs?: string[]; maxHeal?: true;
 }
 
+export type Bar = "action" | "bonus" | "reaction";
+
 /** a spell's or feature's lasting effect: by (its caster or user) put it on on (ids). conc: it ends with by's concentration. conditions: the ones
  * it gave on, which go when it ends. repeat: on saves again at the end of each of its turns (damage: and each time it takes damage, with
  * Advantage), a success ending it on on. left: as Effect's, counted on by's turn starts; unset: until something ends it. lapse: its mods don't
@@ -262,6 +264,9 @@ export interface Lasting {
   escape?: number;
   /** (C25) what its bearer's turn says at its start ({who}: the bearer), and the conditions that turn gives it (Command's Grovel: Prone) */
   told?: string; gives?: string[];
+  /** (C30) what its bearer can't take (economy.ts barredBy): Command's Halt on the turn it is told for, Confusion's Bonus Actions and Reactions
+   * for as long as it lasts, with "action" on a turn whose d10 was 1 to 6 */
+  bars?: Bar[];
   /** (C23b) Suffocating: the bearer gains 1 Exhaustion level at the end of each of its turns; the count so far, taken off when it ends */
   choke?: number;
   /** it lasts until its bearer finishes a Long Rest (Resurrection's toll) */

@@ -110,12 +110,21 @@ export function startOfTurn(s: Scene, who: Combatant, rng: Rng): string {
   return text + turnRolls(s, who, "start", rng);
 }
 
+/** the creature whose place in the initiative order the current turn holds. A tracked turn holds its creature's. (C30) An untracked action (before
+ * any turn call) holds one only when its creature is first in play in the order, which has then had that turn: anyone later still has its turn to
+ * come, and the order starts from the top */
+function holder(s: Scene): string | undefined {
+  const t = s.turn;
+  if (!t || t.tracked) return t?.actor;
+  return (s.order ?? []).find((id) => s.combatants.some((c) => c.id === id && inPlay(c))) === t.actor ? t.actor : undefined;
+}
+
 /** the creature after the current one in the scene's initiative order, skipping the dead and those out at 0 HP (a dying one still takes its
  * turn: its death save); wrapping to the top starts a new round (mutates s.round) */
 function upNext(s: Scene): Combatant | { error: string } {
   const order = (s.order ?? []).map((id) => s.combatants.find((c) => c.id === id)).filter((c): c is Combatant => !!c);
   if (!order.length) return { error: "No initiative order in the scene: roll initiative, or name the actor." };
-  const at = s.turn ? order.findIndex((c) => c.id === s.turn!.actor) : -1;
+  const held = holder(s), at = order.findIndex((c) => c.id === held);
   for (let i = 1; i <= order.length; i++) {
     const c = order[(at + i) % order.length]!;
     if (!inPlay(c)) continue;
@@ -136,32 +145,33 @@ export function nextTurn(scene: Scene, actor?: string, rng: Rng = Math.random, s
   const who = next;
   if (who.dead) return { error: `${who.name} is dead: it takes no turns.` };
   if (!inPlay(who)) return { error: `${who.name} is at 0 HP and makes no death saves: it's out, and takes no turns.` };
-  // a named actor at or above the last one in the initiative order is a new round
-  const at = (id?: string) => (id ? (s.order ?? []).indexOf(id) : -1), was = at(s.turn?.actor), now = at(who.id);
   // (C26 review) a tracked turn named again for its own creature would hand it a fresh action, Bonus Action and slot: refused while another
   // creature can take a turn, with an initiative order or none. The only one able to act goes on to its next turn
   const others = s.combatants.filter((c) => c.id !== who.id && inPlay(c));
   if (actor !== undefined && s.turn?.tracked && s.turn.actor === who.id && others.length) return { error: `It is ${who.name}'s turn already, and ${others.map((c) => c.name).join(", ")} can still take a turn: ${who.name}'s next turn comes after another creature's. Name that creature${(s.order ?? []).length ? " (or leave actor out to follow the order)" : ""}. Nothing was refreshed.` };
-  if (actor !== undefined && was >= 0 && now >= 0 && now <= was) s.round = (s.round ?? 1) + 1;
+  const order = s.order ?? [], held = holder(s), from = held === undefined ? -1 : order.indexOf(held), to = order.indexOf(who.id);
+  // a named actor at or above the place the last turn held is a new round
+  if (actor !== undefined && from >= 0 && to >= 0 && to <= from) s.round = (s.round ?? 1) + 1;
   const prev = s.turn?.actor ? s.combatants.find((c) => c.id === s.turn!.actor) : undefined;
   // (C20) a named actor out of order: the creatures still in play whose places are passed over would get no turn. (C29) That is refused unless
   // skip: true, before anything rolls (the ending turn's saves are the table's dice): the real model skipped creatures 8 times in 10 fights and
   // never read the notice
-  const order = s.order ?? [], from = prev ? order.indexOf(prev.id) : -1, to = order.indexOf(who.id), skipped: string[] = [];
-  // (C20 review) the fight's first turn, named: everyone before it in the order is passed over
-  // (C21) so is everyone before it when the only turn so far was an untracked attack's: no tracked turn has been taken yet
-  // (C29 review) only a named actor skips anyone (the order's next never does), and the creature whose untracked action it was has acted
-  if (actor !== undefined && (!prev || !s.turn?.tracked) && to > 0) for (const id of order.slice(0, to)) { const gone = find(s, id); if (gone && inPlay(gone) && gone !== prev) skipped.push(gone.name); }
-  if (from >= 0 && to >= 0 && (from !== to || s.turn?.tracked)) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) {
+  const skipped: string[] = [];
+  // (C20 review, C21) with no place held yet (the fight's first turn, or after an untracked action that holds none), everyone before the named
+  // actor in the order is passed over. (C29 review) only a named actor skips anyone (the order's next never does), and the creature whose
+  // untracked action it was has acted
+  if (actor !== undefined && held === undefined && to > 0) for (const id of order.slice(0, to)) { const gone = find(s, id); if (gone && inPlay(gone) && gone !== prev) skipped.push(gone.name); }
+  if (from >= 0 && to >= 0) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) {
     const gone = find(s, order[i]!);
-    if (gone && inPlay(gone) && s.turn?.tracked) skipped.push(gone.name);
+    if (gone && inPlay(gone)) skipped.push(gone.name);
   }
   // ponytail: decided before the ending turn's dice, as upNext is: a creature that turn drops (a Warding Bond's share) still counts. Re-filter by inPlay after endTurn if it matters
   if (skipped.length && !skip) return { error: `Naming ${who.name} now would skip ${skipped.join(", ")}: still in play, and getting no turn this round (no death save, no start or end of turn effects). Name ${skipped[0]} (or leave actor out to follow the order). Only if the table really passes ${skipped.length > 1 ? "them" : "it"} over, repeat with skip: true. Nothing was done.` };
-  let text = prev ? endTurn(s, prev, rng) : "";
+  // (C30) an untracked actor whose turn is still to come hasn't had it: nothing ends
+  let text = prev && !(held === undefined && order.includes(prev.id)) ? endTurn(s, prev, rng) : "";
   // those out of play (dead, or at 0 HP with no death saves: upNext skips them) take no turn when their places in the order pass, but what lasts
-  // to their turns still runs out, what lasts to a turn's end too. The same actor again is a round only on a tracked turn
-  if (from >= 0 && to >= 0 && (from !== to || s.turn?.tracked)) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) {
+  // to their turns still runs out, what lasts to a turn's end too. The same actor again is a whole round
+  if (from >= 0 && to >= 0) for (let i = (from + 1) % order.length; i !== to; i = (i + 1) % order.length) {
     const gone = find(s, order[i]!);
     if (!gone || inPlay(gone)) continue;
     text += countDown(s, gone.id);

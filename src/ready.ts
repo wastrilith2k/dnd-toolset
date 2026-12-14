@@ -14,6 +14,7 @@ import { SMITES } from "./smite.ts";
 import { ATTACK_SPELLS, SAVE_SPELLS, castAttack, saveSpell } from "./spells.ts";
 import { RUNS } from "./spells-more.ts";
 import type { Combatant, Lasting, Scene } from "./types.ts";
+import { barredBy } from "./economy.ts";
 
 const norm = (n: string) => n.trim().toLowerCase().replace(/’/g, "'");
 const BONUS = "is cast as a Bonus Action", REACTION = "is cast as a Reaction", NOT = "isn't a spell";
@@ -116,8 +117,8 @@ export function releaseHeld(s: Scene, by: Combatant, what: string, level: number
   const at = l.held!.level, half = l.held!.half;
   if (half && half !== "both") return { error: `${l.name}'s ${half === "save" ? "burst" : "attack"} is already released: its ${half === "save" ? "attack" : "burst (save)"} is what ${by.name} still holds.` };
   if (level > 0 && level !== at) return { error: `${by.name} holds ${l.name}, readied ${at ? `at level ${at}` : "as a cantrip"}: release it ${at ? `at level ${at}` : "with no level"}, not ${level}.` };
-  const mute = bearing(s, by).find((x) => x.noReact);
-  if (mute) return { error: `${by.name} can't take reactions (${mute.name}): ${l.name}, readied, can't be released.` };
+  const barred = barredBy(s, by, "reaction");
+  if (barred !== undefined) return { error: `${by.name} can't take reactions (${barred}): ${l.name}, readied, can't be released.` };
   if (s.turn?.tracked) {
     if (by.reacted) return { error: `${by.name} has used its reaction this round: ${l.name}, readied, can't be released.` };
     by.reacted = true;

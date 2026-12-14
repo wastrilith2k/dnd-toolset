@@ -3,7 +3,7 @@
 // Focus DC: 8 + Wisdom modifier + Proficiency Bonus). The rows are spells.ts SAVE_SPELLS' (features); save rolls them. Rules paraphrased from
 // the System Reference Document 5.2.1 by Wizards of the Coast LLC (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0
 // (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { countAttack } from "./economy.ts";
+import { barredBy, countAttack } from "./economy.ts";
 import { eitherOnly, hasted, offTurn } from "./economy.ts";
 import { bearing, reveal } from "./lasting.ts";
 import type { Combatant, Scene } from "./types.ts";
@@ -29,7 +29,7 @@ export function thrown(s: Scene, name: string, by: Combatant | undefined, on: Co
   if (palm && !set) return { error: `${by.name} has set no Quivering Palm vibrations in ${on.name}: focus (use: "quivering_palm") sets them after an Unarmed Strike hits.` };
   if (offTurn(s, by)) return { error: `It's not ${by.name}'s turn: ${what} takes the place of one of its Attack action's attacks, on its own turn.` };
   const turn = s.turn?.tracked ? s.turn : undefined, per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction ?? 1; // (Slow: one attack an Attack action)
-  const counted = turn ? countAttack(turn, by, per, extra, eitherOnly(s, by), hasted(s, by)) : { text: "" };
+  const counted = turn ? countAttack(turn, by, per, extra, eitherOnly(s, by), hasted(s, by), barredBy(s, by, "action")) : { text: "" };
   if ("error" in counted) return counted;
   if (turn) turn.engaged = true;
   if (set) s.lasting = s.lasting!.filter((l) => l !== set);

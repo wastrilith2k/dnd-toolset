@@ -2,7 +2,7 @@
 // + its Proficiency Bonus; a failure is Grappled (by the attacker, until it escapes or the attacker can't act) or Prone, or a 5 ft push. Each is
 // one of the Attack action's attacks. Rules paraphrased from the System Reference Document 5.2.1 by Wizards of the Coast LLC
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
-import { countAttack } from "./economy.ts";
+import { barredBy, countAttack } from "./economy.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, has, inPlay, title } from "./conditions.ts";
 import { resolveCondition } from "./direct.ts";
@@ -58,7 +58,7 @@ export function resolveGrapple(scene: Scene, input: GrappleInput, rng: Rng = Mat
     if (s.turn.punched) return { error: "Punch and Grab is once a turn." };
     s.turn.punched = true;
   }
-  const counted = tracked && per && !input.flurry && !input.martialArts && !input.punch ? countAttack(s.turn!, by, per, input.extraAction, eitherOnly(s, by), hasted(s, by)) : { text: "" };
+  const counted = tracked && per && !input.flurry && !input.martialArts && !input.punch ? countAttack(s.turn!, by, per, input.extraAction, eitherOnly(s, by), hasted(s, by), barredBy(s, by, "action")) : { text: "" };
   if ("error" in counted) return counted;
   if (s.turn && !input.punch) delete s.turn.lastHit; // a smite follows only the attack just made (Punch and Grab is part of that one)
 

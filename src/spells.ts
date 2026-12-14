@@ -12,6 +12,7 @@ import { acidLater } from "./later.ts";
 import { MORE_SAVES, grown, laterCall, moreFail, standing } from "./spells-more.ts";
 import type { SaveInput } from "./saves.ts";
 import type { Ability, Attack, Combatant, Damage, Lasting, Scene } from "./types.ts";
+import { barredBy } from "./economy.ts";
 
 /** a damage part at the spell's lowest level; per: what each slot level above it adds (a cantrip's dice grow by its own at levels 5, 11 and 17) */
 interface Part { dice: string; type: string; per?: string }
@@ -48,7 +49,7 @@ export interface SaveSpell {
   bonus?: true; kinds?: string[]; immune?: string; options?: Record<string, Partial<SaveSpell>>; stands?: number; says?: string; bare?: true;
   extra?: Partial<Lasting>; tickPer?: string; again?: Partial<NonNullable<Lasting["repeat"]>>; budget?: number;
   /** (C25) what a creature that failed does on its next turn (Command): recorded on it, said at the start of that turn (turns.ts) */
-  nextTurn?: { told: string; gives?: string[] };
+  nextTurn?: { told: string; gives?: string[]; bars?: Lasting["bars"] };
   // lone: a spell on single creatures that ends once it holds no one; quiet: no save as it is cast, so act (Magic, spell) can cast it with
   // no target; grows: dice its damage gains at the end of each of its caster's turns (Delayed Blast Fireball); ends: its save ends the spell;
   // runOnly: only a call of the running spell (Holy Aura, cast with effect); spares: creature types that succeed unrolled; advBig: a Large
@@ -221,7 +222,8 @@ export function castSave(s: Scene, input: SaveInput): { input: SaveInput & { abi
   if (by?.untrained && !def.feature && !running) return { error: `${by.name} wears armor without training: it can't cast spells.` };
   const rage = by && !def.feature && (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells && !(running && l.was));
   if (rage) return { error: `${by!.name} is in a ${rage.name}: it can't cast spells or concentrate.` };
-  if (by && def.reaction && (s.lasting ?? []).some((l) => l.on === by.id && l.noReact)) return { error: `${by.name} can't take reactions (Slow).` };
+  const barred = by && def.reaction ? barredBy(s, by, "reaction") : undefined;
+  if (barred !== undefined) return { error: `${by!.name} can't take reactions (${barred}).` };
   if (by && def.reaction && s.turn?.tracked) {
     if (by.reacted) return { error: `${by.name} has used its reaction this round: ${def.name} waits for its next turn.` };
     by.reacted = true;
@@ -276,7 +278,7 @@ export function failRider(s: Scene, def: SaveSpell | undefined, by: Combatant | 
       return ` ${on.name}'s next attack roll before the end of its next turn has Disadvantage.`;
     case "flee":
       if (on.hp <= 0) return "";
-      if (on.reacted || cantAct(on) || (s.lasting ?? []).some((l) => l.on === on.id && l.noReact)) return ` ${on.name} has no reaction to flee with.`;
+      if (on.reacted || cantAct(on) || barredBy(s, on, "reaction") !== undefined) return ` ${on.name} has no reaction to flee with.`;
       on.reacted = true;
       return ` ${on.name} uses its reaction to move as far from ${from} as it can.`;
     case "push":

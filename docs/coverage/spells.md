@@ -39,7 +39,7 @@ How to read the statuses here:
 | Burning Hands | 24743 | `tool` | `save` by name |
 | Chromatic Orb | 24889 | `tool` | `attack` by name with `level`; a pair on its d8s offers the leap, made by `attack` `leap: true` on a creature not yet targeted (no action, no slot; as many leaps as the slot's level) [run] |
 | Color Spray | 25015 | `tool` | `save` by name (`source`, `by`): Blinded to the end of the caster's next turn (C23a) |
-| Command | 25030 | `tool` | `save` by name (`source`, `by`) with `choice` (approach, drop, flee, grovel, halt), a creature a slot level; the result says what the order makes it do on its next turn (C23a) (C26) Grovel on a creature immune to Prone: its turn says it can't be Prone |
+| Command | 25030 | `tool` | `save` by name (`source`, `by`) with `choice` (approach, drop, flee, grovel, halt), a creature a slot level; the result says what the order makes it do on its next turn (C23a) (C26) Grovel on a creature immune to Prone: its turn says it can't be Prone; (C30) Halt is enforced: that turn's actions and Bonus Actions are refused |
 | Cure Wounds | 25759 | `tool` | `heal` by name |
 | Dissonant Whispers | 26125 | `tool` | `save` by name: its reaction spent fleeing |
 | Divine Favor | 26159 | `tool` | `effect` by name: +1d4 radiant on weapon hits, the Bonus Action |
@@ -153,7 +153,7 @@ How to read the statuses here:
 | Black Tentacles | 24614 | `tool` | `save` by name (`source`, `by`): 3d6 bludgeoning and Restrained by concentration, once a turn; the Athletics escape is `check` and `end` (C23a) |
 | Blight | 24612 | `tool` | `save` by name: a Plant fails |
 | Charm Monster | 24834 | `tool` | `save` by name (`source`, `by`): as Charm Person, any creature (C23a) |
-| Confusion | 25164 | `tool` | `save` by name (`source`, `by`): the repeat save; `turn` rolls the d10 at the start of each of its turns and says what it does (C23a) |
+| Confusion | 25164 | `tool` | `save` by name (`source`, `by`): the repeat save; `turn` rolls the d10 at the start of each of its turns and says what it does (C23a); (C30) its Bonus Actions and Reactions are refused while it lasts, and a 1 to 6 turn's actions |
 | Conjure Minor Elementals | 25315 | `tool` | `effect` by name with `damageType`: 2d8 on its hits, 1d8 a slot level (C23a); (C28) on any attack, spell attacks too, of the type `attack` `strikeType` picks (the casting's otherwise) [run] |
 | Conjure Woodland Beings | 25331 | `tool` | `act` casts it; `save` by name (`source`, `by`): 5d8 force, 1d8 a slot level, once a turn (C23a) |
 | Death Ward | 25850 | `tool` | `effect` by name (C23a) [run] |

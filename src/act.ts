@@ -6,7 +6,7 @@
 import { CASTS, castPlain, dispel, dispelChecks } from "./cast.ts";
 import { cantAct, has, ownRow, title } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
-import { takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
+import { barredBy, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
 import { bearing, entry } from "./lasting.ts";
 import { heldLevel, readySpell } from "./ready.ts";
 import { beginTurn, find, names } from "./scene.ts";
@@ -24,8 +24,16 @@ const GRANTS: Record<string, string[]> = { "cunning action": CUNNING, "nimble es
  * (Arcana, History, Investigation, Nature, or Religion) check"; Fast Hands' Sleight of Hand ("Make a Dexterity (Sleight of Hand) check to pick
  * a lock or disarm a trap with Thieves' Tools or to pick a pocket") */
 const ROLLS: Record<string, [Ability, string[]]> = { Search: ["wis", ["Insight", "Medicine", "Perception", "Survival"]], Study: ["int", ["Arcana", "History", "Investigation", "Nature", "Religion"]] };
-/** features with their own tool, which spends them */
-const OWN_TOOL = ["rage", "action surge", "second wind", "lay on hands", "channel divinity", "bardic inspiration", "wild shape"];
+/** features with their own tool, which spends them: what to call for each, by who (C30) */
+const OWN_TOOL: Record<string, (who: string) => string> = {
+  "rage": (who) => `call effect (caster: "${who}", name: "Rage")`,
+  "action surge": () => "it is no call of its own: give extraAction: true on the call that takes the extra action (attack, act, save, hide, check and the rest)",
+  "second wind": (who) => `call heal (source: "Second Wind", by: "${who}", targets: ["${who}"])`,
+  "lay on hands": (who) => `call heal (source: "Lay on Hands", by: "${who}", targets, amount: the points from the pool)`,
+  "channel divinity": (who) => `for Divine Spark call heal (source: "Divine Spark", by: "${who}", targets) to restore Hit Points or save (source: "Divine Spark", by: "${who}", targets, damageType: "radiant" or "necrotic") to harm; for Turn Undead call save (source: "Turn Undead", by: "${who}", targets); a Paladin's option goes by its own name (save source: "Abjure Foes")`,
+  "bardic inspiration": (who) => `call inspire (bard: "${who}", target)`,
+  "wild shape": (who) => `call wild_shape (who: "${who}", beast)`,
+};
 
 /** who's action (ACTS). bonus: as a Bonus Action, with feature (or Cunning Action for Dash and Disengage); feature: what grants a Bonus Action or a
  * Reaction (a trait, or an entry in uses, which it spends); target: Help's enemy (the next attack roll on it by another creature has Advantage);
@@ -52,7 +60,8 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
   if (lg && action === "Reaction") return { error: "One of a Reaction or a legendary action." };
   if (!casts && !lg && s.turn?.tracked && s.turn.actor !== c.id && action !== "Reaction") return { error: `It's not ${c.name}'s turn: ${action} is taken on its own turn.` };
   const feature = input.feature?.trim() || undefined;
-  if (feature && OWN_TOOL.includes(feature.toLowerCase())) return { error: `${feature} has its own tool, which spends it: use that.` };
+  const own = feature ? ownRow(OWN_TOOL, feature.toLowerCase()) : undefined;
+  if (own) return { error: `${feature} has its own tool or input, which spends it: ${own(c.name)}. Nothing was done.` };
   const readied = feature?.toLowerCase() === "ready" && action === "Reaction"; // the readied action, taken
   const owns = feature ? readied || has(c.traits, feature.toLowerCase()) || !!usesOf(c, feature) : false;
   if (feature && !owns) return { error: `${c.name} has no "${feature}" (a trait, or an entry in uses).` };
@@ -87,7 +96,8 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
   if (spent) return spent;
   if (action === "Reaction") {
     if (!feature) return { error: "A reaction names the feature that is it (a trait, or an entry in uses)." };
-    if (bearing(s, c).some((l) => l.noReact)) return { error: `${c.name} can't take reactions (Slow).` };
+    const barred = barredBy(s, c, "reaction");
+    if (barred !== undefined) return { error: `${c.name} can't take reactions (${barred}).` };
     if (s.turn?.tracked) {
       if (c.reacted) return { error: `${c.name} has used its reaction this round: it comes back at the start of its turn.` };
       c.reacted = true;

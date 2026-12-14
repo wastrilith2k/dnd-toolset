@@ -12,8 +12,7 @@ import { kill } from "./death.ts";
 import { armored, bearing, charmedBy, checkActs, d20Dis, endConcentration, rollDice, endLasting, weakened } from "./lasting.ts";
 import { heroic, inspired, luck } from "./inspiration.ts";
 import { defended, find, land, names, notPlayer, drain } from "./scene.ts";
-import { eitherOnly, hasted, offTurn, pair, paired, takeAction, takeBonus, takeLegendary, takeMagic } from "./economy.ts";
-import { swapOf, takeSwap } from "./economy.ts";
+import { barredBy, eitherOnly, hasted, offTurn, pair, paired, swapOf, takeAction, takeBonus, takeLegendary, takeMagic, takeSwap } from "./economy.ts";
 import { lacks } from "./owns.ts";
 import { castSlot, versionOf } from "./slots.ts";
 import { badCondition, badDamageType } from "./names.ts";
@@ -458,7 +457,8 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
   const charm = input.countercharm ? find(s, input.countercharm) : undefined;
   if (input.countercharm) {
     if (!charm || !has(charm.traits, "countercharm")) return { error: `${charm?.name ?? input.countercharm} has no Countercharm (the trait).` };
-    const mute = cantAct(charm) ?? (s.turn?.tracked && charm.reacted ? "out of its reaction" : (s.lasting ?? []).some((l) => l.on === charm.id && l.noReact) ? "unable to take reactions" : undefined);
+    const barred = barredBy(s, charm, "reaction");
+    const mute = cantAct(charm) ?? (s.turn?.tracked && charm.reacted ? "out of its reaction" : barred !== undefined ? `unable to take reactions (${barred})` : undefined);
     if (mute) return { error: `${charm.name} is ${mute}: no Countercharm.` };
     if (!wants.some((k) => k === "Charmed" || k === "Frightened")) return { error: "Countercharm answers a save against being Charmed or Frightened: name it in conditions." };
   }

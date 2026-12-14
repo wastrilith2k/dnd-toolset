@@ -19,6 +19,7 @@ import { saveSpell, tier } from "./spells.ts";
 import type { SaveInput } from "./saves.ts";
 import type { HealInput } from "./heal.ts";
 import type { Ability, Combatant, Damage, Lasting, Scene } from "./types.ts";
+import { barredAction } from "./economy.ts";
 
 const sgn = (n: number) => (n ? (n < 0 ? `${n}` : `+${n}`) : "");
 const wis = (by: Combatant) => by.checks?.wis ?? sheetMod(by).mod;
@@ -64,7 +65,8 @@ export const FEATURE_SAVES: Record<string, FeatureSave> = {
     says: "Sear Undead's d8s, one for each point of the WIS modifier (at least 1d8)", needs: "checks.wis or spellMod" },
   "divine spark": { name: "Divine Spark", ability: "con", dc: "spell", types: ["radiant", "necrotic"], targets: 1, dice: spark, shape: /^[1-4]d8(?:[+-]\d)?$/,
     says: "1d8 to 4d8 (by Cleric level: 2d8 at 7, 3d8 at 13, 4d8 at 18) plus the WIS modifier", needs: "level, and checks.wis or spellMod" },
-  "breath weapon": { name: "Breath Weapon", ability: "dex", dc: "con", types: "breath", magical: true, dice: (by) => (by.level === undefined ? undefined : `${tier(by.level)}d10`), shape: /^[1-4]d10$/,
+  // (C30) it replaces an attack, so Halt and a Confused turn bar it, listed in uses or not
+  "breath weapon": { name: "Breath Weapon", ability: "dex", dc: "con", types: "breath", magical: true, pay: (s, by) => barredAction(s, by!, "Breath Weapon"), dice: (by) => (by.level === undefined ? undefined : `${tier(by.level)}d10`), shape: /^[1-4]d10$/,
     says: "1d10 to 4d10 (by character level: 2d10 at 5, 3d10 at 11, 4d10 at 17)", needs: "level" },
   "intimidating presence": { name: "Intimidating Presence", ability: "wis", dc: "str", conditions: ["Frightened"], rounds: 10, repeat: true, pay: again("Intimidating Presence", rageUse) },
   ...MORE_SAVES,

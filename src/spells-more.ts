@@ -42,7 +42,7 @@ export const MORE_SAVES: Record<string, SaveSpell> = {
     drop: { says: `Drop: on its next turn a creature that failed drops whatever it is holding, and then its turn ends. ${NEXT}`, nextTurn: { told: "{who} drops whatever it is holding and then its turn ends." } },
     flee: { says: `Flee: a creature that failed spends its next turn moving away from the caster by the fastest available means. ${NEXT}`, nextTurn: { told: "{who} spends this turn moving away from the caster by the fastest available means." } },
     grovel: { says: `Grovel: on its next turn a creature that failed has the Prone condition and its turn ends. ${NEXT}`, nextTurn: { told: "{who} {gives} and then its turn ends.", gives: ["Prone"] } },
-    halt: { says: `Halt: on its next turn a creature that failed doesn't move and takes no action or Bonus Action. ${NEXT}`, nextTurn: { told: "{who} doesn't move and takes no action or Bonus Action this turn." } } } },
+    halt: { says: `Halt: on its next turn a creature that failed doesn't move and takes no action or Bonus Action. ${NEXT}`, nextTurn: { told: "{who} doesn't move and takes no action or Bonus Action this turn.", bars: ["action", "bonus"] } } } },
   "ensnaring strike": { name: "Ensnaring Strike", level: 1, ability: "str", bonus: true, targets: 1, conditions: ["Restrained"], holds: "conc", conc: true, lone: true, advBig: true,
     extra: { tick: { dice: "1d6", type: "piercing" } }, tickPer: "1d6", says: "Cast right after its caster hit with a weapon. The Restrained creature, or one within its reach, can take an action for a Strength (Athletics) check against the caster's spell save DC: a success ends the spell (end)." },
   "grease": { name: "Grease", level: 1, ability: "dex", conditions: ["Prone"], stands: 10, says: "For 1 minute a creature that enters the grease or ends its turn there saves too: call save again (by, source), at no cost. The area is Difficult Terrain." },
@@ -63,7 +63,7 @@ export const MORE_SAVES: Record<string, SaveSpell> = {
   "banishment": { name: "Banishment", level: 4, ability: "cha", targets: 1, more: true, conditions: ["Incapacitated"], holds: "conc", conc: true, lone: true, says: "A banished creature is on a harmless demiplane until the spell ends: nothing can target it. An Aberration, Celestial, Elemental, Fey or Fiend doesn't return if the spell lasts its full minute." },
   "black tentacles": { name: "Black Tentacles", rerun: true, level: 4, ability: "str", damage: [d("3d6", "bludgeoning")], half: false, conditions: ["Restrained"], holds: "conc", conc: true, area: true, says: "A Restrained creature can take an action for a Strength (Athletics) check against the caster's spell save DC to end it on itself. The area is Difficult Terrain." },
   "charm monster": { name: "Charm Monster", level: 4, ability: "wis", targets: 1, more: true, conditions: ["Charmed"], rounds: 600, hurtEnds: true, says: `${FIGHT} ${HURT} The Charmed creature is Friendly to the caster.` },
-  "confusion": { name: "Confusion", level: 4, ability: "wis", conc: true, holds: "conc", bare: true, repeat: true, extra: { each: "confusion" }, says: "A confused creature can't take Bonus Actions or Reactions. The turn tool rolls its d10 at the start of each of its turns and says what it does, and its save at the end of each." },
+  "confusion": { name: "Confusion", level: 4, ability: "wis", conc: true, holds: "conc", bare: true, repeat: true, extra: { each: "confusion", bars: ["bonus", "reaction"] }, says: "A confused creature can't take Bonus Actions or Reactions. The turn tool rolls its d10 at the start of each of its turns and says what it does, and its save at the end of each." },
   "conjure woodland beings": { name: "Conjure Woodland Beings", level: 4, ability: "wis", damage: [d("5d8", "force", "1d8")], conc: true, quiet: true, says: "While it lasts the caster can take the Disengage action as a Bonus Action." },
   "dominate beast": dominate("Dominate Beast", 4, ["beast"]),
   "guardian of faith": { name: "Guardian of Faith", level: 4, ability: "dex", damage: [d("20", "radiant")], stands: 4800, quiet: true, budget: 60, says: "An enemy saves when it first moves within 10 feet of the guardian on a turn or starts its turn there." },
@@ -180,9 +180,12 @@ const CONFUSED = ["", "it takes no action and uses all its movement to move", "i
 export function turnRolls(s: Scene, who: Combatant, when: "start" | "end", rng: Rng): string {
   let text = "";
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.each === (when === "start" ? "confusion" : "blink"))) {
+    if (l.each === "confusion") l.bars = ["bonus", "reaction"]; // (C30) the last turn's d10 is over
     if (!inPlay(who) || who.hp <= 0) continue;
     if (l.each === "confusion") {
       const x = roll("1d10", rng), way = x.total === 1 ? ` ${["north", "east", "south", "west"][roll("1d4", rng).total - 1]}` : "";
+      // ponytail: at 7 and 8 the one melee attack at a random creature, and the movement every result says, are the table's to hold to
+      if (x.total <= 6) l.bars = ["action", "bonus", "reaction"];
       text += ` ${l.name}: ${who.name} rolls ${x.total} on the d10: ${CONFUSED[x.total]}${way}. It can't take Bonus Actions or Reactions.`;
     } else {
       const x = roll("1d6", rng);
@@ -254,7 +257,7 @@ export function afterSave(s: Scene, def: SaveSpell | undefined, by: Combatant | 
     const on = s.combatants.find((c) => c.name === x.target);
     if (!on || !inPlay(on)) continue;
     s.lasting = [...(s.lasting ?? []).filter((l) => !(l.on === on.id && l.told && l.name.startsWith(def.name))),
-      { name: `${def.name}${choice ? ` (${choice.trim()[0]!.toUpperCase()}${choice.trim().slice(1).toLowerCase()})` : ""}`, by: on.id, on: on.id, left: 0, endOf: true, told: def.nextTurn.told, ...(def.nextTurn.gives ? { gives: def.nextTurn.gives } : {}) }];
+      { name: `${def.name}${choice ? ` (${choice.trim()[0]!.toUpperCase()}${choice.trim().slice(1).toLowerCase()})` : ""}`, by: on.id, on: on.id, left: 0, endOf: true, told: def.nextTurn.told, ...(def.nextTurn.gives ? { gives: def.nextTurn.gives } : {}), ...(def.nextTurn.bars ? { bars: def.nextTurn.bars } : {}) }];
   }
   const m = marker(s, by, def.name);
   if (m?.budget !== undefined) {

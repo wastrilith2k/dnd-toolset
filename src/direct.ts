@@ -4,7 +4,7 @@
 import { rollPart } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { cantAct, exhaustion, has, inPlay, title } from "./conditions.ts";
-import { legendaryOf, takeMagic } from "./economy.ts";
+import { barredBy, legendaryOf, takeMagic } from "./economy.ts";
 import { castSlot } from "./slots.ts";
 import { castAs } from "./cast.ts";
 import { badCondition, badDamageType } from "./names.ts";
@@ -73,10 +73,10 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
   for (const name of input.shield ?? []) {
     const on = find(s, name);
     if (!on || !ons.includes(on)) return { error: `Shield answers the missiles aimed at its caster: ${name} isn't a target.` };
-    const stuck = cantAct(on), mute = (s.lasting ?? []).find((l) => l.on === on.id && (l.noSpells || l.noReact));
+    const stuck = cantAct(on), mute = (s.lasting ?? []).find((l) => l.on === on.id && l.noSpells)?.name ?? barredBy(s, on, "reaction");
     if (stuck) return { error: `${on.name} is ${title(stuck)}: it can't cast Shield.` };
     if (on.untrained) return { error: `${on.name} wears armor without training: it can't cast Shield.` };
-    if (mute) return { error: `${on.name} can't cast Shield (${mute.name}).` };
+    if (mute !== undefined) return { error: `${on.name} can't cast Shield (${mute}).` };
     if (on.reacted) return { error: `${on.name} has used its reaction: it comes back at the start of its turn.` };
     // its own uses (an innate or item's Shield), else the lowest slot left; with neither in the scene, the slot is the app's
     const own = usesOf(on, "Shield"), lowest = own && (own.left > 0 || !on.slots) ? own.level ?? 1 : on.slots?.filter((x) => x.left > 0).sort((a, b) => a.level - b.level)[0]?.level;
@@ -144,7 +144,8 @@ export function resolveDamage(scene: Scene, input: DamageInput, rng: Rng = Math.
     const on = find(s, x);
     if (!fallen || !on || !ons.includes(on)) return { error: `slowFall names a target of a fall: ${x} isn't one.` };
     if (!has(on.traits, "slow fall") || !classLevel(on, "monk")) return { error: `${on.name} needs the Slow Fall trait and its ${on.levels ? "monk entry in levels" : "level"} in the scene.` };
-    const stuck = cantAct(on) ?? (s.turn?.tracked && on.reacted ? "out of its reaction" : (s.lasting ?? []).some((l) => l.on === on.id && l.noReact) ? "unable to take reactions" : undefined);
+    const barred = barredBy(s, on, "reaction");
+    const stuck = cantAct(on) ?? (s.turn?.tracked && on.reacted ? "out of its reaction" : barred !== undefined ? `unable to take reactions (${barred})` : undefined);
     if (stuck) return { error: `${on.name} is ${stuck}: no Slow Fall.` };
     if (s.turn?.tracked) on.reacted = true;
     soft.push(on);

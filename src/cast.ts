@@ -5,7 +5,7 @@
 import { roll } from "./dice.ts";
 import type { Rng } from "./dice.ts";
 import { checkRoll } from "./checks.ts";
-import { takeBonus, takeMagic } from "./economy.ts";
+import { barredBy, takeBonus, takeMagic } from "./economy.ts";
 import { luck } from "./inspiration.ts";
 import { bearing, endConcentration, endLasting, entry, reveal } from "./lasting.ts";
 import { heldLevel, holding, spellLevel, toolOf } from "./ready.ts";
@@ -39,7 +39,8 @@ export function castAs(s: Scene, by: Combatant, name: string, level: number, tim
   const mute = (s.lasting ?? []).find((l) => l.on === by.id && l.noSpells);
   if (mute) return { error: `${by.name} is in a ${mute.name}: it can't cast spells.` };
   if (time === "reaction") {
-    if (bearing(s, by).some((l) => l.noReact)) return { error: `${by.name} can't take reactions (Slow).` };
+    const barred = barredBy(s, by, "reaction");
+    if (barred !== undefined) return { error: `${by.name} can't take reactions (${barred}).` };
     if (s.turn?.tracked && by.reacted) return { error: `${by.name} has used its reaction this round: it comes back at the start of its turn.` };
     if (s.turn?.tracked) by.reacted = true;
   }

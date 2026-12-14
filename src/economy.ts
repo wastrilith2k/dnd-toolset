@@ -8,11 +8,27 @@ import { dropHeld, holding } from "./ready.ts";
 import { beginTurn } from "./scene.ts";
 import { lacks, owns } from "./owns.ts";
 import { spendUse, usesOf } from "./uses.ts";
-import type { Combatant, Scene, Turn } from "./types.ts";
+import type { Bar, Combatant, Scene, Turn } from "./types.ts";
 
 /** what lets by take an action or a Bonus Action on a turn, not both ("Slow", "Dazed"), if anything does */
 export const eitherOnly = (s: Scene, by: Combatant): string | undefined =>
   bearing(s, by).some((l) => l.name === "Slow") ? "Slow" : has(by.conditions, "dazed") ? "Dazed" : undefined;
+
+/** (C30) the effect that bars by from kind now, by name. A reaction: for as long as it lasts (Slow's noReact, Confusion). A Bonus Action:
+ * Confusion's for as long as it lasts; Command's Halt on the turn it is for. An action: that turn, and a Confusion turn whose d10 was 1 to 6, on
+ * by's own tracked turn only (before a turn is tracked nothing says it is its turn) */
+export function barredBy(s: Scene, by: Combatant, kind: Bar): string | undefined {
+  const own = !!s.turn?.tracked && s.turn.actor === by.id;
+  return s.lasting?.find((l) => l.on === by.id && (l.bars?.includes(kind) || (kind === "reaction" && l.noReact))
+    // Halt's record is there from the failed save: the turn it is for is the one its start counts down to -1
+    && (l.told === undefined ? kind !== "action" || own : own && (l.left ?? 0) < 0))?.name;
+}
+const cant = (by: Combatant, kind: "an action" | "a Bonus Action", effect: string, what: string) => ({ error: `${by.name} can't take ${kind} (${effect}): ${what} takes one. Nothing was done.` });
+/** why by's action for what is barred, if it is */
+export const barredAction = (s: Scene, by: Combatant, what: string): { error: string } | undefined => {
+  const effect = barredBy(s, by, "action");
+  return effect === undefined ? undefined : cant(by, "an action", effect, what);
+};
 
 /** by acts on a tracked turn that isn't its own */
 export const offTurn = (s: Scene, by: Combatant) => !!s.turn?.tracked && s.turn.actor !== by.id;
@@ -35,6 +51,8 @@ export function takeBonus(s: Scene, by: Combatant, what: string, pass?: boolean)
   if (divine(s)) return takeMagic(s, by, what, undefined, pass);
   const t = s.turn, off = notTurn(s, by, what, "a Bonus Action", pass);
   if (off) return off;
+  const barred = offTurn(s, by) ? undefined : barredBy(s, by, "bonus"); // (off its turn, only what passes is left: no Bonus Action of its own)
+  if (barred !== undefined) return cant(by, "a Bonus Action", barred, what);
   if (!t?.tracked || t.actor !== by.id) return undefined;
   if (t.bonus) return { error: `${by.name} has used its Bonus Action this turn (${t.bonus}): ${what} takes one too.` };
   const one = t.attacks || t.magic || t.acted || t.also ? eitherOnly(s, by) : undefined;
@@ -66,7 +84,7 @@ export function takeSwap(s: Scene, t: Turn, by: Combatant, what: string, sw: { a
   const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction ?? 1, left = per * (t.actions ?? 1) - (t.attacks ?? 0);
   if (sw.attacks > 1 && left < sw.attacks) return { error: `${what} replaces ${sw.attacks === 2 ? "two" : sw.attacks} attacks of ${by.name}'s Multiattack: it has ${left === 1 ? "one left" : `${Math.max(0, left)} left`} this turn.` };
   let one: { text: string } | { error: string } = { text: "" };
-  for (let i = 0; i < sw.attacks; i++) { one = countAttack(t, by, per, extra, eitherOnly(s, by), hasted(s, by)); if ("error" in one) return one; }
+  for (let i = 0; i < sw.attacks; i++) { one = countAttack(t, by, per, extra, eitherOnly(s, by), hasted(s, by), barredBy(s, by, "action")); if ("error" in one) return one; }
   const n = t.attacks ?? 0, of = per * (t.actions ?? 1);
   const text = sw.attacks > 1 ? ` ${what} in place of ${sw.attacks === 2 ? "two" : sw.attacks} attacks (attacks ${n - sw.attacks + 1} ${sw.attacks === 2 ? "and" : "to"} ${n} of ${of}).` : ` ${what} in place of one attack (${one.text.trim().replace(/\.$/, "").toLowerCase()}).`;
   t.swapped = { name: what, text };
@@ -100,7 +118,7 @@ const bonusCast = (by: Combatant, what: string): boolean => {
 export function takeMagic(s: Scene, by: Combatant, what: string, extra?: boolean, pass?: boolean): { error: string } | undefined {
   if (holding(s, by, what)) return undefined; // a readied spell's release: its Reaction, no action (ready.ts)
   if (bonusCast(by, what) && !divine(s)) return takeBonus(s, by, what, pass); // (C27) "Bonus Actions: Charm. The vampire casts Charm Person"
-  const off = notTurn(s, by, what, "the Magic action", pass);
+  const off = notTurn(s, by, what, "the Magic action", pass) ?? barredAction(s, by, what);
   if (off) return off;
   if (!counted(s, by)) return undefined;
   const t = s.turn!;
@@ -137,7 +155,8 @@ function surge(s: Scene, by: Combatant): { error: string } | undefined {
 
 /** one of by's Attack-action attacks on its turn (attacksPerAction: per), counted (mutates turn): extraAction opens another Attack action once
  * the first one's attacks are made (Action Surge, once a turn). text: " Attack 2 of 3." */
-export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?: boolean, one?: string, haste?: boolean): { text: string } | { error: string } {
+export function countAttack(turn: Turn, by: Combatant, per: number, extraAction?: boolean, one?: string, haste?: boolean, /** (C30) barredBy's "action" */ barred?: string): { text: string } | { error: string } {
+  if (barred !== undefined) return cant(by, "an action", barred, "an attack");
   if (one && turn.bonus) return { error: `${by.name} (${one}) takes an action or a Bonus Action this turn, not both: its Bonus Action is used (${turn.bonus}).` };
   // after the Magic action, the Attack action itself is Action Surge's
   const surging = !turn.attacks && !!(turn.magic || turn.acted);
@@ -187,7 +206,7 @@ export const hasted = (s: Scene, by: Combatant) => bearing(s, by).some((l) => l.
 /** any other action (Hide, Dodge) taken for what (mutates s): the turn's one action, or after another, Action Surge's (extra). Off by's own
  * tracked turn: refused unless pass (notTurn) */
 export function takeAction(s: Scene, by: Combatant, what: string, extra?: boolean, hasteOk?: boolean, pass?: boolean): { error: string } | undefined {
-  const off = notTurn(s, by, what, "its action", pass);
+  const off = notTurn(s, by, what, "its action", pass) ?? barredAction(s, by, what);
   if (off) return off;
   if (!counted(s, by)) return undefined;
   const t = s.turn!;

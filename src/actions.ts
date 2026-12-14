@@ -6,7 +6,7 @@
 import { cantAct, has, title } from "./conditions.ts";
 import type { Rng } from "./dice.ts";
 import { rollPart } from "./dice.ts";
-import { swapOf, takeAction, takeSwap } from "./economy.ts";
+import { barredAction, swapOf, takeAction, takeSwap } from "./economy.ts";
 import { usesOf } from "./uses.ts";
 import type { Combatant, Damage, Lasting, Scene, Size, StatAction } from "./types.ts";
 
@@ -50,7 +50,8 @@ export const actionPay = (a: StatAction): Pay => (s, by, o) => {
   const stuck = cantAct(by);
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't act.` };
   const listed = !!usesOf(by, a.name) || !!by.recharge?.some((r) => key(r.name) === key(a.name));
-  if (listed || o.legendaryAction) return undefined;
+  if (o.legendaryAction) return undefined;
+  if (listed) return barredAction(s, by, a.name); // its uses or Recharge pay for it; (C30) Halt and Confusion still bar it
   // (C25) "It can replace one attack with a use of Vortex": named in the sheet's swaps, it is one of the Attack action's attacks
   const turn = s.turn?.tracked && s.turn.actor === by.id ? s.turn : undefined;
   const sw = swapOf(by, a.name);

@@ -6,6 +6,7 @@ import { actionPay, actionRefused, statAction, tooBig } from "./actions.ts";
 import { cantAct, has, ownRow, title } from "./conditions.ts";
 import { spendUse } from "./uses.ts";
 import type { Combatant, Damage, Scene } from "./types.ts";
+import { barredBy } from "./economy.ts";
 
 const key = (x: string | undefined) => x?.trim().toLowerCase().replace(/’/g, "'") ?? "";
 interface Asked { source?: string; by?: string; targets: string[]; damage?: Damage[]; level?: number; extraAction?: boolean; free?: boolean; legendaryAction?: boolean }
@@ -38,6 +39,8 @@ export function featureDamage(s: Scene, input: Asked, find: (s: Scene, x: string
   if (stuck) return { error: `${by.name} is ${title(stuck)}: it can't use ${name}.` };
   if (ons.length !== 1 && !nimbus) return { error: `${name} takes one creature.` };
   if (g) {
+    const barred = g.reaction ? barredBy(s, by, "reaction") : undefined;
+    if (barred !== undefined) return { error: `${by.name} can't take reactions (${barred}).` };
     if (g.reaction && s.turn?.tracked) {
       if (by.reacted) return { error: `${by.name} has used its reaction this round: it comes back at the start of its turn.` };
       by.reacted = true;
