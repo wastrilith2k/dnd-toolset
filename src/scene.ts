@@ -177,6 +177,7 @@ export function beginTurn(s: Scene, actor: string, rng?: Rng): string {
     charged += ` ${r.name}: recharge ${d.text}, ${back ? "back" : `not back (it needs ${r.min}+)`}.`;
   }
   s.turn = { actor: id };
+  for (const l of s.lasting ?? []) if (l.each === "confusion" && l.on === id) l.bars = ["bonus", "reaction"]; // (C30) the last turn's d10 is over
   if (s.lasting?.some((l) => l.thisTurn)) s.lasting = s.lasting.filter((l) => !l.thisTurn);
   for (const c of s.combatants) delete c.halves; // an ability's second half comes with its first, not a turn later
   return charged + countDown(s, id) + (who ? regenerate(s, who) + rally(s, who) : ""); // (Heroic Rally at every turn start, the fallback ones too)

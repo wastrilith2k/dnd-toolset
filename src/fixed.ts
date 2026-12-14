@@ -19,7 +19,7 @@ import { saveSpell, tier } from "./spells.ts";
 import type { SaveInput } from "./saves.ts";
 import type { HealInput } from "./heal.ts";
 import type { Ability, Combatant, Damage, Lasting, Scene } from "./types.ts";
-import { barredAction } from "./economy.ts";
+import { barredAction, takeBonus } from "./economy.ts";
 
 const sgn = (n: number) => (n ? (n < 0 ? `${n}` : `+${n}`) : "");
 const wis = (by: Combatant) => by.checks?.wis ?? sheetMod(by).mod;
@@ -42,6 +42,8 @@ export interface FeatureSave extends Dice {
   trait?: string; pay?: Pay; also?: Partial<Lasting>; note?: string;
   /** (C26) conditions a save failed by 5 or more also gives, while the failure's own last, until the creature takes damage or is shaken awake (Spider's Sting) */
   deep?: string[];
+  /** (C30) using it isn't the turn's action: it takes none, or pay takes its Bonus Action. A listed use then adds no action either */
+  noAction?: true;
   name: string; ability: Ability; dc: "spell" | Ability | number; types?: string[] | "breath"; half?: false; conditions?: string[]; rounds?: number; repeat?: true; hurtEnds?: true;
   until?: "start" | "end"; only?: string; spares?: string; targets?: number | ((by: Combatant) => number); magical?: true;
 }
@@ -68,9 +70,10 @@ export const FEATURE_SAVES: Record<string, FeatureSave> = {
   // (C30) it replaces an attack, so Halt and a Confused turn bar it, listed in uses or not
   "breath weapon": { name: "Breath Weapon", ability: "dex", dc: "con", types: "breath", magical: true, pay: (s, by) => barredAction(s, by!, "Breath Weapon"), dice: (by) => (by.level === undefined ? undefined : `${tier(by.level)}d10`), shape: /^[1-4]d10$/,
     says: "1d10 to 4d10 (by character level: 2d10 at 5, 3d10 at 11, 4d10 at 17)", needs: "level" },
-  "intimidating presence": { name: "Intimidating Presence", ability: "wis", dc: "str", conditions: ["Frightened"], rounds: 10, repeat: true, pay: again("Intimidating Presence", rageUse) },
+  "intimidating presence": { name: "Intimidating Presence", ability: "wis", dc: "str", conditions: ["Frightened"], rounds: 10, repeat: true, noAction: true,
+    pay: (s, by, o) => (by ? takeBonus(s, by, "Intimidating Presence", !!o.free) : undefined) ?? again("Intimidating Presence", rageUse)(s, by, o) },
   ...MORE_SAVES,
-  "hurl through hell": { name: "Hurl Through Hell", ability: "cha", dc: "spell", types: ["psychic"], half: false, conditions: ["Incapacitated"], until: "end", spares: "fiend", targets: 1, dice: () => "8d10", pay: again("Hurl Through Hell", pactSlot) },
+  "hurl through hell": { name: "Hurl Through Hell", ability: "cha", dc: "spell", types: ["psychic"], half: false, conditions: ["Incapacitated"], until: "end", spares: "fiend", targets: 1, dice: () => "8d10", noAction: true, pay: again("Hurl Through Hell", pactSlot) },
 };
 
 /** a feature's healing or temporary HP (temp); min1: at least 1 */
@@ -114,7 +117,7 @@ export const BOOSTS = ["Empowered Evocation", "Elemental Affinity", "Overchannel
 /** what fixSave settled: the request with its DC (and a feature's fields filled in); notes for the text; plus and max: a boost on the damage */
 /** (C23b) own: the tool's own numbers, not a spell's (no spell lookup; a lasting failure needs no caster); pay, also: a feature's or stat
  * action's cost and its lasting record's extras; sculpt: Sculpt Spells' creatures */
-export interface FixedSave { request: SaveInput & { dc: number }; notes: string[]; plus?: number; max?: true; own?: true; pay?: Pay; also?: Partial<Lasting>; sculpt?: string[]; deep?: string[] }
+export interface FixedSave { request: SaveInput & { dc: number }; notes: string[]; plus?: number; max?: true; own?: true; pay?: Pay; also?: Partial<Lasting>; sculpt?: string[]; deep?: string[]; noAction?: true }
 
 /** a save call with what the rules fix settled (the scene isn't changed): a feature's ability, DC, dice, conditions and duration
  * (FEATURE_SAVES); a table spell's typed dice, ability, conditions and duration refused; the DC from the caster's sheet; a boost checked */
@@ -263,7 +266,7 @@ export function fixSave(s: Scene, given: SaveInput): FixedSave | { error: string
     const n = 1 + (req.level ?? def.level);
     if (req.sculpt.length > n) return { error: `Sculpt Spells protects up to ${n} creatures (1 + the spell's level).` };
   }
-  return { request: { ...out, notSheet: req.notSheet, dc }, notes, ...(plus ? { plus } : {}), ...(max ? { max } : {}), ...(own ? { own: true as const } : {}), ...(pay ? { pay } : {}), ...(also ? { also } : {}), ...(req.sculpt?.length ? { sculpt: req.sculpt } : {}), ...(f?.deep ? { deep: f.deep } : {}) };
+  return { request: { ...out, notSheet: req.notSheet, dc }, notes, ...(plus ? { plus } : {}), ...(max ? { max } : {}), ...(own ? { own: true as const } : {}), ...(pay ? { pay } : {}), ...(f?.noAction ? { noAction: true as const } : {}), ...(also ? { also } : {}), ...(req.sculpt?.length ? { sculpt: req.sculpt } : {}), ...(f?.deep ? { deep: f.deep } : {}) };
 }
 
 /** the damage with a boost: the modifier on the first part's roll, or every die at its maximum */

@@ -56,6 +56,20 @@ test("effect with concentration, rounds or until: the tool sets them", async () 
   await both("effect", { caster: "Tomas", name: "Bless", until: "end" }, /the tool sets concentration and how long it lasts itself/);
 });
 
+test("effect: a custom effect's concentration, rounds and Bonus Action go inside custom", async () => {
+  await both("effect", { caster: "Tomas", name: "Ward of Thorns", custom: { ac: 1 }, rounds: 3, concentration: true }, /custom\.concentration/, /custom\.rounds/);
+  await both("effect", { caster: "Tomas", name: "Ward of Thorns", custom: { ac: 1 }, bonusAction: true }, /custom\.bonusAction/);
+});
+
+test("several wrong keys or nested objects: each sentence once, one help line", async () => {
+  const bolt = { dice: "1d6", type: "fire", half: true }, save = { targets: ["Orc"], ability: "dex", dc: 12 };
+  const count = (text: string, what: string) => text.split(what).length - 1;
+  const same = await direct("save", { ...save, damage: [bolt, bolt] });
+  assert.deepEqual([count(same, "doesn't take"), count(same, "explains each input")], [1, 1], same);
+  const two = await direct("save", { ...save, damage: [bolt], colour: "red" });
+  assert.deepEqual([count(two, "doesn't take"), count(two, "explains each input")], [2, 1], two);
+});
+
 test("attack with result fields pasted back, or held: said what to send instead", async () => {
   await both("attack", { attacker: "Tomas", attack: "Rapier", target: "Orc", total: 12, hit: true, ac: 13 }, /attack doesn't take "total", "hit", "ac"/, /Those are a result's: send attacker, attack and target/);
   await both("attack", { attacker: "Tomas", attack: "Rapier", target: "Orc", held: false }, /the tool holds a hit itself/);

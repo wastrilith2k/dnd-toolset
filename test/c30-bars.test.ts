@@ -4,7 +4,8 @@
 // (https://www.dndbeyond.com/srd), licensed under CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/legalcode).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { c, fight, play, set, uses } from "./features-helpers.ts";
+import { startTurn } from "../src/scene.ts";
+import { fight, play, set, uses } from "./features-helpers.ts";
 import type { Scene } from "../src/types.ts";
 
 const ok = (out: Record<string, unknown>) => { assert.equal(out.error, undefined, String(out.error)); return out; };
@@ -107,7 +108,6 @@ test("Halt is lifted by ending it, and an untracked action is no turn of its", a
   await allowed(p, [["attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas" }], ["heal", { by: "Orc", targets: ["Orc"], source: "Second Wind" }]]);
   const q = table();
   ok(await q.call("save", { source: "Command", by: "Tomas", targets: ["Orc"], choice: "halt" }));
-  c(q.m.scene, "orc"); // no turn tracked
   delete q.m.scene.turn;
   await allowed(q, [["attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas" }]]);
 });
@@ -175,11 +175,20 @@ test("Confusion: a d10 of 1 to 6 takes the turn's action, 7 to 10 leaves it, and
   await refused(p, [ACTIONS[0]!], /Confusion/);
   ok(await p.call("turn", {}));
   ok(await p.call("turn", {}));
-  p.die.d10 = 7;
+  p.die.d10 = 9;
   ok(await p.call("turn", {}));
   // Confusion is not Slow: its Multiattack's two attacks are both there
   ok(await p.call("attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas" }));
   ok(await p.call("attack", { attacker: "Orc", attack: "Greataxe", target: "Tomas" }));
+});
+
+test("Confusion: the last turn's d10 is over when the app starts a turn (startTurn), which rolls none", async () => {
+  const p = await confused();
+  p.die.d10 = 3;
+  ok(await p.call("turn", { actor: "Orc", skip: true }));
+  p.m.scene = startTurn(p.m.scene, "orc");
+  await refused(p, BONUS.slice(0, 5), /Orc can't take a Bonus Action \(Confusion\)/);
+  ok(await p.call("act", { who: "Orc", action: "Dash" }));
 });
 
 test("Confusion lifts with its save and with the caster's concentration", async () => {

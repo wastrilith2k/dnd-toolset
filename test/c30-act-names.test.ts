@@ -51,9 +51,14 @@ test("Channel Divinity: Divine Spark by heal or save, Turn Undead by save", asyn
   await follow("Channel Divinity", advice, "heal", { source: "Divine Spark", by: "Tomas", targets: ["Orc"] });
   await follow("Channel Divinity", advice, "save", { source: "Divine Spark", by: "Tomas", targets: ["Orc"], damageType: "radiant" });
   await follow("Channel Divinity", advice, "save", { source: "Turn Undead", by: "Tomas", targets: ["Goblin"] });
-  const paladin = table();
-  set(paladin.m.scene, "pc", { traits: ["Abjure Foes"] });
-  await follow("Channel Divinity", [/save source: "Abjure Foes"/], "save", { source: "Abjure Foes", by: "Tomas", targets: ["Orc"] }, paladin);
+  const option = async (trait: string, say: RegExp, tool: string, input: unknown) => {
+    const p = table();
+    set(p.m.scene, "pc", { traits: [trait] });
+    await follow("Channel Divinity", [say, /Divine Sense has no tool/], tool, input, p);
+  };
+  await option("Abjure Foes", /save source: "Abjure Foes"/, "save", { source: "Abjure Foes", by: "Tomas", targets: ["Orc"] });
+  await option("Sacred Weapon", /effect \(caster: "Tomas", name: "Sacred Weapon", weapon\)/, "effect", { caster: "Tomas", name: "Sacred Weapon", weapon: "Greatsword" });
+  await option("Preserve Life", /heal \(by: "Tomas", spell: "Preserve Life", targets, split/, "heal", { by: "Tomas", spell: "Preserve Life", targets: ["Orc"], split: [10] });
 });
 
 test("Bardic Inspiration: inspire", async () => {

@@ -620,11 +620,11 @@ export const TOOL_REFERENCE: Record<string, ToolDoc> = Object.fromEntries(Object
 const TOPICS = { economy: ECONOMY, free: `free, on a call that casts a spell. ${FREE_TEXT}.` };
 /** (C30) what to send instead of a key a tool doesn't take, for the mix-ups the real-model playtests saw */
 const RESULT = "Those are a result's: send attacker, attack and target (d20 only for a player's own die).";
-const TIMED = "Leave them out: the tool sets concentration and how long it lasts itself.";
+const TIMED = "For a spell or feature the tool knows, leave them out: the tool sets concentration and how long it lasts itself. A custom effect takes them inside custom (custom.concentration, custom.rounds, custom.bonusAction).";
 const HINTS: Record<string, Record<string, string>> = {
   heal: { who: "No who here: the healer is by, the healed are targets." },
   react: { who: "No who here: the held hit's target is the one reacting." },
-  effect: { concentration: TIMED, rounds: TIMED, until: TIMED, bonusAction: "The tool takes the action or Bonus Action itself." },
+  effect: { concentration: TIMED, rounds: TIMED, until: TIMED, bonusAction: "For a spell or feature the tool knows, leave it out: the tool takes the action or Bonus Action itself. A custom effect takes it inside custom (custom.bonusAction)." },
   attack: { total: RESULT, hit: RESULT, ac: RESULT, crit: RESULT, damage: RESULT, hp: RESULT, dropped: RESULT, text: RESULT, held: "Leave held out: the tool holds a hit itself (hold is its input)." },
 };
 const helpLine = (tool: string) => `help with topic "${tool}" explains each input.`;
@@ -640,9 +640,10 @@ const sent = <S extends z.ZodType>(name: keyof typeof FULL, schema: S): { descri
 
 /** why input isn't tool's: the keys it doesn't take (each such issue carries notTaken's sentence), then anything else the schema refuses */
 function refusal(tool: string, e: z.ZodError): string {
-  const extra = e.issues.filter((i) => i.code === "unrecognized_keys").map((i) => i.message);
+  // (two nested objects with the same stray key say the same thing: once each, and one help line at the end)
+  const extra = [...new Set(e.issues.filter((i) => i.code === "unrecognized_keys").map((i) => i.message.replace(` ${helpLine(tool)}`, "")))];
   const wrong = e.issues.filter((i) => i.code !== "unrecognized_keys").map((i) => `${i.path.join(".") || "input"}: ${i.message}`);
-  return [...extra, wrong.length ? `${tool}'s input is wrong (${wrong.join("; ")}): nothing was done.` : "", extra.length ? "" : helpLine(tool)].filter(Boolean).join(" ");
+  return [...extra, wrong.length ? `${tool}'s input is wrong (${wrong.join("; ")}): nothing was done.` : "", helpLine(tool)].filter(Boolean).join(" ");
 }
 
 /** (C27) how an {error} starts when a handler threw: a bug in the library, not the model's input. The playtest counts one as a broken rule */

@@ -180,11 +180,11 @@ const CONFUSED = ["", "it takes no action and uses all its movement to move", "i
 export function turnRolls(s: Scene, who: Combatant, when: "start" | "end", rng: Rng): string {
   let text = "";
   for (const l of (s.lasting ?? []).filter((x) => x.on === who.id && x.each === (when === "start" ? "confusion" : "blink"))) {
-    if (l.each === "confusion") l.bars = ["bonus", "reaction"]; // (C30) the last turn's d10 is over
     if (!inPlay(who) || who.hp <= 0) continue;
     if (l.each === "confusion") {
       const x = roll("1d10", rng), way = x.total === 1 ? ` ${["north", "east", "south", "west"][roll("1d4", rng).total - 1]}` : "";
-      // ponytail: at 7 and 8 the one melee attack at a random creature, and the movement every result says, are the table's to hold to
+      // ponytail: at 7 and 8 the one melee attack at a random creature, and the movement every result says, are the table's to hold to;
+      // upgrade: a one-attack cap on 7 and 8, as Slow's per (economy.ts)
       if (x.total <= 6) l.bars = ["action", "bonus", "reaction"];
       text += ` ${l.name}: ${who.name} rolls ${x.total} on the d10: ${CONFUSED[x.total]}${way}. It can't take Bonus Actions or Reactions.`;
     } else {

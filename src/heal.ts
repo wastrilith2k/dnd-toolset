@@ -130,12 +130,14 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
   // (C25) the features with no table row: their creature has them (owns.ts)
   const stranger = feature === "lay on hands" ? lacks(by!, "Lay on Hands") : feature === "channel divinity" ? lacks(by!, "Channel Divinity") : undefined;
   if (stranger) return stranger;
-  if (feature === "lay on hands" || feature === "second wind" || feature === "divine spark") {
+  // (C30) "As a Bonus Action": Second Wind, Wholeness of Body. "As a Magic action": Tireless. All three are their user's own
+  const quick = hands || feature === "second wind" || feature === "wholeness of body", self = feature === "second wind" || feature === "wholeness of body" || feature === "tireless";
+  if (quick || self || feature === "divine spark") {
     const stuck = cantAct(by!);
     if (stuck) return { error: `${by!.name} is ${title(stuck)}: it can't act.` };
     if (ons.length !== 1) return { error: `${input.source!.trim()} heals one creature at a time.` };
     if (feature === "divine spark" && ons[0] === by) return { error: "Divine Spark is pointed at another creature, never its user." };
-    if (feature === "second wind" && ons[0] !== by) return { error: `Second Wind heals only ${by!.name}, who uses it.` };
+    if (self && ons[0] !== by) return { error: `${input.source!.trim()} heals only ${by!.name}, who uses it.` };
   }
   const cures = [...new Set(([] as string[]).concat(input.cure ?? []))];
   if (input.cure) {
@@ -151,7 +153,7 @@ export function resolveHeal(scene: Scene, typed: HealInput, rng: Rng = Math.rand
   if (feature && !spent) {
     if (hands && input.temp) return { error: "Lay on Hands restores Hit Points: it gives no temporary HP." };
     if (hands && input.amount === undefined) return { error: "Lay on Hands restores a number of points from its pool: give amount." };
-    const turn = hands || feature === "second wind" ? takeBonus(s, by!, input.source!.trim(), input.free) : feature === "divine spark" || feature === "channel divinity" ? takeMagic(s, by!, input.source!.trim(), input.extraAction, input.free) : undefined;
+    const turn = quick ? takeBonus(s, by!, input.source!.trim(), input.free) : feature === "tireless" || feature === "divine spark" || feature === "channel divinity" ? takeMagic(s, by!, input.source!.trim(), input.extraAction, input.free) : undefined;
     if (turn) return turn;
     // (what was asked must be in the pool, as before; then nothing is spent on a creature that lacks nothing)
     const asked = hands && !input.free ? spendUse(structuredClone(by!), feature, input.amount! + 5 * cures.length) : undefined;

@@ -30,7 +30,7 @@ const OWN_TOOL: Record<string, (who: string) => string> = {
   "action surge": () => "it is no call of its own: give extraAction: true on the call that takes the extra action (attack, act, save, hide, check and the rest)",
   "second wind": (who) => `call heal (source: "Second Wind", by: "${who}", targets: ["${who}"])`,
   "lay on hands": (who) => `call heal (source: "Lay on Hands", by: "${who}", targets, amount: the points from the pool)`,
-  "channel divinity": (who) => `for Divine Spark call heal (source: "Divine Spark", by: "${who}", targets) to restore Hit Points or save (source: "Divine Spark", by: "${who}", targets, damageType: "radiant" or "necrotic") to harm; for Turn Undead call save (source: "Turn Undead", by: "${who}", targets); a Paladin's option goes by its own name (save source: "Abjure Foes")`,
+  "channel divinity": (who) => `for Divine Spark call heal (source: "Divine Spark", by: "${who}", targets) to restore Hit Points or save (source: "Divine Spark", by: "${who}", targets, damageType: "radiant" or "necrotic") to harm; for Turn Undead call save (source: "Turn Undead", by: "${who}", targets); a Paladin's option goes by its own name (save source: "Abjure Foes"; effect (caster: "${who}", name: "Sacred Weapon", weapon)); for Preserve Life call heal (by: "${who}", spell: "Preserve Life", targets, split: one number for each); Divine Sense has no tool`,
   "bardic inspiration": (who) => `call inspire (bard: "${who}", target)`,
   "wild shape": (who) => `call wild_shape (who: "${who}", beast)`,
 };
@@ -115,6 +115,7 @@ export function resolveAct(scene: Scene, input: ActInput, rng: Rng = Math.random
     if (taken) return taken;
     how = lg ? "a legendary action" : "its action";
   }
+  if (action === "Influence" && s.turn?.actor === c.id) (s.turn.once ??= []).push(`${c.id}:Influence`); // (C30) paid: its check takes none (gearcheck.ts)
   let used = "";
   if (feature && !input.free) {
     const paid = spendUse(c, feature);

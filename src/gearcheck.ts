@@ -98,7 +98,13 @@ export function checkTool(scene: Scene, ask: CheckAsk, rng: Rng = Math.random): 
     const wrong = typedWrong(`Influencing ${on.name} with ${title(skill)}`, { ...ask, skill: undefined }, ability, title(skill), dc);
     if (wrong) return wrong;
     const charmed = (scene.lasting ?? []).some((l) => l.on === on.id && l.by === c.id && has(l.conditions, "charmed"));
-    const out = resolveCheck(scene, { ...rest, ability, dc, adv: [...(attitude === "friendly" ? ["Friendly: Advantage"] : []), ...(charmed ? [`Charmed by ${c.name}: Advantage`] : [])], dis: attitude === "hostile" ? ["Hostile: Disadvantage"] : [] }, rng);
+    // (C30) the check is the Influence action's. act (Influence) may have taken it already: its mark pays for this one check
+    const s = structuredClone(scene), who = find(s, ask.who)!, t = s.turn, stuck = cantAct(who), mark = `${who.id}:Influence`;
+    if (stuck) return { error: `${who.name} is ${title(stuck)}: it can't act.` };
+    const paid = t?.actor === who.id ? t.once?.indexOf(mark) ?? -1 : -1;
+    if (paid >= 0) t!.once!.splice(paid, 1);
+    else { const acted = takeAction(s, who, "Influence", ask.extraAction); if (acted) return acted; }
+    const out = resolveCheck(s, { ...rest, ability, dc, adv: [...(attitude === "friendly" ? ["Friendly: Advantage"] : []), ...(charmed ? [`Charmed by ${c.name}: Advantage`] : [])], dis: attitude === "hostile" ? ["Hostile: Disadvantage"] : [] }, rng);
     return "error" in out ? out : { scene: out.scene, result: { ...out.result, text: `${out.result.text} (DC ${dc}: 15 or ${on.name}'s Intelligence score${int === undefined ? ", which the scene doesn't have (scores.int)" : ` ${int}`}, whichever is higher. A request it is willing to do needs no check, one it won't do fails without one: yours to judge.)` } };
   }
   // (C25) "make a DC 10 Wisdom (Medicine) check" to stabilize: the rule's ability and skill when the call gives none

@@ -355,7 +355,7 @@ export function resolveSave(scene: Scene, given: SaveInput, rng: Rng = Math.rand
         slotted += own.text.trim();
         // a monster's listed ability (uses, Recharge) is its action: Fire Breath and a full Multiattack don't share a turn. The second half of an
         // attack-and-save ability is the first's action
-        const listed = !def && !input.spell && !divine && (!!usesOf(by, ability) || (by.recharge ?? []).some((r) => r.name.trim().toLowerCase() === ability.toLowerCase()));
+        const listed = !def && !input.spell && !divine && !fixed.noAction && (!!usesOf(by, ability) || (by.recharge ?? []).some((r) => r.name.trim().toLowerCase() === ability.toLowerCase()));
         if (listed && !(own as { paid?: true }).paid && !input.legendaryAction) {
           const replaces = swapOf(by, ability); // its uses or recharge entry's replaces, or (C25) the sheet's swaps
           const per = bearing(s, by).some((l) => l.noReact) ? 1 : by.attacksPerAction ?? 1; // (Slow: one attack an Attack action)

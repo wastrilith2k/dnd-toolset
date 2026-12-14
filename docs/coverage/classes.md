@@ -29,7 +29,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Berserker: Frenzy | 5171 | `tool` | (C23b) trait "Frenzy": the first Strength-based hit of its turn while Rage and Reckless Attack are both on it adds Rage Damage bonus d6s (2, 3 at level 9, 4 at 16) of the attack's type, by itself [run] |
 | Berserker: Mindless Rage | 5180 | `tool` | (C23b) trait "Mindless Rage": `effect` `name: "Rage"` gives immunity to Charmed and Frightened for the Rage and ends those on it (Q150) [run] |
 | Berserker: Retaliation | 5186 | `tool` | `attack` off its turn: the reaction is spent |
-| Berserker: Intimidating Presence | 5193 | `tool` | `save` `source: "Intimidating Presence"`, `by`: WIS against 8 + STR modifier + Proficiency Bonus (`checks.str`, `prof`), Frightened for 10 rounds with a save at each turn's end; a `uses` entry of that name is spent; typed conditions or a duration that differ are refused (C22) [run] |
+| Berserker: Intimidating Presence | 5193 | `tool` | `save` `source: "Intimidating Presence"`, `by`: WIS against 8 + STR modifier + Proficiency Bonus (`checks.str`, `prof`), Frightened for 10 rounds with a save at each turn's end; a `uses` entry of that name is spent; typed conditions or a duration that differ are refused (C22) (C30) it takes the Bonus Action [run] |
 
 ## Bard
 
@@ -132,7 +132,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Superior Defense | 11279 | `tool` | (C23b) `effect` `name: "Superior Defense"`: the trait, 3 Focus Points, Resistance to all damage but Force for 1 minute or until Incapacitated [run] |
 | Body and Mind | 11292 | `app` | the sheet |
 | Open Hand: Open Hand Technique | 11310 | `tool` | (C23b) after a Flurry of Blows strike hits (`attack` `flurry: true`; `Turn.flurried`), one effect for each hit: `save` `source: "Open Hand Technique: Topple"` (DEX, Prone) or `": Push"` (STR; the 15 feet is positions) at 8 + WIS + Proficiency Bonus, or `effect` `name: "Addle"` (no Opportunity Attacks). [run] |
-| Open Hand: Wholeness of Body | 11321 | `tool` | `heal` `source: "Wholeness of Body"`, `by`: the Martial Arts die by `level` plus the WIS modifier, at least 1 (C22); a `uses` entry is spent [run]; the Bonus Action isn't taken |
+| Open Hand: Wholeness of Body | 11321 | `tool` | `heal` `source: "Wholeness of Body"`, `by`: the Martial Arts die by `level` plus the WIS modifier, at least 1 (C22); a `uses` entry is spent [run]; (C30) it takes the Bonus Action |
 | Open Hand: Fleet Step | 11332 | `excluded` | distances |
 | Open Hand: Quivering Palm | 11337 | `tool` | trait: `focus` `use: "quivering_palm"` with `target` after an Unarmed Strike's hit spends 4 Focus Points; `save` `source: "Quivering Palm"` with `by` ends it (one attack, the Monk's DC, 10d12 Force, half on a success); `end` for a harmless end. Its days aren't counted [run] |
 
@@ -165,7 +165,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Weapon Mastery, Fighting Style | 12978 | `app` | `attacks[].mastery`; see species-feats.md |
 | Deft Explorer, Roving, Expertise, Feral Senses | 12990 | `app` | the sheet; distances |
 | Extra Attack | 13028 | `tool` | `attacksPerAction: 2` [run] |
-| Tireless: temporary HP | 13048 | `tool` | `heal` `source: "Tireless"`, `by`: 1d8 + the WIS modifier (`checks.wis`) of temporary HP, at least 1 (C22); a `uses` entry is spent [run] |
+| Tireless: temporary HP | 13048 | `tool` | `heal` `source: "Tireless"`, `by`: 1d8 + the WIS modifier (`checks.wis`) of temporary HP, at least 1 (C22); a `uses` entry is spent [run]; (C30) it takes the Magic action |
 | Tireless: Exhaustion -1 on a Short Rest | 13048 | `tool` | trait: a Short Rest (`rest`) lowers Exhaustion by 1 [run] |
 | Relentless Hunter (damage can't break Hunter's Mark's concentration) | 13063 | `tool` | trait: damage asks no concentration save for Hunter's Mark [run] |
 | Nature's Veil | 13068 | `tool` | (C23b) `effect` `name: "Nature's Veil"`: the trait, a Bonus Action, a use of the `uses` entry, Invisible until the end of its next turn [run] (C26) the result says "until the end of its next turn"; `auditScene` asks for its `uses` entry |
@@ -242,7 +242,7 @@ Shared by every class: Ability Score Improvement and Epic Boon are feats (see [s
 | Fiend: Dark One's Blessing | 17257 | `tool` | `heal` `source: "Dark One's Blessing"`, `by`: CHA modifier + `level` temporary HP, at least 1 (C22) [run]; when it drops a foe is the model's |
 | Fiend: Dark One's Own Luck (1d10 on a check or save) | 17196 | `tool` | `check` `darkLuck`, `save` `darkLuck` [run] |
 | Fiend: Fiendish Resilience | 17286 | `app` | `resist` on the sheet |
-| Fiend: Hurl Through Hell | 17290 | `tool` | `save` `source: "Hurl Through Hell"`, `by`: CHA against `spellDc`, 8d10 Psychic and none on a success, Incapacitated until the end of the Warlock's next turn, no damage to a Fiend (C22) [run] |
+| Fiend: Hurl Through Hell | 17290 | `tool` | `save` `source: "Hurl Through Hell"`, `by`: CHA against `spellDc`, 8d10 Psychic and none on a success, Incapacitated until the end of the Warlock's next turn, no damage to a Fiend (C22); (C30) it takes no action, being part of the attack that hit [run] |
 
 ## Wizard
 
