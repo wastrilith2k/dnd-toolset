@@ -33,7 +33,7 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
   - In the AI SDK, it's the tool call's options (`experimental_context`).
 - **Packaging:**
   - TypeScript in `src/`, built to `dist/` (`.js` and `.d.ts`), because Node won't strip types inside `node_modules`.
-  - `prepare` builds it, so a git dependency pinned to a commit installs in both apps' Dockerfiles. The repository is private, so a Docker build needs git and a token (README, Install).
+  - `prepare` builds it, so a git dependency pinned to a commit installs in both apps' Dockerfiles. The repository was private until 2026-12-19, so a Docker build needed git and a token; public now, it needs neither (README, Install).
   - zod is a peer dependency, so the app's zod copy is the only one.
 - **Turns:**
   - Per-turn limits (Eldritch Blast's beams, Cleave, Sneak Attack, the smite) live in `scene.turn`.
@@ -75,7 +75,7 @@ Whenever the rules fix an answer, a tool computes and applies it. The model decl
      - Phase 1 (2026-11-01, solo branch `dnd-toolset-attack`, plan `docs/plans/2026-11-01-solo-attack.md`): the player's attacks on tracked creatures, with the player's own d20. Foes still use `attack_roll`, so Sap is a text cue for now.
      - Phase 2 (done 2026-11-06 on the same branch, main merged in): foes' attacks through `attack` (`attacker`; the PC's AC from D&D Beyond on its row, `encounter update ac`; a hit the player can react to waits for Shield or Uncanny Dodge, and `encounter next` lands it unanswered and ends Shield at the PC's turn). Solo's own `save` and `heal` tools wrap `resolveSave` and `resolveHeal` over the tracker and the sheet (DM prompt v64).
      - Still solo's own: checks, initiative, concentration checks, death saves, effects and conditions (its tracker and sheet keep them), and turns (`encounter next`).
-     - The dependency (2026-11-06): the private repository `wastrilith2k/dnd-toolset`, pinned by commit; solo's image gets it with git and a token passed as a BuildKit secret (README, Install).
+     - The dependency (2026-11-06): the repository `wastrilith2k/dnd-toolset` (private then), pinned by commit; solo's image got it with git and a token passed as a BuildKit secret. Public since 2026-12-19: neither is needed (README, Install).
    - om_runner swaps its modules for the library's, one at a time, with its tests as the gate.
 7. **Automatic playtest:** a minimal one done 2026-12-01 (plan `docs/plans/2026-12-01-c5-playtest.md`): `npm run playtest`, seeded random fights through the tools with invariants, and 40 of them in `npm test`. A real model runs five fights with `npm run playtest:model` (2026-12-09, plan `docs/plans/2026-12-09-model-playtest-plan.md`). A model-driven playtest of whole adventures is still later.
 8. **Action economy**, when an app needs it: the Attack action's attacks (Extra Attack), the Light extra attack and Nick, the Bonus Action, and reactions (om_runner `resolve.ts` attackEconomy).

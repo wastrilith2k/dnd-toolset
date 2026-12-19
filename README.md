@@ -281,20 +281,13 @@ A Mastra Agent also accepts the AI SDK-shaped tools directly. Mastra then passes
 
 A new machine: [docs/setup.md](docs/setup.md).
 
-The repository is private: [wastrilith2k/dnd-toolset](https://github.com/wastrilith2k/dnd-toolset). The package is built on `prepare`, so a git dependency pinned to a commit works:
+The repository is public: [wastrilith2k/dnd-toolset](https://github.com/wastrilith2k/dnd-toolset). The package is built on `prepare`, so a git dependency pinned to a commit works:
 
 ```
 npm install dnd-toolset@github:wastrilith2k/dnd-toolset#<commit>
 ```
 
-npm clones it with git (the lockfile records `git+ssh://git@github.com/...`), so a machine needs read access to the repository. In Docker, install git and give `npm ci` a token as a BuildKit secret, rewriting the SSH URL to HTTPS only in that step's environment, so no layer keeps it (solo-adventuring's `Dockerfile` does this; build with `GH_TOKEN=$(gh auth token) docker compose build`):
-
-```dockerfile
-RUN apk add --no-cache git
-RUN --mount=type=secret,id=gh_token,env=GH_TOKEN \
-    GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.https://x-access-token:${GH_TOKEN}@github.com/.insteadOf" GIT_CONFIG_VALUE_0="ssh://git@github.com/" \
-    npm ci
-```
+No GitHub key or token is needed, in Docker either: with a full commit sha npm downloads the archive over HTTPS (checked in a plain `node:22-alpine` image, without git), though the lockfile records `git+ssh://git@github.com/...`.
 
 For local work on the library and an app together, `npm install ../dnd-toolset` (a link to the working tree; build it with `npm run build`). zod 4 is a peer dependency.
 
@@ -319,5 +312,7 @@ The model playtest (`playtest/model/`) has `openai/gpt-5-mini`, through OpenRout
 See [docs/design.md](docs/design.md#roadmap-one-plan-per-slice). Done: attacks, masteries, riders, conditions, saves, lasting effects and concentration, the turn's clock, death saves and healing, checks, direct damage and conditions, initiative, reactions, legendary actions, recharge, the Attack action's attacks, the common spells by name, Grapple and Shove, rests, Hide, Stunning Strike, Sleep, Slow, Indomitable, Relentless Rage, Heroic Inspiration, falling, Regeneration, Protection from Evil and Good, Metamagic, Wild Shape, Devious Strikes, Deflect Attacks, Feral Instinct, Aura of Protection. Done since: Bonus Actions, Nick, Monk Focus Points, spell slots, limited uses, the turn's actions and a seeded playtest. Adoption by the apps waits until the library is complete (`STATUS.md`).
 
 ## Attribution
+
+The code is under the [MIT](LICENSE) license. The rules material it paraphrases is not: it stays under the SRD's own license, below.
 
 This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.

@@ -2,7 +2,7 @@
 
 Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the AI SDK shape. Consumers: solo-adventuring (Mastra), obvious_mimic_runner (its own Anthropic/OpenAI loop), and a future automatic playtest. Read `docs/design.md` (why, calls, roadmap) and the newest plan in `docs/plans/` before changing anything.
 
-On a new machine or instance, set up from `docs/setup.md`: Node 22.18+, read access to the private GitHub repository (wastrilith2k/dnd-toolset), `npm ci`, `npm test`; how an app pins the library and builds its Docker image with a GitHub token.
+On a new machine or instance, set up from `docs/setup.md`: Node 22.18+, the public GitHub repository (wastrilith2k/dnd-toolset, `main` protected against force pushes and deletion), `npm ci`, `npm test`; how an app pins the library.
 
 ## Principle
 
