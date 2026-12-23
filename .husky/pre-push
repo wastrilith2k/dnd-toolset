@@ -1,0 +1,2 @@
+# The repo's checks: type check, then the whole test suite (about 3 minutes).
+npm run typecheck && npm test

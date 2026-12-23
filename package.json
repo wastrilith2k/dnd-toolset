@@ -19,7 +19,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "prepare": "npm run build",
+    "prepare": "npm run build && (husky || true)",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
     "playtest": "node playtest/run.ts",
@@ -32,6 +32,7 @@
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@types/node": "^22.20.5",
     "ai": "^7.0.157",
+    "husky": "^9.1.7",
     "typescript": "^5.9.3",
     "zod": "^4.6.7"
   }
