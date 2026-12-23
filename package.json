@@ -2,6 +2,23 @@
   "name": "dnd-toolset",
   "version": "0.1.0",
   "description": "D&D 2024 (SRD 5.2.1) rules as pure functions and LLM tool definitions (AI SDK / Mastra)",
+  "keywords": [
+    "dnd",
+    "d&d",
+    "srd",
+    "rules",
+    "ai-sdk",
+    "llm-tools",
+    "mastra"
+  ],
+  "homepage": "https://github.com/wastrilith2k/dnd-toolset#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wastrilith2k/dnd-toolset.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wastrilith2k/dnd-toolset/issues"
+  },
   "private": true,
   "type": "module",
   "license": "MIT",

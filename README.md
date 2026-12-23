@@ -289,6 +289,20 @@ npm install dnd-toolset@github:wastrilith2k/dnd-toolset#<commit>
 
 No GitHub key or token is needed, in Docker either: with a full commit sha npm downloads the archive over HTTPS (checked in a plain `node:22-alpine` image, without git), though the lockfile records `git+ssh://git@github.com/...`.
 
+ESM only, with its own TypeScript types; Node 22.18 or later; `zod@^4` is a peer dependency, so install it in the app too (`npm install zod@4`). Pin the full commit sha, not a branch or tag: that is what lets npm download the archive without git. A minimal use, checked in a clean project (strict TypeScript, `module: NodeNext`):
+
+```ts
+import { dndTools, exampleScene, seeded } from "dnd-toolset";
+import type { Scene, Session } from "dnd-toolset";
+
+let saved: Scene = exampleScene();                                   // your own state, mapped to a Scene
+const session: Session = { load: () => saved, save: (s) => { saved = s; }, rng: seeded(1) };
+const tools = dndTools(() => session);                               // 28 tools: pass them to generateText, Mastra or your own loop
+console.log(Object.keys(tools));
+```
+
+Then [Using it](#using-it) shows the AI SDK and Mastra wiring, and [The Scene and the Session](#the-scene-and-the-session) what to map. (With `ai`, install `@types/json-schema` as well if your own type check has `skipLibCheck: false`: its types need it.)
+
 For local work on the library and an app together, `npm install ../dnd-toolset` (a link to the working tree; build it with `npm run build`). zod 4 is a peer dependency.
 
 ## Develop
