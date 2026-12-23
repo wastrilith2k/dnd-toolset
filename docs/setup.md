@@ -18,7 +18,7 @@ npm test            # every test passes
 npm run typecheck
 ```
 
-`dist/` is gitignored: `npm ci` (or `npm run build`) makes it. zod 4 comes in as a dev dependency here; an app supplies its own (it's a peer dependency).
+`npm ci` also installs the git hooks (husky, `.husky/`): the pre-commit refuses newly added skipped or focused tests, `@ts-ignore`-style suppressions and TODO-style comments; the pre-push runs `npm run typecheck` and `npm test` (about 3 minutes). There is no linter or formatter. `dist/` is gitignored: `npm ci` (or `npm run build`) makes it. zod 4 comes in as a dev dependency here; an app supplies its own (it's a peer dependency).
 
 Then read `CLAUDE.md`, `docs/design.md` and the newest plan in `docs/plans/` before changing anything.
 
