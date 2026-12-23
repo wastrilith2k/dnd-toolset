@@ -1,6 +1,7 @@
 # Blocks newly added skipped or focused tests, type or lint suppressions, and comments that excuse unfinished work.
 # (The repo has no linter or formatter: the type check and the tests run before a push, .husky/pre-push.)
-bad=$(git diff --cached -U0 --diff-filter=AM -- '*.ts' | grep -E '^\+[^+]' | grep -E '\b(test|it|describe)\.(skip|only|todo)\b|\b(xit|xdescribe|fit|fdescribe)\(|@ts-(ignore|nocheck|expect-error)|eslint-disable|(//|/\*).*\b(TODO|FIXME|XXX|HACK)\b' || true)
+# Checked per added line, so a multi-line options object ({ skip: ... } spread over lines) is not seen.
+bad=$(git diff --cached -U0 --diff-filter=ACMR -- '*.ts' | grep -E '^\+[^+]' | grep -E '\b(test|it|describe|suite)\.(skip|only|todo)\b|\b(xit|xdescribe|fit|fdescribe)\(|\b(test|it|describe|suite)\(.*\{[^}]*\b(skip|only|todo)\s*:|\b(t|ctx|context)\.(skip|todo)\(|@ts-(ignore|nocheck|expect-error)|eslint-disable|(//|/\*).*\b(TODO|FIXME|XXX|HACK)\b|^\+\s*\*.*\b(TODO|FIXME|XXX|HACK)\b' || true)
 if [ -n "$bad" ]; then
   echo "pre-commit: newly added lines that skip a test, suppress a check or excuse unfinished work:"
   echo "$bad"
