@@ -1,6 +1,6 @@
 {
   "name": "dnd-toolset",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "D&D 2024 (SRD 5.2.1) rules as pure functions and LLM tool definitions (AI SDK / Mastra)",
   "keywords": [
     "dnd",

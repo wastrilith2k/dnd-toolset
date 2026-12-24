@@ -289,7 +289,7 @@ npm install dnd-toolset@github:wastrilith2k/dnd-toolset#<commit>
 
 No GitHub key or token is needed, in Docker either: with a full commit sha npm downloads the archive over HTTPS (checked in a plain `node:22-alpine` image, without git), though the lockfile records `git+ssh://git@github.com/...`.
 
-ESM only, with its own TypeScript types; Node 22.18 or later; `zod@^4` is a peer dependency, so install it in the app too (`npm install zod@4`). Pin the full commit sha, not a branch or tag: that is what lets npm download the archive without git. A minimal use, checked in a clean project (strict TypeScript, `module: NodeNext`):
+Releases are git tags (`v1.0.0`, ...) with a GitHub release that names the full sha to pin; a tag itself needs git to resolve, a sha does not. ESM only, with its own TypeScript types; Node 22.18 or later; `zod@^4` is a peer dependency, so install it in the app too (`npm install zod@4`). Pin the full commit sha, not a branch or tag: that is what lets npm download the archive without git. A minimal use, checked in a clean project (strict TypeScript, `module: NodeNext`):
 
 ```ts
 import { dndTools, exampleScene, seeded } from "dnd-toolset";
