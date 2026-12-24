@@ -33,6 +33,7 @@ Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the 
 
 ## Notes
 - Git hooks (husky, installed by `npm ci`): pre-commit blocks skipped tests, suppressions and TODO comments; pre-push runs typecheck and the tests (~3 min). Never `--no-verify`.
+- Integrating into an app: `docs/integration.md`.
 - Roadmap and decisions: `docs/design.md`. Setup on a new machine: `docs/setup.md`.
 - Public repo wastrilith2k/dnd-toolset (MIT code, SRD material CC-BY-4.0); `main` is protected (no force push, no deletion, admins too). Apps pin a commit; push before moving a pin.
 - A new rule starts from its SRD 5.2.1 sentence: the check found passing tests built on 2014 rules.
