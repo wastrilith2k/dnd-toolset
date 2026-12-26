@@ -1,6 +1,6 @@
 ---
 status: active
-runs: library only (no service); release 1.0.0 (tag v1.0.0, 10beb38). om_runner has it installed (unused by src/play); solo-adventuring's branch dnd-toolset-attack pins 4564858 and is unmerged
+runs: library only (no service); release 1.0.0 (tag v1.0.0, 10beb38). om_runner has it installed (unused by src/play); solo-adventuring's draft PR #241 moves it to 1.0.0 (unmerged)
 prod: none
 dev: npm ci && npm test (Node 22.18+); npm run typecheck; npm run playtest; npm run playtest:model (costs money; key in .env)
 ---
@@ -9,7 +9,7 @@ dev: npm ci && npm test (Node 22.18+); npm run typecheck; npm run playtest; npm 
 Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the AI SDK shape.
 
 ## Now
-- 1.0.0 released 2026-12-24 (tag `v1.0.0` at 10beb38, GitHub release names the sha). Installed in obvious_mimic_runner (main 7dce74d: dependency, smoke test, hooks; no src/play module moved yet). Solo: moving the pin from 4564858 to 1.0.0 fails ~25 of solo's tests (turn economy in fixtures, `save` passing Fireball damage, smite): needs fixture and wrapper changes, a prompt v65 and the eval; not merged
+- 1.0.0 released 2026-12-24 (tag `v1.0.0` at 10beb38, GitHub release names the sha). Installed in obvious_mimic_runner (main 7dce74d; no src/play module moved yet). Solo: draft PR #241 (wastrilith2k/solo-adventuring) moves its adoption branch to 1.0.0 with prompt v65 (4 review rounds, canaries run); NOT merged: merging deploys within 2 minutes (autodeploy cron), so back up and pick a quiet window first
 - The completion run (`docs/completion.md`, C1 to C24; nothing left `deferred` or `gap`) is on main: rules gaps, the turn's actions, spell slots, limited uses, a seeded playtest in `npm test`, a docs audit, the built rules checked against the SRD 5.2.1 text (`docs/srd-audit.md`), and the independent evaluation's findings (`docs/evaluation-2026-12-02.md`): reactions as tools, a generic lasting effect, Haste/Rage/Faerie Fire, crit range and reroll traits, legendary saves, knock-out, a `restore` tool, a `player` marker. `docs/coverage/` says rule by rule what is a tool, generic, the app's, excluded or still a gap.
 
 ## Next
@@ -30,7 +30,7 @@ Shared D&D 2024 (SRD 5.2.1) rules library: pure functions plus LLM tools in the 
 - C19 (the shape-changing spells: Polymorph, Animal Shapes, Shapechange, True Polymorph through `effect` `form`; `Scene.forms`, `Combatant.cr`, `HIGH_BEASTS`): its 10 guesses are Q50 to Q59.
 - The owner reviews the questions and guesses in `docs/completion.md` (Q26 answered 2026-12-03; the review's eleven owner decisions answered "keep" 2026-12-10).
 - Left out on purpose (say if wanted): distances and positions (so Repelling Blast), magic items beyond healing potions, narration and judgement features, a model-driven playtest of whole adventures.
-- Adoption: see Now (solo's pin move needs its own slice and the owner's call on the deploy: `docs/deploy-dnd-toolset.md` in solo)
+- Adoption: see Now (merging solo's PR #241 is the owner's call: it deploys; runbook `docs/deploy-dnd-toolset.md` in solo)
 
 ## Notes
 - Git hooks (husky, installed by `npm ci`): pre-commit blocks skipped tests, suppressions and TODO comments; pre-push runs typecheck and the tests (~3 min). Never `--no-verify`.
